@@ -497,6 +497,18 @@ check(/A `sed` that is found and then fails, printing nothing, is another case, 
 check(/When it is the command's filter that fails \(a `sed` that is found and then fails, printing nothing\), nothing is stopped and no error is shown: a seat's start and its own Read and Write pass unjudged/.test(read(PLUGINS[0]+'/skills/combat-writing/SKILL.md')),PLUGINS[0]+'/skills/combat-writing/SKILL.md: where it lists what happens when the fence fails, it must say what a filter that fails does: nothing is stopped, no error is shown, and a seat\'s calls pass unjudged');
 check(/A SED THAT FAILS/.test(read('tests/no_node_check.js'))&&/passes unjudged and no Node process starts/.test(read('tests/no_node_check.js')),'the test\'s own ground: tests/no_node_check.js runs the hook commands with a `sed` that is found and fails, and holds that a reader\'s call passes unjudged');
 
+// WHAT THE RECORD IS (issue 261, found by the same read; words alone). tests/live-proofs.json holds a hash anyone can compute
+// from the files with no proof run, so the record cannot show by itself that the five ran. The hash covers the hooks folder's
+// files and agents/seat.md and not scripts/, which two of the hooks use. And tests/proved_check.js compares the record to
+// the files, never to the Claude Code on the machine. The page that describes the record says the three; the ground is read
+// from the runner and the hooks.
+var liveSection=(read('docs/directory-checklist.md').split(/^## The live proofs[^\n]*\n/m)[1]||'').split(/^\| Item \|/m)[0];
+var provedFiles=require('./live_all.js').PROVED_FILES;
+check(provedFiles.length===6&&provedFiles.every(function(f){ return /^(?:hooks\/[a-z.-]+|agents\/seat\.md)$/.test(f); })&&/require\('\.\.\/scripts\/lib\.js'\)/.test(read(PLUGINS[0]+'/hooks/session-start.js'))&&['speak.js','render-board.js','render-record.js'].every(function(s){ return read(PLUGINS[0]+'/hooks/show-result.js').indexOf("path.join(scripts,'"+s+"')")>=0; }),'the test\'s own ground: the record\'s hash is over six files, five under hooks/ and agents/seat.md, none under scripts/, and two of the hooks use files under scripts/ (session-start.js loads lib.js; show-result.js starts speak.js, render-board.js and render-record.js); the hash is over '+JSON.stringify(provedFiles));
+check(/anyone can compute from those six files with no proof run/.test(liveSection)&&/cannot tell a line written after a pass from one written with none/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say what the record is: a hash anyone can compute from the six files with no proof run, so the check cannot tell a line written after a pass from one written with none');
+check(/and not `scripts\/`, which two of the hooks use/.test(liveSection)&&/a change under `scripts\/` does not fail the check/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say the hash does not cover `scripts/`, which two of the hooks use, so a change there does not fail the check');
+check(/never to the Claude Code on the machine/.test(liveSection)&&!/so no release is cut on hooks that were not proved/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say the check compares the record to the files and never to the Claude Code on the machine, and must not say that no release is cut on hooks that were not proved');
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'truth_pages_check: '+failures.length+' failure(s), ':'truth_pages_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);

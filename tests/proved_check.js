@@ -20,6 +20,16 @@
 //     file changed, a file left out, or two files' text swapped, changes it.
 //   - Every *_live.js file of this folder is one of the five the runner runs, and the reverse.
 //
+// What it does not pin, said so that its pass is read for what it is:
+//   - That the five ran. The record's hash is one anyone can compute from the six files with no
+//     proof run, so this check cannot tell a line written after a pass from one written with
+//     none: that the five ran is the word of whoever ran them.
+//   - The files under scripts/. The hash covers the five files under hooks/ and agents/seat.md;
+//     hooks/session-start.js loads scripts/lib.js and hooks/show-result.js starts three scripts,
+//     and a change to any of those leaves this check passing.
+//   - The Claude Code on the machine. The record is compared to the files, never to a host: a
+//     Claude Code newer than the record's version leaves this check passing.
+//
 // Run from the repo root:   node tests/proved_check.js
 // Exit 0 on pass; exit 1 on any failure.
 
