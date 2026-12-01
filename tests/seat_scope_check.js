@@ -269,7 +269,10 @@ denied('seat writes a dangling symlink',call('Write',path.join(run,'dangling.md'
 // Fail closed.
 var provedOn=(/^var PROVED_ON='([^']+)';$/m.exec(fs.readFileSync(hook,'utf8'))||[])[1];
 check(typeof provedOn==='string'&&/^\d+\.\d+\.\d+$/.test(provedOn),'seat-scope.js: PROVED_ON must be one version constant on its own line, got '+provedOn);
-check(fs.readFileSync(hook,'utf8').split(provedOn).length===2,'seat-scope.js: the version must appear once, in PROVED_ON');
+// The version's homes are the two constant lines alone: PROVED_ON and START_READ_ON may name one version (tests/proved_check.js
+// holds both to the live proofs' record), and no other line of the hook carries a copy of it.
+var hookSrc=fs.readFileSync(hook,'utf8'), constLines=/^var (PROVED_ON|START_READ_ON)='[^']*';$/mg;
+check(hookSrc.split(/^var PROVED_ON='/m).length===2&&hookSrc.replace(constLines,'').split(provedOn).length===1,'seat-scope.js: the version must stand in PROVED_ON, once, and on no line but the two version constants');
 function rx(t){ return t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
 var noRec=call('Read',packet,{session_id:'sess-empty',agent_id:'nobody'});
 denied('seat with no start on record',noRec,new RegExp("^Combat Writing seat scope: no start of this seat is on the hook's record \\(it looked in "+rx(path.join(data,'seat-scope','sess-empty'))+"\\), so no packet can be placed and nothing is read or written\\. The hook records a seat when the agent tool starts it, and was last proved on Claude Code "+rx(provedOn)+": if the agent tool started this seat, run `claude --version` and open an issue at github\\.com/LearningProducers/CombatWriting-Plugin/issues naming the version\\. Outside seats through the add-on are not affected$"));
@@ -500,7 +503,7 @@ denied('input that does not parse and holds the reader\'s name behind a stray by
 allowed('input that does not parse and holds no reader\'s name is not the hook\'s to judge',call('Read','','{"hook_event_name":"PreToolUse","tool_name":"Read","agent_type":\u0001"Explore","tool_input":{"file_path":"/x"}}'));
 denied('start: from another agent, a model on a session record',start(taskText(packet2,answer2),'x',{agent_type:'Explore',agent_id:'other'}),/start seat-2 again with no model choice/);
 var readOn=(/^var START_READ_ON='([^']+)';$/m.exec(fs.readFileSync(hook,'utf8'))||[])[1];
-check(typeof readOn==='string'&&/^\d+\.\d+\.\d+( to \d+\.\d+\.\d+)?$/.test(readOn)&&fs.readFileSync(hook,'utf8').split(readOn).length===2,'seat-scope.js: START_READ_ON must be one constant on its own line, the versions once, got '+readOn);
+check(typeof readOn==='string'&&/^\d+\.\d+\.\d+( to \d+\.\d+\.\d+)?$/.test(readOn)&&hookSrc.split(/^var START_READ_ON='/m).length===2&&hookSrc.replace(constLines,'').split(readOn).length===1,'seat-scope.js: START_READ_ON must be one constant on its own line, its versions on no line but the two version constants, got '+readOn);
 denied('start: no Packet line',start('Read the draft and rate it.'),new RegExp('^Combat Writing seat scope: the call that starts a seat names no packet or answer file \\(its task opens with the two lines `Packet: <path>` and `Answer file: <path>`, the start call as Claude Code '+String(readOn).replace(/\./g,'\\.')+' writes it\\); the seat is not started$'));
 denied('start: no prompt at all',call('Agent','',{agent_type:undefined,agent_id:undefined,tool_name:'Agent',tool_input:{subagent_type:'cw:seat'}}),/names no packet or answer file/);
 denied('start: a packet that does not exist',start(taskText(path.join(run,'rounds','01-sparring','seat-9.packet.md'),answer)),/packet named in the seat's task cannot be placed; the seat is not started/);

@@ -534,7 +534,9 @@ var sw=shown('the tests\' switch: CW_OPENER names a program',call(post('node '+s
 check(!fs.existsSync(plantedMark),'the tests\' switch: the program CW_OPENER names was run by the hook');
 check(sw==='Board opened by the plugin: '+board&&opens().length===opensBeforeSwitch+1,'the tests\' switch: the board must be opened by the opener on the PATH, got '+JSON.stringify(sw)+' and '+(opens().length-opensBeforeSwitch)+' open(s)');
 var provedOn=(/^var PROVED_ON='([^']+)';$/m.exec(src)||[])[1];
-check(typeof provedOn==='string'&&/^\d+\.\d+\.\d+$/.test(provedOn)&&src.split(provedOn).length===2,'show-result.js: PROVED_ON must be one version constant on its own line, appearing once, got '+provedOn);
+// PROVED_ON and STARTED_READ_ON may name one version (tests/proved_check.js holds both to the live proofs' record); no other
+// line of the hook carries a copy of it.
+check(typeof provedOn==='string'&&/^\d+\.\d+\.\d+$/.test(provedOn)&&src.split(/^var PROVED_ON='/m).length===2&&src.replace(/^var (PROVED_ON|STARTED_READ_ON)='[^']*';$/mg,'').split(provedOn).length===1,'show-result.js: PROVED_ON must be one version constant on its own line, its version on no line but the two version constants, got '+provedOn);
 // THE MEASURED MODEL in the source (issue 255): no transcript is named or opened, the hook reads of the start call the
 // reader's type, the task's opening, the model choice and the resolved model and no other field, the bounds are named,
 // no file is required but fs, path and child_process, and no model name is in the code.
