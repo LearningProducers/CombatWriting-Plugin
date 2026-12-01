@@ -151,9 +151,9 @@
 var fs=require('fs'), path=require('path');
 
 // The Claude Code version the live proof last ran on (tests/seat_scope_live.js). One copy.
-var PROVED_ON='2.1.332';
+var PROVED_ON='2.1.333';
 // The Claude Code version the start call's shape was read on, from a real session's hook input. One copy.
-var START_READ_ON='2.1.332';
+var START_READ_ON='2.1.333';
 var START_TOOLS=['Agent','Task'];
 // The plugin's reader, by its one name: the plugin's name, a colon, the agent file's name. One copy.
 var SEAT_TYPE='cw:seat';
