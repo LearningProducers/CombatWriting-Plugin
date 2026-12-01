@@ -58,8 +58,10 @@
 //     hooks start nothing. The command asks only whether `sed` is found.
 //   - A grep that fails (the same kind of limit, on the other program): with no Node that runs,
 //     a `grep` that is found on the PATH and then fails, ending on an error, lets every call
-//     through with exit 0 and nothing on standard output, a reader's start and a reader's own
-//     Read and Write among them, with `sed` and with none. The command asks only whether `grep`
+//     through with exit 0, a reader's start and a reader's own Read and Write among them, with
+//     `sed` and with none, and the fence prints no line of its own. The command redirects
+//     neither stream of `grep`, so what a broken `grep` prints is its own: the two stand-ins
+//     print nothing on standard output, and the checks hold that for them alone. The command asks only whether `grep`
 //     is found, and reads any answer of it but a find as no reader's name. With a Node that
 //     runs, `grep` is never asked and the script judges.
 //   - With no Node, the two result hooks: exit 0, no word, so no error line follows a command.
@@ -259,7 +261,7 @@ try{
     check(fnd.status===0&&String(fnd.stdout).trim()===path.join(k[1],'sed'),'the test\'s own ground: the stand-in sed must be the one found on the PATH ('+k[0]+'); `command -v sed` gave '+JSON.stringify(String(fnd.stdout).trim()));
     [['a reader\'s own Read',seatRead],['a reader\'s own Write',seatWrite],['the start of a reader',seatStart],['the person\'s own Read',mineRead]].forEach(function(t){
       var r=runCmd(fence,t[1],noNodePath);
-      check(r.status===0&&r.out==='',k[0]+', no Node, the fence: '+t[0]+' passes unjudged, exit 0 and nothing on standard output (the limit the pages name); got exit '+r.status+' out '+JSON.stringify(r.out.slice(0,160))+' err '+JSON.stringify(r.err.slice(0,160)));
+      check(r.status===0&&r.out===''&&!/Combat Writing:/.test(r.err),k[0]+', no Node, the fence: '+t[0]+' passes unjudged: exit 0, nothing on standard output, and no line of the fence\'s own on either stream (the limit the pages name); got exit '+r.status+' out '+JSON.stringify(r.out.slice(0,160))+' err '+JSON.stringify(r.err.slice(0,160)));
       var s=starts(fence,t[1],withNodePath);
       check(s.n===0&&s.r.status===0&&s.r.out==='',k[0]+', with Node, the fence: '+t[0]+' passes unjudged and no Node process starts (the limit the pages name); '+s.n+' started, exit '+s.r.status+' out '+JSON.stringify(s.r.out.slice(0,160)));
     });
@@ -289,7 +291,7 @@ try{
       var PATH_=k[1]+path.delimiter+road[1];
       [['the start of a reader',seatStart],['a reader\'s own Read',seatRead],['a reader\'s own Write',seatWrite],['the person\'s own Read',mineRead]].forEach(function(t){
         var r=runCmd(fence,t[1],PATH_);
-        check(r.status===0&&r.out==='',k[0]+', '+road[0]+', the fence: '+t[0]+' passes unjudged, exit 0 and nothing on standard output (the limit the pages name); got exit '+r.status+' out '+JSON.stringify(r.out.slice(0,160))+' err '+JSON.stringify(r.err.slice(0,160)));
+        check(r.status===0&&r.out===''&&!/Combat Writing:/.test(r.err),k[0]+', '+road[0]+', the fence: '+t[0]+' passes unjudged: exit 0, and the fence prints no line of its own, on either stream (the stand-in prints nothing on standard output; the limit the pages name); got exit '+r.status+' out '+JSON.stringify(r.out.slice(0,160))+' err '+JSON.stringify(r.err.slice(0,160)));
       });
     });
     // With a Node that runs, grep is never asked: the script judges, and a reader's call is refused in its own words.
