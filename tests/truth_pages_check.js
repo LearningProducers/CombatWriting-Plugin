@@ -463,6 +463,22 @@ check(fullSeatName==='cw:seat'&&hookSeatType===fullSeatName,'the test\'s own gro
 check(read(PLUGINS[0]+'/skills/battle/SKILL.md').split('A fresh reader starts as the `'+fullSeatName+'` agent with the crew packet').length===2,PLUGINS[0]+'/skills/battle/SKILL.md: the second pass must start a fresh reader as the `'+fullSeatName+'` agent, by that name');
 check(read(PLUGINS[0]+'/skills/combat-writing/SKILL.md').split('the fresh reader is the `seat` agent from this plugin, started by its full name, `'+fullSeatName+'`,').length===2,PLUGINS[0]+'/skills/combat-writing/SKILL.md: where it says what the fresh reader is, it must give the name it is started by, `'+fullSeatName+'`');
 
+// THE ROW ON WHAT A HOOK COMMAND HOLDS (issue 261, found by the same read). The checklist stops a hook command that holds
+// another variable, a substitution or an inline program. The row read `pass` while its own text said the directory's reading
+// of the filter is not known here, and said no command holds another variable beside `LC_ALL=C` and `read -r first`. By the
+// page's own legend a thing only the portal can confirm reads `portal`. The row says so, says what the `sed` is, and names
+// the two names that are not ${CLAUDE_PLUGIN_ROOT}. The ground is read from hooks.json: each filter is `sed -n -E`, one
+// quoted expression of two commands on one pattern, `=` and `p`, and then the pipe, so no file is named.
+var cmdRow=row(read('docs/directory-checklist.md'),/^\| Hook and MCP commands with full `\$\{CLAUDE_PLUGIN_ROOT\}` paths /);
+var toolCmds=[]; ['PreToolUse','PostToolUse'].forEach(function(ev){ (hooksDecl[ev]||[]).forEach(function(en){ (en.hooks||[]).forEach(function(h){ toolCmds.push(String(h.command)); }); }); });
+// A sed call is the word `sed` that `command -v` does not stand before, with all that follows it up to the pipe after its quoted expression.
+var sedCalls=[]; toolCmds.forEach(function(c){ var re=/(command -v )?\bsed\b([^';|&]*'[^']*'.{0,3})?/g, m; while((m=re.exec(c))){ if(!m[1])sedCalls.push('sed'+(m[2]||'')); } });
+check(toolCmds.length===3&&sedCalls.length===3&&sedCalls.every(function(s){ return /^sed -n -E '\/([^'\/]+)\/=;\/\1\/p' \| $/.test(s); }),'the test\'s own ground: each of the three tool hooks\' commands runs one sed, `sed -n -E` on one quoted expression of two commands on one pattern, `=` and `p`, with no file after it; found '+JSON.stringify(sedCalls));
+check(toolCmds.every(function(c){ return c.split('LC_ALL=C ').length>=2&&/\bread -r first;/.test(c)&&c.split('first').length===2; }),'the test\'s own ground: each tool hook\'s command sets LC_ALL=C before a program and gives the shell\'s read the name `first`, which stands nowhere else in the command');
+check(result(cmdRow)==='portal','docs/directory-checklist.md: the row on what a hook command holds must read `portal`: whether the directory counts the filter as an inline program, or `LC_ALL=C` and the name given to `read` as another variable, only the portal\'s Validate answers; it reads "'+result(cmdRow)+'"');
+check(/`-n`/.test(cmdRow)&&/two commands on one pattern/.test(cmdRow)&&/`=`/.test(cmdRow)&&/`p`/.test(cmdRow)&&/standard input/.test(cmdRow)&&/names no file/.test(cmdRow)&&/no `w`, `r` or `e` command/.test(cmdRow),'docs/directory-checklist.md: the row must say what the `sed` is: `-n`, two commands on one pattern, `=` and `p`, standard input alone, no file named, and no `w`, `r` or `e` command');
+check(!/No command holds another variable/.test(cmdRow)&&/`LC_ALL=C`, an environment setting/.test(cmdRow)&&/`first`, the name the shell's `read` is given/.test(cmdRow)&&/a reviewer can fairly call an inline program/.test(cmdRow),'docs/directory-checklist.md: the row must not say no command holds another variable; it must name the two names that are not ${CLAUDE_PLUGIN_ROOT}, `LC_ALL=C` and `first`, and say a reviewer can fairly call the `sed` expression an inline program');
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'truth_pages_check: '+failures.length+' failure(s), ':'truth_pages_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);

@@ -26,11 +26,14 @@
 //   - hooks.json: the fence's entry is matched to `Read|Write|Agent|Task`, the two tools the seat
 //     agent declares (agents/seat.md, `tools: Read, Write`) and the two names of the tool that
 //     starts an agent (START_TOOLS in hooks/seat-scope.js); it keeps onFailure "block". No
-//     command holds a substitution, a variable other than ${CLAUDE_PLUGIN_ROOT} (the shell's own
-//     `$?` among them), a wildcard character or a bracket, a pipe to a shell, or a program other
-//     than node, sed, grep and cat: the directory's checklist stops a hook command that holds
-//     another variable, a substitution, a wildcard or an inline program. The name the shell's
-//     `read` is given is never read back.
+//     command holds a substitution, a `$` outside ${CLAUDE_PLUGIN_ROOT} (so it reads no other
+//     variable, the shell's own `$?` among them), a wildcard character or a bracket, a pipe to a
+//     shell, or a program other than node, sed, grep and cat: the directory's checklist stops a
+//     hook command that holds another variable, a substitution, a wildcard or an inline program.
+//     Two names in the tool hooks' commands are not ${CLAUDE_PLUGIN_ROOT}: LC_ALL=C, set before
+//     sed and before grep, and the name the shell's `read` is given, which is never read back.
+//     Whether the directory counts either, or the sed expression, is the portal's to answer
+//     (docs/directory-checklist.md, the row on hook commands).
 //   - With no Node, the session start: exit 0, one JSON object, the same bytes as
 //     hooks/no-node.json: a systemMessage for the person that names Node, and the same fact as
 //     context for the host.
