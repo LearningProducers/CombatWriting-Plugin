@@ -18,7 +18,8 @@
 // same PATH with no `sed` (the filter is skipped and the command judges as it did before), on a
 // PATH whose `node` cannot run (a version manager's shim with no version set, exit 126: found by
 // the second fresh read of issue 255), on a PATH whose `node` counts its own starts, on one whose
-// `node` runs and fails on a script, and on the PATH this test runs on. The hook inputs are the
+// `node` runs and fails on a script, on two whose `sed` is found and fails, and on the PATH this
+// test runs on. The hook inputs are the
 // shapes read from a real session, one line of compact JSON each (measured again on the Claude
 // Code version this build ran on, the pull request's record).
 //
@@ -50,6 +51,11 @@
 //   - A fence that cannot load (a node that runs and fails on the script): the person's own
 //     call, which holds no name of the reader, passes with no word; a reader's call ends in an
 //     error, which the entry's onFailure "block" turns into a stop.
+//   - A sed that fails (a limit the pages name, held here as it is and not cured): a `sed` that
+//     is found on the PATH and then fails, printing nothing, ends each tool hook's command with
+//     exit 0 and nothing on standard output. A reader's start and a reader's own Read and Write
+//     then pass unjudged, with Node (no Node process starts) and with none, and the two result
+//     hooks start nothing. The command asks only whether `sed` is found.
 //   - With no Node, the two result hooks: exit 0, no word, so no error line follows a command.
 //   - With Node, each command runs its script: the session start hands the ready line, the fence
 //     refuses a reader's Grep in the script's own words and passes the person's Read, the result
@@ -228,6 +234,34 @@ try{
   });
   var fl=runCmd(fence,seatRead,failed), fs2=runCmd(fence,seatStart,failed);
   check(fl.status!==0&&fl.out===''&&fs2.status!==0&&fs2.out==='','a fence that cannot load: a reader\'s own call and a reader\'s start must end in an error (the entry\'s onFailure "block" then stops the call); got exit '+fl.status+' and '+fs2.status);
+
+  // A SED THAT FAILS (issue 261, found by a read of the whole pull request; named on the pages and not cured). A tool
+  // hook's command asks whether `sed` is on the PATH (`command -v sed`), where it asks whether Node runs (`node --version`).
+  // A `sed` that is found and then fails, printing nothing, leaves the shell's `read` no line, and the command ends as it
+  // does for a call that names no reader: exit 0 and no word on standard output. So on such a machine a reader's start and a
+  // reader's own Read and Write pass unjudged, with Node (none starts) and with none, and the two result hooks start
+  // nothing. tests/truth_pages_check.js holds the pages to saying so; these checks hold that what the pages say is what
+  // the commands do, so a change of the commands either way turns one red. Two stand-ins, each first on the PATH before
+  // the real tools: a `sed` that exits 1 with no word, and one that answers as a `sed` does to an option it does not know,
+  // a line on standard error and exit 1. What a `sed` that fails after printing something does is not held here.
+  var failSed=path.join(tmp,'failsed'), usageSed=path.join(tmp,'usagesed'); [failSed,usageSed].forEach(function(d){ fs.mkdirSync(d); });
+  fs.writeFileSync(path.join(failSed,'sed'),'#!/bin/sh\nexit 1\n'); fs.chmodSync(path.join(failSed,'sed'),0o755);
+  fs.writeFileSync(path.join(usageSed,'sed'),'#!/bin/sh\necho "sed: illegal option -- E" >&2\nexit 1\n'); fs.chmodSync(path.join(usageSed,'sed'),0o755);
+  [['a sed that exits 1 with no word',failSed],['a sed that stops on an option it does not know',usageSed]].forEach(function(k){
+    var noNodePath=k[1]+path.delimiter+tools, withNodePath=counting+path.delimiter+k[1]+path.delimiter+tools;
+    var fnd=cp.spawnSync(sh,['-c','command -v sed'],{encoding:'utf8',env:{PATH:noNodePath}});
+    check(fnd.status===0&&String(fnd.stdout).trim()===path.join(k[1],'sed'),'the test\'s own ground: the stand-in sed must be the one found on the PATH ('+k[0]+'); `command -v sed` gave '+JSON.stringify(String(fnd.stdout).trim()));
+    [['a reader\'s own Read',seatRead],['a reader\'s own Write',seatWrite],['the start of a reader',seatStart],['the person\'s own Read',mineRead]].forEach(function(t){
+      var r=runCmd(fence,t[1],noNodePath);
+      check(r.status===0&&r.out==='',k[0]+', no Node, the fence: '+t[0]+' passes unjudged, exit 0 and nothing on standard output (the limit the pages name); got exit '+r.status+' out '+JSON.stringify(r.out.slice(0,160))+' err '+JSON.stringify(r.err.slice(0,160)));
+      var s=starts(fence,t[1],withNodePath);
+      check(s.n===0&&s.r.status===0&&s.r.out==='',k[0]+', with Node, the fence: '+t[0]+' passes unjudged and no Node process starts (the limit the pages name); '+s.n+' started, exit '+s.r.status+' out '+JSON.stringify(s.r.out.slice(0,160)));
+    });
+    [['after a shell command that names a result script',bash,postScript],['after the start of a reader',after,postSeat]].forEach(function(t){
+      var s=starts(t[1],t[2],withNodePath);
+      check(s.n===0&&s.r.status===0&&s.r.out==='',k[0]+', with Node, the result hook '+t[0]+': no Node process starts, exit 0 and no word, so the hook shows no result and records no model; '+s.n+' started, exit '+s.r.status+' out '+JSON.stringify(s.r.out.slice(0,160)));
+    });
+  });
 
   // With Node: each command runs its script.
   var full=path.dirname(process.execPath)+path.delimiter+tools;

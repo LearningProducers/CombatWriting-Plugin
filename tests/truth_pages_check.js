@@ -479,6 +479,24 @@ check(result(cmdRow)==='portal','docs/directory-checklist.md: the row on what a 
 check(/`-n`/.test(cmdRow)&&/two commands on one pattern/.test(cmdRow)&&/`=`/.test(cmdRow)&&/`p`/.test(cmdRow)&&/standard input/.test(cmdRow)&&/names no file/.test(cmdRow)&&/no `w`, `r` or `e` command/.test(cmdRow),'docs/directory-checklist.md: the row must say what the `sed` is: `-n`, two commands on one pattern, `=` and `p`, standard input alone, no file named, and no `w`, `r` or `e` command');
 check(!/No command holds another variable/.test(cmdRow)&&/`LC_ALL=C`, an environment setting/.test(cmdRow)&&/`first`, the name the shell's `read` is given/.test(cmdRow)&&/a reviewer can fairly call an inline program/.test(cmdRow),'docs/directory-checklist.md: the row must not say no command holds another variable; it must name the two names that are not ${CLAUDE_PLUGIN_ROOT}, `LC_ALL=C` and `first`, and say a reviewer can fairly call the `sed` expression an inline program');
 
+// A FILTER THAT FAILS (issue 261, found by the same read). A tool hook's command asks whether `sed` is on the PATH and not
+// whether it runs. A `sed` that is found and then fails, printing nothing, ends the command as a call that names no reader
+// does, so a reader's start and a reader's own calls pass unjudged. The fence's header, PLAN.md and RULINGS.md said so; the
+// pages a person reads said only what happens with no `sed`. Each page that says the one now says the other right after
+// it, in the same words, the root README's table says it where it says what happens when the hook fails, and the checklist's
+// row and the rules skill say it. tests/no_node_check.js holds that this is what the commands do.
+var NO_SED='there is no filter and the command runs as it did before)';
+var FAILED_SED=' (a `sed` that is found and then fails, printing nothing, is another case, and there the fence holds no reader: the command asks whether `sed` is on the PATH and not whether it runs, so it ends as it does for a call that names no reader, and a reader\'s start and a reader\'s own Read and Write pass unjudged, with Node or with none; the session\'s own permission rules still apply to them, and the two result hooks do nothing, so no result is shown by them and no model is recorded)';
+[['README.md',1],[PLUGINS[0]+'/README.md',1],['PRIVACY.md',1],['docs/plugin-map.md',1]].forEach(function(pg){
+  var t=read(pg[0]), said=t.split(NO_SED+FAILED_SED).length-1;
+  check(said===pg[1]&&t.split(FAILED_SED).length-1===said,pg[0]+': where it says what a machine with no `sed` does, it must say right after it, '+pg[1]+' time(s), what a `sed` that is found and then fails does: a reader\'s start and a reader\'s own Read and Write pass unjudged; found '+said);
+});
+var fenceRowFail=(faceRows.filter(function(r){ return r.ev==='PreToolUse'; })[0]||{fail:''}).fail;
+check(/When it is the filter that fails \(a `sed` that is found and then fails, printing nothing\), no call is stopped and a reader's passes unjudged\./.test(fenceRowFail),'README.md: the fence\'s row of the hooks table must say, where it says what happens when the hook fails, that a filter that fails stops no call and lets a reader\'s pass unjudged; the cell reads: '+fenceRowFail.slice(-260));
+check(/A `sed` that is found and then fails, printing nothing, is another case, and there the fence holds no reader/.test(cmdRow)&&/a reader's start and a reader's own Read and Write pass unjudged, with Node or with none/.test(cmdRow)&&/`tests\/no_node_check\.js` holds that this is what the commands do/.test(cmdRow),'docs/directory-checklist.md: the row on hook commands must say what a `sed` that is found and then fails does, and name the test that holds it');
+check(/When it is the command's filter that fails \(a `sed` that is found and then fails, printing nothing\), nothing is stopped and no error is shown: a seat's start and its own Read and Write pass unjudged/.test(read(PLUGINS[0]+'/skills/combat-writing/SKILL.md')),PLUGINS[0]+'/skills/combat-writing/SKILL.md: where it lists what happens when the fence fails, it must say what a filter that fails does: nothing is stopped, no error is shown, and a seat\'s calls pass unjudged');
+check(/A SED THAT FAILS/.test(read('tests/no_node_check.js'))&&/passes unjudged and no Node process starts/.test(read('tests/no_node_check.js')),'the test\'s own ground: tests/no_node_check.js runs the hook commands with a `sed` that is found and fails, and holds that a reader\'s call passes unjudged');
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'truth_pages_check: '+failures.length+' failure(s), ':'truth_pages_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);
