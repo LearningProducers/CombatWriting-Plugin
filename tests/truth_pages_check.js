@@ -446,6 +446,23 @@ check(saidLength>0&&cwDesc.length>0&&cwDesc.length<=saidLength,'docs/directory-c
 });
 check(/not in the description/.test(rowScoped)&&!/https?:|shipped/.test(cwDesc),'docs/directory-checklist.md: the row says the one link the host opens is disclosed elsewhere and not in the description; the description must name no link and not `shipped`');
 
+// THE NAME A SKILL STARTS A READER BY (issue 261, found by a read of the whole pull request). The fence and the result hook
+// know the plugin's reader by one name, the plugin's name, a colon and the agent's: `cw:seat`. The round skills told the host
+// to start "the `seat` agent from this plugin" and never wrote that name, and a start by the bare name is, where the person
+// has an agent of their own named `seat`, a start of theirs, which no hook holds. Each sentence of a skill that starts a
+// fresh reader now writes the full name, and the name is the manifest's and the agent file's, read here.
+var seatAgentName=(/^name:\s*(\S+)\s*$/m.exec(read(PLUGINS[0]+'/agents/seat.md'))||[])[1], fullSeatName=String(cw.name)+':'+seatAgentName;
+var hookSeatType=(/^var SEAT_TYPE='([^']+)';$/m.exec(read(PLUGINS[0]+'/hooks/seat-scope.js'))||[])[1];
+check(fullSeatName==='cw:seat'&&hookSeatType===fullSeatName,'the test\'s own ground: the plugin\'s name, a colon and the agent file\'s name make the one name the fence holds the reader by; the manifest and agents/seat.md give '+fullSeatName+', hooks/seat-scope.js holds '+hookSeatType);
+['battle','sparring'].forEach(function(n){
+  var t=read(PLUGINS[0]+'/skills/'+n+'/SKILL.md');
+  check(t.split('starts as the `seat` agent from this plugin, by its full name, `'+fullSeatName+'`').length===2,PLUGINS[0]+'/skills/'+n+'/SKILL.md: the sentence that starts each fresh reader must name the agent in full, once: starts as the `seat` agent from this plugin, by its full name, `'+fullSeatName+'`');
+  var bare=(t.match(/starts? as the `seat` agent(?! from this plugin, by its full name, `cw:seat`)[^.;]{0,60}/g)||[]);
+  check(bare.length===0,PLUGINS[0]+'/skills/'+n+'/SKILL.md: a sentence starts a fresh reader as the `seat` agent and does not write its full name, `'+fullSeatName+'`: '+JSON.stringify(bare));
+});
+check(read(PLUGINS[0]+'/skills/battle/SKILL.md').split('A fresh reader starts as the `'+fullSeatName+'` agent with the crew packet').length===2,PLUGINS[0]+'/skills/battle/SKILL.md: the second pass must start a fresh reader as the `'+fullSeatName+'` agent, by that name');
+check(read(PLUGINS[0]+'/skills/combat-writing/SKILL.md').split('the fresh reader is the `seat` agent from this plugin, started by its full name, `'+fullSeatName+'`,').length===2,PLUGINS[0]+'/skills/combat-writing/SKILL.md: where it says what the fresh reader is, it must give the name it is started by, `'+fullSeatName+'`');
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'truth_pages_check: '+failures.length+' failure(s), ':'truth_pages_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);
