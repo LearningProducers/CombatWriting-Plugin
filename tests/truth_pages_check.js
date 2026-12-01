@@ -497,6 +497,25 @@ check(/A `sed` that is found and then fails, printing nothing, is another case, 
 check(/When it is the command's filter that fails \(a `sed` that is found and then fails, printing nothing\), nothing is stopped and no error is shown: a seat's start and its own Read and Write pass unjudged/.test(read(PLUGINS[0]+'/skills/combat-writing/SKILL.md')),PLUGINS[0]+'/skills/combat-writing/SKILL.md: where it lists what happens when the fence fails, it must say what a filter that fails does: nothing is stopped, no error is shown, and a seat\'s calls pass unjudged');
 check(/A SED THAT FAILS/.test(read('tests/no_node_check.js'))&&/passes unjudged and no Node process starts/.test(read('tests/no_node_check.js')),'the test\'s own ground: tests/no_node_check.js runs the hook commands with a `sed` that is found and fails, and holds that a reader\'s call passes unjudged');
 
+// A GREP THAT FAILS (a second reader's finding on the release of issue 261). With no Node that runs, the fence's command
+// asks whether `grep` is on the PATH and then lets a call through when `grep` does not find the reader's quoted name: any
+// answer of `grep` but a find reads as no reader's name. So a `grep` that is found and then fails lets a reader's start and
+// a reader's own calls pass unjudged there, while the pages said that with no Node no reader of the plugin is started, and
+// named only the `sed` that fails and the `grep` that is absent. Each page that says the one case now says the other right
+// after it, in the same words; the root README's table, the checklist's row on what the commands do with no Node and the
+// rules skill say it too. The ground is read from the command itself; tests/no_node_check.js runs it.
+var FAILED_GREP=' (a `grep` that is found and then fails is the same kind of case where Node is missing or does not run: the fence\'s command asks whether `grep` is on the PATH and not whether it runs, and it reads any answer of `grep` but a find as no reader\'s name, so a reader\'s start and a reader\'s own Read and Write pass unjudged there, and the session\'s own permission rules still apply to them)';
+var fenceCmd=String((((hooksDecl.PreToolUse||[])[0]||{}).hooks||[{}])[0].command||'');
+check(fenceCmd.split('command -v grep >/dev/null 2>&1 && ! LC_ALL=C grep -Fq \'"cw:seat"\' && exit 0;').length===3&&fenceCmd.split('grep -Fq').length===3,'the test\'s own ground: with no Node that runs, the fence\'s command asks whether grep is found and then lets the call through when `! grep -Fq` holds, on both of its roads (behind the filter and with no sed), and grep is run nowhere else; the command reads: '+fenceCmd);
+[['README.md',1],[PLUGINS[0]+'/README.md',1],['PRIVACY.md',1],['docs/plugin-map.md',1]].forEach(function(pg){
+  var t=read(pg[0]), said=t.split(FAILED_SED+FAILED_GREP).length-1;
+  check(said===pg[1]&&t.split(FAILED_GREP).length-1===said,pg[0]+': where it says what a `sed` that is found and then fails does, it must say right after it, '+pg[1]+' time(s), what a `grep` that is found and then fails does where Node is missing or does not run: a reader\'s start and a reader\'s own Read and Write pass unjudged; found '+said);
+});
+check(/The same holds where Node is missing or does not run and it is `grep` that is found and then fails\./.test(fenceRowFail),'README.md: the fence\'s row of the hooks table must say, where it says what a filter that fails does, that the same holds with no Node when it is `grep` that is found and then fails; the cell reads: '+fenceRowFail.slice(-300));
+var noNodeRow=row(read('docs/directory-checklist.md'),/^\| No launchers, installs, other variables, substitutions or calls to other files in scripts /);
+check(/with a `grep` that is found and then fails, it lets every call through, the reader's start and the reader's own calls among them/.test(noNodeRow)&&/reads any answer of `grep` but a find as no reader's name/.test(noNodeRow)&&/`tests\/no_node_check\.js` holds that this is what the command does/.test(noNodeRow),'docs/directory-checklist.md: the row that says what the fence\'s command does with no Node must say what a `grep` that is found and then fails does there, and name the test that holds it');
+check(/The same holds where Node is missing or does not run and it is `grep` that is found and then fails: the fence's command reads any answer of `grep` but a find as no reader's name, so a seat's start and its own Read and Write pass unjudged and the fence says nothing\./.test(read(PLUGINS[0]+'/skills/combat-writing/SKILL.md')),PLUGINS[0]+'/skills/combat-writing/SKILL.md: where it says what a filter that fails does, it must say the same of a `grep` that is found and then fails with no Node');
+
 // WHAT THE RECORD IS (issue 261, found by the same read; words alone). tests/live-proofs.json holds a hash anyone can compute
 // from the files with no proof run, so the record cannot show by itself that the five ran. The hash covers the hooks folder's
 // files and agents/seat.md and not scripts/, which two of the hooks use. And tests/proved_check.js compares the record to

@@ -18,8 +18,8 @@
 // same PATH with no `sed` (the filter is skipped and the command judges as it did before), on a
 // PATH whose `node` cannot run (a version manager's shim with no version set, exit 126: found by
 // the second fresh read of issue 255), on a PATH whose `node` counts its own starts, on one whose
-// `node` runs and fails on a script, on two whose `sed` is found and fails, and on the PATH this
-// test runs on. The hook inputs are the
+// `node` runs and fails on a script, on two whose `sed` is found and fails, on two whose `grep`
+// is found and fails, and on the PATH this test runs on. The hook inputs are the
 // shapes read from a real session, one line of compact JSON each (measured again on the Claude
 // Code version this build ran on, the pull request's record).
 //
@@ -56,6 +56,12 @@
 //     exit 0 and nothing on standard output. A reader's start and a reader's own Read and Write
 //     then pass unjudged, with Node (no Node process starts) and with none, and the two result
 //     hooks start nothing. The command asks only whether `sed` is found.
+//   - A grep that fails (the same kind of limit, on the other program): with no Node that runs,
+//     a `grep` that is found on the PATH and then fails, ending on an error, lets every call
+//     through with exit 0 and nothing on standard output, a reader's start and a reader's own
+//     Read and Write among them, with `sed` and with none. The command asks only whether `grep`
+//     is found, and reads any answer of it but a find as no reader's name. With a Node that
+//     runs, `grep` is never asked and the script judges.
 //   - With no Node, the two result hooks: exit 0, no word, so no error line follows a command.
 //   - With Node, each command runs its script: the session start hands the ready line, the fence
 //     refuses a reader's Grep in the script's own words and passes the person's Read, the result
@@ -261,6 +267,34 @@ try{
       var s=starts(t[1],t[2],withNodePath);
       check(s.n===0&&s.r.status===0&&s.r.out==='',k[0]+', with Node, the result hook '+t[0]+': no Node process starts, exit 0 and no word, so the hook shows no result and records no model; '+s.n+' started, exit '+s.r.status+' out '+JSON.stringify(s.r.out.slice(0,160)));
     });
+  });
+
+  // A GREP THAT FAILS (a second reader's finding on the release of issue 261; named on the pages and not cured). With no
+  // Node that runs, the fence's command judges with `grep`: it asks whether `grep` is on the PATH (`command -v grep`), then
+  // runs `! grep -Fq` on the reader's quoted name and lets the call through when that holds. So it reads any answer of
+  // `grep` but a find as "no reader's name": a `grep` that is found and then fails, ending on an error, lets every call
+  // through, the reader's start and the reader's own Read and Write among them, where the real `grep` refuses them. It is
+  // the twin of A SED THAT FAILS, above, on the other program, and only where Node is missing or does not run: with a
+  // Node that runs, `grep` is never asked. tests/truth_pages_check.js holds the pages to saying so; these checks hold that
+  // what the pages say is what the command does, so a change of the command either way turns one red. Two stand-ins, each
+  // first on the PATH before the real tools: a `grep` that exits 2 with no word, and one that answers as a `grep` does to an
+  // option it does not know, a line on standard error and exit 2. Three roads: no Node with `sed` (the filter runs first), no Node and no `sed`, and a `node` that is found and cannot run.
+  var failGrep=path.join(tmp,'failgrep'), usageGrep=path.join(tmp,'usagegrep'); [failGrep,usageGrep].forEach(function(d){ fs.mkdirSync(d); });
+  fs.writeFileSync(path.join(failGrep,'grep'),'#!/bin/sh\nexit 2\n'); fs.chmodSync(path.join(failGrep,'grep'),0o755);
+  fs.writeFileSync(path.join(usageGrep,'grep'),'#!/bin/sh\necho "grep: invalid option -- F" >&2\nexit 2\n'); fs.chmodSync(path.join(usageGrep,'grep'),0o755);
+  [['a grep that exits 2 with no word',failGrep],['a grep that stops on an option it does not know',usageGrep]].forEach(function(k){
+    var fndG=cp.spawnSync(sh,['-c','command -v grep'],{encoding:'utf8',env:{PATH:k[1]+path.delimiter+tools}});
+    check(fndG.status===0&&String(fndG.stdout).trim()===path.join(k[1],'grep'),'the test\'s own ground: the stand-in grep must be the one found on the PATH ('+k[0]+'); `command -v grep` gave '+JSON.stringify(String(fndG.stdout).trim()));
+    [['no Node',tools],['no Node and no sed',nosed],['a node that cannot run',shim+path.delimiter+tools]].forEach(function(road){
+      var PATH_=k[1]+path.delimiter+road[1];
+      [['the start of a reader',seatStart],['a reader\'s own Read',seatRead],['a reader\'s own Write',seatWrite],['the person\'s own Read',mineRead]].forEach(function(t){
+        var r=runCmd(fence,t[1],PATH_);
+        check(r.status===0&&r.out==='',k[0]+', '+road[0]+', the fence: '+t[0]+' passes unjudged, exit 0 and nothing on standard output (the limit the pages name); got exit '+r.status+' out '+JSON.stringify(r.out.slice(0,160))+' err '+JSON.stringify(r.err.slice(0,160)));
+      });
+    });
+    // With a Node that runs, grep is never asked: the script judges, and a reader's call is refused in its own words.
+    var withNodeG=starts(fence,seatGrep,counting+path.delimiter+k[1]+path.delimiter+tools), jg=null; try{ jg=JSON.parse(withNodeG.r.out); }catch(e){}
+    check(withNodeG.n>=1&&withNodeG.r.status===0&&!!jg&&jg.hookSpecificOutput&&jg.hookSpecificOutput.permissionDecision==='deny',k[0]+', with Node, the fence: the script judges and grep is never asked, so a reader\'s call is refused in the script\'s own words; '+withNodeG.n+' started, exit '+withNodeG.r.status+' out '+JSON.stringify(withNodeG.r.out.slice(0,160)));
   });
 
   // With Node: each command runs its script.
