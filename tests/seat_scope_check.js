@@ -198,6 +198,34 @@ check(waiting(sid).length===1&&placedSeats(sid).length===0,'an allowed start mus
 var startFile=path.join(data,'seat-scope',sid,waiting(sid)[0]||'no-start-on-record');
 var startRec=null; try{ startRec=JSON.parse(fs.readFileSync(startFile,'utf8')); }catch(e){}
 check(!!startRec&&Object.keys(startRec).sort().join(',')==='answer,at,packet,run,seat,v'&&startRec.v===1&&startRec.seat==='seat-1'&&startRec.packet===fs.realpathSync(packet)&&startRec.run===fs.realpathSync(run)&&path.basename(startRec.answer)==='seat-1.answer.md'&&typeof startRec.at==='number','the record must hold the seat, the run, the packet, the answer file and the time, resolved, and nothing else: '+JSON.stringify(startRec));
+// THE SKILLS' OWN TASK AND THE AGENT FILE'S MODEL LINE (issue 229, item 6). The hook places a seat
+// from two lines of the task that starts it, `Packet:` and `Answer file:`, and the sparring and
+// battle skills are where the host reads that task. The task block is cut from each skill file as
+// it ships, its two placeholders are filled with seat-2's packet and answer file, and the text is
+// handed to the hook as the start of a seat: the start is allowed and the record holds those two
+// paths. A skill whose block renamed, dropped or marked up either line starts no seat here.
+['sparring','battle'].forEach(function(name){
+  var skill=fs.readFileSync(path.join(plugin,'skills',name,'SKILL.md'),'utf8');
+  var blocks=skill.split('```').filter(function(b,n){ return n%2===1&&/Packet:/.test(b); });
+  check(blocks.length===1,name+' skill: expected one fenced task block that names the packet, found '+blocks.length);
+  var PK='<absolute packet path>', AN='<absolute path to rounds/<round>/<seat>.answer.md>';
+  var task=(blocks[0]||'').trim();
+  check(task.split(PK).length===2&&task.split(AN).length===2,name+' skill: the task block must carry the packet and the answer file placeholders once each; got: '+task);
+  var sess='sess-skill-'+name;
+  allowed(name+' skill: the task as the skill writes it starts seat-2, no model choice passed',start(task.replace(PK,packet2).replace(AN,answer2),undefined,{session_id:sess}));
+  var rec=null; try{ rec=JSON.parse(fs.readFileSync(path.join(data,'seat-scope',sess,waiting(sess)[0]||'no-start-on-record'),'utf8')); }catch(e){}
+  check(!!rec&&rec.seat==='seat-2'&&rec.packet===fs.realpathSync(packet2)&&rec.answer===path.join(fs.realpathSync(path.dirname(answer2)),'seat-2.answer.md'),name+' skill: the record of that start must hold seat-2\'s packet and answer file, got '+JSON.stringify(rec));
+});
+// Every agent file's frontmatter carries one model line and it reads `model: inherit`: seat-2 is
+// started with no model choice passed (the start the hook allowed above), and that line is what
+// leaves it on the session's own model.
+var agentsDir=path.join(plugin,'agents'), agentFiles=fs.readdirSync(agentsDir).filter(function(n){ return /\.md$/.test(n); });
+check(agentFiles.indexOf('seat.md')>=0,'agents/: seat.md, the fresh reader, must be there; found '+agentFiles.join(', '));
+agentFiles.forEach(function(n){
+  var fm=/^---\n([\s\S]*?)\n---\n/.exec(fs.readFileSync(path.join(agentsDir,n),'utf8'));
+  var modelLines=fm?fm[1].split('\n').filter(function(l){ return /^\s*model\s*:/.test(l); }):[];
+  check(modelLines.length===1&&modelLines[0]==='model: inherit','agents/'+n+': the frontmatter must carry one model line, `model: inherit`; got '+JSON.stringify(modelLines));
+});
 // What the record holds of the task and the draft: paths and no text. The three paths are the run
 // folder and two files under it by their fixed names, so the one part of the record made from the
 // draft is the run folder's own name, which the commands make from the draft's first words (from
