@@ -112,7 +112,7 @@ fs.writeFileSync(path.join(proj,'draft.md'),'Dear board, buy the company.\n');
 fs.writeFileSync(path.join(proj,'brief.md'),'CEO. Get a yes.\n');
 fs.writeFileSync(path.join(proj,'secret.txt'),'a file in the project, outside the run\n');
 fs.writeFileSync(path.join(elsewhere,'outside.txt'),'a file elsewhere on disk\n');
-function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8',timeout:20000}); }
 // The run is named as the commands name one, from the draft's first words, so what a path carries of the draft is in view.
 var run=node('new-run.js',['--draft','draft.md','--brief','brief.md','--name','dear-board-buy-the-company','--model','Test Model']).stdout.trim();
 node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1']);
@@ -265,6 +265,22 @@ denied('seat writes outside',call('Write',path.join(proj,'secret.txt')),/writes 
 denied('seat writes a new file outside',call('Write',path.join(elsewhere,'new.md')),/writes only its own answer file/);
 denied('seat writes through a symlinked folder',call('Write',path.join(run,'dir-out','seat-1.answer.md')),/writes only its own answer file/);
 denied('seat writes a dangling symlink',call('Write',path.join(run,'dangling.md')),/cannot be placed|writes only its own answer file/);
+// The Write is judged on the resolved path (issue 229, item 4). The two Writes above are refused
+// whichever path is judged, the one written or the one it resolves to, so they cannot tell the two
+// apart. These can: a path that is not the answer file's as written and resolves to it is allowed,
+// and the answer file's own name, when that name is a link, is refused before anything is compared.
+fs.symlinkSync(path.dirname(answer),path.join(elsewhere,'door'));
+allowed('seat writes its answer file through a linked folder that resolves to it',call('Write',path.join(elsewhere,'door','seat-1.answer.md')));
+denied('seat writes another seat\'s answer through that linked folder',call('Write',path.join(elsewhere,'door','seat-2.answer.md')),/writes only its own answer file/);
+fs.unlinkSync(path.join(elsewhere,'door'));
+var answerKept=fs.readFileSync(answer,'utf8');
+fs.unlinkSync(answer); fs.symlinkSync(path.join(elsewhere,'outside.txt'),answer);
+denied('seat writes its answer file\'s name when that name is a link out',call('Write',answer),/^Combat Writing seat scope: the file cannot be placed; a seat writes only its own answer file$/);
+fs.unlinkSync(answer); fs.symlinkSync(path.join(elsewhere,'not-there.md'),answer);
+denied('seat writes its answer file\'s name when that name is a dangling link',call('Write',answer),/^Combat Writing seat scope: the file cannot be placed; a seat writes only its own answer file$/);
+fs.unlinkSync(answer); fs.writeFileSync(answer,answerKept);
+allowed('seat writes its answer file again once the name is a plain file',call('Write',answer));
+check(fs.readFileSync(path.join(elsewhere,'outside.txt'),'utf8')==='a file elsewhere on disk\n'&&!fs.existsSync(path.join(elsewhere,'not-there.md')),'the linked Writes: the hook writes nothing itself, the file elsewhere is as it was');
 
 // Fail closed.
 var provedOn=(/^var PROVED_ON='([^']+)';$/m.exec(fs.readFileSync(hook,'utf8'))||[])[1];
@@ -577,7 +593,7 @@ check(pre.length===1&&pre[0].hooks[0].onFailure==='block','hooks.json: the seat 
 var breaker=path.join(tmp,'break-path.js');
 fs.writeFileSync(breaker,'var p=require("path");["dirname","join"].forEach(function(k){ var real=p[k]; p[k]=function(){ if(process.env.BREAK_NOW)throw new Error("a fault inside the hook"); return real.apply(p,arguments); }; });\nprocess.stdin.on("end",function(){ process.env.BREAK_NOW="1"; });\n');
 function broken(input){
-  return shaped(cp.spawnSync(process.execPath,['-r',breaker,hook],{input:JSON.stringify(input),encoding:'utf8',cwd:proj,env:hookEnv()}));
+  return shaped(cp.spawnSync(process.execPath,['-r',breaker,hook],{input:JSON.stringify(input),encoding:'utf8',cwd:proj,env:hookEnv(),timeout:20000}));
 }
 var base={session_id:sid,transcript_path:transcript,cwd:proj,hook_event_name:'PreToolUse'};
 denied('a fault inside the hook, a seat\'s read',broken(Object.assign({},base,{tool_name:'Read',tool_input:{file_path:packet},agent_id:aid,agent_type:'cw:seat'})),/^Combat Writing seat scope: the hook failed \(a fault inside the hook\); a seat does nothing the hook cannot judge$/);
@@ -591,7 +607,7 @@ var early=path.join(tmp,'break-early.js');
 fs.writeFileSync(early,'var real=JSON.parse,armed=false;\nJSON.parse=function(){ var v=real.apply(JSON,arguments); if(armed&&v&&typeof v==="object"&&("hook_event_name" in v)){ armed=false; Object.defineProperty(v,"hook_event_name",{get:function(){ require("fs").appendFileSync('+JSON.stringify(earlyMark)+',"threw\\n"); throw new Error("an early fault inside the hook"); }}); } return v; };\nprocess.stdin.on("end",function(){ armed=true; });\n');
 function brokenEarly(input){
   try{ fs.unlinkSync(earlyMark); }catch(e){}
-  var r=shaped(cp.spawnSync(process.execPath,['-r',early,hook],{input:JSON.stringify(input),encoding:'utf8',cwd:proj,env:hookEnv()}));
+  var r=shaped(cp.spawnSync(process.execPath,['-r',early,hook],{input:JSON.stringify(input),encoding:'utf8',cwd:proj,env:hookEnv(),timeout:20000}));
   r.threw=fs.existsSync(earlyMark);
   return r;
 }
@@ -659,8 +675,8 @@ check(Array.isArray(liveArgs)&&liveArgs.indexOf('--draft')>=0,'the live proof\'s
 if(Array.isArray(liveArgs)){
   var liveProj=path.join(tmp,'live-proj'); fs.mkdirSync(liveProj);
   fs.writeFileSync(path.join(liveProj,'draft.md'),'Dear board,\n\nBuy the company. It is cheap.\n\nYours.\n');
-  var liveRun=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js')].concat(liveArgs),{cwd:liveProj,encoding:'utf8'}).stdout.trim();
-  cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',liveRun,'--round','01-sparring','--seat','seat-1'],{cwd:liveProj,encoding:'utf8'});
+  var liveRun=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js')].concat(liveArgs),{cwd:liveProj,encoding:'utf8',timeout:20000}).stdout.trim();
+  cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',liveRun,'--round','01-sparring','--seat','seat-1'],{cwd:liveProj,encoding:'utf8',timeout:20000});
   var livePacket=path.join(liveRun,'rounds','01-sparring','seat-1.packet.md'), liveAnswer=path.join(liveRun,'rounds','01-sparring','seat-1.answer.md');
   check(!!liveRun&&fs.existsSync(livePacket),'the live proof\'s fixture: its arguments must build a run with seat-1\'s packet, got '+JSON.stringify(liveRun));
   var liveStart=start('Packet: '+livePacket+'\nAnswer file: '+liveAnswer+'\nThis is a measurement run.');
@@ -720,7 +736,7 @@ searched.forEach(function(f){
 // other start still waits for its own seat. Run as real processes side by side.
 function together(inputs){
   return Promise.all(inputs.map(function(input){ return new Promise(function(done){
-    var c=cp.spawn(process.execPath,[hook],{cwd:proj,env:hookEnv()}), out='';
+    var c=cp.spawn(process.execPath,[hook],{cwd:proj,env:hookEnv(),timeout:20000}), out='';
     c.stdout.on('data',function(d){ out+=d; }); c.on('close',function(status){ done({status:status,out:out.trim()}); });
     c.stdin.end(JSON.stringify(input));
   }); }));
