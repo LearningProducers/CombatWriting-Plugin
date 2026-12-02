@@ -440,3 +440,21 @@ Named and not cured. A command that lets a call through only when `grep` answers
 Delivers: `README.md`, `plugins/combat-writing/README.md`, `PRIVACY.md`, `docs/plugin-map.md`, `docs/directory-checklist.md`, `RULINGS.md`; the rules skill; `tests/no_node_check.js`, `tests/truth_pages_check.js`; `plugins/combat-writing/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, for the version; this part.
 
 Status: delivered — 2026-12-01 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 153 — The four-section check says how it is run and never waits at a terminal
+
+Issue 212. `.github/scripts/pr-body.js` reads the pull request body on standard input. Run with nothing sending one, `node .github/scripts/pr-body.js --help` for example, it waited and never ended; on 2026-11-16 one such call sat for 35 minutes in a background shell until it was stopped by hand. A script, its test and this part; nothing under `plugins/` or `screen/` is changed, so no version moves.
+
+What is built. Started with the argument `--help`, or with a terminal on standard input, the script reads nothing, prints one usage line on standard error and exits 2. Every other call is as it was: the piped call of `pr-body.yml`, a file on standard input, an empty pipe, `/dev/null` and a closed standard input give the same output and the same exit code as before, compared byte for byte on ten calls before the fix and after it.
+
+The choices, each the smallest the issue leaves. (1) Exit 2 on standard error, for `--help` too: 0 is a body that passed and 1 a body that failed, so a caller that reads the exit code alone can take the usage line for neither, and standard output, where a pass is printed, stays empty. (2) `--help` wins over a body on the pipe: the body is not read, because reading first is the wait the issue names. (3) `-h` is no option: the issue names `--help` alone. Beside a body on the pipe `-h` is ignored as every other argument is, and at a terminal the usage line comes whatever the arguments are. (4) The terminal is asked of the descriptor (`tty.isatty(0)`), never of `process.stdin`, which would change how descriptor 0 is read.
+
+How the test reaches a terminal. A CI runner has none, so `tests/pr_body_check.js` does not start one: the script's decision is one exported function, `wantsUsage`, taking the arguments and whether standard input is a terminal, and the test calls it with true and with false. The test then holds the source to one call of it, on `process.argv.slice(2)` and `tty.isatty(0)`, to no `process.env` and to no `process.stdin`. So the function is reached by a program that loads the script and by nothing else: a body's text is never an argument (a body that reads `--help` is checked as a body, pinned), and the script reads no environment variable. The real terminal was run once by hand, through `script` from util-linux with a five-second cap: the usage line and exit 2 on the script as built, stopped by the cap on the script as it stood.
+
+Red first. Every child the test starts is stopped after five seconds. On the script as it stood the test ended by itself in under six seconds with exit 1, the last of its lines naming the child stopped by SIGTERM because the script waited for input; on the script as built it passes in under a second. The test was then run against the fix broken nine ways, one at a time (exit 0 for the usage line; exit 1; the line on standard output; `-h` accepted; the terminal dropped from the decision; the terminal never asked; an environment variable that asks for the line; `--help` ignored; the line printed after the read), and each fails it.
+
+Named and not cured. With no `--help`, a standard input that is neither a terminal nor ever closed, a pipe some other process holds open, is still waited on, as any pipe is: the script cannot tell it from a body on its way. Run with a three-second cap, such a call was stopped by the cap. The status line of Part 152 still reads delivered after its pull request merged; it is that part's line and is left for the owner or the next session of that part.
+
+Delivers: `.github/scripts/pr-body.js`, `tests/pr_body_check.js`; this part.
+
+Status: delivered — 2026-12-02 — draft pull request open on main; what ran and what did not is in the pull request body.

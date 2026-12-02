@@ -21,12 +21,29 @@
 // when all four sections carry text. Run by .github/workflows/pr-body.yml on every pull
 // request; a session runs it before opening one:
 //   gh pr view --json body --jq .body | node .github/scripts/pr-body.js
+//
+// The usage line (issue 212): started with the argument --help, or with a terminal on
+// standard input, the script reads nothing, prints one usage line on standard error and
+// exits 2, so it never waits for a body nobody is sending and its exit is neither a pass
+// (0) nor a failed body (1). --help wins over a body on the pipe: the body is not read.
+// No other argument is an option (-h is none), and the script reads no environment
+// variable, so nothing in a body and nothing a workflow sets reaches the usage line.
+// Not cured: with no --help, a standard input that is neither a terminal nor ever closed
+// (a pipe some other process holds open) is still waited on, as any pipe is.
 // Pinned by tests/pr_body_check.js.
 'use strict';
 var fs = require('fs');
+var tty = require('tty');
 
 var SECTIONS = ['WHAT CHANGED', 'WHY', 'HOW IT WAS TESTED', 'WHAT COULD BREAK'];
 var SESSION_LINK = 'claude.ai/code/session';
+var USAGE = 'pr-body: usage: node .github/scripts/pr-body.js < body.md (the pull request body on standard input; no body was read and nothing was checked)';
+
+// Whether to print the usage line and read nothing: argv is the arguments after the
+// script's name, terminal whether standard input is a terminal.
+function wantsUsage(argv, terminal) {
+  return terminal === true || argv.indexOf('--help') >= 0;
+}
 
 function headingName(line) {
   var h = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
@@ -66,6 +83,10 @@ function problems(body) {
 }
 
 if (require.main === module) {
+  if (wantsUsage(process.argv.slice(2), tty.isatty(0))) {
+    process.stderr.write(USAGE + '\n');
+    process.exit(2);
+  }
   var raw = '';
   try { raw = fs.readFileSync(0, 'utf8'); } catch (e) { raw = ''; }
   var p = problems(raw);
@@ -77,4 +98,4 @@ if (require.main === module) {
   process.stdout.write('pr-body: all four sections carry text.\n');
 }
 
-module.exports = { problems: problems, SECTIONS: SECTIONS, SESSION_LINK: SESSION_LINK };
+module.exports = { problems: problems, SECTIONS: SECTIONS, SESSION_LINK: SESSION_LINK, USAGE: USAGE, wantsUsage: wantsUsage };

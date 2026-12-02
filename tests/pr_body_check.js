@@ -17,6 +17,17 @@
 //   - The session link (issue 156): a filled body carrying claude.ai/code/session, as plain
 //     text or inside an HTML comment, fails naming the link and no section; the same body
 //     without it passes; a 'Generated with Claude Code' line alone is not refused.
+//   - The usage line (issue 212): the script started with --help, its standard input a
+//     pipe nobody writes to or closes, ends by itself with exit 2, nothing on standard
+//     output and the one usage line on standard error; --help beside a filled body or an
+//     empty one on the pipe gives the same and checks neither; -h is no option, and a
+//     body whose text is --help is a body. A terminal on standard input is not started
+//     here, because a CI runner has none: the test calls the script's own decision,
+//     wantsUsage(arguments, whether standard input is a terminal), with true and with
+//     false, and holds that the script's source calls it with tty.isatty(0), reads no
+//     environment variable and never touches process.stdin.
+//   - Every child process started here is stopped after CHILD_MS, so a script that waits
+//     for input fails the test and never hangs it.
 // Run from the repo root:   node tests/pr_body_check.js
 'use strict';
 var cp = require('child_process');
@@ -27,10 +38,12 @@ var SCRIPT = path.join(ROOT, '.github', 'scripts', 'pr-body.js');
 var failures = 0;
 function fail(msg) { failures++; console.log('FAIL ' + msg); }
 function check(ok, msg) { if (!ok) fail(msg); }
-function run(input) {
-  var r = cp.spawnSync(process.execPath, [SCRIPT], { input: input, encoding: 'utf8' });
-  return { code: r.status, out: r.stdout };
+var CHILD_MS = 5000;
+function runArgs(args, input) {
+  var r = cp.spawnSync(process.execPath, [SCRIPT].concat(args), { input: input, encoding: 'utf8', timeout: CHILD_MS });
+  return { code: r.status, out: r.stdout, err: r.stderr, signal: r.signal };
 }
+function run(input) { return runArgs([], input); }
 function named(out) {
   return ['WHAT CHANGED', 'WHY', 'HOW IT WAS TESTED', 'WHAT COULD BREAK'].filter(function (s) {
     return new RegExp('^pr-body: ' + s + ':', 'm').test(out);
@@ -126,5 +139,62 @@ uses.forEach(function (u) { check(/@[0-9a-f]{40}\s*$/.test(u), 'workflow: not pi
 check(/node \.github\/scripts\/pr-body\.js/.test(wf), 'workflow: runs .github/scripts/pr-body.js');
 check(/BODY:\s*\$\{\{\s*github\.event\.pull_request\.body\s*\}\}/.test(wf), 'workflow: the body comes in through the BODY variable');
 
-if (failures) { console.log(failures + ' failure(s)'); process.exit(1); }
-console.log('pr_body_check: ok');
+// The usage line (issue 212).
+var mod = require(SCRIPT);
+var USAGE = mod.USAGE;
+check(typeof USAGE === 'string' && /^pr-body: usage: /.test(USAGE) && USAGE.indexOf('\n') < 0, 'usage: the script exports USAGE, one line starting "pr-body: usage: " (got ' + JSON.stringify(USAGE) + ')');
+check(!/all four sections carry text/.test(String(USAGE)), 'usage: the line must not hold the words of a pass');
+function expectUsage(label, r) {
+  check(r.code === 2, label + ': exit ' + r.code + (r.signal ? ' (stopped by ' + r.signal + ' after ' + CHILD_MS + ' ms: the script waited for input)' : '') + ', expected 2');
+  check(r.out === '', label + ': standard output must be empty, got ' + JSON.stringify(r.out));
+  check(typeof USAGE === 'string' && r.err === USAGE + '\n', label + ': standard error must be the usage line alone, got ' + JSON.stringify(r.err));
+}
+// --help wins over a body on the pipe: the body is not read, so neither a pass nor a
+// section's name is printed.
+expectUsage('--help beside a filled body', runArgs(['--help'], filled));
+expectUsage('--help beside an empty body', runArgs(['--help'], ''));
+expectUsage('--help after another argument', runArgs(['x', '--help'], filled));
+// -h is no option: beside a body on the pipe the body is checked as before.
+(function () {
+  var r = runArgs(['-h'], filled);
+  check(r.code === 0 && r.out === 'pr-body: all four sections carry text.\n' && r.err === '', '-h beside a filled body: the body is checked\n' + JSON.stringify(r));
+})();
+// A body cannot ask for the usage line: its text is never an argument.
+(function () {
+  var r = run('--help\n');
+  check(r.code === 1 && named(r.out).length === 4 && r.err === '', 'a body whose text is --help: checked as a body\n' + JSON.stringify(r));
+})();
+// A pass and a failure print nothing on standard error.
+check(run(filled).err === '', 'a filled body: nothing on standard error');
+check(run('').err === '', 'an empty body: nothing on standard error');
+// The decision itself, which the test can call with a terminal it does not have.
+if (typeof mod.wantsUsage !== 'function') fail('usage: the script exports no wantsUsage(arguments, terminal)');
+else {
+  check(mod.wantsUsage([], true) === true, 'wantsUsage: a terminal on standard input, no argument: the usage line');
+  check(mod.wantsUsage(['x'], true) === true, 'wantsUsage: a terminal, any argument: the usage line');
+  check(mod.wantsUsage([], false) === false, 'wantsUsage: no terminal, no argument: the body is read');
+  check(mod.wantsUsage(['--help'], false) === true, 'wantsUsage: --help with no terminal: the usage line');
+  check(mod.wantsUsage(['-h'], false) === false, 'wantsUsage: -h is no option');
+  check(mod.wantsUsage(['--helpful', 'help', '--HELP'], false) === false, 'wantsUsage: only the exact argument --help');
+}
+// The wiring: the one call of the decision, on the real arguments and the real descriptor.
+var src = fs.readFileSync(SCRIPT, 'utf8');
+check(src.split('wantsUsage(process.argv.slice(2), tty.isatty(0))').length === 2, 'source: one call wantsUsage(process.argv.slice(2), tty.isatty(0))');
+check((src.match(/wantsUsage\(/g) || []).length === 2, 'source: wantsUsage is named twice with a bracket, its definition and its one call');
+check(src.indexOf('process.env') < 0, 'source: the script reads no environment variable');
+check(src.indexOf('process.stdin') < 0, 'source: the script never touches process.stdin (it would change how descriptor 0 reads)');
+
+// --help with standard input a pipe that stays open and empty: the call of the issue. The
+// child is stopped after CHILD_MS, so a script that waits fails here and the test ends.
+var child = cp.spawn(process.execPath, [SCRIPT, '--help'], { stdio: ['pipe', 'pipe', 'pipe'], timeout: CHILD_MS });
+var cout = '', cerr = '';
+child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
+child.stdout.on('data', function (d) { cout += d; });
+child.stderr.on('data', function (d) { cerr += d; });
+child.stdin.on('error', function () {});
+child.on('close', function (code, signal) {
+  expectUsage('--help with standard input left open', { code: code, signal: signal, out: cout, err: cerr });
+  child.stdin.destroy();
+  if (failures) { console.log(failures + ' failure(s)'); process.exit(1); }
+  console.log('pr_body_check: ok');
+});
