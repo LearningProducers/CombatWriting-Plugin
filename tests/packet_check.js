@@ -78,7 +78,7 @@ var CREDIT='Combat Writing — Learning Producers Inc., Israel Hernandez, founde
 var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-packet-'));
 var failures=[], passes=0;
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
-function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8',timeout:20000}); } // a script that hangs is stopped and fails its check
 function read(p){ return fs.readFileSync(p,'utf8'); }
 function logOf(run){ return read(path.join(run,'log.jsonl')).trim().split('\n').filter(Boolean).map(function(l){return JSON.parse(l);}); }
 function write(p,t){ fs.writeFileSync(p,t); }
@@ -452,6 +452,13 @@ check(tk.kind==='SFQ'&&tk.text==='Where do you overlap and where do you split?'&
 check(lib.taskLine(tk)==='SFQ: “Where do you overlap and where do you split?”'&&lib.ratingLine(tk,'03-battle')==='a new rating asked','taskLine/ratingLine: SFQ round wrong: '+lib.taskLine(tk)+' / '+lib.ratingLine(tk,'03-battle'));
 check(tk.n===1&&lib.kindLabel(tk)==='SFQ','roundTask: the first SFQ of the run is n 1 with its bare name: '+JSON.stringify(tk));
 // The count (issue 99): a second SFQ later in the run is SFQ2 on the task line; the kinds count apart.
+// The fixture tells per-kind from all-kinds (issue 229, item 2): an N round stands between the
+// two SFQ rounds, so a count kept over every kind together would call it N2 and the SFQ after
+// it SFQ3. Counted apart, the N round is the run's first N and the SFQ after it the second SFQ.
+var p8=node('packet.js',['--run',run,'--round','08-battle','--seat','seat-2','--n','n.md']);
+check(p8.status===0,'08-battle N packet: '+p8.stderr);
+var tk8=lib.roundTask(run,'08-battle');
+check(tk8.kind==='N'&&tk8.n===1&&lib.kindLabel(tk8)==='N'&&lib.taskLine(tk8)==='N: “Answer the close first, then the ask.”','roundTask: an N round after an SFQ round is the first N, the kinds count apart: '+JSON.stringify(tk8)+' / '+lib.taskLine(tk8));
 write(path.join(proj,'sfq2.md'),'Which line moved you?\n');
 var p9=node('packet.js',['--run',run,'--round','09-battle','--seat','seat-1','--sfq','sfq2.md']);
 check(p9.status===0,'09-battle SFQ packet: '+p9.stderr);
@@ -461,7 +468,10 @@ check(lib.roundTask(run,'03-battle').n===1,'roundTask: a later SFQ never renumbe
 check(lib.announcedOrdinal([{event:'round.announced',round:'01-battle',kind:'SN'},{event:'round.announced',round:'02-battle',kind:'SFQ'},{event:'round.announced',round:'02-battle',kind:'SN'},{event:'round.announced',round:'03-battle',kind:'SFQ'}],'SFQ','04-battle')===2,'announcedOrdinal: counts the last announcement per earlier round');
 check(lib.announcedOrdinal([{event:'round.announced',round:'01-battle',kind:'SN'}],'SN','01-battle')===1&&lib.announcedOrdinal([],'seat','02-battle')===0,'announcedOrdinal: the round itself is not counted; seat lines have no count');
 check(lib.announcedOrdinal([{event:'round.announced',round:'01-battle',kind:'SN'},{event:'round.announced',round:'01-battle',kind:'crew'},{event:'round.announced',round:'04-battle',kind:'SN'}],'SN','05-battle')===3,'announcedOrdinal: the crew pass does not hide the round\'s kind (issue 105)');
+check(lib.roundTask(run,'08-battle').n===1,'roundTask: a later SFQ never renumbers the N round before it');
+check(lib.announcedOrdinal([{event:'round.announced',round:'01-battle',kind:'SFQ'},{event:'round.announced',round:'02-battle',kind:'N'}],'SFQ','03-battle')===2&&lib.announcedOrdinal([{event:'round.announced',round:'01-battle',kind:'SFQ'},{event:'round.announced',round:'02-battle',kind:'N'}],'N','03-battle')===2&&lib.announcedOrdinal([{event:'round.announced',round:'01-battle',kind:'SFQ'}],'N','02-battle')===1,'announcedOrdinal: a round of another kind is not counted, the kinds count apart');
 fs.rmSync(path.join(run,'rounds','09-battle'),{recursive:true,force:true});
+fs.rmSync(path.join(run,'rounds','08-battle'),{recursive:true,force:true});
 var tk1=lib.roundTask(run,'01-sparring');
 check(tk1.kind==='plain'&&tk1.text===lib.DEFAULT_READ_PROMPT&&lib.taskLine(tk1).indexOf('the default prompt: “')===0&&lib.ratingLine(tk1,'01-sparring')==='a rating asked','roundTask: 01-sparring should be plain with the default read prompt: '+JSON.stringify(tk1));
 node('packet.js',['--run',run,'--round','11-battle','--seat','seat-2','--n','n.md']);
