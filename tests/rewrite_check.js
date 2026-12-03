@@ -36,7 +36,7 @@ function read(p){ return fs.readFileSync(p,'utf8'); }
 function skill(name){ return read(path.join(plugin,'skills',name,'SKILL.md')); }
 
 var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-rewrite-'));
-function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8',timeout:20000}); } // a script that hangs is stopped and fails its check
 function logOf(run){ return read(path.join(run,'log.jsonl')).trim().split('\n').map(function(l){return JSON.parse(l);}); }
 function packetLine(run,round,seat){ return logOf(run).filter(function(e){return e.event==='packet.built'&&e.round===round&&e.seat===seat;}).pop(); }
 function contractOf(packetPath){ var t=read(packetPath); return t.slice(t.indexOf('## Contract'),t.indexOf('## The draft')>0?t.indexOf('## The draft'):undefined); }
@@ -175,6 +175,25 @@ check(!!f5&&/<span class="badge critique">Rewrite · a copy of Test Model's<\/sp
 check(/\| 05-battle \|/.test(read(path.join(run,'record.md')))===false||/critique · copy of Test Model/.test(read(path.join(run,'record.md'))),'record: the scoreboard cell names the copy');
 check(/critique · copy of Test Model/.test(read(path.join(run,'record.md'))),'record: the scoreboard carries "copy of Test Model"');
 check(lib.rewriteCopy(run,'05-battle','seat-9','=== REWRITE BEGIN ===\nx y z\n=== REWRITE END ===\n',[],null)===null,'rewriteCopy: no packet line, no copy');
+
+// 8c. The seat's own earlier turn is never a copy (issue 229, item 3): seat-1 hands back, word for
+// word, the rewrite it gave in round 03. Its round 05 packet carries no answer of its own, so the
+// check finds no copy; and where a packet line does name the seat among the carried, lib.rewriteCopy
+// leaves the seat's own answer out. The control tells the two cases apart: the same text, checked
+// against the same carried answer for another seat, is a copy.
+var own5='Answer\n=== REWRITE BEGIN ===\n'+lib.rewriteOf(read(a3)).text+'\n=== REWRITE END ===\nI stand on my round 03 rewrite.\n\nTo the crew\n\nTest Model wrote "The rest holds"; it does.\n';
+check(lib.rewriteOf(own5).text===lib.rewriteOf(read(a3)).text&&lib.copyShare(lib.rewriteOf(own5).text,lib.rewriteOf(read(a3)).text)===1,'own turn: the fixture hands back round 03\'s rewrite word for word');
+write(a5a,own5);
+var k9=node('check-answer.js',[a5a,'--run',run]);
+var c9=logOf(run).filter(function(e){return e.event==='answer.checked'&&e.round==='05-battle'&&e.seat==='seat-1';}).pop();
+check(k9.status===0&&/OK critique/.test(k9.stdout)&&c9.copy===null&&k9.stdout.indexOf('copy of')<0,'own turn: a seat handing back its own round 03 rewrite is no copy; got '+k9.stdout.split('\n')[0]+' / '+JSON.stringify(c9.copy));
+check(packetLine(run,'05-battle','seat-1').carried.every(function(c){return c.seat!=='seat-1';})&&packetLine(run,'05-battle','seat-2').carried.every(function(c){return c.seat!=='seat-2';}),'own turn: no packet line names the seat itself among the carried');
+var seats5=lib.readSeats(run).seats||[];
+var ownLog=logOf(run).concat([{event:'packet.built',round:'05-battle',seat:'seat-1',reads_round:'03-battle',carried:[{seat:'seat-1',round:'03-battle'}]}]);
+check(lib.rewriteCopy(run,'05-battle','seat-1',own5,seats5,ownLog)===null,'own turn: rewriteCopy leaves out a carried answer that is the seat\'s own; got '+JSON.stringify(lib.rewriteCopy(run,'05-battle','seat-1',own5,seats5,ownLog)));
+var otherLog=logOf(run).concat([{event:'packet.built',round:'05-battle',seat:'seat-2',reads_round:'03-battle',carried:[{seat:'seat-1',round:'03-battle'}]}]);
+var ctl=lib.rewriteCopy(run,'05-battle','seat-2',own5,seats5,otherLog);
+check(!!ctl&&ctl.seat==='seat-1'&&ctl.round==='03-battle'&&ctl.share===1,'own turn, the control: the same text against the same carried answer is a copy for another seat; got '+JSON.stringify(ctl));
 
 // 9. The add-on.
 check(crewLib.SECTIONS_LINE_PROMPTED===lib.SECTIONS_LINE_PROMPTED&&crewLib.REWRITE_LINE===lib.REWRITE_LINE,'the add-on\'s mirrored lines equal the plugin\'s');

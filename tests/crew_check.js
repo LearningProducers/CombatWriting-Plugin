@@ -72,7 +72,10 @@
 //     the model's, not the provider's (issue 93): a call on the other Groq model inside seat-2's
 //     full window goes at once, waited_ms 0 in the result and the log; lib.windowKey names the
 //     window by provider id and slot. A 429 with
-//     Retry-After: 1 is waited out and retried once (waited_ms >= 1000). A 500 and an empty
+//     Retry-After: 1 is waited out and retried once (waited_ms >= 1000). The wait is the header's,
+//     not the window's (issue 229, item 5): a 429 with Retry-After: 3 is resent at least 3 s and
+//     under 4.5 s after the refusal, longer than the test table's 1.5-second window can make a
+//     call wait, and the Retry-After: 1 resend follows in under 3 s. A 500 and an empty
 //     reply are recorded as crew.failed and the seat is missing, with no answer file.
 //   - A refusal on the per-minute output limit (issue 56, measured 2026-10-24 on Groq's free tier) is
 //     not a window to wait out: a 429 reading "on output tokens per minute (OTPM): Limit 1000,
@@ -134,7 +137,7 @@ var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-crew-'));
 var staged=fs.mkdtempSync(path.join(os.tmpdir(),'cw-crew-addon-'));
 
 // ---- the fake provider ---------------------------------------------------------------------
-var requests=[]; var rateLimited=false;
+var requests=[]; var rateLimited=false, retryThree=false;
 // Groq's refusal on its per-minute output limit, the shape measured 2026-10-24, with the organization clause the
 // real message carries and a stand-in id (issue 58: the scrub must leave the numbers readable). The
 // stand-ins below are shaped so that the scrub catches them and a credential sweep over this file does
@@ -172,6 +175,7 @@ var fake=http.createServer(function(req,res){
       if(/EMPTYSTOP/.test(user))return json(200,{model:body.model,choices:[{message:{role:'assistant',content:''},finish_reason:'length'}],usage:{prompt_tokens:300,completion_tokens:body.max_tokens,total_tokens:300+body.max_tokens}});
       if(/EMPTYME/.test(user))return json(200,{model:body.model,choices:[{message:{role:'assistant',content:''}}]});
       if(/RATELIMIT/.test(user)&&!rateLimited){rateLimited=true;return json(429,{error:{message:'rate limit'}},{'Retry-After':'1'});}
+      if(/RETRYTHREE/.test(user)&&!retryThree){retryThree=true;return json(429,{error:{message:'rate limit'}},{'Retry-After':'3'});}
       // The per-minute output limit: refused above 2,000 max_tokens, answered below; Retry-After rides as Groq sends it.
       // STOPME: the reply comes back stopped at max_tokens (finish_reason length), as a provider stops one.
       if(/CAPME/.test(user)&&body.max_tokens>2000)return json(429,{error:{message:capMessage(body.model,1000),type:'tokens',code:'rate_limit_exceeded'}},{'Retry-After':'60'});
@@ -194,18 +198,22 @@ var fake=http.createServer(function(req,res){
 });
 
 // ---- an MCP client over stdio -----------------------------------------------------------
+// Timeouts (issue 229): a server lives for the whole test, so its ceiling is the test's, two
+// minutes; each call to it has RPC_MS, and a call left unanswered is a failure the test reports and
+// goes on from, never a hang. A script started by node() is stopped after CHILD_MS.
+var SERVER_MS=120000, RPC_MS=15000, CHILD_MS=20000;
 function startServer(env){
-  var child=cp.spawn(process.execPath,[path.join(staged,'server.js')],{cwd:proj,env:env,stdio:['pipe','pipe','pipe']});
+  var child=cp.spawn(process.execPath,[path.join(staged,'server.js')],{cwd:proj,env:env,stdio:['pipe','pipe','pipe'],timeout:SERVER_MS});
   var pending={}, nextId=1, buf='';
   child.stdout.setEncoding('utf8');
   child.stdout.on('data',function(d){buf+=d;var lines=buf.split('\n');buf=lines.pop();lines.forEach(function(l){if(!l.trim())return;var m;try{m=JSON.parse(l);}catch(e){failures.push('server wrote a non-JSON line: '+l.slice(0,80));return;}if(m.id!==undefined&&pending[m.id]){pending[m.id](m);delete pending[m.id];}});});
   var stderr=''; child.stderr.setEncoding('utf8'); child.stderr.on('data',function(d){stderr+=d;});
-  function rpc(method,params){ return new Promise(function(resolve){var id=nextId++;pending[id]=resolve;child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:id,method:method,params:params||{}})+'\n');}); }
+  function rpc(method,params){ return new Promise(function(resolve){var id=nextId++;var timer=setTimeout(function(){if(!pending[id])return;delete pending[id];failures.push('no answer from the server to '+method+(params&&params.name?' '+params.name:'')+' within '+(RPC_MS/1000)+' s');resolve({error:{message:'no answer'}});},RPC_MS);pending[id]=function(m){clearTimeout(timer);resolve(m);};child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:id,method:method,params:params||{}})+'\n');}); }
   function notify(method){ child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:method})+'\n'); }
   function call(name,args){ return rpc('tools/call',{name:name,arguments:args||{}}).then(function(m){var text=m.result&&m.result.content&&m.result.content[0]&&m.result.content[0].text;var obj=null;try{obj=JSON.parse(text);}catch(e){}return {raw:m,isError:m.result&&m.result.isError,data:obj};}); }
   return {child:child,rpc:rpc,notify:notify,call:call,stderr:function(){return stderr;},stop:function(){child.stdin.end();}};
 }
-function node(script,args,cwd){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:cwd||proj,encoding:'utf8'}); }
+function node(script,args,cwd){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:cwd||proj,encoding:'utf8',timeout:CHILD_MS}); }
 function logOf(run){ return fs.readFileSync(path.join(run,'log.jsonl'),'utf8').trim().split('\n').filter(Boolean).map(function(l){return JSON.parse(l);}); }
 
 fake.listen(0,'127.0.0.1',function(){
@@ -453,6 +461,28 @@ fake.listen(0,'127.0.0.1',function(){
       var calls=requests.filter(function(q){return q.url==='/v1/chat/completions'&&/RATELIMIT/.test(q.body.messages[1].content);});
       check(calls.length===2,'rate limit: expected exactly two attempts, got '+calls.length);
       check(logOf(run).some(function(e){return e.event==='crew.answered'&&e.round==='07-battle'&&e.waited_ms>=1000;}),'rate limit: the wait is not in the log');
+    });
+  }).then(function(){
+    // The wait is Retry-After's, not the window's (issue 229, item 5). The round above asks for a wait
+    // of a second, and the window of this table (1.5 s, plus its 250 ms) makes the resend wait about
+    // that long by itself, so the header's wait could be removed unnoticed. Here the header says 3:
+    // the window can hold a call back 1,750 ms at the most, so a resend at least 3,000 ms after the
+    // refusal waited on the header, and one under 4,500 ms after it did not wait a number of its own.
+    fs.mkdirSync(path.join(run,'rounds','15-battle'),{recursive:true});
+    fs.writeFileSync(path.join(run,'rounds','15-battle','seat-2.packet.md'),'# Packet for seat-2\n\nRETRYTHREE please rate this.\n');
+    return s1.call('crew_answer',{run:run,round:'15-battle',seat:'seat-2'}).then(function(r){
+      var d=r.data||{};
+      var calls=requests.filter(function(q){return q.url==='/v1/chat/completions'&&/RETRYTHREE/.test(q.body.messages[1].content);});
+      var gap=calls.length===2?calls[1].t-calls[0].t:-1;
+      check(!r.isError&&d.ok===true&&calls.length===2,'Retry-After 3: expected an answer after exactly two attempts, got '+calls.length+' and '+JSON.stringify(d));
+      check(gap>=3000&&gap<4500,'Retry-After 3: the resend must follow the refusal by the header\'s 3 s (at least 3000 ms, under 4500), which the 1.5 s window cannot supply; gap '+gap+' ms');
+      check(d.waited_ms>=3000&&d.waited_ms<=4750,'Retry-After 3: waited_ms must hold the 3 s and at the most the window\'s 1750 ms before the first attempt, got '+d.waited_ms);
+      check(logOf(run).some(function(e){return e.event==='crew.answered'&&e.round==='15-battle'&&e.waited_ms===d.waited_ms&&e.waited_ms>=3000;}),'Retry-After 3: the wait is not in the log');
+      var one=requests.filter(function(q){return q.url==='/v1/chat/completions'&&/RATELIMIT/.test(q.body.messages[1].content);});
+      var gapOne=one.length===2?one[1].t-one[0].t:-1;
+      check(gapOne>=1000&&gapOne<3000,'Retry-After 1: the resend must follow the refusal by at least 1000 ms and under 3000, so no one wait serves both headers; gap '+gapOne+' ms');
+      // The round folder goes, so the rounds after it stand as they stood: the board's latest round is theirs.
+      fs.rmSync(path.join(run,'rounds','15-battle'),{recursive:true,force:true});
     });
   }).then(function(){
     // A failed call and an empty reply are missing, with no answer file.
