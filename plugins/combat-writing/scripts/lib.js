@@ -94,7 +94,8 @@ function vaultPath(runDir){
 // git see that one thing and nothing else (each pattern is anchored to the folder by its
 // leading slash, so a shared briefs/ brings its files). runs/ and inbox/ have no such line.
 // A file already there is never overwritten, so a project holding the older two-line file
-// keeps it; outside a git repository nothing is written. A repository is found by walking up
+// keeps it; the file is made only where no entry stands (flag wx), so a link there, one that
+// points at nothing included, is kept and nothing is written through it; outside a git repository nothing is written. A repository is found by walking up
 // from the project root to a .git entry (a folder or a file); no command is run.
 var GITIGNORE_FILE='.gitignore';
 var GITIGNORE_SHARES=[['brief.md','the project\'s brief'],['briefs/','the briefs saved by name'],['insight-vault.md','the Insight Vault'],['seats.json','your model picks for the readers'],['voices.json','your voice picks for the seats'],['picker.json','the Next picker\'s off switch']];
@@ -112,8 +113,8 @@ function inGitRepo(dir){
 function writeGitignore(root){
   if(!inGitRepo(root))return {state:'not-a-repo',file:null};
   var p=path.join(root,'combat-writing',GITIGNORE_FILE);
-  if(fs.existsSync(p))return {state:'kept',file:p};
-  fs.writeFileSync(p,GITIGNORE_LINES.join('\n')+'\n');
+  try{ fs.writeFileSync(p,GITIGNORE_LINES.join('\n')+'\n',{flag:'wx'}); }
+  catch(e){ if(e&&e.code==='EEXIST')return {state:'kept',file:p}; throw e; }
   return {state:'written',file:p};
 }
 // The project brief (issue 65; issue 72): <project>/combat-writing/
