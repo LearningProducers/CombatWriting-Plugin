@@ -397,11 +397,15 @@ function fenceMarkLine(mark){
 // above the draft heading too, and their text is not the packet's: the lines between a brief or
 // reader fence line and the end line on the same mark are dropped first, the two fence lines
 // kept, so a rule line, a heading or a fence-shaped line inside either is never read as the
-// packet's. Their fences stand on the packet's mark, which is in neither text, so a made-up
+// packet's. A context fence line counts only where packet.js writes one: two lines below its
+// own lead line (BRIEF_FENCE_LINE, or the reader's line ending in READER_FENCE_LINE), a blank
+// line between; and the scan stops at the draft's fence. So a fence-shaped line in the round's
+// prompt, which is not fenced, pairs with nothing, and nothing below the draft's fence reaches
+// the head. Their fences stand on the packet's mark, which is in neither text, so a made-up
 // fence line inside one falls between the real two and is dropped with them. A fence line that
 // never closes on its own mark drops nothing.
 var DRAFT_HEADING=/^## The draft(?: \(.*\))?$/m, DRAFT_FENCE_BEGIN=/^=== DRAFT BEGIN(?: [0-9a-f]{12})? ===$/m, CONTEXT_FENCE_BEGIN=/^=== (CONTEXT BRIEF|READER) BEGIN ([0-9a-f]{12}) ===$/;
-function packetHead(text){ var lines=String(text||'').split('\n'), kept=[], i, b, e; for(i=0;i<lines.length;i++){ kept.push(lines[i]); b=CONTEXT_FENCE_BEGIN.exec(lines[i]); e=b?lines.indexOf('=== '+b[1]+' END '+b[2]+' ===',i+1):-1; if(e>i)i=e-1; } text=kept.join('\n'); var h=DRAFT_HEADING.exec(text), from=h?h.index:0, m=DRAFT_FENCE_BEGIN.exec(text.slice(from)); return m?text.slice(0,from+m.index):text; }
+function packetHead(text){ var lines=String(text||'').split('\n'), kept=[], seen=false, i, b, e; for(i=0;i<lines.length;i++){ kept.push(lines[i]); if(seen&&DRAFT_FENCE_BEGIN.test(lines[i]))break; if(DRAFT_HEADING.test(lines[i]))seen=true; b=CONTEXT_FENCE_BEGIN.exec(lines[i]); if(!b||i<2||lines[i-1]!==''||(b[1]==='READER'?lines[i-2].slice(-READER_FENCE_LINE.length)!==READER_FENCE_LINE:lines[i-2]!==BRIEF_FENCE_LINE))continue; e=lines.indexOf('=== '+b[1]+' END '+b[2]+' ===',i+1); if(e>i)i=e-1; } text=kept.join('\n'); var h=DRAFT_HEADING.exec(text), from=h?h.index:0, m=DRAFT_FENCE_BEGIN.exec(text.slice(from)); return m?text.slice(0,from+m.index):text; }
 // The line a packet carries when the round asks for no rating; the checker and the add-on read it.
 var NO_RATING_LINE='No rating this round: do not write a RATING line. Open with your answer to the task.';
 // The two sections of a battle answer that shares (issue 80): a packet that carries the other seats' answers asks
