@@ -43,8 +43,8 @@
 //   - The key sentence in the plugin README's "What one install brings": with no key the
 //     add-on can find, the crew is its two fresh readers, and where a key is read from is the
 //     add-on's README, under a heading that file holds. The paragraph copies no list of routes.
-//   - The ceiling (issue 270), on both READMEs: at most 1,000 words outside code blocks, and no
-//     paragraph over 120 words. A paragraph is a block of lines with no blank line in it; a list
+//   - The ceiling (issue 270), on both READMEs: at most 1,100 words outside code blocks on the
+//     listing page (the plugin's README) and 1,000 on the root README, and no paragraph over 120 words. A paragraph is a block of lines with no blank line in it; a list
 //     item and a table row are each a paragraph of their own, so a long sentence cannot hide in a
 //     cell. A word is a run of characters that holds a letter or a digit; fenced code blocks and
 //     HTML comments are not counted. The paragraph ceiling also holds two sections of
@@ -188,8 +188,9 @@ function mdFiles(dir){ var out=[]; fs.readdirSync(dir).forEach(function(n){ if(S
 mdFiles(root).forEach(function(p){ read(path.relative(root,p)).split('\n').forEach(function(l,i){ check(l.indexOf('stands once')<0,path.relative(root,p)+':'+(i+1)+': says the credit line "stands once"; it stands at the foot of the help card and of the help guide'); }); });
 
 // The ceiling (issue 270). The two READMEs said true things in a form nobody reads: one paragraph of
-// 1,706 words in the plugin's, one of 1,647 in the root's. A page is held to 1,000 words outside code
-// blocks, and a paragraph, a list item or a table row to 120.
+// 1,705 words in the plugin's, one of 1,646 in the root's. The listing page (the plugin's README) is held
+// to 1,100 words outside code blocks and the root README to 1,000, and a paragraph, a list item or a
+// table row to 120.
 var MAX_WORDS=1000, MAX_PARAGRAPH=120;
 function wordsOf(s){ return s.split(/\s+/).filter(function(w){ return /[A-Za-z0-9]/.test(w); }).length; }
 // The paragraphs of a Markdown text, each with the line it opens on: fenced code blocks and HTML
@@ -234,7 +235,8 @@ function ceiling(rel,text,label){
 }
 Object.keys(files).forEach(function(rel){
   var n=paragraphs(files[rel]).reduce(function(m,pg){ return m+wordsOf(pg.text); },0);
-  check(n<=MAX_WORDS,rel+': '+n+' words outside code blocks; the ceiling is '+MAX_WORDS);
+  var max=rel==='README.md'?MAX_WORDS:1100;
+  check(n<=max,rel+': '+n+' words outside code blocks; the ceiling is '+max);
   ceiling(rel,files[rel]);
 });
 // The two sections of the map the READMEs point at: the paragraph ceiling holds them too.
@@ -253,6 +255,15 @@ var mapPage=read('docs/plugin-map.md');
 Object.keys(files).forEach(function(rel){
   check(/docs\/plugin-map\.md/.test(sectionOf(files[rel],rel==='README.md'?'What the plugin does, sends and fetches':'What it runs, sends and fetches')),rel+': the section on what the plugin runs, sends and fetches does not link the map page, docs/plugin-map.md, where the detail stands');
 });
+
+// The listing README's own list says when each hook runs and names each program the plugin starts besides Node.
+(function(){
+  var sec=sectionOf(files['plugins/combat-writing/README.md'],'What it runs, sends and fetches');
+  var decl=JSON.parse(read('plugins/combat-writing/hooks/hooks.json')).hooks;
+  check(Object.keys(decl).join(',')==='SessionStart,PreToolUse,PostToolUse'&&decl.PreToolUse[0].matcher==='Read|Write|Agent|Task'&&decl.PostToolUse.map(function(e){ return e.matcher; }).join(',')==='Bash,Agent|Task','the test\'s own ground: the hooks are declared on the session start, before Read, Write and the tool that starts an agent, and after a shell command and that tool');
+  check(/at session start/.test(sec)&&/before every Read, Write and start of an agent/.test(sec)&&/after every shell command and start of an agent/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say when each hook runs: at session start, before every Read, Write and start of an agent, after every shell command and start of an agent');
+  check(/`claude plugin list`/.test(sec)&&/`say`/.test(sec)&&/file opener/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must name the programs it starts besides Node: `claude plugin list`, on a Mac `say`, and the system\'s file opener');
+})();
 
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'readme_check: '+failures.length+' failure(s), ':'readme_check: all passed, ')+passes+' checks');

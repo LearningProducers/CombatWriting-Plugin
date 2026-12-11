@@ -107,7 +107,7 @@ Inside the Claude Code session you are already in, the plugin runs skills (the s
 
 The stages run in the order you choose; a battle can be a run's first round. Scripts in the plugin folder carry each seat's answer to the other seats by code. After the piece goes out, champion freezes the final draft as canon with the time and the channel, and records each result and insight in your words.
 
-**The hooks**, three, declared in `plugins/combat-writing/hooks/hooks.json` in four entries. They run with the session's full access, outside the sandbox the host's shell runs in. The table names each; a table of its own under it says what each reads, writes and stops.
+**The hooks**, three, declared in `plugins/combat-writing/hooks/hooks.json` in four entries. They run with the session's full access, outside the sandbox the host's shell runs in. The table names each; a table of its own under it says what each reads, writes and stops. Where a table's Stops row says nothing is stopped, that is what Claude Code's hooks reference says of a hook that fails on that event.
 
 | Hook | When | What it does |
 |---|---|---|
@@ -154,12 +154,12 @@ The plugin's reader has one name, `cw:seat`, the name Claude Code reports for it
 | Renders | the voices, on a Mac, when the speech engine was silenced: in a real run folder and a round of it, the folder the one the script's own line names. |
 | Hands the host | its line of context, for a real run folder alone. It reads `combat-writing/picker.json`, which it never writes, and when the project's picker is off it tells the host to end the round on the text Next line and open no picker. |
 | Reads of a reader's start | the reader's type, the line of the task that names the reader's packet, the model choice passed and the model the host resolved for the reader, and nothing else of that start. The working folder the host names on every hook call places the packet's path. It opens no transcript and no file Claude Code keeps of your session, and keeps none of the task's text or of a reply. An outside seat is not measured. |
-| Writes | log lines in the run, printing nothing: one for a board it opened (`board.opened`) and one per start of a reader it measured (`seat.model`). The plugin's scripts it starts write the board, the record and, on a Mac, the recordings, and add their own log lines. |
+| Writes | log lines in the run: one for a board it opened (`board.opened`) and one per start of a reader it measured (`seat.model`), the second with nothing printed. The plugin's scripts it starts write the board, the record and, on a Mac, the recordings, and add their own log lines. |
 | Stops | Nothing. When the hook fails, the command has already run or the reader has already started; the result is not shown by the hook and no model is recorded. |
 
 **The filter.** Each tool hook's command opens with a filter, one `sed`. It lets the call on to Node only when the hook's input holds the reader's name or a character written as a `\u00` escape (after a shell command, the name of one of the plugin's three result scripts). So a call of yours that holds none of those starts no Node process and costs the filter alone: about 6 milliseconds, where the two Node processes before it cost about 50, measured on one machine. Behind the filter the fence's command asks whether `node` runs (`node --version`), as the session start's command does first.
 
-**When a program is missing or fails.** Where a row says nothing is stopped, that is what Claude Code's hooks reference says of a hook that fails on that event.
+**When a program is missing or fails.**
 
 | Case | What happens |
 |---|---|
