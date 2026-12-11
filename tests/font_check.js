@@ -70,6 +70,10 @@ check(fonts.length===4,'the test\'s own ground: four .woff2 files under plugins/
 var notice=read('NOTICE');
 var css=read('plugins/combat-writing/scripts/render-board.js');
 var parsed={};
+// The board's faces as render-board.js lists them: {family:'<name>',file:'<file>'}.
+var boardFaces=[], faceRe=/\{family:'([^']+)',file:'([^']+)'/g, fm;
+while((fm=faceRe.exec(css)))boardFaces.push({family:fm[1],file:fm[2]});
+check(boardFaces.length===4,'the test\'s own ground: render-board.js lists four faces, found '+boardFaces.length);
 fonts.forEach(function(rel){
   var buf=fs.readFileSync(path.join(root,rel)), f;
   try{ f=woff2(buf); }catch(e){ check(false,rel+': not read as WOFF2: '+e.message); return; }
@@ -90,7 +94,7 @@ fonts.forEach(function(rel){
   var holding=recs.filter(function(r){ return r.id!==0&&rfn.some(function(n){ return r.text.indexOf(n)>=0; }); });
   check(holding.length===0,rel+': a name record holds a Reserved Font Name its ID 0 declares ('+rfn.join(', ')+'): IDs '+holding.map(function(r){ return r.id; }).join(', '));
   // 5. The board's family for this file is the font's own.
-  var fam=(new RegExp("\\{family:'([^']+)',file:'"+path.basename(rel).replace(/\./g,'\\.')+"'").exec(css)||[])[1];
+  var fam=(boardFaces.filter(function(f){ return f.file===path.basename(rel); })[0]||{}).family;
   var own=id1&&id1.replace(/ (Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black)$/,'');
   check(!!fam&&fam===own,rel+': the board\'s @font-face family must be the font\'s own family name: the board says '+JSON.stringify(fam)+', the font '+JSON.stringify(own));
 });

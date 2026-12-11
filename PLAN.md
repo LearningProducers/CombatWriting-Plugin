@@ -557,7 +557,7 @@ What is built.
 4. The champion fetch takes one quoted `http`, `https` or `www.` address after curl's end of options, and keeps redirects to those schemes. `tests/champion_check.js` (2 of 95 red).
 5. The manifest states the floor, `"engines": {"claude-code": ">=2.1.295"}`, and the README says Claude Code reads it from 2.1.323 and that 2.1.75 and earlier refuse the manifest. `tests/readme_check.js` (2 of 3645 red).
 6. The packet fences the brief and the reader on its one mark; a new `RULINGS.md` entry reverses the clause that kept them unfenced. `agents/seat.md` is unchanged and still names three fences. `tests/packet_run_check.js` (7 of 134 red).
-7. NOTICE gives each font's copyright line as the font carries it; the serif, a subset of Source Serif 4, is renamed Board Serif in its name records and on the board. `tests/font_check.js` (10 of 28 red). The rename tool stays outside the repository.
+7. NOTICE gives each font's copyright line as the font carries it; the serif, a subset of Source Serif 4, is renamed Board Serif in its name records and on the board. `tests/font_check.js` (10 of 29 red). The rename tool stays outside the repository.
 
 Kept as ruled: the long-packet warning (`RULINGS.md`, "The packet and the run", A LONG PACKET).
 
