@@ -85,7 +85,7 @@ var bc=built(run,'01-battle','seat-1',true);
 check(!!bc&&bc.size.parts.own&&bc.size.parts.carried&&bc.size.parts.task,'second pass: the packet has own, carried and task parts, got '+Object.keys(bc.size.parts).join(','));
 var rc=node('budget.js',['--run',run,'--round','01-battle','--pass','crew']);
 var bpc=logOf(run).filter(function(e){return e.event==='budget.measured'&&e.pass==='crew';}).pop();
-check(rc.status===0&&rc.stdout===''&&!!bpc&&/^Round 01, second pass, packets: up to about \d+ tokens \(seat-\d\): the prompt \d+, the other seats' answers \d+, the seat's earlier turn \d+, the brief \d+, the draft \d+, the contract \d+\. Groq allows 8,000/.test(bpc.line),'budget.js --pass crew: quiet, the second pass line in the log, got '+JSON.stringify(bpc&&bpc.line));
+check(rc.status===0&&rc.stdout===''&&!!bpc&&/^Round 01, second pass, packets: up to about [\d,]+ tokens \(seat-\d\): the prompt \d+, the other seats' answers \d+, the seat's earlier turn \d+, the brief \d+, the draft \d+, the contract \d+\. Groq allows 8,000/.test(bpc.line),'budget.js --pass crew: quiet, the second pass line in the log, got '+JSON.stringify(bpc&&bpc.line));
 // The first pass's line is unchanged by the second pass's packets.
 node('budget.js',['--run',run,'--round','01-battle']);
 check(logOf(run).filter(function(e){return e.event==='budget.measured'&&e.pass===null;}).pop().line===line,'budget.js: the first pass line should not read the second pass\'s packets');
