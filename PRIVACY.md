@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
 # Privacy: the Combat Writing plugin and its add-on
 
-Last updated: 2026-12-01
+Last updated: 2026-12-11
 
 Learning Producers Inc. makes two plugins for Claude Code: the Combat Writing plugin, named `cw`, and an add-on to it, named `combat-writing-crew`. This page says what each one sends off your machine and to whom, what each one stores and where, where an API key is kept, and what Learning Producers receives. It covers the two plugins and nothing else. Their source is in this repository, where each statement here about the plugins' own code can be checked. Where a statement rests on what another program does (Claude Code, your browser, your operating system, a provider), the page says so and speaks for the plugins' own code alone.
 
@@ -23,7 +23,7 @@ Besides Node, which runs its own scripts, the plugin starts three programs that 
 
 ## The plugin (cw): what its hooks are handed
 
-Claude Code hands a plugin's hooks more than the plugin's own work. One hook of the plugin is handed the name and the input of every Read and Write call and every start of an agent, in a session in which the plugin is on. Another is handed every shell command of that session and its output, and every start of an agent with what the host returned for it. Each tells the plugin's own calls from the rest by name: an agent of the type `seat`, or a shell command that names one of the plugin's scripts. Neither writes, sends or keeps anything from the rest.
+Claude Code hands a plugin's hooks more than the plugin's own work. One hook of the plugin is handed the name and the input of every Read and Write call and every start of an agent, in a session in which the plugin is on. Another is handed every shell command of that session and its output, and every start of an agent with what the host returned for it. Each tells the plugin's own calls from the rest by name: an agent of the type `cw:seat`, or a shell command that names one of the plugin's scripts. Neither writes, sends or keeps anything from the rest.
 
 ## The plugin (cw): what it stores, and where
 

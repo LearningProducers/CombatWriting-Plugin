@@ -480,3 +480,27 @@ Named and not cured. The wall in `CLAUDE.md` is as it was: the issue lets a sent
 Delivers: `tests/strategy_check.js`, `tests/packet_check.js`, `tests/rewrite_check.js`, `tests/seat_scope_check.js`, `tests/crew_check.js`; this part.
 
 Status: delivered — 2026-12-02 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 155 — The listing page: two READMEs a stranger can read, the detail on the map page, four claims set right (cw 0.9.30)
+
+Issue 270. Pages and their tests only: no hook, script, skill, agent or manifest field is changed beyond the version, and no line of `CLAUDE.md`.
+
+What stood on `main`: the plugin's README at 5,955 words outside code blocks with one paragraph of 1,705; the root README at 3,976 with one of 1,646; and the two sections of `docs/plugin-map.md` the READMEs now point at holding six paragraphs or rows over 120 words.
+
+What is built.
+
+1. The ceiling, red first. `tests/readme_check.js` holds both READMEs to 1,000 words outside code blocks and every paragraph, list item and table row to 120, and holds the map's "What is written where" and "What runs where" to the same 120. Its counter is proved on invented text. On the pages as they stood it gave 28 failures.
+2. The detail is on the map. Section 4 keeps its table and gains short paragraphs: git, the data folder and the seat hook's record, the temporary folder, what is fetched, the board. Section 5 names the three hooks in one table, then gives each a table of its own (what it hands the host, reads, writes and stops), then one table of what happens when Node, `sed`, `grep` or Git Bash is missing or fails, one case a row.
+3. The two READMEs are short pages. Each keeps every heading a check names and links the map from its section on what the plugin runs, sends and fetches. The root README says, under its install line, that the install also brings the add-on and what the add-on does while it holds no key, read from `server.js`.
+4. The checklist's rows on the kinds of file and on bundled images name `images/board.png`; the row on what the README describes names the short list and the map. Every other row was read against the tree and stands. `PRIVACY.md` says `cw:seat`.
+5. The cure after review, one commit on the same branch (pull request 271, the review comment of 2026-12-11 at `97303cc`). The plugin's README says in its own list when each hook runs and names the programs the plugin starts besides Node (`claude plugin list`, on a Mac `say`, the system's file opener), and `tests/readme_check.js` pins both, its ground the events and matchers of `hooks/hooks.json`. That page's ceiling is 1,100 words and the root README's stays 1,000; the reason: the directory reads that page, the map it links is outside the submitted folder, and the list costs about 100 words. The root README says how to begin and what the filter does in full; the map's second exception with no Node is pinned in its own row; the map no longer says nothing is printed when a board is opened; the checklist's record of the earlier pass is as that pass wrote it; the privacy page carries this commit's date.
+
+Pins moved with their words, none removed: `approval_check.js`, `gitignore_check.js`, `help_check.js`, `paste_check.js`, `picker_check.js`, `reader_check.js`, `session_start_check.js` and `truth_pages_check.js` now hold on the map what they held on a README, and each README keeps a guard against the old half-sentence coming back. The two long parentheses on a `sed` and a `grep` that fail are held on the map as two rows, fact for fact, and stay word for word on the privacy page.
+
+No fact lost: a second reader, who had not written the pages, split the two long paragraphs into about 95 clauses and looked for each on the new map. It found seven missing and six weakened; all but one were added or set right before the pull request, and the pull request body lists them. The one left: the Claude Code version the plugin needs, which stands on the plugin's README, where the map points, because a version may not be written under `docs/`.
+
+Named and not cured. `CLAUDE.md` says "in two cases the listing README names"; the map names them now, and the replacement line is in the pull request body for the owner. Section 6 of the map says `evals/` holds six cases and section 7 says eight; the folder holds eight, and that line is outside this part. Five small facts about the example blocks and the checks left the READMEs and stand on no page; the body names them.
+
+Delivers: `README.md`, `plugins/combat-writing/README.md`, `docs/plugin-map.md`, `docs/directory-checklist.md`, `PRIVACY.md`, nine check files under `tests/`, the version in two files; this part.
+
+Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.

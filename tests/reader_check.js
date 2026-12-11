@@ -153,7 +153,9 @@ var battle=skill('battle'), sparring=skill('sparring'), strategy=skill('strategy
 });
 check(/`reader:` is the standing rules|`brief:` is the standing rules of the project and `reader:` \(or `prospect:`\) is who this one piece is for and travels with the run/.test(help)&&/the reader when you gave one \(`reader\.md`, this run's own\)/.test(help)&&/reader: the owner of a warehouse firm/.test(help),'help: the shortcuts line, the files list and the strategy example name the reader');
 check(/\[--reader <file>\] --stage strategy/.test(rules)&&/`reader\.md` when a `reader:` came/.test(rules)&&/`--reader` writes the run's `reader\.md`/.test(rules),'the rules skill: new-run and add-draft take --reader, the run folder lists reader.md');
-check(/`reader:` is who this one piece is for \(the person, their company, what their site says\): it travels with the run/.test(read(path.join(plugin,'README.md'))),'the plugin README names reader:');
+// Issue 270: the plugin README was cut to a short page and its `reader:` sentence left with the long strategy bullet; the
+// word is held on the map page, in its row of section 2 and in the strategy command's row of section 1.
+check(/^\| `reader:` \| `prospect:` \| the same three \| who this one piece is for; travels with the run, never into the project's brief \|$/m.test(read(path.join(root,'docs','plugin-map.md')))&&/^\| `\/cw:strategy` \| your draft, your brief \(`brief:`\), who the piece is for \(`reader:`\)/m.test(read(path.join(root,'docs','plugin-map.md'))),'the plugin map names reader:');
 check(/`reader\.md` when a `reader:` \(or `prospect:`\) came \(Part 84, 2026-10-31/.test(read(path.join(root,'CLAUDE.md')))&&/the reader to `<slug>\.reader\.md`/.test(read(path.join(root,'CLAUDE.md'))),'CLAUDE.md: the run folder and the inbox cut name the reader');
 
 fs.rmSync(proj,{recursive:true,force:true});

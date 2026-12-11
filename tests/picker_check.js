@@ -242,8 +242,11 @@ check(/`combat-writing\/picker\.json`/.test(map)&&/the eight places/.test(map)&&
 check(map.indexOf(BACK)>=0&&/`picker\.js`/.test(map),'plugin map: must name the way back and picker.js');
 // The listing README, which lays out the same picker for a reader of the directory.
 var readme=read(path.join(plugin,'README.md'));
-check(/or More \(final reads, champion, I will type commands for this project, done for now\)/.test(readme)&&!/champion, help, done for now/.test(readme),'the plugin README: More must read final reads, champion, I will type commands for this project, done for now');
-check(readme.indexOf('`'+BACK+'`')>=0&&/`combat-writing\/picker\.json`/.test(readme)&&/a picker closed with no choice stores nothing and returns after the next round/.test(readme),'the plugin README: must name the way back, the file and the closed picker');
+// Issue 270: the README was cut to a short page and no longer lays the picker out. The More screen, the way back, the file
+// and the closed picker stand on the map page, section 3: the More screen and the way back are held by the map lines
+// above, the file's sentence and the closed picker here. The README may not bring the old More screen back.
+check(!/champion, help, done for now/.test(readme)&&/every picker is on \[the map page\]\([^)]*docs\/plugin-map\.md\)/.test(readme),'the plugin README: must not carry the old More screen, and points at the map page for the pickers');
+check(map.indexOf('`'+BACK+'`')>=0&&/"I will type commands for this project" prints the text Next line at once and writes `combat-writing\/picker\.json`; from then on every round in that project ends with the text Next line and no picker, until `\/cw:battle picker on` turns it back on\. A picker closed with no choice stores nothing and opens again after the next round\./.test(map)&&/`combat-writing\/picker\.json`/.test(readme),'the plugin map: must name the way back, the file and the closed picker; the plugin README names the file among the files written');
 // No passage says a round ends on "the picker, and nothing else" without the switch beside it:
 // the method's departure 15 and its docs/ mirror, the help's record section, the listing README
 // and CLAUDE.md's board bullet each carry the text Next line for a project with the picker off.

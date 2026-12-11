@@ -122,11 +122,17 @@ check(lib.inGitRepo(root)===true&&lib.GITIGNORE_LINES.join(',')==='runs/,inbox/'
 // The text: one wording for the rule and for the first-run sentence, in three places.
 var RULE='ignore `combat-writing/runs/` and `combat-writing/inbox/`, never `combat-writing/`, so the vault stays with the project';
 var FIRST='On the first run inside a git repository, the plugin writes `combat-writing/.gitignore` with exactly two lines, `runs/` and `inbox/`, and says so once in the result; a file already there is never overwritten.';
-[['help',path.join(plugin,'skills','help','SKILL.md')],['plugin README',path.join(plugin,'README.md')],['repository README',path.join(root,'README.md')]].forEach(function(p){
+// Issue 270: the two READMEs were cut to short pages and the rule moved, in the same words, to the map page, under
+// "What is written where"; each README names the ignore file's place or points at the map.
+[['help',path.join(plugin,'skills','help','SKILL.md')],['plugin map',path.join(root,'docs','plugin-map.md')]].forEach(function(p){
   var t=read(p[1]);
   check(t.indexOf(RULE)>=0,p[0]+': must carry the gitignore rule in its one wording');
   check(t.indexOf(FIRST)>=0,p[0]+': must carry the first-run sentence in its one wording');
 });
+[['plugin README',path.join(plugin,'README.md')],['repository README',path.join(root,'README.md')]].forEach(function(p){
+  check(/docs\/plugin-map\.md/.test(read(p[1])),p[0]+': must point at the map page, where the gitignore rule stands');
+});
+check(/`combat-writing\/\.gitignore`/.test(read(path.join(plugin,'README.md'))),'plugin README: must name the ignore file among the files written');
 // The source: no command run.
 ['new-run.js','lib.js'].forEach(function(n){ check(!/require\(['"]child_process['"]\)/.test(read(path.join(scripts,n))),n+': must run no command'); });
 
