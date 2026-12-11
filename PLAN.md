@@ -504,3 +504,26 @@ Named and not cured. `CLAUDE.md` says "in two cases the listing README names"; t
 Delivers: `README.md`, `plugins/combat-writing/README.md`, `docs/plugin-map.md`, `docs/directory-checklist.md`, `PRIVACY.md`, nine check files under `tests/`, the version in two files; this part.
 
 Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 156 — Eight lines of `CLAUDE.md` set right, by the owner's typed line
+
+The owner's line of 2026-12-11, typed in the build window, places a list of old and new words written for it the same day. The list was measured on `c8a4f96`, the head of pull request 271; `main` after its merge holds the same tree. `CLAUDE.md` and one test file only: nothing under `plugins/` or `screen/` changes, so no version moves.
+
+What is built: eight phrases of `CLAUDE.md`, each standing once before it was replaced.
+
+1. The session-start hook bullet: each tool hook's command opens with a filter, behind which it asks whether `node` runs (pull request 265).
+2. The same bullet: the two cases are on the map page, the first one a call of the person's own that holds the reader's name, `cw:seat`, as a value (pull requests 265 and 271, in one replacement, the later wording).
+3. The same bullet: lacking the add-on, the session-start line names no install command and points at `/cw:help crew` (pull request 265).
+4. The same bullet: the record of the last pass of the live proofs is `tests/live-proofs.json` (pull request 265).
+5. Test style: six exceptions, `tests/live_all.js` first, which runs the other five (pull request 265).
+6. The session-start hook bullet: the seat hook allows a reader that holds Read and Write alone by its agent file's `tools:` line (pull request 262, carried by 265).
+7. The session-start hook bullet: with no Node, the fence refuses the plugin's reader alone except where `sed` or `grep` fails.
+8. Layout: the directory README carries five example prompts; it already did before pull request 271.
+
+`tests/truth_pages_check.js` moves its two pins on phrases 1 and 5 with their words, in this commit; the named list of live proofs stays the five files on disk, because `live_all.js` does not end in `_live.js`.
+
+Named and not cured. `CLAUDE.md` stands at 73,998 characters under the ceiling of 74,000 in `tests/rulings_check.js`. Issue 263's ignore-file change would make four phrases of the write-locations paragraph false ("two lines", and three "rides with the project" clauses); its pull request names their replacements and needs the ceiling at 75,000 or a cut elsewhere.
+
+Delivers: `CLAUDE.md`, `tests/truth_pages_check.js`; this part.
+
+Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.
