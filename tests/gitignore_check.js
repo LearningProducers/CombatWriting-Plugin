@@ -29,8 +29,8 @@
 //     and no log line claims a write.
 //   - Outside a git repository nothing is written and nothing is logged.
 //   - The help and the map page carry the first-run sentence, the share rule and the limit in one
-//     wording each, and no page says the briefs, the vault or the settings ride with the project
-//     in git.
+//     wording each, and no page (CLAUDE.md among them) says the briefs, the vault or the settings
+//     ride with the project in git.
 //   - new-run.js and lib.js run no command: no child_process (pinned by open_board_check.js
 //     too), and the repository is found by a .git entry.
 //
@@ -181,9 +181,9 @@ var LIMIT='An ignore file does not take a file out of git that is already commit
 });
 check(/`combat-writing\/\.gitignore`/.test(read(path.join(plugin,'README.md'))),'plugin README: must name the ignore file among the files written');
 // No page says any more that the briefs, the vault or the settings ride with the project in git (issue 263).
-[path.join(root,'README.md'),path.join(plugin,'README.md'),path.join(root,'docs','plugin-map.md'),path.join(root,'PRIVACY.md')].concat(fs.readdirSync(path.join(plugin,'skills')).map(function(s){return path.join(plugin,'skills',s,'SKILL.md');})).concat(['lib.js','new-run.js'].map(function(n){return path.join(scripts,n);})).forEach(function(p){
+[path.join(root,'README.md'),path.join(plugin,'README.md'),path.join(root,'docs','plugin-map.md'),path.join(root,'PRIVACY.md'),path.join(root,'CLAUDE.md')].concat(fs.readdirSync(path.join(plugin,'skills')).map(function(s){return path.join(plugin,'skills',s,'SKILL.md');})).concat(['lib.js','new-run.js'].map(function(n){return path.join(scripts,n);})).forEach(function(p){
   var t=read(p);
-  check(!/rides? with the project in git|stays with the project|never `combat-writing\/`|with exactly two lines|with two lines, runs\/ and inbox\//.test(t),path.relative(root,p)+': must not say the briefs, the vault or the settings ride with the project in git, or that the file holds two lines');
+  check(!/rides? with the project|stays with the project|`, two lines, written by|never `combat-writing\/`|with exactly two lines|with two lines, runs\/ and inbox\//.test(t),path.relative(root,p)+': must not say the briefs, the vault or the settings ride with the project in git, or that the file holds two lines');
 });
 // The source: no command run.
 ['new-run.js','lib.js'].forEach(function(n){ check(!/require\(['"]child_process['"]\)/.test(read(path.join(scripts,n))),n+': must run no command'); });
