@@ -51,7 +51,11 @@
 //     packet's rule lines, a made-up end line and stated mark, a draft heading and an old-form
 //     draft fence line change no rule for either reader, the fence lines stay in the head, the
 //     head still runs to the draft's fence, and both copies drop a closed fence's text and keep
-//     the text after a fence line that never closes on its own mark.
+//     the text after a fence line that never closes on its own mark. A context fence counts
+//     only under its own lead line (the two lines held equal in both copies), so a prompt's
+//     lone fence line on a made-up mark pairs with no end line: in the draft, in another
+//     seat's carried answer, or in the prompt itself; the rules and the round's task read as
+//     on main.
 //   - The three trailing-space patterns whose time grows with the square of a run of spaces
 //     (\s+$, [ \t]+$ and [ \t\r]+$ as a pattern's end) are in no shipped script of either
 //     plugin, and an answer's first line that holds such a run is checked in time that grows

@@ -399,9 +399,11 @@ function fenceMarkLine(mark){
 // kept, so a rule line, a heading or a fence-shaped line inside either is never read as the
 // packet's. A context fence line counts only where packet.js writes one: two lines below its
 // own lead line (BRIEF_FENCE_LINE, or the reader's line ending in READER_FENCE_LINE), a blank
-// line between; and the scan stops at the draft's fence. So a fence-shaped line in the round's
-// prompt, which is not fenced, pairs with nothing, and nothing below the draft's fence reaches
-// the head. Their fences stand on the packet's mark, which is in neither text, so a made-up
+// line between; and the scan stops at the draft's fence. So a lone fence-shaped line in the
+// round's prompt, which is not fenced, pairs with nothing. A prompt that also holds a lead line
+// (the reader's fence sentence is enough) can still pair its fence line with an end line below
+// the draft's fence; that prompt is the person's own text, which can set the rules directly
+// too. Their fences stand on the packet's mark, which is in neither text, so a made-up
 // fence line inside one falls between the real two and is dropped with them. A fence line that
 // never closes on its own mark drops nothing.
 var DRAFT_HEADING=/^## The draft(?: \(.*\))?$/m, DRAFT_FENCE_BEGIN=/^=== DRAFT BEGIN(?: [0-9a-f]{12})? ===$/m, CONTEXT_FENCE_BEGIN=/^=== (CONTEXT BRIEF|READER) BEGIN ([0-9a-f]{12}) ===$/;

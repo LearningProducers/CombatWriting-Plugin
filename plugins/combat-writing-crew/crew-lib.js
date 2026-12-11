@@ -321,7 +321,8 @@ var LINKS_UNREAD_LINE='No seat can open a link. Every address in the brief, the 
 // word, and what is read here becomes an outside seat's system line. The lines inside the
 // brief's and the reader's fences, which stand above the draft's, are dropped first, so a rule
 // line the author's context holds never becomes the system line either; a fence line counts only
-// under its own lead line, and the scan stops at the draft's fence.
+// under its own lead line, and the scan stops at the draft's fence, unless the round's prompt,
+// the person's own text, holds a lead line and a fence line of its own.
 // The lines the listed plugin's packet.js writes two above the brief's and the reader's fences,
 // mirrored word for word (packet_run_check.js pins them equal): packetHead honors a context fence
 // only there, so a fence-shaped line anywhere else drops nothing.
