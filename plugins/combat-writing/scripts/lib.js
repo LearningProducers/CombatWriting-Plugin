@@ -386,16 +386,22 @@ function fenceMarkLine(mark){
 // Contract stand above the draft, and below the fence line a draft or a carried answer may hold
 // the packet's own lines word for word. The fence line is the first line of its shape after the
 // packet's draft heading, with its mark or, in a packet built before the mark, without one. The
-// round's prompt, the brief and the reader stand above that heading, so a line of one of them
-// shaped like the fence line cuts nothing, unless a line reading as the draft heading stands
-// before it: then the head is cut there, and when that is in a prompt, which stands above the
-// Contract, the rules are not read. A text with no draft heading is cut at its first fence
+// round's prompt stands above that heading, so a line of it shaped like the fence line cuts
+// nothing, unless a line reading as the draft heading stands before it: then the head is cut
+// there, and since the prompt stands above the Contract, the rules are not read. (The brief and
+// the reader stand there too; their fenced text is dropped first, below.) A text with no draft heading is cut at its first fence
 // line, and one with no fence line after its heading, or none at all, is read whole. The add-on
 // carries its own copy of the two lines; packet_run_check.js holds the function word for word
 // and, for each copy, the fence pattern by a marked line and the old one, and the heading
-// pattern by a first draft's heading and a revised draft's.
-var DRAFT_HEADING=/^## The draft(?: \(.*\))?$/m, DRAFT_FENCE_BEGIN=/^=== DRAFT BEGIN(?: [0-9a-f]{12})? ===$/m;
-function packetHead(text){ text=String(text||''); var h=DRAFT_HEADING.exec(text), from=h?h.index:0, m=DRAFT_FENCE_BEGIN.exec(text.slice(from)); return m?text.slice(0,from+m.index):text; }
+// pattern by a first draft's heading and a revised draft's. The brief and the reader stand
+// above the draft heading too, and their text is not the packet's: the lines between a brief or
+// reader fence line and the end line on the same mark are dropped first, the two fence lines
+// kept, so a rule line, a heading or a fence-shaped line inside either is never read as the
+// packet's. Their fences stand on the packet's mark, which is in neither text, so a made-up
+// fence line inside one falls between the real two and is dropped with them. A fence line that
+// never closes on its own mark drops nothing.
+var DRAFT_HEADING=/^## The draft(?: \(.*\))?$/m, DRAFT_FENCE_BEGIN=/^=== DRAFT BEGIN(?: [0-9a-f]{12})? ===$/m, CONTEXT_FENCE_BEGIN=/^=== (CONTEXT BRIEF|READER) BEGIN ([0-9a-f]{12}) ===$/;
+function packetHead(text){ var lines=String(text||'').split('\n'), kept=[], i, b, e; for(i=0;i<lines.length;i++){ kept.push(lines[i]); b=CONTEXT_FENCE_BEGIN.exec(lines[i]); e=b?lines.indexOf('=== '+b[1]+' END '+b[2]+' ===',i+1):-1; if(e>i)i=e-1; } text=kept.join('\n'); var h=DRAFT_HEADING.exec(text), from=h?h.index:0, m=DRAFT_FENCE_BEGIN.exec(text.slice(from)); return m?text.slice(0,from+m.index):text; }
 // The line a packet carries when the round asks for no rating; the checker and the add-on read it.
 var NO_RATING_LINE='No rating this round: do not write a RATING line. Open with your answer to the task.';
 // The two sections of a battle answer that shares (issue 80): a packet that carries the other seats' answers asks

@@ -564,3 +564,15 @@ Kept as ruled: the long-packet warning (`RULINGS.md`, "The packet and the run", 
 Delivers: `lib.js`, `packet.js`, `open-board.js`, `render-board.js`, the add-on's `crew-lib.js` and README, the champion, battle and combat-writing skills, the plugin's manifest and README, the serif's font file, NOTICE in three copies, `RULINGS.md`, `docs/plugin-map.md`, two new tests and nine moved or widened, the versions in four places; this part.
 
 Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 159 — The packet's head skips the fenced brief and reader (cw 0.9.33, crew 0.5.30)
+
+Part 158 fenced the brief and the reader, but they still stand above the draft's fence, and `packetHead`, in `lib.js` and the add-on's copy, read everything above that fence as the packet's own text. The cross-read of Part 158's pull request found it in the add-on (a reader holding the no-rating line and the rewrite line read as `critique` with a rewrite asked). The Fable read of the same pull request found it in the plugin's own fallback readers, which read the packet only when the log's line for it is gone. Neither was made by Part 158: before it the two texts stood raw in the same place.
+
+What is built. `packetHead`, the same text in both copies, drops the lines between a `=== CONTEXT BRIEF BEGIN <mark> ===` or `=== READER BEGIN <mark> ===` line and the END line on the same mark, keeps the two fence lines, then cuts at the draft's fence as before. The real fences carry a mark found in neither text, so every made-up fence line inside one falls between them and goes with them. A fence line that never closes on its own mark drops nothing, so the round's prompt, which is not fenced, reads as before. `tests/packet_run_check.js` gains the leg: a brief and a reader holding the no-rating, sections, rewrite and links lines, "Under 9 words.", a made-up end line and stated mark, a draft heading and an old-form draft fence line (5 of 141 red on the code as it stood).
+
+Not built: Part 158's Fable read also named that the mark is stated under the draft heading, below the two fences that use it (a seat's reading, not code's). Kept for its own change.
+
+Delivers: `lib.js`, the add-on's `crew-lib.js`, `tests/packet_run_check.js`, the versions in four places; this part.
+
+Status: delivered — 2026-12-11 — draft pull request open, stacked on Part 158's branch until it merges; what ran and what did not is in the pull request body.

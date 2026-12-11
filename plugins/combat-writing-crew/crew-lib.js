@@ -318,9 +318,11 @@ var LINKS_UNREAD_LINE='No seat can open a link. Every address in the brief, the 
 // packet's draft heading (the listed plugin's packetHead, mirrored word for word). The rules
 // are read from it and never from the whole file: below the
 // fence line a draft or a carried answer may hold the packet's own contract lines word for
-// word, and what is read here becomes an outside seat's system line.
-var DRAFT_HEADING=/^## The draft(?: \(.*\))?$/m, DRAFT_FENCE_BEGIN=/^=== DRAFT BEGIN(?: [0-9a-f]{12})? ===$/m;
-function packetHead(text){ text=String(text||''); var h=DRAFT_HEADING.exec(text), from=h?h.index:0, m=DRAFT_FENCE_BEGIN.exec(text.slice(from)); return m?text.slice(0,from+m.index):text; }
+// word, and what is read here becomes an outside seat's system line. The lines inside the
+// brief's and the reader's fences, which stand above the draft's, are dropped first, so a rule
+// line the author's context holds never becomes the system line either.
+var DRAFT_HEADING=/^## The draft(?: \(.*\))?$/m, DRAFT_FENCE_BEGIN=/^=== DRAFT BEGIN(?: [0-9a-f]{12})? ===$/m, CONTEXT_FENCE_BEGIN=/^=== (CONTEXT BRIEF|READER) BEGIN ([0-9a-f]{12}) ===$/;
+function packetHead(text){ var lines=String(text||'').split('\n'), kept=[], i, b, e; for(i=0;i<lines.length;i++){ kept.push(lines[i]); b=CONTEXT_FENCE_BEGIN.exec(lines[i]); e=b?lines.indexOf('=== '+b[1]+' END '+b[2]+' ===',i+1):-1; if(e>i)i=e-1; } text=kept.join('\n'); var h=DRAFT_HEADING.exec(text), from=h?h.index:0, m=DRAFT_FENCE_BEGIN.exec(text.slice(from)); return m?text.slice(0,from+m.index):text; }
 function packetRules(packetText){
   packetText=packetHead(packetText);
   var m=/Under (\d+) words( in all)?\./.exec(packetText||'');
