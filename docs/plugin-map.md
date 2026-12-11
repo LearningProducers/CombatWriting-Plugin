@@ -253,6 +253,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/draft_parts_check.js` | the labeled draft: greeting, opening sentence, body, closer |
 | `tests/fallback_check.js` | a fresh reader's start that fell to another model: the log line, the seat record, the Models line naming when and why, the hook allowing the new start |
 | `tests/flip_check.js` | a flip must quote who moved it |
+| `tests/font_check.js` | the four fonts read as WOFF2 with the built-in Brotli: NOTICE holds each font's copyright line exactly and names its file; no name record but the copyright holds a Reserved Font Name the font declares; the serif, a subset of Source Serif 4 renamed Board Serif, differs from the file it was cut from in its name table alone; the board's family for each file is the font's own |
 | `tests/gitignore_check.js` | the gitignore on the first run in a git repository: the folder out, one line to share each thing |
 | `tests/help_check.js` | the card, the bare rule with no tool call, the guide's opening and its one live line, the picker, the README's copy of the card |
 | `tests/hook_check.js` | the three hooks are declared as ruled, each command asking first whether `node` runs |

@@ -16,4 +16,9 @@ Brand. Combat Writing is a brand of Learning Producers Inc. Neither license abov
 
 What is claimed. Learning Producers Inc. claims the text of the methodology, the code in this repository, the name, and the record of its sessions. It does not claim ownership of the method as a process.
 
-Fonts. The board page embeds four typefaces so that every reader sees the same board with no network request: Source Serif 4 (Copyright 2014 The Source Serif 4 Project Authors, https://github.com/adobe-fonts/source-serif), Manrope (Copyright 2018 The Manrope Project Authors, https://github.com/googlefonts/manrope), JetBrains Mono (Copyright 2020 The JetBrains Mono Project Authors, https://github.com/JetBrains/JetBrainsMono) and Inter (Copyright 2020 The Inter Project Authors, https://github.com/rsms/inter). Each is licensed under the SIL Open Font License, Version 1.1, whose text is in LICENSES/OFL-1.1.txt; the font files are under plugins/combat-writing/fonts/. The fonts are not owned by Learning Producers Inc. and are not covered by the licenses above.
+Fonts. The board page embeds four typefaces so that every reader sees the same board with no network request. The font files are under plugins/combat-writing/fonts/; each is a subset of a released font, and each keeps the copyright line the font carries, given here as the font gives it:
+- Board Serif, source-serif-4.woff2: a subset of Source Serif 4 (https://github.com/adobe-fonts/source-serif), renamed because "Source" is a Reserved Font Name. © 2014 - 2021 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name ‘Source’.
+- Manrope, manrope.woff2: Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+- JetBrains Mono, jetbrains-mono.woff2: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+- Inter, inter.woff2: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Each is licensed under the SIL Open Font License, Version 1.1, whose text is in LICENSES/OFL-1.1.txt. The fonts are not owned by Learning Producers Inc. and are not covered by the licenses above.
