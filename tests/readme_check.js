@@ -38,7 +38,9 @@
 //     home, second_copy_check.js: the root README points, the add-on's README carries it beside
 //     its install line, and the plugin's README names the later version the plugin needs, the one
 //     floor: equal to the version the fence's header names for onFailure, with its reason, and no
-//     Markdown file in the plugin's folder names another "or later" version; issue 260); every `--flag` the section names is one tests/run_all.js reads, and
+//     Markdown file in the plugin's folder names another "or later" version; issue 260); the
+//     manifest's `engines` holds that floor, and the Install section says from which version
+//     Claude Code reads the field and which versions refuse a manifest that holds it; every `--flag` the section names is one tests/run_all.js reads, and
 //     `--profile directory`, the validator's directory profile, is named there and read there.
 //   - The key sentence in the plugin README's "What one install brings": with no key the
 //     add-on can find, the crew is its two fresh readers, and where a key is read from is the
@@ -168,6 +170,13 @@ pluginMd.forEach(function(f){
   var other=(fs.readFileSync(f,'utf8').match(/Claude Code \d+\.\d+\.\d+ or later/g)||[]).map(need).filter(function(v){ return v!==floor; });
   check(other.length===0,path.relative(root,f)+': names a Claude Code version "or later" that is not the plugin\'s floor: '+other.join(', '));
 });
+// The manifest states the same floor (the `engines` field, a semver range under `claude-code`), and the Install
+// section says which versions read it: from ENGINES_READ on, the versions the reference names as refusing a
+// manifest that holds it, and that the ones between pass it by.
+var ENGINES_READ='2.1.323', ENGINES_REFUSED='2.1.75';
+var manifest=JSON.parse(read('plugins/combat-writing/.claude-plugin/plugin.json'));
+check(!!manifest.engines&&Object.keys(manifest.engines).join()==='claude-code'&&manifest.engines['claude-code']==='>='+floor,'plugins/combat-writing/.claude-plugin/plugin.json: engines must hold the one floor, {"claude-code": ">='+floor+'"}; it holds '+JSON.stringify(manifest.engines));
+check(/`engines`/.test(cwInstall)&&cwInstall.indexOf(ENGINES_READ)>=0&&cwInstall.indexOf(ENGINES_REFUSED)>=0,'plugins/combat-writing/README.md: the Install section must say the manifest holds the floor in `engines`, read from Claude Code '+ENGINES_READ+', and that '+ENGINES_REFUSED+' and earlier refuse a manifest that holds it');
 var crewNeed=need(sectionOf(crewReadme,'Install'));
 check(!!crewNeed&&!newer(crewNeed,floor),'the add-on\'s README names a Claude Code version for its install line that is later than the plugin\'s floor: '+crewNeed+' against '+floor);
 

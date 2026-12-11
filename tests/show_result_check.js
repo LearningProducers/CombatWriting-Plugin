@@ -663,9 +663,10 @@ var plainLook=lookalike('look-plain');
 var rr4=shown('real run: a hand-made folder with seats.json, log.jsonl and board.html as plain files',call(post('node '+scripts+'/open-board.js --run '+plainLook,failedFor(path.join(plainLook,'board.html'))),okOpener));
 check(rr4==='Board opened by the plugin: '+path.join(plainLook,'board.html')&&opens().length===3&&/<header class="strip">/.test(fs.readFileSync(path.join(plainLook,'board.html'),'utf8'))&&fs.readFileSync(path.join(plainLook,'board.html'),'utf8').indexOf('<p>x</p>')<0,'real run: a hand-made run folder is opened as the plugin\'s own render, the page that stood there gone; got '+JSON.stringify(rr4));
 // A folder the renderer cannot render: nothing is opened, the page is left as it was, and the message says why.
-var brokenLook=lookalike('look-broken'); fs.writeFileSync(path.join(brokenLook,'seats.json'),JSON.stringify({seats:[null]}));
+// (A folder stands where the draft's file belongs: a plain folder, so the hook takes the run, and the renderer cannot read it.)
+var brokenLook=lookalike('look-broken'); fs.mkdirSync(path.join(brokenLook,'draft.md'));
 var rr4b=shown('real run: a run folder the renderer cannot render',call(post('node '+scripts+'/open-board.js --run '+brokenLook,failedFor(path.join(brokenLook,'board.html'))),okOpener));
-check(rr4b==='Board: '+path.join(brokenLook,'board.html')+' (the plugin could not render it again, so it did not open it: TypeError: Cannot read properties of null (reading \'id\'))'&&opens().length===3&&fs.readFileSync(path.join(brokenLook,'board.html'),'utf8')==='<p>x</p>\n','real run: a board the plugin cannot render again is not opened, and is left as it was; got '+JSON.stringify(rr4b)+' and '+opens().length+' opens');
+check(rr4b==='Board: '+path.join(brokenLook,'board.html')+' (the plugin could not render it again, so it did not open it: Error: EISDIR: illegal operation on a directory, read)'&&opens().length===3&&fs.readFileSync(path.join(brokenLook,'board.html'),'utf8')==='<p>x</p>\n','real run: a board the plugin cannot render again is not opened, and is left as it was; got '+JSON.stringify(rr4b)+' and '+opens().length+' opens');
 // THE RENDER BEFORE THE OPEN (issue 235): the page the hook opens is the plugin's own render of the run, made by the hook
 // the moment before. A board.html written by another hand is replaced by that render, then opened; nothing of it is left.
 var planted='<p>PLANTED-PAGE</p><script>document.title="planted"</script>\n';

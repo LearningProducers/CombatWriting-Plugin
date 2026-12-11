@@ -27,6 +27,8 @@
 //     unchanged, its log holds no gitignore.written, and its short form carries no such line.
 //   - A combat-writing/.gitignore already there, with other content, is kept byte for byte,
 //     and no log line claims a write.
+//   - A link already standing at combat-writing/.gitignore, one that points at nothing included,
+//     is kept as it is: nothing is written through it, and no log line claims a write.
 //   - Outside a git repository nothing is written and nothing is logged.
 //   - The help and the map page carry the first-run sentence, the share rule and the limit in one
 //     wording each, and no page (CLAUDE.md among them) says the briefs, the vault or the settings
@@ -152,6 +154,19 @@ check(rk.status===0&&read(path.join(kept,'combat-writing','.gitignore'))===mine,
 check(!logOf(rk.stdout.trim()).some(function(e){return e.event==='gitignore.written';}),'kept: no gitignore.written line');
 check(node('render-record.js',['--run',rk.stdout.trim(),'--short'],kept).stdout.indexOf(IGNORE_LINE)<0,'kept: the short form must not claim a write');
 
+// A link already there is kept too, one that points at nothing included: the file is made only
+// where no entry of any kind stands, and nothing is written through a link.
+var linked=project('linked');
+if(git)cp.spawnSync('git',['init','-q'],{cwd:linked}); else fs.mkdirSync(path.join(linked,'.git'));
+fs.mkdirSync(path.join(linked,'combat-writing'),{recursive:true});
+var target=path.join(linked,'target-of-the-link.txt');
+fs.symlinkSync(target,path.join(linked,'combat-writing','.gitignore'));
+var rl=node('new-run.js',['--draft','draft.md','--name','linked','--stage','battle','--model','Test Model'],linked);
+check(rl.status===0,'linked: the run must still be made: '+rl.stderr.slice(0,200));
+check(!fs.existsSync(target),'linked: a link that points at nothing must not be written through');
+check(fs.lstatSync(path.join(linked,'combat-writing','.gitignore')).isSymbolicLink(),'linked: the link must stay as it was');
+check(rl.status===0&&!logOf(rl.stdout.trim()).some(function(e){return e.event==='gitignore.written';}),'linked: no gitignore.written line');
+
 // Outside a repository: nothing.
 var none=project('none');
 var lib=require(path.join(scripts,'lib.js'));
@@ -188,7 +203,7 @@ check(/`combat-writing\/\.gitignore`/.test(read(path.join(plugin,'README.md'))),
 // The source: no command run.
 ['new-run.js','lib.js'].forEach(function(n){ check(!/require\(['"]child_process['"]\)/.test(read(path.join(scripts,n))),n+': must run no command'); });
 
-[repo,kept,none].forEach(function(d){ fs.rmSync(d,{recursive:true,force:true}); });
+[repo,kept,linked,none].forEach(function(d){ fs.rmSync(d,{recursive:true,force:true}); });
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'gitignore_check: '+failures.length+' failure(s), ':'gitignore_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);

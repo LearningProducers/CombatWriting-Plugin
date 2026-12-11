@@ -37,7 +37,9 @@ function readLog(runDir){
 // a file an older add-on wrote is held too. There an outside seat's name must be a plain name,
 // SEAT_NAME_RE: the characters of a model id with single spaces between its words, at most
 // 120, so no line break and no mark a heading, a tag or a fence is written with; a name that
-// is not reads as not reported. A fresh reader's name, the host's words, is made one line.
+// is not reads as not reported. A fresh reader's name, the host's words, is made one line. A
+// seat whose id is not seat-N (SEAT_ID_RE) is dropped as the file is read, because an id becomes
+// a file's name in the round folders.
 var MODEL_UNREPORTED='model unreported', MAKER_UNREPORTED='maker not reported';
 var MODEL_ID_RE=/^[A-Za-z0-9._\/:\[\]-]{1,120}$/;
 function isModelId(v){ return typeof v==='string'&&MODEL_ID_RE.test(v); }
@@ -45,10 +47,12 @@ var MAKER_RE=/^[A-Za-z0-9][A-Za-z0-9.&'()-]*(?: [A-Za-z0-9.&'()-]+){0,3}$/;
 function isMakerName(v){ return typeof v==='string'&&v.length<=40&&MAKER_RE.test(v); }
 function localMaker(model){ return 'the maker of '+model+' (local, not reported by the server)'; }
 var SEAT_NAME_RE=/^[A-Za-z0-9._\/:\[\]-]+(?: [A-Za-z0-9._\/:\[\]-]+)*$/;
+var SEAT_ID_RE=/^seat-\d+$/;
 function isSeatName(v){ return typeof v==='string'&&v.length<=120&&SEAT_NAME_RE.test(v); }
 function oneLine(v,max){ return String(v===undefined||v===null?'':v).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g,' ').replace(/\s+/g,' ').trim().slice(0,max); }
 function holdSeats(file){
   if(!file||!Array.isArray(file.seats))return file;
+  file.seats=file.seats.filter(function(s){ return !!s&&typeof s==='object'&&typeof s.id==='string'&&SEAT_ID_RE.test(s.id); });
   file.seats.forEach(function(s){
     if(!s||typeof s!=='object')return;
     if(s.provider){

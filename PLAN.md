@@ -544,3 +544,23 @@ What is built.
 Delivers: `CLAUDE.md`, `tests/rulings_check.js`, `plugins/combat-writing/scripts/lib.js`, `plugins/combat-writing/scripts/new-run.js`, the help, strategy and combat-writing skills, `plugins/combat-writing/README.md`, `README.md`, `docs/plugin-map.md`, `PRIVACY.md`, `tests/gitignore_check.js`, `tests/brief_check.js`, `tests/readme_check.js`, the version in two files; this part.
 
 Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 158 — Six code fixes before the directory submission (cw 0.9.32, crew 0.5.29)
+
+No issue holds these: a review of main before the submission found them, and the pull request is where they are first described. Built from the review's spec as its fresh read amended it, one commit a finding, each opening with a test that failed on the code before it.
+
+What is built.
+
+1. A seat's id is `seat-N`. `holdSeats`, in `lib.js` and the add-on's copy, drops a seat whose id has any other form, so no script makes a path from one; `lib.roundTaskBare` reads only a seat's packet name, in the round's own folder. `tests/seat_id_check.js` (7 of 14 red).
+2. The ignore file is written with the flag `wx`, so a link standing at its path is kept and never written through. `tests/gitignore_check.js` (2 of 64 red).
+3. On Windows, `open-board.js` hands `cmd` no board path holding `& | < > ^ %` or a double quote, the result hook's own refusal, mirrored in `lib.js` and held equal by `tests/open_board_check.js` (7 of 49 red).
+4. The champion fetch takes one quoted `http`, `https` or `www.` address after curl's end of options, and keeps redirects to those schemes. `tests/champion_check.js` (2 of 95 red).
+5. The manifest states the floor, `"engines": {"claude-code": ">=2.1.295"}`, and the README says Claude Code reads it from 2.1.323 and that 2.1.75 and earlier refuse the manifest. `tests/readme_check.js` (2 of 3645 red).
+6. The packet fences the brief and the reader on its one mark; a new `RULINGS.md` entry reverses the clause that kept them unfenced. `agents/seat.md` is unchanged and still names three fences. `tests/packet_run_check.js` (7 of 134 red).
+7. NOTICE gives each font's copyright line as the font carries it; the serif, a subset of Source Serif 4, is renamed Board Serif in its name records and on the board. `tests/font_check.js` (10 of 29 red). The rename tool stays outside the repository.
+
+Kept as ruled: the long-packet warning (`RULINGS.md`, "The packet and the run", A LONG PACKET).
+
+Delivers: `lib.js`, `packet.js`, `open-board.js`, `render-board.js`, the add-on's `crew-lib.js` and README, the champion, battle and combat-writing skills, the plugin's manifest and README, the serif's font file, NOTICE in three copies, `RULINGS.md`, `docs/plugin-map.md`, two new tests and nine moved or widened, the versions in four places; this part.
+
+Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.

@@ -24,6 +24,12 @@
 // so a host without a browser (a cloud session, a container) still shows the result; only a
 // missing --run or a missing board.html exits 2. Appends board.opened to the run's log when the
 // run has one: ok true or false, the reason (null on a plain success).
+//
+// The Windows opener: cmd reads & | < > ^ % and a double quote in a path as its own, so when the
+// opener is cmd (on Windows, or an --opener naming it) and the board's path holds one of them
+// (lib.WIN_UNSAFE), nothing is started, a dry run included: the line is the no-opener line with
+// lib.WIN_REFUSED as its reason, and board.opened is logged with ok false. The result hook reads
+// that line as a failed opener and refuses the same path itself, so nothing is started twice.
 
 var fs=require('fs'), path=require('path'), cp=require('child_process');
 var lib=require('./lib.js');
@@ -47,11 +53,6 @@ var tried=[cmd].concat(argv).map(function(w){return /\s/.test(w)||w===''?'"'+w+'
 function log(ok,reason){
   if(fs.existsSync(path.join(runDir,'log.jsonl')))lib.appendLog(runDir,{event:'board.opened',file:lib.BOARD_FILE,opener:cmd,ok:ok,reason:reason||null,dry_run:args['dry-run']===true});
 }
-if(args['dry-run']===true){
-  log(true,'dry run');
-  process.stdout.write('would run: '+[cmd].concat(argv).join(' ')+'\n');
-  process.exit(0);
-}
 var settled=false, stderr='';
 function finish(ok,reason,line){
   if(settled)return;
@@ -63,6 +64,12 @@ function finish(ok,reason,line){
 function opened(reason){ finish(true,reason,'Board opened in your browser: '+board); }
 function notStarted(reason){ finish(false,reason,'Board: '+board+' (no browser opener here: '+reason+'; open it in any browser)'); }
 function failed(reason){ finish(false,reason,'Board: '+board+' (the opener failed: '+reason+'; open it yourself: '+tried+')'); }
+if(/^cmd(\.exe)?$/i.test(path.basename(cmd))&&lib.WIN_UNSAFE.test(board))notStarted(lib.WIN_REFUSED);
+if(args['dry-run']===true){
+  log(true,'dry run');
+  process.stdout.write('would run: '+[cmd].concat(argv).join(' ')+'\n');
+  process.exit(0);
+}
 
 var child;
 try{
