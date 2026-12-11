@@ -688,7 +688,10 @@ function logDamageLine(n){
 // names by MAKER_RE (at most four words of letters, digits and . & ' ( ) -, 40 characters in
 // all), the maker also when it is the one form the add-on writes for the local seat, for
 // that seat's own model (localMaker), or they read as not reported and not there; a fresh reader's name, the host's words, is made
-// one line and cut at 120. The add-on stores an id only when it is a model id, with no space,
+// one line and cut at 120. A seat's id becomes a file's name in the round folders (its packet,
+// its answer, its recording), so a seat whose id is not seat-N (SEAT_ID_RE, the form packet.js
+// demands of --seat and the only form new-run.js and the add-on write) is dropped from the crew
+// as the file is read: no script reads or writes a path made from such an id. The add-on stores an id only when it is a model id, with no space,
 // and carries holdSeats word for word (crew-lib.js; the test holds the two equal), so a file
 // an older add-on wrote is held here too.
 var MAKER_UNREPORTED='maker not reported';
@@ -696,10 +699,12 @@ var MAKER_RE=/^[A-Za-z0-9][A-Za-z0-9.&'()-]*(?: [A-Za-z0-9.&'()-]+){0,3}$/;
 function isMakerName(v){ return typeof v==='string'&&v.length<=40&&MAKER_RE.test(v); }
 function localMaker(model){ return 'the maker of '+model+' (local, not reported by the server)'; }
 var SEAT_NAME_RE=/^[A-Za-z0-9._\/:\[\]-]+(?: [A-Za-z0-9._\/:\[\]-]+)*$/;
+var SEAT_ID_RE=/^seat-\d+$/;
 function isSeatName(v){ return typeof v==='string'&&v.length<=120&&SEAT_NAME_RE.test(v); }
 function oneLine(v,max){ return String(v===undefined||v===null?'':v).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g,' ').replace(/\s+/g,' ').trim().slice(0,max); }
 function holdSeats(file){
   if(!file||!Array.isArray(file.seats))return file;
+  file.seats=file.seats.filter(function(s){ return !!s&&typeof s==='object'&&typeof s.id==='string'&&SEAT_ID_RE.test(s.id); });
   file.seats.forEach(function(s){
     if(!s||typeof s!=='object')return;
     if(s.provider){
@@ -1235,12 +1240,16 @@ function announcedOrdinal(log,kind,round){
   var n=1; Object.keys(last).forEach(function(r){ if(last[r]===kind)n++; });
   return n;
 }
+var PACKET_FILE_RE=/^seat-\d+(\.[a-z]+)?\.packet\.md$/;
 function roundTaskBare(runDir,round,log){
   var contract=roundContract(runDir,round,log);
   if(isFinalRound(round))return {kind:'final',text:null,contract:'final',rerate:false,first_round:false};
   var line=null; for(var i=0;i<log.length;i++){ var e=log[i]; if(e.event==='packet.built'&&e.round===round){line=e;break;} }
   var dir=path.join(runDir,'rounds',round);
-  var file=line&&line.file?path.join(runDir,line.file):null;
+  // The log names the packet's file; only its base name is taken, and only when it is a seat's
+  // packet name, joined to this round's own folder, so a log line cannot point the read elsewhere.
+  var base=line&&typeof line.file==='string'?path.basename(line.file):'';
+  var file=PACKET_FILE_RE.test(base)?path.join(dir,base):null;
   if(!file||!fs.existsSync(file)){
     var names=fs.existsSync(dir)?fs.readdirSync(dir).filter(function(n){return /^[^.]+\.packet\.md$/.test(n);}).sort():[];
     file=names.length?path.join(dir,names[0]):null;
