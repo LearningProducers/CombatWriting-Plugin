@@ -43,6 +43,13 @@
 //   - The key sentence in the plugin README's "What one install brings": with no key the
 //     add-on can find, the crew is its two fresh readers, and where a key is read from is the
 //     add-on's README, under a heading that file holds. The paragraph copies no list of routes.
+//   - The ceiling (issue 270), on both READMEs: at most 1,000 words outside code blocks, and no
+//     paragraph over 120 words. A paragraph is a block of lines with no blank line in it; a list
+//     item and a table row are each a paragraph of their own, so a long sentence cannot hide in a
+//     cell. A word is a run of characters that holds a letter or a digit; fenced code blocks and
+//     HTML comments are not counted. The paragraph ceiling also holds two sections of
+//     docs/plugin-map.md, "What is written where" and "What runs where", where the detail the
+//     READMEs point at stands. The counter is proved on invented text first.
 //
 // Run from the repo root:   node tests/readme_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -67,6 +74,8 @@ Object.keys(files).forEach(function(rel){
   check(/\bruns\b/i.test(t)&&/\bsends\b/i.test(t)&&/\bfetches\b/i.test(t),rel+': the runs/sends/fetches disclosure is incomplete');
   check(/add-on/.test(t)&&/MCP server/.test(t)&&/own (API )?keys/.test(t),rel+': the add-on disclosure is incomplete');
   check(/never stored in a file/.test(t),rel+': does not say keys are never stored in a file');
+  // The checklist's row on credentials says the READMEs say the plugin holds no keys, pinned here; until issue 270 no line here held it.
+  check(/holds no keys/.test(t),rel+': does not say the plugin holds no keys');
   check(/untrusted content/.test(t),rel+': does not say the draft is untrusted content');
   check(/combat-writing\/runs\//.test(t)&&/combat-writing\/inbox\//.test(t),rel+': the two write locations are not both named');
   check(/record\.md/.test(t)&&/board\.html/.test(t),rel+': record.md and board.html are not both named');
@@ -177,6 +186,73 @@ var SKIP={'node_modules':1,'.git':1,'.venv':1,'results':1};
 // leaves in a working tree, read here, made this file's count of checks differ between a working tree and a clean clone).
 function mdFiles(dir){ var out=[]; fs.readdirSync(dir).forEach(function(n){ if(SKIP[n]||(n.charAt(0)==='.'&&n!=='.github'))return; var p=path.join(dir,n); var st=fs.statSync(p); if(st.isDirectory()){ if(path.relative(root,p)==='.github/release-notes')return; out=out.concat(mdFiles(p)); } else if(/\.md$/.test(n)&&['PLAN.md','PLAN_ARCHIVE.md','PLAN_ARCHIVE_2.md'].indexOf(path.relative(root,p))<0)out.push(p); }); return out; }
 mdFiles(root).forEach(function(p){ read(path.relative(root,p)).split('\n').forEach(function(l,i){ check(l.indexOf('stands once')<0,path.relative(root,p)+':'+(i+1)+': says the credit line "stands once"; it stands at the foot of the help card and of the help guide'); }); });
+
+// The ceiling (issue 270). The two READMEs said true things in a form nobody reads: one paragraph of
+// 1,706 words in the plugin's, one of 1,647 in the root's. A page is held to 1,000 words outside code
+// blocks, and a paragraph, a list item or a table row to 120.
+var MAX_WORDS=1000, MAX_PARAGRAPH=120;
+function wordsOf(s){ return s.split(/\s+/).filter(function(w){ return /[A-Za-z0-9]/.test(w); }).length; }
+// The paragraphs of a Markdown text, each with the line it opens on: fenced code blocks and HTML
+// comments left out, a blank line ending a paragraph, a heading, a list item and a table row each
+// opening one of their own, a line under a list item that opens nothing joined to that item.
+function paragraphs(text){
+  var out=[], cur=null, fence=false, comment=false;
+  function close(){ if(cur&&cur.text.trim())out.push(cur); cur=null; }
+  text.split('\n').forEach(function(line,i){
+    if(/^\s*(```|~~~)/.test(line)){ fence=!fence; close(); return; }
+    if(fence)return;
+    var l='', rest=line;
+    while(rest.length){
+      if(comment){ var e=rest.indexOf('-->'); if(e<0){ rest=''; } else { comment=false; rest=rest.slice(e+3); } }
+      else { var b=rest.indexOf('<!--'); if(b<0){ l+=rest; rest=''; } else { l+=rest.slice(0,b)+' '; comment=true; rest=rest.slice(b+4); } }
+    }
+    if(!l.trim()){ if(!comment||!line.trim())close(); return; }
+    if(/^\s*(\||#|[-*+] |\d+[.)] )/.test(l)){ close(); cur={line:i+1,text:l,row:/^\s*[|#]/.test(l)}; if(cur.row)close(); return; }
+    if(cur)cur.text+=' '+l; else cur={line:i+1,text:l};
+  });
+  close();
+  return out;
+}
+// The counter's own ground, on invented text.
+(function(){
+  var w=function(n){ var a=[]; for(var i=0;i<n;i++)a.push('word'); return a.join(' '); };
+  var longest=function(t){ return paragraphs(t).reduce(function(m,p){ return Math.max(m,wordsOf(p.text)); },0); };
+  var total=function(t){ return paragraphs(t).reduce(function(m,p){ return m+wordsOf(p.text); },0); };
+  check(longest(w(120))===120&&longest(w(121))===121,'the test\'s own ground: a paragraph of 120 words counts 120 and one of 121 counts 121');
+  check(longest(w(70)+'\n'+w(70))===140,'the test\'s own ground: two lines with no blank line between them are one paragraph');
+  check(longest(w(70)+'\n\n'+w(70))===70,'the test\'s own ground: a blank line ends a paragraph');
+  check(longest('- '+w(70)+'\n- '+w(70))===70&&longest('- '+w(70)+'\n  '+w(70))===140,'the test\'s own ground: a list item is a paragraph of its own, and a line under it that opens nothing is part of it');
+  check(longest('| '+w(130)+' | '+w(5)+' |\n| '+w(5)+' | x |')===135,'the test\'s own ground: a table row is a paragraph of its own, its cells counted together');
+  check(total('```\n'+w(500)+'\n```\n'+w(3)+' <!-- '+w(40)+' -->\n<!--\n'+w(40)+'\n-->\n')===3,'the test\'s own ground: a fenced code block and an HTML comment are not counted');
+  check(wordsOf('a | — · b2 ---')===2,'the test\'s own ground: a word holds a letter or a digit; a rule, a pipe or a dash alone is none');
+})();
+function ceiling(rel,text,label){
+  paragraphs(text).forEach(function(pg){
+    var n=wordsOf(pg.text);
+    check(n<=MAX_PARAGRAPH,rel+':'+pg.line+(label?' ('+label+')':'')+': a paragraph of '+n+' words; the ceiling is '+MAX_PARAGRAPH+' ("'+pg.text.trim().slice(0,60)+'...")');
+  });
+}
+Object.keys(files).forEach(function(rel){
+  var n=paragraphs(files[rel]).reduce(function(m,pg){ return m+wordsOf(pg.text); },0);
+  check(n<=MAX_WORDS,rel+': '+n+' words outside code blocks; the ceiling is '+MAX_WORDS);
+  ceiling(rel,files[rel]);
+});
+// The two sections of the map the READMEs point at: the paragraph ceiling holds them too.
+var mapPage=read('docs/plugin-map.md');
+['What is written where','What runs where'].forEach(function(h){
+  var m=new RegExp('(^|\\n)## [^\\n]*'+h+'\\n([\\s\\S]*?)(?=\\n## |$)').exec(mapPage);
+  check(!!m&&m[2].trim().length>0,'docs/plugin-map.md: no section headed "'+h+'"');
+  if(!m)return;
+  var before=mapPage.slice(0,m.index+m[1].length).split('\n').length;
+  paragraphs(m[2]).forEach(function(pg){
+    var n=wordsOf(pg.text);
+    check(n<=MAX_PARAGRAPH,'docs/plugin-map.md:'+(before+pg.line)+' ("'+h+'"): a paragraph of '+n+' words; the ceiling is '+MAX_PARAGRAPH+' ("'+pg.text.trim().slice(0,60)+'...")');
+  });
+});
+// Each README points at the map, by its path, in its section on what the plugin runs, sends and fetches.
+Object.keys(files).forEach(function(rel){
+  check(/docs\/plugin-map\.md/.test(sectionOf(files[rel],rel==='README.md'?'What the plugin does, sends and fetches':'What it runs, sends and fetches')),rel+': the section on what the plugin runs, sends and fetches does not link the map page, docs/plugin-map.md, where the detail stands');
+});
 
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'readme_check: '+failures.length+' failure(s), ':'readme_check: all passed, ')+passes+' checks');

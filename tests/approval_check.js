@@ -118,7 +118,9 @@ check(nextSection.indexOf('"'+QUESTION+'"')>=0&&/\*\*Send\*\*[^*]*\*\*Change it\
 check(!/yes or no/i.test(nextSection)&&!/rating question/i.test(nextSection),'help, the picker section: still carries the rating question');
 check(/type the command with `rerate`, or pick Debate/.test(nextSection),'help, the picker section: must say how a rating is asked for now, the word in the command or Debate');
 var readme=read(path.join(plugin,'README.md')), map=read(path.join(root,'docs','plugin-map.md'));
-check(!/yes or no for rerate/i.test(readme)&&/then your text, shown back for you to send or change/.test(readme),'the plugin README: the Next picker ends with the text shown back, and no yes or no for rerate');
+// Issue 270: the plugin README was cut to a short page and no longer lays the Next picker out; the sentence stands on the
+// map alone, held by the line under this one, and the README still may not bring the rerate question back.
+check(!/yes or no for rerate/i.test(readme)&&/every picker is on \[the map page\]\([^)]*docs\/plugin-map\.md\)/.test(readme),'the plugin README: no yes or no for rerate, and it points at the map page for the pickers');
 check(!/yes or no for rerate/i.test(map)&&/then one line for your text, shown back for you to send or change/.test(map),'the plugin map: the Next picker row ends with the text shown back, and no yes or no for rerate');
 
 // 6. What stands.

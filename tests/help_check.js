@@ -182,7 +182,11 @@ var readme=read(path.join(plugin,'README.md'));
 var stripped=lines.map(function(l){return l.replace(/\*\*/g,'').replace(/`/g,'');}).join('\n');
 var rb=readme.indexOf(BEGIN), re=readme.indexOf(END);
 check(rb>0&&re>rb&&readme.slice(rb+BEGIN.length,re).replace(/^\n+|\n+$/g,'')==='```\n'+stripped+'\n```','README: the card between its markers must be one fenced block equal to the card with bold and code spans stripped; got\n'+readme.slice(rb+BEGIN.length,re));
-check(/^- `\/cw:help` bare is the card: what Combat Writing is in one line, the four stages with their commands, the line to begin with, then one keypress picks a stage and your next message is its text \(typing `\/cw` alone completes to it\)\. `\/cw:help all` is the guide in plain words, under 450 words, with one live line naming the seats that sit right now; `\/cw:help <topic>` one section of the full guide\.$/m.test(readme),'README: the /cw:help bullet');
+// Issue 270: the plugin README was cut to a short page; its long /cw:help bullet gave way to a short one, and the detail
+// it carried is held on the map page's own row for the command, section 1, and the line over that table.
+var mapPage=read(path.join(root,'docs','plugin-map.md'));
+check(/^- `\/cw:help` prints the card, then one keypress picks a stage\. `\/cw:help all` is the guide; `\/cw:help <topic>` one section\.$/m.test(readme),'README: the /cw:help bullet');
+check(/^\| `\/cw:help` \| nothing, `all`, or a topic word \| bare: the card and a picker to begin, no tool called and nothing between them; `all`: the guide, under 450 words, opening with the motto and the one-liner, in three tables, with no example and one live line under The crew naming the seats that sit; a topic word: one section of the full guide \| the card and a picker, or the guide \|$/m.test(mapPage)&&/The terminal's bare `\/cw` completes to `\/cw:help`\./.test(mapPage),'plugin map: the /cw:help row: the card and a picker, the guide under 450 words with one live line naming the seats that sit, one section for a topic word, and the bare /cw that completes to it');
 check(readme.indexOf('under the card')<0&&readme.indexOf('under it the seats')<0,'README: no sentence says a line prints under the card');
 var manifest=JSON.parse(read(path.join(plugin,'.claude-plugin','plugin.json')));
 check(/\/cw:help\b/.test(manifest.description)&&manifest.description.length<=300,'manifest: the description names /cw:help as the place to start, in 300 characters or fewer (issue 260); it is '+manifest.description.length);
