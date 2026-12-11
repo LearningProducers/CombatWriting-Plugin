@@ -20,6 +20,9 @@
     "review",
     "drafts"
   ],
+  "engines": {
+    "claude-code": ">=2.1.295"
+  },
   "network": {
     "hosts": []
   }

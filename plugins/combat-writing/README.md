@@ -13,7 +13,7 @@ From the Claude plugin directory once it is listed, or from this repository's ma
 /plugin install cw --marketplace LearningProducers/CombatWriting-Plugin
 ```
 
-**The floor.** The plugin needs Claude Code 2.1.295 or later. The fence that holds a fresh reader stops a call when its hook cannot start, exits with an error or runs past its time, through a setting, `onFailure` in `hooks/hooks.json`, that Claude Code reads from that version on; an earlier Claude Code ignores the setting and lets the call through.
+**The floor.** The plugin needs Claude Code 2.1.295 or later. From that version Claude Code reads `onFailure` in `hooks/hooks.json`, so the fence stops a call when its hook cannot start, exits with an error or runs past its time; an earlier one lets the call through. The manifest's `engines` holds this floor, read from 2.1.323; 2.1.75 and earlier refuse the manifest.
 
 Node must be on your PATH, and on Windows Git for Windows. The checks were run on Node 22 alone. When Node is not on your PATH, nothing of your own work is stopped, with two exceptions [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md) names.
 
