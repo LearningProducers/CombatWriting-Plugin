@@ -22,6 +22,14 @@
 //     line is never printed over a failure.
 //   - An opener still running at the deadline (a browser holding the process): the opened line,
 //     exit 0 within the deadline plus a margin, and the log's reason says it was released.
+//   - The Windows opener: cmd reads & | < > ^ % and a double quote in a path as its own, so a
+//     board whose path holds one is never handed to it: with the platform named win32 and a
+//     stand-in `cmd` first on the PATH that records its words, a run folder whose path holds &
+//     starts nothing, prints "Board: <path> (no browser opener here: <the refusal>; open it in
+//     any browser)", exits 0 and logs ok false with the refusal; --opener naming cmd is held the
+//     same; a plain path still reaches the stand-in as cmd /c start "" <board>. The refusal's
+//     pattern and words are lib.js's WIN_UNSAFE and WIN_REFUSED, the result hook's own copies
+//     word for word (the hook loads no module of the plugin's, so the two are held equal here).
 //   - The opener gets the local path and nothing else: no URL, no publish, no network.
 //   - A run with no board.html exits 2 and names render-board.js; a missing --run exits 2.
 //   - The listed plugin's scripts require child_process in open-board.js and speak.js only (the
@@ -103,6 +111,38 @@ check(held.status===0&&held.stdout.trim()==='Board opened in your browser: '+boa
 check(took>=2500&&took<6000,'hanging opener: should return at the deadline (about 3 s), took '+took+' ms');
 var e5=readLog(run).filter(function(e){return e.event==='board.opened';}).pop();
 check(e5&&e5.ok===true&&/still running after 3000 ms; released/.test(String(e5.reason)),'hanging opener: board.opened should log ok true with the released reason, got '+JSON.stringify(e5));
+
+// The Windows opener (cmd reads & | < > ^ % and a double quote in a path as its own): the platform
+// named win32 by a file node loads first, and a stand-in `cmd` first on the PATH that records its words.
+var lib=require(path.join(scripts,'lib.js'));
+var hookSrc=fs.readFileSync(path.join(scripts,'..','hooks','show-result.js'),'utf8');
+var hookUnsafe=(/\bWIN_UNSAFE=(\/[^\n]*?\/)[;,]/.exec(hookSrc)||[])[1], hookRefused=(/^var WIN_REFUSED=('(?:[^'\\]|\\.)*');$/m.exec(hookSrc)||[])[1];
+var libSrc=fs.readFileSync(path.join(scripts,'lib.js'),'utf8');
+var libUnsafe=(/^var WIN_UNSAFE=(\/[^\n]*?\/);$/m.exec(libSrc)||[])[1], libRefused=(/^var WIN_REFUSED=('(?:[^'\\]|\\.)*');$/m.exec(libSrc)||[])[1];
+check(!!hookUnsafe&&hookUnsafe===libUnsafe&&String(lib.WIN_UNSAFE)===hookUnsafe,'lib.js must carry the result hook\'s WIN_UNSAFE character for character: '+JSON.stringify([hookUnsafe,libUnsafe]));
+check(!!hookRefused&&hookRefused===libRefused&&typeof lib.WIN_REFUSED==='string'&&lib.WIN_REFUSED.length>0,'lib.js must carry the result hook\'s WIN_REFUSED word for word: '+JSON.stringify([hookRefused,libRefused]));
+if(process.platform==='win32')console.log('skip the Windows opener legs (they stand in for cmd, and here cmd is real)');
+else{
+  var winPre=path.join(proj,'as-win32.js'); fs.writeFileSync(winPre,'Object.defineProperty(process,"platform",{value:"win32"});\n');
+  var fakeBin=path.join(proj,'fakebin'), cmdLog=path.join(proj,'cmd.log'); fs.mkdirSync(fakeBin);
+  fs.writeFileSync(path.join(fakeBin,'cmd'),'#!/bin/sh\nprintf \'%s\\n\' "$*" >> '+JSON.stringify(cmdLog)+'\nexit 0\n'); fs.chmodSync(path.join(fakeBin,'cmd'),0o755);
+  var winEnv=Object.assign({},process.env,{PATH:fakeBin+path.delimiter+process.env.PATH});
+  function asWin(r,more){ return cp.spawnSync(process.execPath,['-r',winPre,path.join(scripts,'open-board.js'),'--run',r].concat(more||[]),{cwd:proj,encoding:'utf8',env:winEnv}); }
+  function cmdCalls(){ return fs.existsSync(cmdLog)?fs.readFileSync(cmdLog,'utf8').trim().split('\n').filter(Boolean):[]; }
+  var w1=asWin(run);
+  check(w1.status===0&&cmdCalls().length===1&&cmdCalls()[0]==='/c start  '+board,'the Windows opener: a plain path should reach cmd /c start "" <board>; got '+JSON.stringify(cmdCalls())+' '+w1.stderr);
+  var ampRun=path.join(proj,'r&d','combat-writing','runs','x&y'); fs.mkdirSync(path.dirname(ampRun),{recursive:true}); fs.cpSync(run,ampRun,{recursive:true});
+  var ampBoard=path.join(ampRun,'board.html');
+  var w2=asWin(ampRun);
+  check(w2.status===0&&cmdCalls().length===1,'the Windows opener: a board whose path holds & must never reach cmd; cmd was handed '+JSON.stringify(cmdCalls().slice(1)));
+  check(w2.stdout.trim()==='Board: '+ampBoard+' (no browser opener here: '+lib.WIN_REFUSED+'; open it in any browser)','the Windows opener: the line should name the refusal and ask for any browser; got '+JSON.stringify(w2.stdout.trim()));
+  var w2e=readLog(ampRun).filter(function(e){return e.event==='board.opened';}).pop();
+  check(w2e&&w2e.ok===false&&w2e.reason===lib.WIN_REFUSED&&w2e.dry_run===false,'the Windows opener: board.opened should log ok false with the refusal; got '+JSON.stringify(w2e));
+  var w3=asWin(ampRun,['--opener','cmd /c start ""']);
+  check(w3.status===0&&cmdCalls().length===1&&w3.stdout.indexOf(lib.WIN_REFUSED)>=0,'the Windows opener: --opener naming cmd must be held the same; cmd was handed '+JSON.stringify(cmdCalls().slice(1))+' '+JSON.stringify(w3.stdout.trim()));
+  var w4=asWin(ampRun,['--dry-run']);
+  check(w4.status===0&&w4.stdout.indexOf(lib.WIN_REFUSED)>=0&&!/^would run:/.test(w4.stdout),'the Windows opener: a dry run must name the refusal, never a command it would not run; got '+JSON.stringify(w4.stdout.trim()));
+}
 
 // The source: child_process in open-board.js alone, no network, no URL, only the three openers.
 var src=fs.readFileSync(path.join(scripts,'open-board.js'),'utf8');
