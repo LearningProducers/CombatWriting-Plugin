@@ -263,6 +263,8 @@ Object.keys(files).forEach(function(rel){
   check(Object.keys(decl).join(',')==='SessionStart,PreToolUse,PostToolUse'&&decl.PreToolUse[0].matcher==='Read|Write|Agent|Task'&&decl.PostToolUse.map(function(e){ return e.matcher; }).join(',')==='Bash,Agent|Task','the test\'s own ground: the hooks are declared on the session start, before Read, Write and the tool that starts an agent, and after a shell command and that tool');
   check(/at session start/.test(sec)&&/before every Read, Write and start of an agent/.test(sec)&&/after every shell command and start of an agent/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say when each hook runs: at session start, before every Read, Write and start of an agent, after every shell command and start of an agent');
   check(/`claude plugin list`/.test(sec)&&/`say`/.test(sec)&&/file opener/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must name the programs it starts besides Node: `claude plugin list`, on a Mac `say`, and the system\'s file opener');
+  // The filter every tool hook runs on each call it is handed, before any Node: `sed`, named on the page the directory reads.
+  check(/filters it through `sed`/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say each tool hook filters its call through `sed`');
 })();
 
 failures.forEach(function(f){console.log('FAIL '+f);});

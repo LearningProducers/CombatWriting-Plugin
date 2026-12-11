@@ -32,7 +32,7 @@ The four entries of [hooks/hooks.json](plugins/combat-writing/hooks/hooks.json).
 
 The plugin's reader has one name, `cw:seat`: an agent of your own named `seat` is yours. What each hook reads, writes and stops is on [the map page](docs/plugin-map.md).
 
-Combat Writing is a 19-step method in four stages. It ships as a web app at [combatwriting.learningproducers.com](https://combatwriting.learningproducers.com), source at [LearningProducers/CombatWriting](https://github.com/LearningProducers/CombatWriting). The terms are in [NOTICE](NOTICE); it is not under an OSI-approved license.
+Combat Writing is a 19-step method in four stages. It ships as a web app at [combatwriting.learningproducers.com](https://combatwriting.learningproducers.com), source at [LearningProducers/CombatWriting](https://github.com/LearningProducers/CombatWriting). This repository's terms are in [NOTICE](NOTICE); it has no OSI-approved license.
 
 ## Status
 

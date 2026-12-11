@@ -527,3 +527,20 @@ Named and not cured. `CLAUDE.md` stands at 73,998 characters under the ceiling o
 Delivers: `CLAUDE.md`, `tests/truth_pages_check.js`; this part.
 
 Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 157 — The ignore file keeps the folder private by default; three listing fixes (cw 0.9.31)
+
+Issue 263, the owner's two choices, built from its spec (the issue's comment of 2026-12-08). The voices: kept as they are, nothing built. The ignore file: private by default. In the same pull request, three wording fixes the last read of pull request 271 left owed before any directory submission.
+
+What is built.
+
+1. The test first. `tests/gitignore_check.js` pins the file line for line and the line the result prints, and ran red on the code as it stood (20 failures). It makes a temporary repository with invented files in every place the plugin writes: with no `#` taken off, git sees the ignore file alone; with one taken off, that one thing and nothing else, for each of the six; `runs/` and `inbox/` have no such line; a file committed before the ignore file stays tracked. It also holds the help and the map to one wording of the first-run sentence, the share rule and that limit, and no page to the old "rides with the project in git".
+2. The file. `lib.GITIGNORE_LINES`: `/*` and `!/.gitignore` keep the folder out but the file, then a plain comment and a commented line for each share: the project's brief, the briefs saved by name, the Insight Vault, `seats.json`, `voices.json`, `picker.json`. Each pattern is anchored by its leading slash, so a shared `briefs/` brings its files. No question is asked. A file already there is never changed, so a project with the older two-line file keeps it; outside a repository nothing is written.
+3. The lines. The one the result prints once says what git now leaves out and that the lines to share are in the file. The kept-brief line says the ignore file keeps the brief out until its line is uncommented.
+4. The pages: the help, the strategy skill and the host's skill, the map's Git paragraph and its test row, and `PRIVACY.md`. `tests/brief_check.js` moves its git status pin and its kept-line pin with their words.
+5. The listing fixes. The plugin's README says each tool hook filters its call through `sed`, and `tests/readme_check.js` pins it; "to open the board" is "for the board". The root README says this repository's terms are in NOTICE. The examples paragraph says the paths are shortened to `<project>`, rewritten to stay inside the page's 1,100 words with every fact kept.
+6. `CLAUDE.md`, on the owner's typed line of 2026-12-11, in a commit of its own: four phrases of the write-locations paragraph that this made false ("two lines", and three that said a file rides with the project) now say the ignore file keeps the folder out. The file goes from 73,998 to 74,205 characters, so `tests/rulings_check.js`'s ceiling moves to 75,000 by its own rule, and `tests/gitignore_check.js` adds `CLAUDE.md` to the pages it holds to the old wording, its pattern widened so that each of the four old phrases, put back alone, fails it.
+
+Delivers: `CLAUDE.md`, `tests/rulings_check.js`, `plugins/combat-writing/scripts/lib.js`, `plugins/combat-writing/scripts/new-run.js`, the help, strategy and combat-writing skills, `plugins/combat-writing/README.md`, `README.md`, `docs/plugin-map.md`, `PRIVACY.md`, `tests/gitignore_check.js`, `tests/brief_check.js`, `tests/readme_check.js`, the version in two files; this part.
+
+Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.

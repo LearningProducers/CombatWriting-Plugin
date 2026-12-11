@@ -30,8 +30,9 @@
 // Copies the draft (and the brief, when given) into a new folder under
 // <root>/combat-writing/runs/<run-id>/, writes seats.json with two fresh readers (Part 87), and
 // opens log.jsonl. Prints the run folder path on stdout, and nothing else. On the first run
-// inside a git repository it also writes <root>/combat-writing/.gitignore with exactly two
-// lines, runs/ and inbox/ (issue 36), never overwriting a file already there,
+// inside a git repository it also writes <root>/combat-writing/.gitignore, which keeps the whole
+// folder out of git but the file itself, with a commented line per thing to share (issue 36,
+// lib.GITIGNORE_LINES), never overwriting a file already there,
 // and logs gitignore.written so the short form says so once. With neither --draft nor --brief
 // the project's brief, when it exists, makes a brief-only run (issue 72: strategy with a brief
 // update alone stores the updated brief); with no project brief either, the call is refused:
@@ -144,7 +145,7 @@ var n=2;
 while(fs.existsSync(runDir)){runDir=path.join(root,lib.RUNS_DIR,runId+'-'+(n++));}
 fs.mkdirSync(path.join(runDir,'rounds'),{recursive:true});
 // The ignore file (issue 36): on the first run inside a git repository,
-// combat-writing/.gitignore with runs/ and inbox/, never overwriting a file already there,
+// combat-writing/.gitignore, the whole folder out but the file, never overwriting a file already there,
 // nothing outside a repository. Logged so the short form says so once.
 var ignore=lib.writeGitignore(root);
 
