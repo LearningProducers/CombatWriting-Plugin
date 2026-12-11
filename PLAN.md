@@ -564,3 +564,17 @@ Kept as ruled: the long-packet warning (`RULINGS.md`, "The packet and the run", 
 Delivers: `lib.js`, `packet.js`, `open-board.js`, `render-board.js`, the add-on's `crew-lib.js` and README, the champion, battle and combat-writing skills, the plugin's manifest and README, the serif's font file, NOTICE in three copies, `RULINGS.md`, `docs/plugin-map.md`, two new tests and nine moved or widened, the versions in four places; this part.
 
 Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 159 — The packet's head skips the fenced brief and reader (cw 0.9.33, crew 0.5.30)
+
+Part 158 fenced the brief and the reader, but they still stand above the draft's fence, and `packetHead`, in `lib.js` and the add-on's copy, read everything above that fence as the packet's own text. The cross-read of Part 158's pull request found it in the add-on (a reader holding the no-rating line and the rewrite line read as `critique` with a rewrite asked). The Fable read of the same pull request found it in the plugin's own fallback readers, which read the packet only when the log's line for it is gone. Neither was made by Part 158: before it the two texts stood raw in the same place.
+
+What is built. `packetHead`, the same text in both copies, drops the lines between a `=== CONTEXT BRIEF BEGIN <mark> ===` or `=== READER BEGIN <mark> ===` line and the END line on the same mark, keeps the two fence lines, then cuts at the draft's fence as before. The real fences carry a mark found in neither text, so every made-up fence line inside one falls between them and goes with them. A fence line counts only where `packet.js` writes one, two lines below its own lead line with a blank line between, and the scan stops at the draft's fence: the add-on carries the two lead lines, `BRIEF_FENCE_LINE` and `READER_FENCE_LINE`, mirrored word for word. `tests/packet_run_check.js` gains the legs: a brief and a reader holding the no-rating, sections, rewrite and links lines, "Under 9 words.", a made-up end line and stated mark, a draft heading and an old-form draft fence line (on the code as it stood the head's test reads 6 of 141 red: five in this leg, and the lead-line equality check); and a prompt holding a fence line on a made-up mark whose end line stands in the draft, in another seat's carried answer, or in the prompt itself, each reading the rules and the task it read before.
+
+The cross-read of the first build (`c6261a4`) stopped it: a fence line honored anywhere let a prompt's fence line pair with an end line in the draft or in a carried answer, drop the Contract, and let the text after it set the rules, a path main never had. The lead-line anchor and the stop at the draft's fence close it; the three prompt legs fail on `c6261a4` and pass on main and on the head. `RULINGS.md` gains a dated sentence on the entry "The brief and the reader are fenced".
+
+Not built: Part 158's Fable read also named that the mark is stated under the draft heading, below the two fences that use it (a seat's reading, not code's). Kept for its own change.
+
+Delivers: `lib.js`, the add-on's `crew-lib.js`, `tests/packet_run_check.js`, `RULINGS.md`, the versions in four places; this part.
+
+Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.
