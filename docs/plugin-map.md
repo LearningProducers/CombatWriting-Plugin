@@ -85,7 +85,7 @@ Everything a run produces lands in your project, under `combat-writing/`, never 
 | `combat-writing/seats.json` and `combat-writing/voices.json` | your picks: a model for a fresh reader; a voice for a seat | `seats.js --set`, `speak.js --set` |
 | `combat-writing/picker.json` | the picker's off switch: there only while you chose "I will type commands for this project" | `picker.js --off`; `picker.js --on` removes it |
 
-**Git.** If you ignore run folders in git, ignore `combat-writing/runs/` and `combat-writing/inbox/`, never `combat-writing/`, so the vault stays with the project, and the briefs with it. On the first run inside a git repository, the plugin writes `combat-writing/.gitignore` with exactly two lines, `runs/` and `inbox/`, and says so once in the result; a file already there is never overwritten.
+**Git.** On the first run inside a git repository, the plugin writes `combat-writing/.gitignore`, which keeps the whole `combat-writing/` folder out of git, and says so once in the result; a file already there is never overwritten. To share one thing in git, the project's brief, the briefs saved by name, the vault or one of the three settings files, take the `#` off its line in that file; `runs/` and `inbox/` have no such line. An ignore file does not take a file out of git that is already committed. A project whose file holds the older two lines, `runs/` and `inbox/`, keeps that file, and git sees its briefs, vault and settings files as before.
 
 **Outside your project** the plugin's scripts and hooks write in one place, the data folder the host keeps for it. Two things stand there: the session-start hook's one file, which says its first-session check ran, and the seat hook's records of the fresh readers it started. A record of the seat hook:
 
@@ -253,7 +253,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/draft_parts_check.js` | the labeled draft: greeting, opening sentence, body, closer |
 | `tests/fallback_check.js` | a fresh reader's start that fell to another model: the log line, the seat record, the Models line naming when and why, the hook allowing the new start |
 | `tests/flip_check.js` | a flip must quote who moved it |
-| `tests/gitignore_check.js` | the two-line gitignore on the first run in a git repository |
+| `tests/gitignore_check.js` | the gitignore on the first run in a git repository: the folder out, one line to share each thing |
 | `tests/help_check.js` | the card, the bare rule with no tool call, the guide's opening and its one live line, the picker, the README's copy of the card |
 | `tests/hook_check.js` | the three hooks are declared as ruled, each command asking first whether `node` runs |
 | `tests/key_route_check.js` | where a key comes from, as the shipped files and the public pages say it: a provider's key name stands beside the key file or a word that it is not read, a sentence on an environment variable names one the code reads, and the configure command is the bare one the add-on prints |

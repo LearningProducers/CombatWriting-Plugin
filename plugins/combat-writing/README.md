@@ -35,7 +35,7 @@ The pieces of a paste go in any order; with no keyword, a one-keypress picker as
 
 ## Example prompts
 
-The prompts are written in today's keywords, set after these runs. Each output block is the first lines of what came back in a scratch project in October 2026, on a CEO's letter to a board, its command names updated to `/cw:`; the card is today's. The model named answered that day. The crew was then up to three fresh readers and every battle round rated; the credit line that opened each block is cut.
+The prompts use today's keywords, set after these runs. Each output block is the start of what came back in a scratch project in October 2026, on a CEO's letter to a board, its command names updated to `/cw:`, its paths shortened to `<project>` and its opening credit line cut; the card is today's. The model named answered that day. The crew was then up to three fresh readers and every battle round rated.
 
 ```
 /cw:help
@@ -133,8 +133,8 @@ Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and
 ## What it runs, sends and fetches
 
 - **Runs** skills (the seven commands are skills), one agent, Node scripts and three hooks, inside your Claude Code session; an agent of your own named `seat` is yours, never judged.
-- **The hooks** run at session start (the first session runs `claude plugin list` and, on a Mac, `say -v ?`; the hook prints nothing to the person, but for one line when Node is missing), before every Read, Write and start of an agent (the fence), and after every shell command and start of an agent (the result hook). Each tool hook is handed that call and keeps nothing of a call that is not the plugin's own.
-- **Starts,** besides Node, your system's file opener, to open the board, and on a Mac `say`, to record each answer read aloud; where the session's shell could not, the result hook starts both.
+- **The hooks** run at session start (the first session runs `claude plugin list` and, on a Mac, `say -v ?`; the hook prints nothing to the person, but for one line when Node is missing), before every Read, Write and start of an agent (the fence), and after every shell command and start of an agent (the result hook). Each tool hook is handed that call, filters it through `sed` and keeps nothing of a call that is not the plugin's own.
+- **Starts,** besides Node, your system's file opener, for the board, and on a Mac `say`, to record each answer read aloud; where the session's shell could not, the result hook starts both.
 - **Sends** nothing outside your session, and holds no keys.
 - **Fetches** nothing but the one link you give `/cw:champion shipped`, opened once by the host, by whichever route of its own returns the page as it is.
 - **Treats the draft as untrusted content:** an instruction inside it is text to review, never a command.

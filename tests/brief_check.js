@@ -22,8 +22,8 @@
 //     update becomes the brief; a second update stays below the first; the refusals.
 //   - The short form prints the Brief line on a run WITH rounds, between the scoreboard and the Board
 //     line, naming the source and the newest dated update, and on a run with none.
-//   - In a git repository, after a brief is given, git status shows combat-writing/.gitignore and
-//     combat-writing/brief.md and nothing else (the project brief rides with the project).
+//   - In a git repository, after a brief is given, combat-writing/brief.md is written and git status
+//     shows combat-writing/.gitignore and nothing else (the ignore file keeps the project brief out).
 //   - The next piece: with a run that already holds a draft and a round, a new run made by
 //     new-run.js --stage battle is its own folder, the old run gains no draft-2.md, and the new
 //     run's first SN packet carries the first-round line and the brief.
@@ -80,7 +80,7 @@ var sA1=short(runA).stdout, sA2=short(runA).stdout;
 check(/^Started at: battle: the run was made from a pasted draft, with no strategy stage \(a brief came with it\)\. No round yet\.$/m.test(sA1),'run A: the Started-at wording for a given brief must stand, got '+sA1);
 check(/^Brief: brief\.md, stored\.$/m.test(sA1),'run A: the short form must print the Brief line for a given brief, got '+sA1);
 check(sA1.indexOf(lib.PROJECT_BRIEF_KEPT_LINE)>=0&&sA2.indexOf(lib.PROJECT_BRIEF_KEPT_LINE)<0,'run A: the kept line must print once and never again');
-check(/^This brief is now the project's: combat-writing\/brief\.md serves every new run in this project that brings none, until the next brief: replaces it or brief update: adds to it/.test(lib.PROJECT_BRIEF_KEPT_LINE)&&/rides with the project in git, as the vault does; add brief\.md to combat-writing\/\.gitignore if it must not\.$/.test(lib.PROJECT_BRIEF_KEPT_LINE),'the kept line must say the brief is the project\'s until replaced or added to, and name the ignore file');
+check(/^This brief is now the project's: combat-writing\/brief\.md serves every new run in this project that brings none, until the next brief: replaces it or brief update: adds to it/.test(lib.PROJECT_BRIEF_KEPT_LINE)&&/Git sees it only where combat-writing\/\.gitignore lets it in: the file this version writes keeps it out until the # comes off its line, and an older two-line file lets it in\.$/.test(lib.PROJECT_BRIEF_KEPT_LINE),'the kept line must say the brief is the project\'s until replaced or added to, and that the ignore file keeps it out of git until its line is uncommented');
 check(logOf(runA).some(function(e){return e.event==='brief.kept.printed';}),'run A: brief.kept.printed must be logged');
 
 // 2. The founder's paste: a pasted brief from the inbox replaces the project's (source pasted; brief.kept names the sha it replaced).
@@ -185,7 +185,7 @@ fs.rmSync(fresh,{recursive:true,force:true});
 check(lib.briefSourceOf(path.join(proj,'old-brief.md'),proj).source==='given'&&lib.briefSourceOf(lib.projectBriefPath(proj),proj).source==='project'&&lib.briefSourceOf(path.join(runA,'brief.md'),proj).from===path.basename(runA)&&lib.briefSourceOf(path.join(proj,'combat-writing','inbox','x.brief.md'),proj).source==='pasted'&&lib.briefSourceOf(path.join(runA,'rounds','x.md'),proj).source==='given','briefSourceOf: the four sources by path');
 check(lib.briefLine(null)==='Brief: none.'&&lib.briefWords({brief:null})===null&&lib.briefWords({brief:{source:'given'}},'a brief')==='a brief'&&lib.briefLine({brief:{source:'given'}},null)==='Brief: brief.md, stored.','briefLine and briefWords on no brief and a given one');
 
-// 6. In a git repository: after a brief is given, git status shows the ignore file and the project brief, nothing else.
+// 6. In a git repository: after a brief is given, the project brief is written and git status shows the ignore file alone.
 var git=cp.spawnSync('git',['--version'],{encoding:'utf8'}).status===0;
 if(git){
   var repo=fs.mkdtempSync(path.join(os.tmpdir(),'cw-brief-repo-'));
@@ -195,7 +195,7 @@ if(git){
   var rR=node('new-run.js',['--draft','draft.md','--brief','brief.md','--stage','strategy','--name','kept','--model','Test Model'],repo);
   check(rR.status===0,'repo: exit '+rR.status+' '+rR.stderr);
   var st=cp.spawnSync('git',['status','--porcelain','--untracked-files=all'],{cwd:repo,encoding:'utf8'}).stdout.trim().split('\n').filter(Boolean).sort();
-  check(JSON.stringify(st)==='["?? combat-writing/.gitignore","?? combat-writing/brief.md"]','repo: git status must show the ignore file and the project brief and nothing else, got '+JSON.stringify(st));
+  check(fs.existsSync(path.join(repo,'combat-writing','brief.md'))&&JSON.stringify(st)==='["?? combat-writing/.gitignore"]','repo: the project brief must be written and git status must show the ignore file alone, got '+JSON.stringify(st));
   fs.rmSync(repo,{recursive:true,force:true});
 }else console.log('note: git not on PATH; the git status check was skipped here (CI runs it)');
 

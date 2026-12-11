@@ -87,15 +87,19 @@ function vaultPath(runDir){
   if(path.basename(parent)!=='runs'||path.basename(grand)!=='combat-writing')return null;
   return path.join(grand,VAULT_FILE);
 }
-// The ignore file (issue 36): on the first run inside a git repository the
-// plugin writes <project>/combat-writing/.gitignore with exactly two lines, runs/ and inbox/,
-// so the runs and the inbox stay out of git and the vault stays with the project, and the
-// result says so once. A file already there is never overwritten; outside a git repository
-// nothing is written. A repository is found by walking up from the project root to a .git
-// entry (a folder or a file); no command is run.
+// The ignore file: on the first run inside a git repository the plugin writes
+// <project>/combat-writing/.gitignore, which keeps the whole combat-writing/ folder out of git
+// but the file itself, and the result says so once. Under that it carries one commented line
+// for each thing a person may share, a plain comment above each: taking the # off a line lets
+// git see that one thing and nothing else (each pattern is anchored to the folder by its
+// leading slash, so a shared briefs/ brings its files). runs/ and inbox/ have no such line.
+// A file already there is never overwritten, so a project holding the older two-line file
+// keeps it; outside a git repository nothing is written. A repository is found by walking up
+// from the project root to a .git entry (a folder or a file); no command is run.
 var GITIGNORE_FILE='.gitignore';
-var GITIGNORE_LINES=['runs/','inbox/'];
-var GITIGNORE_LINE='Wrote combat-writing/.gitignore with two lines, runs/ and inbox/, so the runs and the inbox stay out of git and the vault stays with the project; a file already there is never overwritten. Your briefs (brief.md, briefs/), the vault and the three settings files (voices.json, seats.json, picker.json) ride with the project in git: add a line for any of them to that file to keep it out.';
+var GITIGNORE_SHARES=[['brief.md','the project\'s brief'],['briefs/','the briefs saved by name'],['insight-vault.md','the Insight Vault'],['seats.json','your model picks for the readers'],['voices.json','your voice picks for the seats'],['picker.json','the Next picker\'s off switch']];
+var GITIGNORE_LINES=['# Written by Combat Writing: git leaves out this whole folder but this file.','/*','!/.gitignore','# To share one thing, take the # off the start of its line.'].concat([].concat.apply([],GITIGNORE_SHARES.map(function(s){ return ['# Shares '+s[1]+':','#!/'+s[0]]; })));
+var GITIGNORE_LINE='Wrote combat-writing/.gitignore: git now leaves out the whole combat-writing/ folder, the runs, the inbox, your briefs, the vault and your settings. To share one of them, take the # off its line in that file; a file git already tracks stays tracked.';
 function inGitRepo(dir){
   var d=path.resolve(dir);
   for(;;){
@@ -119,7 +123,7 @@ function writeGitignore(root){
 // brief.js --update appends one dated paragraph, "Update YYYY-MM-DD: <text>", to the project's
 // brief and to a run's, so the prospect of the day lives in the brief where the seats read
 // (a line after `brief update:` adds to the brief and replaces nothing); the newest such line is named on
-// the short form's Brief line. It rides with the project in git as the vault does. A run's brief
+// the short form's Brief line. Git leaves it out under the ignore file the plugin writes, until its line there is uncommented. A run's brief
 // has a measured source, read from the path new-run.js was handed: 'project' (that file), 'last'
 // (another run's brief.md under combat-writing/runs/, the run id kept), 'pasted' (a file in
 // combat-writing/inbox/), 'given' (any other path); none means no brief (--no-brief, or nothing
@@ -168,7 +172,7 @@ function briefFirstLine(text){
 var PROJECT_BRIEF_FILE='brief.md';
 var PROJECT_BRIEF_REL=path.join('combat-writing',PROJECT_BRIEF_FILE);
 function briefNameKeptLine(name){ return 'This brief is saved as '+name+' (combat-writing/briefs/'+name+'.md): brief: '+name+' picks it for a run, brief '+name+': replaces it and brief update '+name+': adds to it. The unnamed default, combat-writing/brief.md, is untouched. /cw:briefs lists every saved brief.'; }
-var PROJECT_BRIEF_KEPT_LINE='This brief is now the project\'s: combat-writing/brief.md serves every new run in this project that brings none, until the next brief: replaces it or brief update: adds to it (cold leaves it out of a read). It rides with the project in git, as the vault does; add brief.md to combat-writing/.gitignore if it must not.';
+var PROJECT_BRIEF_KEPT_LINE='This brief is now the project\'s: combat-writing/brief.md serves every new run in this project that brings none, until the next brief: replaces it or brief update: adds to it (cold leaves it out of a read). Git sees it only where combat-writing/.gitignore lets it in: the file this version writes keeps it out until the # comes off its line, and an older two-line file lets it in.';
 var BRIEF_UPDATE_RE=/^Update (\d{4}-\d{2}-\d{2}): (.*)$/;
 var BRIEF_UPDATE_SHOWN=120;
 function projectBriefPath(root){ return path.join(path.resolve(root),'combat-writing',PROJECT_BRIEF_FILE); }
