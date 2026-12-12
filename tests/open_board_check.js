@@ -22,8 +22,8 @@
 //     line is never printed over a failure.
 //   - An opener still running at the deadline (a browser holding the process): the opened line,
 //     exit 0 within the deadline plus a margin, and the log's reason says it was released.
-//   - The Windows opener: cmd reads & | < > ^ % and a double quote in a path as its own, so a
-//     board whose path holds one is never handed to it: with the platform named win32 and a
+//   - The Windows opener: cmd reads & | < > ^ % and a double quote in a path as its own and
+//     splits an unquoted path on , ; and =, so a board whose path holds one is never handed to it: with the platform named win32 and a
 //     stand-in `cmd` first on the PATH that records its words, a run folder whose path holds &
 //     starts nothing, prints "Board: <path> (no browser opener here: <the refusal>; open it in
 //     any browser)", exits 0 and logs ok false with the refusal; --opener naming cmd is held the
@@ -113,7 +113,8 @@ check(took>=2500&&took<6000,'hanging opener: should return at the deadline (abou
 var e5=readLog(run).filter(function(e){return e.event==='board.opened';}).pop();
 check(e5&&e5.ok===true&&/still running after 3000 ms; released/.test(String(e5.reason)),'hanging opener: board.opened should log ok true with the released reason, got '+JSON.stringify(e5));
 
-// The Windows opener (cmd reads & | < > ^ % and a double quote in a path as its own): the platform
+// The Windows opener (cmd reads & | < > ^ % and a double quote in a path as its own, and splits an
+// unquoted path on , ; and =): the platform
 // named win32 by a file node loads first, and a stand-in `cmd` first on the PATH that records its words.
 var lib=require(path.join(scripts,'lib.js'));
 var hookSrc=fs.readFileSync(path.join(scripts,'..','hooks','show-result.js'),'utf8');

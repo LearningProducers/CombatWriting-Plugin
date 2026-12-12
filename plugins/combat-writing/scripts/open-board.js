@@ -25,8 +25,8 @@
 // missing --run or a missing board.html exits 2. Appends board.opened to the run's log when the
 // run has one: ok true or false, the reason (null on a plain success).
 //
-// The Windows opener: cmd reads & | < > ^ % and a double quote in a path as its own, so when the
-// opener is cmd (on Windows, or an --opener naming it) and the board's path holds one of them
+// The Windows opener: cmd reads & | < > ^ % and a double quote in a path as its own and splits an
+// unquoted path on , ; and =, so when the opener is cmd (on Windows, or an --opener naming it) and the board's path holds one of them
 // (lib.WIN_UNSAFE), nothing is started, a dry run included: the line is the no-opener line with
 // lib.WIN_REFUSED as its reason, and board.opened is logged with ok false. The result hook reads
 // that line as a failed opener and refuses the same path itself, so nothing is started twice.

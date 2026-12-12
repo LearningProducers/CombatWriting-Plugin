@@ -65,7 +65,8 @@
 //     A run named by a shell variable or a tilde is not opened by the hook: the script's own line
 //     is shown as printed, and it carries the command that opens the board by hand. On Windows
 //     the opener is `cmd /c start`, and cmd reads & | < > ^ % and a double quote in a path as its
-//     own, so a board whose path holds one is not handed to it and the message says so.
+//     own and splits an unquoted path on , ; and =, so a board whose path holds one is not handed
+//     to it and the message says so.
 //   - The render before the open. The page the hook opens is the plugin's own render of the run:
 //     the hook runs render-board.js on the run the moment before it opens the board, so a
 //     board.html written by any other hand is replaced by that render and never opened as it
