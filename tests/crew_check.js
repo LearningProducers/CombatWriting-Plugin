@@ -68,7 +68,10 @@
 //     logged as crew.refused, and the seat is missing.
 //   - The per-minute window is honored: the fake Groq keeps the real 8,000-token wall with a
 //     1.5-second window, and the third call inside it (which would cross the wall) waits for the
-//     window to age out before it is sent; the wait is in the result and the log. The window is
+//     window to age out before it is sent; the wait is in the result and the log. The second call
+//     carries a packet of the test's own, asking what the round's packet asks, and the window is
+//     read from the log (each call's spend and send time), so the plugin's packets growing moves
+//     no check; the wait is the oldest call's time left in the window plus 250 ms. The window is
 //     the model's, not the provider's (issue 93): a call on the other Groq model inside seat-2's
 //     full window goes at once, waited_ms 0 in the result and the log; lib.windowKey names the
 //     window by provider id and slot. A 429 with
@@ -357,19 +360,30 @@ fake.listen(0,'127.0.0.1',function(){
     var rb=node('render-board.js',['--run',run]);
     check(rb.status===0&&/served by Groq/.test(fs.readFileSync(path.join(run,'board.html'),'utf8')),'board: outside seat not named with its provider');
     // The wall is the model's (issue 93), so seat-2's window must hold two seat-2 calls for the next one to
-    // cross it: the battle call once more, the same reply, on a packet of the test's own, its header and
-    // one line, put back after. Two of the listed plugin's packets fill the 8,000 wall to within a few
-    // tokens, and they grow with the plugin's wording; this packet does not, so the room the two calls
-    // leave is measured below from the log, never assumed.
+    // cross it: seat-2's 02-battle call, on a packet of the test's own that asks what the round's packet asks
+    // (the cap, the two sections, a rating) in a few lines, the round's packet put back after. Two of the
+    // listed plugin's packets filled the 8,000 wall to within 15 tokens (measured 2026-12-12) and grow with
+    // the plugin's wording; this packet does not, so the room the two calls leave is read from the log below.
     win.packet=fs.readFileSync(path.join(run,'rounds','02-battle','seat-2.packet.md'),'utf8');
-    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-2.packet.md'),'# Packet for seat-2\n\nPlease rate this.\n');
+    var asked=lib.packetRules(win.packet);
+    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-2.packet.md'),'# Packet for seat-2\n\nUnder '+asked.cap+' words.\n\n'+(asked.sections?lib.SECTIONS_LINE+'\n\n':'')+'Please rate this.\n');
     return s1.call('crew_answer',{run:run,round:'02-battle',seat:'seat-2'});
   }).then(function(r){
     fs.writeFileSync(path.join(run,'rounds','02-battle','seat-2.packet.md'),win.packet);
-    // What a call spends from the window is its input and its reservation, the log's two numbers.
-    var spent=logOf(run).filter(function(e){return e.event==='crew.answered'&&e.seat==='seat-2';}).map(function(e){return e.input_tokens_estimated+e.reservation;});
-    win.first=spent[spent.length-2]; win.second=spent[spent.length-1]; win.wall=groq.budget.hard_cap;
-    check(win.first+win.second<=win.wall,'window: the two seat-2 calls should fit the wall, '+win.first+' + '+win.second+' of '+win.wall);
+    // The answer stands in the round beside the round's own packet, so the checker reads it against that packet.
+    var ca=node('check-answer.js',[path.join(run,'rounds','02-battle','seat-2.answer.md'),'--run',run]);
+    check(ca.status===0,'window: the 02-battle answer should pass the checker against the round\'s own packet, put back: '+(ca.stdout+ca.stderr).split('\n')[0]);
+    // The window is read from the log, never assumed: a call's spend is its input estimate plus its
+    // reservation, it entered the window when it was sent (its log time less the fake's few milliseconds),
+    // and the window at a call's decision holds the earlier calls sent within window_ms before it.
+    win.ms=table.providers[0].budget.window_ms; win.wall=groq.budget.hard_cap;
+    win.at=function(e){ var d=Date.parse(e.ts)-(e.waited_ms||0); return win.calls.filter(function(x){ var t=Date.parse(x.ts); return t<Date.parse(e.ts)&&t>d-win.ms; }); };
+    win.spend=function(e){ return e.input_tokens_estimated+e.reservation; };
+    win.sum=function(a){ return a.reduce(function(n,x){ return n+win.spend(x); },0); };
+    win.calls=logOf(run).filter(function(e){return e.event==='crew.answered'&&e.seat==='seat-2';});
+    var b=win.calls[win.calls.length-1], inB=win.at(b);
+    check(inB.length>=1,'window: another seat-2 call should sit in the window when the second is sent; the window held none (a machine slower than its '+win.ms+' ms)');
+    check(win.sum(inB)+win.spend(b)<=win.wall,'window: the two seat-2 calls should fit the wall, '+inB.map(win.spend).concat(win.spend(b)).join(' + ')+' of '+win.wall);
     check(!r.isError&&r.data.ok&&r.data.waited_ms===0,'window: the second seat-2 call inside its window should go at once, got '+JSON.stringify(r.data).slice(0,200));
     // The final reads through the add-on.
     node('packet.js',['--run',run,'--round','03-final','--seat','seat-2','--final','sn']);
@@ -379,9 +393,12 @@ fake.listen(0,'127.0.0.1',function(){
     var f=path.join(run,'rounds','03-final','seat-2.sn.answer.md');
     check(!r.isError&&r.data.ok&&r.data.file===f&&/^S\/N RATIO: 70%/.test(fs.readFileSync(f,'utf8')),'final sn through the add-on: '+JSON.stringify(r.data));
     // Two seat-2 calls already sit in its window; this third call would cross the wall, so the server
-    // waited for the window to age out before sending. A reservation alone is 2,800, so three cross 8,000.
-    var third=logOf(run).filter(function(e){return e.event==='crew.answered'&&e.seat==='seat-2';}).pop();
-    check(win.first+win.second+third.input_tokens_estimated+third.reservation>win.wall,'window: the third call should cross the wall, '+[win.first,win.second,third.input_tokens_estimated+third.reservation].join(' + ')+' of '+win.wall);
+    // waited for the oldest of them to age out before sending: the window's length less that call's age
+    // at the decision, plus 250 ms, within the log's clock.
+    win.calls=logOf(run).filter(function(e){return e.event==='crew.answered'&&e.seat==='seat-2';});
+    var third=win.calls[win.calls.length-1], inC=win.at(third), oldest=inC.length?Date.parse(inC[0].ts):0, due=inC.length?win.ms-(Date.parse(third.ts)-third.waited_ms-oldest)+250:0;
+    check(inC.length>=2&&win.sum(inC)+win.spend(third)>win.wall,'window: two seat-2 calls should sit in the window when the third is sent, and the three cross the wall, '+inC.map(win.spend).concat(win.spend(third)).join(' + ')+' of '+win.wall);
+    check(inC.length>=2&&Math.abs(third.waited_ms-due)<=150,'window: the third call should wait until the oldest call in the window ages out, about '+due+' ms, waited '+third.waited_ms+' ms');
     check(r.data.waited_ms>0&&r.data.waited_ms<=1800,'window: the third call in the window should have waited for it to age out, waited_ms '+r.data.waited_ms);
     var req=requests.filter(function(q){return q.url==='/v1/chat/completions';}).pop();
     check(/S\/N RATIO: XX%/.test(req.body.messages[0].content)&&req.body.messages[1].content.indexOf('Evaluate the signal-to-noise ratio')>=0,'final sn: the system line or packet is not the S/N read');

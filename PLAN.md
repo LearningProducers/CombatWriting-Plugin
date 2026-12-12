@@ -633,3 +633,21 @@ Red first: every packet grown by 32, 1,000 and 4,000 characters (the line under 
 Delivers: `tests/crew_check.js`, `tests/packet_run_check.js`, `RULINGS.md`, this part. No version moves: nothing under `plugins/` changed.
 
 Status: delivered — 2026-12-12 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 163 — The window fixture reads its window
+
+The Fable read of pull request 279 passed it with nine findings that held no merge. On the desk's order on card 625, the five that change what a check proves or says are built here; the rest are left.
+
+What is built.
+
+1. The test's packet for seat-2's 02-battle call asks what the round's packet asks: its cap, the two sections, a rating. The answer it leaves in the round now passes the checker against the round's own packet, put back, and a check holds that. With a packet that asks for none, it failed.
+2. The window is read from the log. A call entered it when it was sent: its log time less its wait. The window at a call's decision holds the earlier calls sent within the window's length before it. The second call's check needs another call in that window, so a machine slower than the window fails with its reason instead of passing a fit check with nothing in it.
+3. The third call's crossing check reads the two calls the window held. The wait must be the oldest call's time left in the window plus 250 ms, within 150 ms of the log's clock. A window that waited its whole length, 1,750 ms where 1,350 was due, passed the old check and fails this one.
+4. The comment that said two of the plugin's packets fill the wall now says they filled it, by 15 tokens, on the date it was measured. The file's header says what the window leg reads.
+5. The words check's failure message prints the mark line whole, so the words it holds show.
+
+Mutants, each run on a scratch copy: a packet with no sections fails 1; a wait of the whole window fails 1; a second call 1.7 s late fails 4.
+
+Delivers: `tests/crew_check.js`, `tests/packet_run_check.js`, this part. No version moves: nothing under `plugins/` changed.
+
+Status: delivered — 2026-12-12 — draft pull request open on main; what ran and what did not is in the pull request body.
