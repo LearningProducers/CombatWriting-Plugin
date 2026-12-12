@@ -651,3 +651,19 @@ Mutants, each run on a scratch copy: a packet with no sections fails 1; a packet
 Delivers: `tests/crew_check.js`, `tests/packet_run_check.js`, this part. No version moves: nothing under `plugins/` changed.
 
 Status: delivered — 2026-12-12 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 164 — The files the live proofs cover, then their record (cw 0.9.36)
+
+Two changes waited on the next run of the live proofs, because each moves the hash of the files the proofs cover: the seat's agent file (Part 160, item 5) and the result hook's copy of the Windows opener's pattern (Part 160, the named limit). Both are built here, before the run, so one run of the proofs covers them, and the record of that run joins this part.
+
+What is built.
+
+1. `agents/seat.md` names the brief's and the reader's fences beside the draft's and the answers', and says the mark is stated once above the first fence, never further down. It said the mark was stated under the draft heading. `tests/packet_run_check.js` holds that the file names each fence the packet writes and the mark's place.
+2. The Windows opener's pattern adds `,`, `;` and `=`, on which cmd splits an unquoted path, in `lib.js` and in the result hook's own copy, with the refusal's words. A board whose path holds one is not handed to cmd; it is still written, and its path is printed to open in any browser. The loss, named: on Windows such a board no longer opens by itself. Not measured on Windows. `tests/open_board_check.js` holds the three characters.
+3. The record: the person's run of `node tests/live_all.js` on this part's head, written to `tests/live-proofs.json` with the version constants moved. Until it lands, `tests/proved_check.js` fails, as it is meant to.
+
+Red first: `tests/open_board_check.js` reads 3 of its 52 checks red on the code as it stood, and `tests/packet_run_check.js` 1 of its 159.
+
+Delivers: `agents/seat.md`, `hooks/show-result.js`, `scripts/lib.js`, the version in two places, `tests/open_board_check.js`, `tests/packet_run_check.js`, `RULINGS.md`, this part; then `tests/live-proofs.json` and the constants.
+
+Status: in progress — 2026-12-12 — draft pull request open on main; the live proofs' record is owed before it is marked ready.

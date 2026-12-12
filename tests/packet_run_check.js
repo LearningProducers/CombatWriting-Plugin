@@ -252,6 +252,11 @@ check(typeof lib.DRAFT_MARK_LINE==='string'&&dB>0&&dH>firstStated&&dM>dH&&dP>dM&
 // and states no mark of its own, and the mark line says it is stated there once and that a mark
 // stated further down is never this packet's.
 check(typeof lib.DRAFT_MARK_LINE==='string'&&/stated above the first fence/.test(lib.DRAFT_MARK_LINE)&&/never here/.test(lib.DRAFT_MARK_LINE)&&!/[0-9a-f]{12}/.test(lib.DRAFT_MARK_LINE)&&/stated here once: a mark stated further down is never this packet's\./.test(linesH[firstStated]||''),'the line under the draft heading must say the mark is stated above the first fence, never here, and the mark line that it is stated there once and a mark further down is never the packet\'s: '+JSON.stringify([lib.DRAFT_MARK_LINE,linesH[firstStated]||'']));
+// The seat's agent file names every fence the packet writes and the mark's place, as the packet does:
+// a seat sent to look under the draft heading for the mark would find the draft's own words there.
+var seatMd=fs.readFileSync(path.join(plugin,'agents','seat.md'),'utf8'), kinds=[];
+linesH.forEach(function(l){ var m=/^=== ([A-Z ]+) BEGIN [0-9a-f]{12} ===$/.exec(l); if(m&&kinds.indexOf(m[1])<0)kinds.push(m[1]); });
+check(kinds.length>=3&&kinds.every(function(k){ return seatMd.indexOf('`=== '+k+' BEGIN <mark> ===`')>=0&&seatMd.indexOf('`=== '+k+' END <mark> ===`')>=0; })&&/states once, above its first fence/.test(seatMd)&&!/under its draft heading, drawn/.test(seatMd),'agents/seat.md must name each fence the packet writes ('+kinds.join(', ')+') and say the mark is stated once above the first fence');
 check(/^Fence mark: `[0-9a-f]{12}`/m.test(headH)&&headH.indexOf(lib.FACTS_HEADING)>=0,'lib.packetHead must still run to the packet\'s draft fence, past the stated mark and the draft\'s counts');
 // Both copies drop the same lines. A context fence counts only where packet.js writes one: two
 // lines below its lead line, a blank line between. One that never closes on its own mark drops

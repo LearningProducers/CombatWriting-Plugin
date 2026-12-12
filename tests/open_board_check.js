@@ -27,7 +27,8 @@
 //     stand-in `cmd` first on the PATH that records its words, a run folder whose path holds &
 //     starts nothing, prints "Board: <path> (no browser opener here: <the refusal>; open it in
 //     any browser)", exits 0 and logs ok false with the refusal; --opener naming cmd is held the
-//     same; a plain path still reaches the stand-in as cmd /c start "" <board>. The refusal's
+//     same; a path holding , ; or = (on which cmd splits an unquoted path) is held the same; a
+//     plain path still reaches the stand-in as cmd /c start "" <board>. The refusal's
 //     pattern and words are lib.js's WIN_UNSAFE and WIN_REFUSED, the result hook's own copies
 //     word for word (the hook loads no module of the plugin's, so the two are held equal here).
 //   - The opener gets the local path and nothing else: no URL, no publish, no network.
@@ -142,6 +143,12 @@ else{
   check(w3.status===0&&cmdCalls().length===1&&w3.stdout.indexOf(lib.WIN_REFUSED)>=0,'the Windows opener: --opener naming cmd must be held the same; cmd was handed '+JSON.stringify(cmdCalls().slice(1))+' '+JSON.stringify(w3.stdout.trim()));
   var w4=asWin(ampRun,['--dry-run']);
   check(w4.status===0&&w4.stdout.indexOf(lib.WIN_REFUSED)>=0&&!/^would run:/.test(w4.stdout),'the Windows opener: a dry run must name the refusal, never a command it would not run; got '+JSON.stringify(w4.stdout.trim()));
+  // cmd also splits an unquoted path on , ; and =: a board whose path holds one is held the same way.
+  [',',';','='].forEach(function(ch,i){
+    var sepRun=path.join(proj,'a'+ch+'b'+i,'combat-writing','runs','x'); fs.mkdirSync(path.dirname(sepRun),{recursive:true}); fs.cpSync(run,sepRun,{recursive:true});
+    var before=cmdCalls().length, w5=asWin(sepRun);
+    check(w5.status===0&&cmdCalls().length===before&&w5.stdout.indexOf(lib.WIN_REFUSED)>=0,'the Windows opener: a board whose path holds '+JSON.stringify(ch)+' must never reach cmd; cmd was handed '+JSON.stringify(cmdCalls().slice(before))+' '+JSON.stringify(w5.stdout.trim()));
+  });
 }
 
 // The source: child_process in open-board.js alone, no network, no URL, only the three openers.
