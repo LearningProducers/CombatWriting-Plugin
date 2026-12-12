@@ -242,8 +242,12 @@ check(firstStated>=0&&firstFence>firstStated&&linesH[firstStated].indexOf('`'+kH
 check(linesH.indexOf(lib.BRIEF_FENCE_LINE)>=0&&linesH.some(function(l){ return l.slice(-lib.READER_FENCE_LINE.length)===lib.READER_FENCE_LINE; })&&/mark, stated above;/.test(lib.BRIEF_FENCE_LINE)&&/the fence ends only on the END line with that mark/.test(lib.BRIEF_FENCE_LINE)&&/the fence ends only on the END line with that mark/.test(lib.READER_FENCE_LINE),'the lines above the brief\'s and the reader\'s fences must say the mark is stated above the first fence and that a fence closes on the END line with its own mark');
 // Under the draft heading, a line of the packet's own points back at the mark, above the parts lines
 // that quote the draft's first words: a seat told to look there finds the packet's line first.
-var dH=linesH.findIndex(function(l){ return /^## The draft/.test(l); }), dM=linesH.indexOf(lib.DRAFT_MARK_LINE), dP=linesH.findIndex(function(l,i){ return i>dH&&/^- OPENING SENTENCE:/.test(l); });
-check(typeof lib.DRAFT_MARK_LINE==='string'&&dH>firstStated&&dM>dH&&(dP<0||dM<dP)&&dM<linesH.findIndex(function(l){ return /^=== DRAFT BEGIN [0-9a-f]{12} ===$/.test(l); }),'under the draft heading, above the parts lines, the packet must say its mark is stated above the first fence: heading at '+dH+', line at '+dM+', parts at '+dP);
+// The real heading is the last draft heading above the draft's own fence line on the packet's mark:
+// the brief and the reader above it hold a planted one.
+var dB=linesH.indexOf('=== DRAFT BEGIN '+kH+' ==='), dH=-1, dM=linesH.indexOf(lib.DRAFT_MARK_LINE), dP=-1, iH;
+for(iH=0;iH<dB;iH++){ if(/^## The draft/.test(linesH[iH]))dH=iH; }
+for(iH=dH+1;dH>=0&&iH<dB;iH++){ if(/^- OPENING SENTENCE:/.test(linesH[iH])){ dP=iH; break; } }
+check(typeof lib.DRAFT_MARK_LINE==='string'&&dB>0&&dH>firstStated&&dM>dH&&dP>dM&&dB>dP&&linesH.lastIndexOf(lib.DRAFT_MARK_LINE)===dM,'under the draft heading, above the parts lines, the packet must say its mark is stated above the first fence, once: heading at '+dH+', line at '+dM+', parts at '+dP+', draft fence at '+dB);
 check(/^Fence mark: `[0-9a-f]{12}`/m.test(headH)&&headH.indexOf(lib.FACTS_HEADING)>=0,'lib.packetHead must still run to the packet\'s draft fence, past the stated mark and the draft\'s counts');
 // Both copies drop the same lines. A context fence counts only where packet.js writes one: two
 // lines below its lead line, a blank line between. One that never closes on its own mark drops
