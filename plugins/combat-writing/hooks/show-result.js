@@ -178,9 +178,9 @@
 
 var fs=require('fs'), path=require('path'), cp=require('child_process');
 
-var PROVED_ON='2.1.333';
+var PROVED_ON='2.1.346';
 // The Claude Code version the start call's shape was read on, from a real session (THE MEASURED MODEL). One copy.
-var STARTED_READ_ON='2.1.333';
+var STARTED_READ_ON='2.1.346';
 var ROUND_RE=/^\d\d-[a-z][a-z0-9-]*$/, PACKET_RE=/^(seat-\d+)((?:\.[a-z]+)?)\.packet\.md$/;
 // The tool that starts an agent, by its two names, and the plugin's reader, by its one (the name the host reports for it).
 var START_TOOLS=['Agent','Task'];
