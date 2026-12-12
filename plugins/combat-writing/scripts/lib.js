@@ -659,14 +659,16 @@ var VERDICT_SENTENCE_LINE_CRITIQUE='Your first sentence is your verdict on the d
 // once per run, the first time it prints, never again in that run.
 var SCOREBOARD_LEGEND='Every number is one seat\'s own. Nothing here is averaged. A flip shows the earlier number beside the new one; INVALID means the quote the seat gave does not match the seat it named. Missing means the seat gave no answer in that round. Not asked means the round was put to other seats only. Critique means the round asked for no rating (a battle round rates only on `rerate`). Failed read means the answer broke the contract it was sent, the rating line, the cap, or a number that contradicts the verdict. Truncated means the seat\'s second overrun was cut at the cap, at the last sentence end before it, with its first line kept. Stopped means the provider ended the reply at the output tokens the call asked for, so it may end early. The bar is the seat\'s latest rating.';
 var BOARD_FILE='board.html';
-// The Windows opener, cmd, reads & | < > ^ % and a double quote in a path as its own, and splits
-// an unquoted path on , ; and =, so open-board.js hands it no board whose path holds one: such a
-// path could start something else, open a part of itself or open nothing. The board is still
-// written and its path printed, to open in any browser. Not measured on Windows. The result hook
+// The Windows opener, cmd, reads & | < > ^ % and a double quote in a path as its own, and may split
+// an unquoted path on , ; and = (not measured on Windows). Node quotes an argument that holds a
+// space or a tab, and cmd does not split inside quotes, so those three are held back only in a
+// path with neither. open-board.js hands cmd no such board: it could start something else, open a
+// part of itself or open nothing. The board is still written and its path printed, to open in any
+// browser. The result hook
 // loads no module of the plugin's and carries the same two lines; tests/open_board_check.js holds
 // them equal.
-var WIN_UNSAFE=/[&|<>^%"\r\n,;=]/;
-var WIN_REFUSED='its path holds a character the Windows opener reads as its own (& | < > ^ % , ; = or a double quote)';
+var WIN_UNSAFE=/[&|<>^%"\r\n]|^[^ \t]*[,;=][^ \t]*$/;
+var WIN_REFUSED='its path holds a character the Windows opener reads as its own (& | < > ^ % or a double quote, or , ; = in a path with no space)';
 
 function parseArgs(argv){
   var out={_:[]};

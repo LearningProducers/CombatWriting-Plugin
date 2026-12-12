@@ -65,8 +65,9 @@
 //     A run named by a shell variable or a tilde is not opened by the hook: the script's own line
 //     is shown as printed, and it carries the command that opens the board by hand. On Windows
 //     the opener is `cmd /c start`, and cmd reads & | < > ^ % and a double quote in a path as its
-//     own and splits an unquoted path on , ; and =, so a board whose path holds one is not handed
-//     to it and the message says so.
+//     own, and may split an unquoted path on , ; and = (Node quotes a path that holds a space or
+//     a tab, so only a path with neither); a board whose path holds one is not handed to it and
+//     the message says so.
 //   - The render before the open. The page the hook opens is the plugin's own render of the run:
 //     the hook runs render-board.js on the run the moment before it opens the board, so a
 //     board.html written by any other hand is replaced by that render and never opened as it
@@ -209,12 +210,12 @@ var scripts=path.join(__dirname,'..','scripts');
 var STARVED_UNKNOWN='Combat Writing: the command hid the scripts\' output and named the run folder with a shell variable, so the plugin could not re-run them; rerun them with the run folder spelled out and the output left alone.';
 var STARVED_NOT_A_RUN='Combat Writing: the command hid the scripts\' output and its --run path is not a run folder (no seats.json and log.jsonl of a run there as plain files, or a link among its files), so the plugin re-ran nothing: ';
 // THE REAL RUN (issue 235): a script segment counts when it carries a --run value; the entries read of a folder; the characters cmd reads as its own.
-var RUN_ARG=/\s--run\s+\S/, RUN_ENTRIES_MAX=16384, WIN_UNSAFE=/[&|<>^%"\r\n,;=]/;
+var RUN_ARG=/\s--run\s+\S/, RUN_ENTRIES_MAX=16384, WIN_UNSAFE=/[&|<>^%"\r\n]|^[^ \t]*[,;=][^ \t]*$/;
 var VOICES_NOT_A_RUN='Voices: nothing rendered by the plugin: not a run folder (no seats.json and log.jsonl of a run there as plain files, or a link among its files): ';
 var VOICES_NOT_A_ROUND='Voices: nothing rendered by the plugin: no such round in the run: ';
 var VOICES_TAIL='; the board reads with the browser.';
 var RENDER_MISS=' (the plugin could not render it again, so it did not open it: ';
-var WIN_REFUSED='its path holds a character the Windows opener reads as its own (& | < > ^ % , ; = or a double quote)';
+var WIN_REFUSED='its path holds a character the Windows opener reads as its own (& | < > ^ % or a double quote, or , ; = in a path with no space)';
 var CONTEXT_HEAD='Combat Writing: the short form and the board line are on the person\'s screen already, printed by the plugin\'s own hook as the scripts returned. Print nothing from those scripts\' output and never redirect it (no >/dev/null, no file): the hook reads it; print one line naming the round just run, ';
 var CONTEXT=CONTEXT_HEAD+'then open the Next picker.';
 var CONTEXT_OFF=CONTEXT_HEAD+'then the text Next line, and open no picker: the Next picker is off for this project (combat-writing/picker.json; picker.js --run <folder> prints the text Next line under its first line).';
