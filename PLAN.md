@@ -589,11 +589,30 @@ What is built.
 2. Three fixed texts hold the anchor's clauses: a lead line straight above the fence line, a reader's fence under the brief's lead, and the brief's lead with words before it each drop nothing. A fourth holds the old lead lines.
 3. The comments in both copies of `packetHead` say what holds: the prompt case pairs with an end line anywhere below it, the brief's and the reader's text included; "The brief's and the reader's fences"; the stop at the draft's fence bounds the scan's cost, and the anchor is what closes the prompt's path.
 4. The champion fetch passes `--globoff`, so curl expands no `[1-100]` or `{a,b}` in an address into many requests.
-5. Named, not built: `WIN_UNSAFE` does not hold `,`, `;` or `=`, which `cmd` may split an unquoted path on (not measured on Windows). Widening it changes the result hook's copy, which moves the hooks' proof hash, so it rides with the next run of the live proofs. So does `agents/seat.md`, which still says the packet states the mark "once, under its draft heading" (and names three fences where the packet has five, Part 158): the file is in the same hash, and its sentence follows with that run. The skill's row for `packet.js` is set right here. A version mix is named too: cw 0.9.34 beside crew 0.5.30 reads the new lead lines as no lead, so the brief's and the reader's text can set an outside seat's system line again; both plugins update together from the marketplace.
+5. Named, not built: `WIN_UNSAFE` does not hold `,`, `;` or `=`, which `cmd` may split an unquoted path on (not measured on Windows). Widening it changes the result hook's copy, which moves the hooks' proof hash, so it rides with the next run of the live proofs. So does `agents/seat.md`, which still says the packet states the mark "once, under its draft heading" (and names three fences where the packet has five, Part 158): the file is in the same hash, and its sentence follows with that run. The skill's row for `packet.js` is set right here. A version mix is named too: cw 0.9.34 beside crew 0.5.30 reads the new lead lines as no lead, so the brief's and the reader's text can set an outside seat's system line again; installed from Learning Producers' marketplace the two update together, and a directory install of cw updates apart from the add-on, so a person who added the add-on updates it too.
 6. The red counts of Part 159 read against the test's total: 6 of 147.
 
 `tests/packet_run_check.js` reads 4 of its 154 checks red on the code as it stood (the mark's place, the lead lines' words, the shared leads, the old leads); `tests/champion_check.js` holds the fetch line (1 of its 95 red). The new words ride in every packet, and an outside seat's per-minute budget counts them: the first wording put `tests/crew_check.js`'s window fixture over its 8,000-token wall, so the lines were cut to what they must say (the brief's lead 46 characters longer than before, the mark's line 61).
 
-Delivers: `lib.js`, `packet.js`, the add-on's `crew-lib.js`, the champion skill, `tests/packet_run_check.js`, `tests/champion_check.js`, `RULINGS.md`, the versions in four places; this part.
+Delivers: `lib.js`, `packet.js`, the add-on's `crew-lib.js`, the champion skill, the orchestration skill's row for `packet.js`, `tests/packet_run_check.js`, `tests/champion_check.js`, `RULINGS.md`, the versions in four places; this part.
+
+Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 161 — What the Fable read of Part 160 left (cw 0.9.35)
+
+The Fable read of pull request 277 passed it with four findings that held no merge, and the cross-read named one wording. This part builds them, on the desk's order on card 625.
+
+What is built.
+
+1. Under the draft heading, above the parts lines that quote the draft's first words, the packet says its mark is stated above the first fence and never there (`lib.DRAFT_MARK_LINE`). A seat whose agent file still points it under the draft heading (Part 160, item 5) finds that line first, and a draft opening with a made-up mark line, quoted on the parts lines, states no mark of the packet's. The agent file's sentence still follows with the next run of the live proofs; this line leaves the proof hash alone.
+2. The mark's line says a mark stated further down is never the packet's, where it said such a mark is fenced text, which a parts line quoting the draft is not.
+3. `tests/packet_run_check.js` holds what two mutations survived in Part 160: a lead line, a line that is not blank, then a fence line drops nothing (the blank line of the anchor); and `CONTEXT_LEADS` holds the lead lines cw 0.9.32 and 0.9.33 wrote, word for word, not only the same in both copies.
+4. Part 160's Delivers line names the orchestration skill, and its item 5 says which install updates the two plugins together.
+
+Measured on the way: `tests/crew_check.js`'s rate-window fixture sits within about 30 characters a packet of its 8,000-token wall (a longer line under the draft heading put it over at 32 characters and under at 24), so every packet that grows meets it. The new words were cut to fit; the fixture's margin is a change of its own.
+
+`tests/packet_run_check.js` reads 1 of its 157 checks red on the code as it stood, and each mutation it holds reads 1 red.
+
+Delivers: `lib.js`, `packet.js`, `tests/packet_run_check.js`, `RULINGS.md`, the version in two places; Part 160's corrections; this part.
 
 Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.
