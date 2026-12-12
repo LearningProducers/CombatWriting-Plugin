@@ -225,6 +225,8 @@ fake.listen(0,'127.0.0.1',function(){
   var ollama=real.providers.filter(function(p){return p.id==='ollama';})[0];
   var xai=real.providers.filter(function(p){return p.id==='xai';})[0];
   // The fake Groq keeps the real budget but a 1.5-second window, so the per-minute wait is exercised in seconds.
+  // win holds what the window legs measure: seat-2's packet set aside, each call's spend, the wall.
+  var win={};
   var table={makers:real.makers,providers:[Object.assign({},groq,{base_url:base,budget:Object.assign({},groq.budget,{window_ms:1500})}),Object.assign({},xai,{base_url:base}),Object.assign({},ollama,{base_url:base})]};
   // The staged add-on: the shipped files byte for byte, the test table beside them as providers.json.
   fs.mkdirSync(path.join(staged,'.claude-plugin'),{recursive:true});
@@ -355,9 +357,19 @@ fake.listen(0,'127.0.0.1',function(){
     var rb=node('render-board.js',['--run',run]);
     check(rb.status===0&&/served by Groq/.test(fs.readFileSync(path.join(run,'board.html'),'utf8')),'board: outside seat not named with its provider');
     // The wall is the model's (issue 93), so seat-2's window must hold two seat-2 calls for the next one to
-    // cross it: the battle call once more, the packet alone, the same reply.
+    // cross it: the battle call once more, the same reply, on a packet of the test's own, its header and
+    // one line, put back after. Two of the listed plugin's packets fill the 8,000 wall to within a few
+    // tokens, and they grow with the plugin's wording; this packet does not, so the room the two calls
+    // leave is measured below from the log, never assumed.
+    win.packet=fs.readFileSync(path.join(run,'rounds','02-battle','seat-2.packet.md'),'utf8');
+    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-2.packet.md'),'# Packet for seat-2\n\nPlease rate this.\n');
     return s1.call('crew_answer',{run:run,round:'02-battle',seat:'seat-2'});
   }).then(function(r){
+    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-2.packet.md'),win.packet);
+    // What a call spends from the window is its input and its reservation, the log's two numbers.
+    var spent=logOf(run).filter(function(e){return e.event==='crew.answered'&&e.seat==='seat-2';}).map(function(e){return e.input_tokens_estimated+e.reservation;});
+    win.first=spent[spent.length-2]; win.second=spent[spent.length-1]; win.wall=groq.budget.hard_cap;
+    check(win.first+win.second<=win.wall,'window: the two seat-2 calls should fit the wall, '+win.first+' + '+win.second+' of '+win.wall);
     check(!r.isError&&r.data.ok&&r.data.waited_ms===0,'window: the second seat-2 call inside its window should go at once, got '+JSON.stringify(r.data).slice(0,200));
     // The final reads through the add-on.
     node('packet.js',['--run',run,'--round','03-final','--seat','seat-2','--final','sn']);
@@ -366,8 +378,10 @@ fake.listen(0,'127.0.0.1',function(){
   }).then(function(r){
     var f=path.join(run,'rounds','03-final','seat-2.sn.answer.md');
     check(!r.isError&&r.data.ok&&r.data.file===f&&/^S\/N RATIO: 70%/.test(fs.readFileSync(f,'utf8')),'final sn through the add-on: '+JSON.stringify(r.data));
-    // Two seat-2 calls already sit in its window (about 3,600 tokens each, input plus reservation); this
-    // third call would cross the 8,000 wall, so the server waited for the window to age out before sending.
+    // Two seat-2 calls already sit in its window; this third call would cross the wall, so the server
+    // waited for the window to age out before sending. A reservation alone is 2,800, so three cross 8,000.
+    var third=logOf(run).filter(function(e){return e.event==='crew.answered'&&e.seat==='seat-2';}).pop();
+    check(win.first+win.second+third.input_tokens_estimated+third.reservation>win.wall,'window: the third call should cross the wall, '+[win.first,win.second,third.input_tokens_estimated+third.reservation].join(' + ')+' of '+win.wall);
     check(r.data.waited_ms>0&&r.data.waited_ms<=1800,'window: the third call in the window should have waited for it to age out, waited_ms '+r.data.waited_ms);
     var req=requests.filter(function(q){return q.url==='/v1/chat/completions';}).pop();
     check(/S\/N RATIO: XX%/.test(req.body.messages[0].content)&&req.body.messages[1].content.indexOf('Evaluate the signal-to-noise ratio')>=0,'final sn: the system line or packet is not the S/N read');
@@ -375,8 +389,8 @@ fake.listen(0,'127.0.0.1',function(){
     return s1.call('crew_answer',{run:run,round:'03-final',seat:'seat-2',read:'redflag'});
   }).then(function(r){
     check(!r.isError&&r.data.ok&&/^NO RED FLAGS/.test(fs.readFileSync(path.join(run,'rounds','03-final','seat-2.redflag.answer.md'),'utf8')),'final redflag through the add-on: '+JSON.stringify(r.data));
-    // Two windows for two models at one provider (issue 93): seat-2's window holds its two final calls
-    // (about 7,600 of the 8,000 wall), and a seat-3 call inside that same window goes at once, waited_ms 0,
+    // Two windows for two models at one provider (issue 93): seat-2's window holds its final calls, and a
+    // seat-3 call inside that same window goes at once, waited_ms 0,
     // where one window per provider made it wait the window out (59, 57 and 50 seconds on the prospect run of 2026-10-27).
     node('packet.js',['--run',run,'--round','03-final','--seat','seat-3','--final','sn']);
     return s1.call('crew_answer',{run:run,round:'03-final',seat:'seat-3',read:'sn'});

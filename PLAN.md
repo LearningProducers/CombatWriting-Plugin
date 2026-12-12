@@ -616,3 +616,20 @@ Measured on the way: `tests/crew_check.js`'s rate-window fixture sits within abo
 Delivers: `lib.js`, `packet.js`, `tests/packet_run_check.js`, `RULINGS.md`, the version in two places; Part 160's corrections; this part.
 
 Status: delivered — 2026-12-11 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 162 — The rate-window fixture measures its room
+
+The rate-window fixture in `tests/crew_check.js` sat within about 30 characters a packet of its 8,000-token wall (Part 161, measured on the way), so each part whose packets grew met it, and twice the new words were cut to fit. On the desk's order on card 625 the fixture is made to measure its room, and the Fable read of pull request 278 left three findings that held no merge, built here with it.
+
+What is built.
+
+1. The window leg's second seat-2 call, the battle call once more, carries a packet of the test's own, its header and one line, and the listed plugin's packet is put back after it. The room the two calls leave is read from the log, each call's input estimate plus its reservation against the provider's wall, and a check names the three numbers when they do not fit. The third call's crossing is read the same way. The fake keeps the real wall and the real reservation.
+2. `tests/packet_run_check.js` holds the words of the line under the draft heading (it says the mark is stated above the first fence, never there, and states no mark) and of the mark line (stated there once; a mark further down is never the packet's). Each rewritten alone was a pass before.
+3. `RULINGS.md`: Part 161's sentence closes with its own count, 1 of 157, after Part 160's.
+4. The place check's comment says the reader holds the planted draft heading, which it does; the brief holds none.
+
+Red first: every packet grown by 32, 1,000 and 4,000 characters (the line under the draft heading padded on a scratch copy) failed the old fixture, 2, 1 and 1 of its checks, and passes the new one, 238 of 238 each time. The room left today is about 1,200 tokens: the first call in the window is still one of the plugin's own packets. A window that never waits on the wall fails 2.
+
+Delivers: `tests/crew_check.js`, `tests/packet_run_check.js`, `RULINGS.md`, this part. No version moves: nothing under `plugins/` changed.
+
+Status: delivered — 2026-12-12 — draft pull request open on main; what ran and what did not is in the pull request body.
