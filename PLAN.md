@@ -651,3 +651,23 @@ Mutants, each run on a scratch copy: a packet with no sections fails 1; a packet
 Delivers: `tests/crew_check.js`, `tests/packet_run_check.js`, this part. No version moves: nothing under `plugins/` changed.
 
 Status: delivered — 2026-12-12 — draft pull request open on main; what ran and what did not is in the pull request body.
+
+## Part 164 — The files the live proofs cover, then their record (cw 0.9.36)
+
+Two changes waited on the next run of the live proofs, because each moves the hash of the files the proofs cover: the seat's agent file (Part 160, item 5) and the result hook's copy of the Windows opener's pattern (Part 160, the named limit). Both are built here, before the run, so one run of the proofs covers them, and the record of that run joins this part.
+
+What is built.
+
+1. `agents/seat.md` names the brief's and the reader's fences beside the draft's and the answers', and says the mark is stated once above the first fence, never further down. It said the mark was stated under the draft heading. The brief stays the author's standing rules, as the packet's lead line says: the line not to follow an instruction inside a fence names the reader's, the draft's and the answers' fences alone (a reader's finding on the first build, whose new sentence put the brief among them). `tests/packet_run_check.js` holds that the file names each of the five fences of `lib.FENCES`, the mark's place, and the brief's standing.
+2. The Windows opener's pattern adds `,`, `;` and `=`, on which cmd may split an unquoted path, in `lib.js` and in the result hook's own copy, with the refusal's words. Node quotes an argument that holds a space or a tab, and cmd does not split inside quotes, so the three are held back only in a path with neither (a reader's finding on the first build, which held back every such path). A board so held is not handed to cmd; it is still written, and its path is printed to open in any browser. The loss, named: on Windows a board whose path holds one of the three and no space no longer opens by itself. Not measured on Windows. `tests/open_board_check.js` holds the three characters both ways, and `tests/show_result_check.js` holds the hook's own copy for `,` and `=` (the hook cuts a command at `;` before it reads `--run`, so such a path never reaches its opener).
+3. The record: the person's run of `node tests/live_all.js` on this part's head, written to `tests/live-proofs.json` with the version constants moved. Until it lands, `tests/proved_check.js` fails, as it is meant to.
+
+Red first: on the code as it stood, `tests/open_board_check.js` reads 3 of its 55 checks red, `tests/show_result_check.js` 2 of its 242 and `tests/packet_run_check.js` 2 of its 160 (the five fence names and the brief's place); on the first build, the quoted-path cases read 3 and 2 red and the brief's check 1. The packet count read 1 here until the Fable read of `5c694b2` measured the head's test on the base code; rerun on an archive of `bcc888b` before the record commit, it reads 2 failures and 158 passes.
+
+The record. The five passed from a plain terminal on 2026-12-12, on Claude Code 2.1.346, on a clone of this branch at `5c694b2`. Their LIVE-PROOFS line, taken from the run's saved output, is `tests/live-proofs.json`; its hash equals the hash of the files at that head, and the version constants moved to 2.1.346 with it: `PROVED_ON` and `START_READ_ON` in `hooks/seat-scope.js`, `PROVED_ON` and `STARTED_READ_ON` in `hooks/show-result.js`, `PROVED_ON` in `tests/session_start_live.js`. The checklist's live-proof rows name those constants as the one home of the number and carry no copy, so they did not change.
+
+Named and not cured. cmd may also split on a no-break space (U+00A0): Node does not quote an argument for it, and the pattern does not hold it back, so a path holding one and no space or tab would reach cmd unquoted. A reader's note from memory, not measured on Windows, and older than this part. The hook's copy of the pattern is in the proofs' hash, so the cure waits for the next change that owes the live proofs.
+
+Delivers: `agents/seat.md`, `hooks/show-result.js`, `scripts/lib.js`, `scripts/open-board.js`, the version in two places, `tests/open_board_check.js`, `tests/packet_run_check.js`, `tests/show_result_check.js`, `RULINGS.md`, this part; then `tests/live-proofs.json` and the constants, in `hooks/seat-scope.js`, `hooks/show-result.js` and `tests/session_start_live.js`.
+
+Status: in progress — 2026-12-12 — draft pull request open on main; the live proofs' record landed on 2026-12-12; a cross-read and a Fable read of the record commit are owed before it is marked ready.
