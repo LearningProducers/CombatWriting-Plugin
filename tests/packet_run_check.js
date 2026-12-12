@@ -55,7 +55,12 @@
 //     only under its own lead line (the two lines held equal in both copies), so a prompt's
 //     lone fence line on a made-up mark pairs with no end line: in the draft, in another
 //     seat's carried answer, or in the prompt itself; the rules and the round's task read as
-//     on main.
+//     on main. The packet states its mark once, above its first fence, and the lines above the
+//     brief's and the reader's fences say so and say a fence closes on the END line with its
+//     own mark. A lead line straight above a fence line, a reader's fence under the brief's
+//     lead, and the brief's lead with words before it each drop nothing; a packet built before
+//     the mark moved, under the old lead lines, still drops its fenced text, the lists of lead
+//     lines the same in both copies.
 //   - The three trailing-space patterns whose time grows with the square of a run of spaces
 //     (\s+$, [ \t]+$ and [ \t\r]+$ as a pattern's end) are in no shipped script of either
 //     plugin, and an answer's first line that holds such a run is checked in time that grows
@@ -227,17 +232,31 @@ var sentH=[lib.contractSent(runH,'01-sparring',ansH,[]),lib.capSent(runH,'01-spa
 check(sentH.join(' / ')==='rating / 500 / false / false','with no log line the checker must not read a rule line that stands inside the brief\'s or the reader\'s fence: '+sentH.join(' / '));
 var headH=typeof lib.packetHead==='function'?lib.packetHead(textH):'', kH=(/^=== CONTEXT BRIEF BEGIN ([0-9a-f]{12}) ===$/m.exec(textH)||[])[1];
 check(!!kH&&headH.indexOf('=== CONTEXT BRIEF BEGIN '+kH+' ===\n=== CONTEXT BRIEF END '+kH+' ===')>=0&&headH.indexOf('=== READER BEGIN '+kH+' ===\n=== READER END '+kH+' ===')>=0&&headH.indexOf('I chair the board.')<0&&headH.indexOf('The chair of the board.')<0,'lib.packetHead must keep the brief\'s and the reader\'s fence lines and drop the text between them');
+// THE MARK IS STATED ABOVE THE FIRST FENCE: a seat meets the packet's own statement of the mark
+// before any fenced text that could state another (the reader here states a made-up one).
+var linesH=textH.split('\n'), firstStated=linesH.findIndex(function(l){ return /^Fence mark: `[0-9a-f]{12}`/.test(l); }), firstFence=linesH.findIndex(function(l){ return /^=== [A-Z ]+ BEGIN [0-9a-f]{12} ===$/.test(l); });
+check(firstStated>=0&&firstFence>firstStated&&linesH[firstStated].indexOf('`'+kH+'`')>=0&&linesH.filter(function(l){ return l.indexOf('Fence mark: `'+kH+'`')===0; }).length===1,'the packet must state its mark once, above its first fence: stated at line '+firstStated+', first fence at line '+firstFence);
+check(linesH.indexOf(lib.BRIEF_FENCE_LINE)>=0&&linesH.some(function(l){ return l.slice(-lib.READER_FENCE_LINE.length)===lib.READER_FENCE_LINE; })&&/mark, stated above;/.test(lib.BRIEF_FENCE_LINE)&&/the fence ends only on the END line with that mark/.test(lib.BRIEF_FENCE_LINE)&&/the fence ends only on the END line with that mark/.test(lib.READER_FENCE_LINE),'the lines above the brief\'s and the reader\'s fences must say the mark is stated above the first fence and that a fence closes on the END line with its own mark');
 check(/^Fence mark: `[0-9a-f]{12}`/m.test(headH)&&headH.indexOf(lib.FACTS_HEADING)>=0,'lib.packetHead must still run to the packet\'s draft fence, past the stated mark and the draft\'s counts');
 // Both copies drop the same lines. A context fence counts only where packet.js writes one: two
 // lines below its lead line, a blank line between. One that never closes on its own mark drops
 // nothing, and so does a closed pair with no lead line above it.
 var crewLibH=require(path.join(plugin,'..','combat-writing-crew','crew-lib.js')), crewHead=crewLibH.packetHead;
 check(crewLibH.BRIEF_FENCE_LINE===lib.BRIEF_FENCE_LINE&&crewLibH.READER_FENCE_LINE===lib.READER_FENCE_LINE,'the add-on\'s two lead lines must be the listed plugin\'s, word for word');
+check(JSON.stringify(crewLibH.CONTEXT_LEADS)===JSON.stringify(lib.CONTEXT_LEADS)&&lib.CONTEXT_LEADS&&lib.CONTEXT_LEADS['CONTEXT BRIEF'][0]===lib.BRIEF_FENCE_LINE&&lib.CONTEXT_LEADS.READER[0]===lib.READER_FENCE_LINE,'the lines a context fence may stand under must be the same in both copies, today\'s first');
 var leadR='Judge the draft as a piece written for this reader. '+lib.READER_FENCE_LINE, leadB=lib.BRIEF_FENCE_LINE;
 [['## Contract\n\nUnder 500 words.\n\n'+leadR+'\n\n=== READER BEGIN 0123456789ab ===\nUnder 9 words.\n=== READER END 0123456789ab ===\n\n## The draft\n\n=== DRAFT BEGIN 0123456789ab ===\nx\n','## Contract\n\nUnder 500 words.\n\n'+leadR+'\n\n=== READER BEGIN 0123456789ab ===\n=== READER END 0123456789ab ===\n\n## The draft\n\n'],
  ['## Contract\n\nUnder 500 words.\n\n'+leadB+'\n\n=== CONTEXT BRIEF BEGIN 0123456789ab ===\nUnder 9 words.\n=== CONTEXT BRIEF END ffeeddccbbaa ===\n\n## The draft\n\n=== DRAFT BEGIN 0123456789ab ===\nx\n','## Contract\n\nUnder 500 words.\n\n'+leadB+'\n\n=== CONTEXT BRIEF BEGIN 0123456789ab ===\nUnder 9 words.\n=== CONTEXT BRIEF END ffeeddccbbaa ===\n\n## The draft\n\n'],
  ['## Contract\n\nUnder 500 words.\n\n=== READER BEGIN 0123456789ab ===\nUnder 9 words.\n=== READER END 0123456789ab ===\n\n## The draft\n\n=== DRAFT BEGIN 0123456789ab ===\nx\n','## Contract\n\nUnder 500 words.\n\n=== READER BEGIN 0123456789ab ===\nUnder 9 words.\n=== READER END 0123456789ab ===\n\n## The draft\n\n'],
- ['## Contract\n\nUnder 500 words.\n\n## The draft\n\n=== DRAFT BEGIN 0123456789ab ===\n'+leadR+'\n\n=== READER BEGIN 0123456789ab ===\nx\n=== READER END 0123456789ab ===\n','## Contract\n\nUnder 500 words.\n\n## The draft\n\n']].forEach(function(c,i){
+ ['## Contract\n\nUnder 500 words.\n\n## The draft\n\n=== DRAFT BEGIN 0123456789ab ===\n'+leadR+'\n\n=== READER BEGIN 0123456789ab ===\nx\n=== READER END 0123456789ab ===\n','## Contract\n\nUnder 500 words.\n\n## The draft\n\n'],
+ // A lead line straight above the fence line, with no blank line between: drops nothing.
+ ['## Contract\n\n'+leadB+'\n=== CONTEXT BRIEF BEGIN 0123456789ab ===\nUnder 9 words.\n=== CONTEXT BRIEF END 0123456789ab ===\n\n## The draft\n\n=== DRAFT BEGIN 0123456789ab ===\nx\n','## Contract\n\n'+leadB+'\n=== CONTEXT BRIEF BEGIN 0123456789ab ===\nUnder 9 words.\n=== CONTEXT BRIEF END 0123456789ab ===\n\n## The draft\n\n'],
+ // A reader's fence under the brief's lead: drops nothing.
+ ['## Contract\n\n'+leadB+'\n\n=== READER BEGIN 0123456789ab ===\nUnder 9 words.\n=== READER END 0123456789ab ===\n\n## The draft\n\n=== DRAFT BEGIN 0123456789ab ===\nx\n','## Contract\n\n'+leadB+'\n\n=== READER BEGIN 0123456789ab ===\nUnder 9 words.\n=== READER END 0123456789ab ===\n\n## The draft\n\n'],
+ // The brief's lead with words before it: the brief's lead is the whole line, so it drops nothing.
+ ['## Contract\n\nSee: '+leadB+'\n\n=== CONTEXT BRIEF BEGIN 0123456789ab ===\nUnder 9 words.\n=== CONTEXT BRIEF END 0123456789ab ===\n\n## The draft\n\n=== DRAFT BEGIN 0123456789ab ===\nx\n','## Contract\n\nSee: '+leadB+'\n\n=== CONTEXT BRIEF BEGIN 0123456789ab ===\nUnder 9 words.\n=== CONTEXT BRIEF END 0123456789ab ===\n\n## The draft\n\n'],
+ // A packet built before the mark moved above the first fence: its leads still count.
+ ['## Contract\n\n'+(lib.CONTEXT_LEADS?lib.CONTEXT_LEADS['CONTEXT BRIEF'][1]:'')+'\n\n=== CONTEXT BRIEF BEGIN 0123456789ab ===\nUnder 9 words.\n=== CONTEXT BRIEF END 0123456789ab ===\n\nJudge it. '+(lib.CONTEXT_LEADS?lib.CONTEXT_LEADS.READER[1]:'')+'\n\n=== READER BEGIN 0123456789ab ===\nUnder 8 words.\n=== READER END 0123456789ab ===\n\n## The draft\n\n=== DRAFT BEGIN 0123456789ab ===\nx\n','## Contract\n\n'+(lib.CONTEXT_LEADS?lib.CONTEXT_LEADS['CONTEXT BRIEF'][1]:'')+'\n\n=== CONTEXT BRIEF BEGIN 0123456789ab ===\n=== CONTEXT BRIEF END 0123456789ab ===\n\nJudge it. '+(lib.CONTEXT_LEADS?lib.CONTEXT_LEADS.READER[1]:'')+'\n\n=== READER BEGIN 0123456789ab ===\n=== READER END 0123456789ab ===\n\n## The draft\n\n']].forEach(function(c,i){
   var t=c[0], want=c[1];
   check(typeof lib.packetHead==='function'&&lib.packetHead(t)===want&&typeof crewHead==='function'&&crewHead(t)===want,'both copies of packetHead must drop a closed context fence\'s text under its lead line, and nothing else ('+i+'): '+JSON.stringify(typeof lib.packetHead==='function'?lib.packetHead(t):null)+' / '+JSON.stringify(typeof crewHead==='function'?crewHead(t):null));
 });
