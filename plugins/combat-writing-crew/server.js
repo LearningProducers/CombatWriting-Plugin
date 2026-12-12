@@ -314,7 +314,9 @@ function answer(args){
     lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,reason:'no key for '+provider.name+': '+lib.keyHint(provider),key_shape:lib.keyShape(provider),next:lib.keyField(provider).next,field:lib.keyField(provider).field});
     return Promise.resolve({ok:false,seat:seatId,missing:true,reason:'no key for '+provider.name+': '+lib.keyHint(provider)+' The seat is missing this round.'});
   }
-  var packet=lib.readText(packetPath);
+  // The run folder's wall, before anything is sent: the packet is read and the answer file's place is judged now.
+  var packet=lib.readRunText(runDir,packetPath);
+  lib.runFile(runDir,answerPath,true);
   var rules=lib.packetRules(packet);
   if(note)packet=packet.trimEnd()+'\n\n## Note from the host on this retry\n\nYour previous answer failed the check: '+note+'\nWrite it again, meeting the contract above'+(rules.cap?', under '+lib.retryTarget(rules.cap)+' words this time (the cap is '+rules.cap+'; a second overrun is cut at the last sentence before it)':'')+'.\n';
   var systemPrompt=systemPromptFor(read,seat,rules);
@@ -369,7 +371,7 @@ function answer(args){
       // The second overrun (a retry still over the cap) is cut at the cap with the first line kept.
       var truncated=null;
       if(note&&rules.cap){var cut=lib.truncateAnswer(text,rules.cap,read,rules.contract);if(cut){text=cut.text;truncated=cut.truncated;}}
-      fs.writeFileSync(answerPath,text+'\n');
+      lib.writeRunText(runDir,answerPath,text+'\n',false);
       // The id requested is read before the seat's name follows the id the API returned, so the log shows both.
       var requested=seat.model;
       if(returned&&returned!==seat.model){
