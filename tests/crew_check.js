@@ -365,7 +365,7 @@ fake.listen(0,'127.0.0.1',function(){
     // listed plugin's packets filled the 8,000 wall to within 15 tokens (measured 2026-12-12) and grow with
     // the plugin's wording; this packet does not, so the room the two calls leave is read from the log below.
     win.packet=fs.readFileSync(path.join(run,'rounds','02-battle','seat-2.packet.md'),'utf8');
-    var asked=lib.packetRules(win.packet);
+    var asked=win.asked=lib.packetRules(win.packet);
     fs.writeFileSync(path.join(run,'rounds','02-battle','seat-2.packet.md'),'# Packet for seat-2\n\nUnder '+asked.cap+' words.\n\n'+(asked.sections?lib.SECTIONS_LINE+'\n\n':'')+'Please rate this.\n');
     return s1.call('crew_answer',{run:run,round:'02-battle',seat:'seat-2'});
   }).then(function(r){
@@ -374,8 +374,9 @@ fake.listen(0,'127.0.0.1',function(){
     var ca=node('check-answer.js',[path.join(run,'rounds','02-battle','seat-2.answer.md'),'--run',run]);
     check(ca.status===0,'window: the 02-battle answer should pass the checker against the round\'s own packet, put back: '+(ca.stdout+ca.stderr).split('\n')[0]);
     // The window is read from the log, never assumed: a call's spend is its input estimate plus its
-    // reservation, it entered the window when it was sent (its log time less the fake's few milliseconds),
-    // and the window at a call's decision holds the earlier calls sent within window_ms before it.
+    // reservation; it entered the window at its log time (the fake answers within milliseconds); its
+    // decision came at its log time less its wait, and the window then held the earlier calls logged
+    // within window_ms before that.
     win.ms=table.providers[0].budget.window_ms; win.wall=groq.budget.hard_cap;
     win.at=function(e){ var d=Date.parse(e.ts)-(e.waited_ms||0); return win.calls.filter(function(x){ var t=Date.parse(x.ts); return t<Date.parse(e.ts)&&t>d-win.ms; }); };
     win.spend=function(e){ return e.input_tokens_estimated+e.reservation; };
@@ -385,6 +386,7 @@ fake.listen(0,'127.0.0.1',function(){
     check(inB.length>=1,'window: another seat-2 call should sit in the window when the second is sent; the window held none (a machine slower than its '+win.ms+' ms)');
     check(win.sum(inB)+win.spend(b)<=win.wall,'window: the two seat-2 calls should fit the wall, '+inB.map(win.spend).concat(win.spend(b)).join(' + ')+' of '+win.wall);
     check(!r.isError&&r.data.ok&&r.data.waited_ms===0,'window: the second seat-2 call inside its window should go at once, got '+JSON.stringify(r.data).slice(0,200));
+    check(b.word_cap===win.asked.cap&&b.contract===win.asked.contract,'window: the test\'s packet should ask the round\'s cap and contract, '+JSON.stringify({sent:[b.word_cap,b.contract],round:[win.asked.cap,win.asked.contract]}));
     // The final reads through the add-on.
     node('packet.js',['--run',run,'--round','03-final','--seat','seat-2','--final','sn']);
     node('packet.js',['--run',run,'--round','03-final','--seat','seat-2','--final','redflag']);
