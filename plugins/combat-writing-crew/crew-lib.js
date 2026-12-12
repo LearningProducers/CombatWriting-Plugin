@@ -13,12 +13,14 @@ var fs=require('fs'), path=require('path'), os=require('os'), http=require('http
 
 function readText(p){ return fs.readFileSync(p,'utf8'); }
 // THE RUN FOLDER'S WALL. Every file the add-on reads or writes in a run (seats.json, log.jsonl, a
-// packet, an answer) is taken only as a regular file whose folder resolves inside the run folder:
-// a link in its place, or a folder on the way that resolves outside the run, is refused before
+// packet, an answer) is taken only as a regular file with one name whose folder resolves inside
+// the run folder: a link in its place, symbolic or hard (a second name for a file that may stand
+// outside the run), or a folder on the way that resolves outside the run, is refused before
 // anything is read, sent or written, the reason naming the file by its place in the run. The
-// file itself is opened with O_NOFOLLOW where the system has it, so a link put in its place after
-// the check is refused at the open too. The run folder may itself sit under a link (a project
-// under /tmp on a Mac): it is compared by its real path.
+// file itself is opened with O_NOFOLLOW where the system has it, and the open file is checked
+// again (one name, a regular file) before a byte is read or written; a write truncates only after
+// that check. The run folder may itself sit under a link (a project under /tmp on a Mac): it is
+// compared by its real path.
 var NOFOLLOW=fs.constants.O_NOFOLLOW||0;
 function runFile(runDir,p,forWrite){
   var shown=path.relative(runDir,p)||p, root, dir, st=null;
@@ -27,17 +29,24 @@ function runFile(runDir,p,forWrite){
   if(dir!==root&&dir.indexOf(root+path.sep)!==0)throw new Error(shown+' resolves outside the run folder; nothing is read, sent or written there');
   try{ st=fs.lstatSync(p); }catch(e){ if(e.code!=='ENOENT')throw e; }
   if(st&&!st.isFile())throw new Error(shown+' is not a regular file (a link or a folder); nothing is read, sent or written there');
+  if(st&&st.nlink>1)throw new Error(shown+' has more than one name (a hard link); nothing is read, sent or written there');
   if(!st&&!forWrite)throw new Error(shown+' is not in the run');
   return path.join(dir,path.basename(p));
 }
+// The open file, checked again: a name swapped between runFile and the open is caught here.
+function heldOpen(runDir,p,fd){
+  var st=fs.fstatSync(fd), shown=path.relative(runDir,p)||p;
+  if(!st.isFile())throw new Error(shown+' is not a regular file (a link or a folder); nothing is read, sent or written there');
+  if(st.nlink>1)throw new Error(shown+' has more than one name (a hard link); nothing is read, sent or written there');
+}
 function readRunText(runDir,p){
   var fd=fs.openSync(runFile(runDir,p,false),fs.constants.O_RDONLY|NOFOLLOW);
-  try{ return fs.readFileSync(fd,'utf8'); }finally{ fs.closeSync(fd); }
+  try{ heldOpen(runDir,p,fd); return fs.readFileSync(fd,'utf8'); }finally{ fs.closeSync(fd); }
 }
 function writeRunText(runDir,p,text,append){
-  var flags=fs.constants.O_WRONLY|fs.constants.O_CREAT|(append?fs.constants.O_APPEND:fs.constants.O_TRUNC)|NOFOLLOW;
+  var flags=fs.constants.O_WRONLY|fs.constants.O_CREAT|(append?fs.constants.O_APPEND:0)|NOFOLLOW;
   var fd=fs.openSync(runFile(runDir,p,true),flags,0o644);
-  try{ fs.writeSync(fd,text); }finally{ fs.closeSync(fd); }
+  try{ heldOpen(runDir,p,fd); if(!append)fs.ftruncateSync(fd,0); fs.writeSync(fd,text); }finally{ fs.closeSync(fd); }
 }
 function appendLog(runDir,obj){
   writeRunText(runDir,path.join(runDir,'log.jsonl'),JSON.stringify(Object.assign({ts:new Date().toISOString()},obj))+'\n',true);

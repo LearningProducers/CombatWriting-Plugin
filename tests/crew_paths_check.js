@@ -17,6 +17,10 @@
 //     naming a place outside the run folder.
 //   - An answer file that is a link to a file outside the run is refused before anything is sent:
 //     no request, the outside file unchanged.
+//   - A packet that is a hard link to a file outside the run (a second name, which lstat reads as a
+//     regular file) is refused: no request, the outside text in no request. An answer file that is
+//     a hard link to a file outside the run is refused before anything is sent, and the outside
+//     file keeps every byte (a write that truncated before its check would empty it).
 //   - seats.json as a link is refused by crew_register, and the file it points at is unchanged.
 //   - log.jsonl as a link: the add-on's own append refuses it and the file it points at is unchanged.
 //   - The key file on Windows: with the platform read as win32, a key file that is owner-only on
@@ -135,6 +139,23 @@ async function main(){
   before=posts();
   r=await s.call('crew_answer',{run:run,round:'04-sparring',seat:'seat-2'});
   check(r.isError&&/not a regular file/.test(r.raw)&&posts()===before&&read(target)==='KEEP ME\n','an answer file that is a link should be refused before anything is sent and the file it points at left as it was, got '+r.raw.slice(0,300));
+
+  // A packet that is a hard link to a file outside the run.
+  target=outsideFile('hard-private.md','HARD OUTSIDE TEXT\n');
+  packet(run,'05-sparring');
+  pk=path.join(run,'rounds','05-sparring','seat-2.packet.md');
+  fs.unlinkSync(pk); fs.linkSync(target,pk);
+  before=posts();
+  r=await s.call('crew_answer',{run:run,round:'05-sparring',seat:'seat-2'});
+  check(r.isError&&/more than one name \(a hard link\)/.test(r.raw)&&posts()===before&&requests.every(function(q){ return JSON.stringify(q.body||'').indexOf('HARD OUTSIDE TEXT')<0; }),'a packet that is a hard link to an outside file should be refused with no request, the reason naming a hard link, got '+r.raw.slice(0,300));
+
+  // An answer file that is a hard link to a file outside the run.
+  target=outsideFile('hard-answer.md','KEEP EVERY BYTE\n');
+  packet(run,'06-sparring');
+  fs.linkSync(target,path.join(run,'rounds','06-sparring','seat-2.answer.md'));
+  before=posts();
+  r=await s.call('crew_answer',{run:run,round:'06-sparring',seat:'seat-2'});
+  check(r.isError&&/more than one name \(a hard link\)/.test(r.raw)&&posts()===before&&read(target)==='KEEP EVERY BYTE\n','an answer file that is a hard link to an outside file should be refused before anything is sent and the outside file kept byte for byte, got '+r.raw.slice(0,300)+' / outside now '+JSON.stringify(read(target)));
 
   // seats.json as a link.
   run=newRun();
