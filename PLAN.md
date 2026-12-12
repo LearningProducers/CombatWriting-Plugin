@@ -671,3 +671,24 @@ Named and not cured. cmd may also split on a no-break space (U+00A0): Node does 
 Delivers: `agents/seat.md`, `hooks/show-result.js`, `scripts/lib.js`, `scripts/open-board.js`, the version in two places, `tests/open_board_check.js`, `tests/packet_run_check.js`, `tests/show_result_check.js`, `RULINGS.md`, this part; then `tests/live-proofs.json` and the constants, in `hooks/seat-scope.js`, `hooks/show-result.js` and `tests/session_start_live.js`.
 
 Status: in progress — 2026-12-12 — draft pull request open on main; the live proofs' record landed on 2026-12-12; a cross-read and a Fable read of the record commit are owed before it is marked ready.
+
+## Part 165 — What an outside audit of 640cd53 found (cw 0.9.36, crew 0.5.32)
+
+Four outside readers read the pull request at `640cd53`, raw files linked, on the founder's hand (2026-12-12); a fifth could not open the files. None found an exploitable defect. Each point below was measured on a clone at `640cd53` before it was cured, and is cured on the same pull request, by the founder's go, before the Fable read. The hooks and the seat's agent file are untouched: the proofs' hash stays `b5726427…`.
+
+What is built.
+
+1. The listing README's worked example is one real run of 2026-12-12 on Claude Code 2.1.346, in a scratch project, on an invented draft, with the add-on left out: strategy, then a bare sparring round, then one FQ, then one insight. Every output block is what the scripts printed, the Seats line, the scoreboard's legend and the note on the project's brief cut. It replaces examples from October with three seats where the page says two, and a strategy line whose draft was a placeholder. The board image is that run's first round. The keyword grammar follows the run.
+2. One line each: the cost (two fresh readers a round on the person's plan; each used about 57,000 tokens in that run, as the host reported); the sandbox (the result hook opens the board and runs the voice script outside it); the outside providers' own terms on every packet the add-on sends. The floor is warned, not only stated: 2.1.76 to 2.1.294 install the plugin with a fence that fails open. Windows without Git Bash is said to be unsupported, since it was never measured.
+3. The help guide's live line says one key can seat two models (Groq). The README says `combat-writing/.gitignore` is written on the first run inside a git repository, as the code does. The key recipe appends (`>>`) and sets the mode (`chmod 600`), so a second key keeps the first and the file stays owner-only.
+4. The manifest's description, the directory's copy, names no add-on. The marketplace's entry and the README name it. `tests/truth_pages_check.js` and the checklist's scope row say so.
+5. The add-on reads and writes only regular files inside the run folder: the packet, the answer, `seats.json` and `log.jsonl` are taken only when the file is no link and its folder resolves inside the run, opened with `O_NOFOLLOW` where the system has it, and the answer file's place is judged before anything is sent. `tests/crew_paths_check.js` holds it: 8 of its 11 checks fail on the add-on as it stood.
+6. On Windows the key file is refused by name: Windows reports no owner-only mode, so the floor cannot be read there, and the masked prompt is the one route. Not run on Windows; the test reads the platform as win32.
+
+Named and not cured. The run folder itself is still any folder that holds a `seats.json`: the add-on does not check where it is. Between the check and the open a folder on the way could still be swapped; `O_NOFOLLOW` holds the file's own name only. The real run used the plugin's scripts from this branch, and the seat agent and hooks of the installed cw 0.9.35, whose agent file names three fences where this branch's names five.
+
+Deferred to a card of their own: the procedure moved from the skills into scripts, and the internal issue numbers cut from `agents/seat.md`, which moves the proofs' hash.
+
+Delivers: `README.md` and `images/board.png` of the listed plugin, its `plugin.json` description, `skills/help/SKILL.md`; the add-on's `crew-lib.js`, `server.js`, `README.md` and its version in two places; `PRIVACY.md`, `docs/directory-checklist.md`, `docs/directory-checklist-crew.md`, `docs/plugin-map.md`; `tests/crew_paths_check.js`, `tests/help_check.js`, `tests/truth_pages_check.js`; this part.
+
+Status: in progress — 2026-12-12 — on the same draft pull request as Part 164; a delta cross-read from `640cd53` and one Fable read of `5c694b2` to the head are owed before it is marked ready.
