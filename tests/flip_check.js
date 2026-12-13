@@ -546,6 +546,27 @@ check(flipOf(ri5,'02-battle','seat-1').sum.status==='flip-invalid','record integ
 pk(ri5,'01-sparring','seat-2'); ans(ri5,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
 pk(ri5,'02-battle','seat-1',['--rerate']);
 check(flipOf(ri5,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri5,'02-battle','seat-1').kind==='flip-invalid','record integrity (rebuild): a packet rebuilt after the answer was checked must not back it; got '+flipOf(ri5,'02-battle','seat-1').line);
+// rebuild-unchecked (the cross-read of 30ecf22): the same steps with no check before the rebuild. The answer
+// was there when the packet was rebuilt, so packet.js binds it to the version it replaces; a check after the
+// rebuild does not move it. An answer rewritten after the rebuild is a new answer, held to the new packet.
+function rebuiltUnchecked(name){
+  var r=riRun(name);
+  pk(r,'01-sparring','seat-1'); ans(r,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n');
+  pk(r,'02-battle','seat-1',['--rerate']); ans(r,'02-battle','seat-1',MOVED);
+  check(flipOf(r,'02-battle','seat-1').sum.status==='flip-invalid','record integrity ('+name+'), the ground: seat-2 had not answered when the packet was built');
+  pk(r,'01-sparring','seat-2'); ans(r,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+  pk(r,'02-battle','seat-1',['--rerate']);
+  return r;
+}
+var ri5u=rebuiltUnchecked('rebuild-unchecked');
+check(flipOf(ri5u,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri5u,'02-battle','seat-1').kind==='flip-invalid','record integrity (rebuild-unchecked): a packet rebuilt over an answer never checked must not back it; got '+flipOf(ri5u,'02-battle','seat-1').sum.status+' / '+stateCell(ri5u,'02-battle','seat-1').kind);
+var ri5c=rebuiltUnchecked('rebuild-then-checked');
+node('check-answer.js',[path.join(ri5c,'rounds','02-battle','seat-1.answer.md'),'--run',ri5c]);
+check(flipOf(ri5c,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri5c,'02-battle','seat-1').kind==='flip-invalid','record integrity (rebuild-then-checked): a check after the rebuild must not bind the earlier answer to the new packet; got '+flipOf(ri5c,'02-battle','seat-1').sum.status);
+var ri5w=rebuiltUnchecked('rebuild-then-rewritten');
+ans(ri5w,'02-battle','seat-1',sect('RATING: 6/10\nBeacon wrote "'+BUDGET+'" and that moved me, on the packet as rebuilt.\n'));
+check(flipOf(ri5w,'02-battle','seat-1').sum.status==='flip-valid','record integrity (rebuild-then-rewritten): an answer written after the rebuild is held to the rebuilt packet, which carried seat-2; got '+flipOf(ri5w,'02-battle','seat-1').sum.status);
+
 // crew: a second-pass packet built on a later round is no first-pass evidence (item 13).
 var ri6=riRun('crew');
 ['seat-1','seat-2'].forEach(function(s){ pk(ri6,'01-sparring',s); });
