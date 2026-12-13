@@ -80,7 +80,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 
 var hasDraft=!!args.draft&&args.draft!==true, hasBrief=!!args.brief&&args.brief!==true;
-var root=path.resolve(args.root&&args.root!==true?args.root:process.cwd());
+var root=lib.refuseFileRoot(path.resolve(args.root&&args.root!==true?args.root:process.cwd()));
 var noBrief=args['no-brief']===true;
 var projectBriefThere=!noBrief&&fs.existsSync(lib.projectBriefPath(root));
 if(args.draft===true)lib.die('--draft takes a file path');

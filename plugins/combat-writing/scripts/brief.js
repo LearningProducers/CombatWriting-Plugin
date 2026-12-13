@@ -36,9 +36,10 @@ var args=lib.parseArgs(process.argv.slice(2));
 
 if(!args.update||args.update===true)lib.die('--update <file> is required: the update text, cut from the inbox');
 if(!fs.existsSync(args.update))lib.die('update file not found: '+args.update);
+lib.refuseFolder(args.update,'--update','nothing was updated');
 var text=lib.readText(args.update).replace(/\r\n/g,'\n').trim();
 if(!text)lib.die('the update file is empty: '+args.update);
-var root=path.resolve(args.root&&args.root!==true?args.root:process.cwd());
+var root=lib.refuseFileRoot(path.resolve(args.root&&args.root!==true?args.root:process.cwd()));
 var runDir=null;
 if(args.run!==undefined){
   if(args.run===true)lib.die('--run takes a run folder');

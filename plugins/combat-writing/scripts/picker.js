@@ -29,7 +29,7 @@ var args=lib.parseArgs(process.argv.slice(2));
 if(args.on!==undefined&&args.off!==undefined)lib.die('usage: --on or --off, never both');
 var runDir=args.run&&args.run!==true?path.resolve(args.run):null;
 if(runDir&&!fs.existsSync(path.join(runDir,'seats.json')))lib.die('not a run folder: '+runDir);
-var root=args.root&&args.root!==true?path.resolve(args.root):((runDir&&lib.projectOfRun(runDir))||process.cwd());
+var root=lib.refuseFileRoot(args.root&&args.root!==true?path.resolve(args.root):((runDir&&lib.projectOfRun(runDir))||process.cwd()));
 var file=lib.pickerPath(root);
 var rel=lib.PICKER_REL.split(path.sep).join('/');
 var back=lib.PICKER_ON_CMD+' turns it back on.';

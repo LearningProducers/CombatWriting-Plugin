@@ -748,6 +748,10 @@ function parseArgs(argv){
 }
 
 function die(msg){ process.stderr.write('error: '+msg+'\n'); process.exit(2); }
+// A path of the wrong kind is one line, before anything is read or written: a folder where a file belongs,
+// a file where a folder belongs (--root).
+function refuseFolder(p,what,tail){ if(fs.existsSync(p)&&fs.statSync(p).isDirectory())die(what+' is a folder, not a file: '+p+(tail?'; '+tail:'')); }
+function refuseFileRoot(root){ if(fs.existsSync(root)&&!fs.statSync(root).isDirectory())die('--root is a file, not a folder: '+root); return root; }
 function sha256(buf){ return crypto.createHash('sha256').update(buf).digest('hex'); }
 function readText(p){ return fs.readFileSync(p,'utf8'); }
 
@@ -2565,6 +2569,7 @@ function runState(runDir){
 }
 
 module.exports={
+  refuseFolder:refuseFolder,refuseFileRoot:refuseFileRoot,
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,

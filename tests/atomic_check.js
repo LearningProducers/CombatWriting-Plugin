@@ -24,6 +24,18 @@
 //     just after its open (a preload) left a 0-byte one another call could read. new-run.js's
 //     draft.md, add-draft.js's revision and champion.js's canon: under the limit no partial file
 //     stands under a draft or canon name, and during the pause the final name is absent or whole.
+//   - the third round of card 625 (Astra's items 6 to 9 and 16):
+//     - two reader updates at once (a preload holds one's read of reader.md): each reader.set line
+//       carries the hash of the reader it wrote, and reader.md holds one of the two whole (6);
+//     - a reader the file-size limit stops, given with a draft: no revision, no draft.added line, no
+//       reader and no temp file are left, and the stop is one error line (7);
+//     - the project's brief, a named brief and a brief update, each replaced while a run starts (a
+//       preload stretches writeFileSync's truncate-then-write): the run inherits a whole brief (8);
+//     - new-run.js and add-draft.js with a draft emptied just after its first read (a preload): the
+//       bytes saved are the bytes the word check read (9);
+//     - outside the six direct cases, a folder where a file belongs and a file given as --root, in
+//       brief.js, new-run.js, picker.js, seats.js, briefs.js, runs.js, speak.js, champion.js and
+//       check-answer.js: exit 2, one line saying which it is, nothing written (16).
 //
 // Run from the repo root:   node tests/atomic_check.js
 // Exit 0 on pass; exit 1 on any failure, one printed line per failure.

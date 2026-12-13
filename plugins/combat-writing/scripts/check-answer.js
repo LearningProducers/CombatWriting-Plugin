@@ -39,6 +39,7 @@ var args=lib.parseArgs(process.argv.slice(2));
 var file=args._[0];
 if(!file)lib.die('usage: check-answer.js <answer file> [--word-cap <n>] [--run <run folder>] [--contract rating|critique|sn|redflag]');
 if(!fs.existsSync(file))lib.die('answer file not found: '+file);
+lib.refuseFolder(file,'the answer file','nothing was checked');
 var runDir=(args.run&&args.run!==true)?path.resolve(args.run):null;
 var rel=runDir?path.relative(runDir,path.resolve(file)).split(path.sep):[];
 var round=rel.length>=3&&rel[0]==='rounds'?rel[1]:null;
