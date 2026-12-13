@@ -119,7 +119,10 @@ if(kind==='shipped'){
   // part of the draft. Found holding these same bytes, it is this canon shipped again and nothing is written;
   // holding other bytes, this call moves on to the next number.
   function claim(name){
-    if(lib.publishNew(runDir,name,draftBuf))return 'new';
+    var made;
+    try{ made=lib.publishNew(runDir,name,draftBuf); }
+    catch(e){ lib.die('the canon could not be written ('+String(e.message).split('\n')[0]+'); nothing was recorded'); }
+    if(made)return 'new';
     return lib.sha256(fs.readFileSync(path.join(runDir,name)))===sha?'same':'taken';
   }
   var newest=canons.length?canons[canons.length-1]:null;
