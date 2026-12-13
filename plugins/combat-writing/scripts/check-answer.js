@@ -84,8 +84,12 @@ if(runDir&&fs.existsSync(path.join(runDir,'log.jsonl'))){
   summary.packet_sha256=pk&&fs.existsSync(pk)?lib.sha256(fs.readFileSync(pk)):null;
   lib.appendLog(runDir,Object.assign({event:'answer.checked',round:round,seat:seatId},summary,{file:rel.join('/')}));
 }
+// Each note named by its kind (the record-integrity plan, item 6): a missing or broken rewrite is never called
+// missing sections.
+var rewriteOnly=sectionNotes.filter(function(r){return (result.rewrite_reasons||[]).indexOf(r)>=0;});
+var sectionOnly=sectionNotes.filter(function(r){return rewriteOnly.indexOf(r)<0;});
 var headline=result.ok
-  ?('OK '+(contract==='rating'?'rating '+result.rating+'/10':contract==='critique'?'critique, no rating this round':contract==='crew'?'to the crew, second pass':contract==='sn'?'S/N '+result.value+'%':(result.value===0?'no red flags':result.value+' red flag(s)'))+', '+result.words+' words'+(truncated?', truncated at '+truncated.at+' words on the second overrun (cut at '+(truncated.cut_at==='sentence'?'the last sentence end':'the word')+'; the seat returned '+truncated.words_returned+')':'')+(sectionNotes.length?', accepted without its two sections on the second check ('+sectionNotes.join('; ')+')':'')+(copy?'; the rewrite is a copy of '+copy.model+'\'s ('+Math.round(copy.share*100)+' in 100 of its three-word runs)':''))
+  ?('OK '+(contract==='rating'?'rating '+result.rating+'/10':contract==='critique'?'critique, no rating this round':contract==='crew'?'to the crew, second pass':contract==='sn'?'S/N '+result.value+'%':(result.value===0?'no red flags':result.value+' red flag(s)'))+', '+result.words+' words'+(truncated?', truncated at '+truncated.at+' words on the second overrun (cut at '+(truncated.cut_at==='sentence'?'the last sentence end':'the word')+'; the seat returned '+truncated.words_returned+')':'')+(sectionOnly.length?', accepted without its two sections on the second check ('+sectionOnly.join('; ')+')':'')+(rewriteOnly.length?', accepted without its rewrite on the second check ('+rewriteOnly.join('; ')+')':'')+(copy?'; the rewrite is a copy of '+copy.model+'\'s ('+Math.round(copy.share*100)+' in 100 of its three-word runs)':''))
   :('FAIL '+result.reasons.join('; ')+(truncated?' (cut at '+truncated.at+' words on the second overrun first)':''));
 var who='';
 if(runDir&&round){

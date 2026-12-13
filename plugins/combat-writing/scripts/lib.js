@@ -1999,9 +1999,11 @@ function checkAnswer(text,wordCap,contract,opts){
   // The two sections (issue 80), only when the packet asked for them; the reasons are listed apart so
   // check-answer.js can turn them into notes on a second check.
   var held=contract==='rating'||contract==='critique';
-  var sectionFaults=(opts.sections&&held?sectionReasons(text,contract):[]).concat(opts.rewrite&&held?rewriteReasons(text,contract):[]);
+  // rewrite_reasons keeps the rewrite's own faults apart, so a second check names each note by its kind.
+  var rewriteFaults=opts.rewrite&&held?rewriteReasons(text,contract):[];
+  var sectionFaults=(opts.sections&&held?sectionReasons(text,contract):[]).concat(rewriteFaults);
   reasons=reasons.concat(sectionFaults);
-  return {ok:reasons.length===0,contract:contract,rating:rating,value:value,words:words,reasons:reasons,sections:opts.sections?answerSections(text).labeled:null,rewrite:opts.rewrite?hasRewrite(text):null,section_reasons:sectionFaults};
+  return {ok:reasons.length===0,contract:contract,rating:rating,value:value,words:words,reasons:reasons,sections:opts.sections?answerSections(text).labeled:null,rewrite:opts.rewrite?hasRewrite(text):null,section_reasons:sectionFaults,rewrite_reasons:rewriteFaults};
 }
 
 // The record's line for a cut read, for either cutter: the checker (a fresh reader)
