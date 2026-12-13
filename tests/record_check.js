@@ -240,6 +240,32 @@ node('render-record.js',['--run',dh]);
 var dhRec=fs.readFileSync(path.join(dh,'record.md'),'utf8');
 check(dhRec.indexOf('draft.md (sha256 '+dhNow.slice(0,12)+'…, changed since it was stored, which was '+dhWas.slice(0,12)+'…; ')>=0,'draft hash: the record prints the file\'s hash and says it changed; got '+(dhRec.split('\n').filter(function(l){return l.indexOf('**Drafts:**')===0;})[0]||''));
 fs.rmSync(proj,{recursive:true,force:true});
+// The quoted sentence in a table cell keeps the table whole (CodeQL on 9ac334b: the pipe was escaped and the backslash was not).
+// A sentence ending in a backslash, or holding one before a pipe, must leave the row its own cells: a backslash is escaped
+// before the pipe, so no "\" in the sentence can turn the escape of the next pipe into a plain backslash.
+(function(){
+  var bp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-record-bs-'));
+  function nb(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:bp,encoding:'utf8'}); }
+  fs.writeFileSync(path.join(bp,'draft.md'),'Dear board, buy the company.\n');
+  var brun=nb('new-run.js',['--draft','draft.md','--name','backslash','--model','Test Model']).stdout.trim();
+  var LINE='File it under C:\\|board and the vote holds\\';
+  ['seat-1','seat-2'].forEach(function(s){ nb('packet.js',['--run',brun,'--round','01-sparring','--seat',s]); });
+  write(path.join(brun,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands in the first line.\n');
+  write(path.join(brun,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\n'+LINE+'\n');
+  ['seat-1','seat-2'].forEach(function(s){ nb('check-answer.js',[path.join(brun,'rounds','01-sparring',s+'.answer.md'),'--run',brun]); });
+  ['seat-1','seat-2'].forEach(function(s){ nb('packet.js',['--run',brun,'--round','02-battle','--seat',s,'--rerate']); });
+  write(path.join(brun,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+LINE+'" and that moved me.\n'));
+  write(path.join(brun,'rounds','02-battle','seat-2.answer.md'),sect('RATING: 4/10\nStand.\n'));
+  ['seat-1','seat-2'].forEach(function(s){ nb('check-answer.js',[path.join(brun,'rounds','02-battle',s+'.answer.md'),'--run',brun]); nb('check-flip.js',['--run',brun,'--round','02-battle','--seat',s]); });
+  nb('render-record.js',['--run',brun]);
+  var row=fs.readFileSync(path.join(brun,'record.md'),'utf8').split('\n').filter(function(l){ return /^\| Test Model \(Anthropic\), seat-1 \|/.test(l); })[0]||'';
+  // Split as GitHub's table does: a pipe is a cell border unless an odd run of backslashes stands before it.
+  var cells=[], cur='', bs=0; for(var i=0;i<row.length;i++){ var ch=row[i]; if(ch==='|'&&bs%2===0){ cells.push(cur); cur=''; } else cur+=ch; bs=ch==='\\'?bs+1:0; } cells.push(cur);
+  cells=cells.slice(1,-1).map(function(c){ return c.trim(); });
+  check(cells.length===4,'record: a quoted sentence with a backslash before a pipe must keep the row at 4 cells (seat, 01, 02, latest); got '+cells.length+': '+row);
+  check(/valid \(quoted seat-2 from “File it under C:\\\\\\\|board and the vote holds\\\\”\)$/.test(cells[2]||''),'record: the quoted sentence should keep its backslashes and its pipe, escaped; got '+cells[2]);
+})();
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'record_check: '+failures.length+' failure(s), ':'record_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);
