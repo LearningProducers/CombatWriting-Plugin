@@ -98,6 +98,29 @@ async function main(){
   r=node('add-draft.js',['--run',run,'--file',files[0],'--reader','reader.txt']);
   check(r.status===2&&/^error: /.test(r.stderr)&&/reader\.md/.test(r.stderr)&&tree(run)===before,'add-draft.js on a run whose reader.md is a folder: expected exit 2 naming reader.md and no draft written, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200))+(tree(run)===before?'':' and the run changed'));
 
+  // Astra's item 16: the same refusal outside the six direct cases. A folder where a file belongs, and a file
+  // where a folder belongs (--root), is one line, exit 2, naming what it is, and nothing is written; a lister
+  // given a file as its root says so instead of "nothing yet".
+  var aFile=path.join(proj,'a-file'); fs.writeFileSync(aFile,'not a folder\n');
+  fs.writeFileSync(path.join(proj,'upd.md'),'The vote is on Friday.\n');
+  fs.writeFileSync(path.join(proj,'shiplink.md'),'https://example.com/letter\n');
+  var cwTree=function(){ return tree(path.join(proj,'combat-writing')); };
+  [['brief.js',['--update','a-folder'],/folder, not a file/],
+   ['brief.js',['--update','upd.md','--root','a-file'],/file, not a folder/],
+   ['new-run.js',['--draft','same.md','--root','a-file','--model','Test Model'],/file, not a folder/],
+   ['picker.js',['--off','--root','a-file'],/file, not a folder/],
+   ['seats.js',['--set','seat-2','Some Model','--root','a-file'],/file, not a folder/],
+   ['briefs.js',['--root','a-file'],/file, not a folder/],
+   ['runs.js',['--root','a-file'],/file, not a folder/],
+   ['speak.js',['--list','--root','a-file'],/file, not a folder/],
+   ['champion.js',['--run',run,'--kind','result','--file','a-folder'],/folder, not a file/],
+   ['champion.js',['--run',run,'--kind','shipped','--file','shiplink.md','--page','a-folder'],/folder, not a file/],
+   ['check-answer.js',[aFolder,'--run',run],/folder, not a file/]].forEach(function(c){
+    var cwBefore=cwTree(), fileBefore=read(aFile);
+    var r=node(c[0],c[1]), lines=String(r.stderr).trim().split('\n');
+    check(r.status===2&&lines.length===1&&/^error: /.test(lines[0])&&c[2].test(lines[0])&&cwTree()===cwBefore&&fs.statSync(aFile).isFile()&&read(aFile)===fileBefore,c[0]+' '+c[1].join(' ').replace(proj,'<proj>').replace(run,'<run>')+': expected exit 2, one line saying '+c[2]+', nothing written; got '+r.status+' '+JSON.stringify(lines.slice(0,2).join(' | ').slice(0,160)));
+  });
+
   // ---- champion.js shipped, a canon written by another call after the listing -------------------
   run=node('new-run.js',['--draft','first.md','--name','atomic-canon']).stdout.trim();
   check(!!run&&fs.existsSync(path.join(run,'log.jsonl')),'champion race, the ground: new-run.js should make the run; got '+JSON.stringify(run));
