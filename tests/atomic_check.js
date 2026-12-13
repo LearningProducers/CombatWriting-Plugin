@@ -44,6 +44,7 @@ function nodeLater(script,args){
     c.on('close',function(code){ resolve({status:code,stdout:out,stderr:err}); });
   });
 }
+var lib=require(path.join(scripts,'lib.js'));
 function read(p){ return fs.readFileSync(p,'utf8'); }
 function logOf(run){ return read(path.join(run,'log.jsonl')).split('\n').filter(Boolean).map(function(l){return JSON.parse(l);}); }
 function tree(dir){ var out=[]; (function walk(d){ fs.readdirSync(d).sort().forEach(function(f){ var p=path.join(d,f); if(fs.statSync(p).isDirectory()){out.push(path.relative(dir,p)+'/');walk(p);} else out.push(path.relative(dir,p)+':'+fs.statSync(p).size); }); })(dir); return out.join('|'); }
@@ -185,7 +186,30 @@ async function partial(){
   check(leftovers.length===0,'no private file is left in a run folder: '+leftovers.join(' '));
 }
 
-main().then(partial).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+// A reader update records the reader it wrote (Astra's recheck of 0f0d0dc, item 6). add-draft.js wrote reader.md,
+// then read it back to log its hash, so a second call writing between the two logged the other call's hash under
+// this call's words and draft. A preload holds the first call's read of reader.md for 1.2 s while a second call
+// sets another reader: each reader.set line must carry the hash of its own reader, and reader.md is one of the two whole.
+async function readers(){
+  var run=node('new-run.js',['--draft','first.md','--name','atomic-readers']).stdout.trim();
+  check(!!run&&fs.existsSync(path.join(run,'log.jsonl')),'readers, the ground: new-run.js should make the run');
+  if(!run||!fs.existsSync(path.join(run,'log.jsonl')))return;
+  fs.writeFileSync(path.join(proj,'ra.md'),'Reader A, the chair.\n'); fs.writeFileSync(path.join(proj,'rb.md'),'Reader B, the treasurer of the fund.\n');
+  fs.writeFileSync(path.join(proj,'da.md'),'Dear board, buy it now.\n'); fs.writeFileSync(path.join(proj,'db.md'),'Dear board, buy it today.\n');
+  var hold=path.join(tmp,'hold-reader-read.js');
+  fs.writeFileSync(hold,"var fs=require('fs'),o=fs.readFileSync;fs.readFileSync=function(p){ if(/reader\\.md$/.test(String(p)))Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1200); return o.apply(fs,arguments); };\n");
+  var first=new Promise(function(resolve){ var c=cp.spawn(process.execPath,['-r',hold,path.join(scripts,'add-draft.js'),'--run',run,'--file','da.md','--reader','ra.md'],{cwd:proj}); c.on('close',resolve); });
+  await new Promise(function(r){ setTimeout(r,400); });
+  node('add-draft.js',['--run',run,'--file','db.md','--reader','rb.md']);
+  await first;
+  var want={'ra.md':lib.sha256(Buffer.from('Reader A, the chair.\n')),'rb.md':lib.sha256(Buffer.from('Reader B, the treasurer of the fund.\n'))};
+  var sets=logOf(run).filter(function(e){ return e.event==='reader.set'; });
+  check(sets.length===2&&sets.every(function(e){ return e.sha256===want[e.source]; }),'readers: each reader.set line must carry the hash of the reader it wrote; got '+JSON.stringify(sets.map(function(e){ return [e.source,e.with_draft,String(e.sha256).slice(0,12)]; })));
+  var now=lib.sha256(fs.readFileSync(path.join(run,'reader.md')));
+  check(now===want['ra.md']||now===want['rb.md'],'readers: reader.md must hold one of the two readers whole');
+}
+
+main().then(partial).then(readers).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
   try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
   failures.forEach(function(f){ console.log('FAIL '+f); });
   if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }
