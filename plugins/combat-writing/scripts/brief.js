@@ -36,9 +36,10 @@ var args=lib.parseArgs(process.argv.slice(2));
 
 if(!args.update||args.update===true)lib.die('--update <file> is required: the update text, cut from the inbox');
 if(!fs.existsSync(args.update))lib.die('update file not found: '+args.update);
+lib.refuseFolder(args.update,'--update','nothing was updated');
 var text=lib.readText(args.update).replace(/\r\n/g,'\n').trim();
 if(!text)lib.die('the update file is empty: '+args.update);
-var root=path.resolve(args.root&&args.root!==true?args.root:process.cwd());
+var root=lib.refuseFileRoot(path.resolve(args.root&&args.root!==true?args.root:process.cwd()));
 var runDir=null;
 if(args.run!==undefined){
   if(args.run===true)lib.die('--run takes a run folder');
@@ -63,15 +64,23 @@ if(args.at!==undefined){
 var date=lib.dateUtc(at.toISOString());
 var paragraph=lib.briefUpdateParagraph(text,date);
 
-// Append after a blank line; a file that is empty or missing holds the update alone.
-function appendTo(file){
+// Append after a blank line; a file that is empty or missing holds the update alone. The file is replaced
+// whole (lib.stageWhole, then a rename), so a run that reads it meanwhile reads the old brief or the new one,
+// never an empty one; the hash is of the bytes written, never the file read back.
+function replaceWhole(file,buf){
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  var st=lib.stageWhole(path.dirname(file),path.basename(file),buf);
+  lib.replaceStaged(st);
+  return st.sha256;
+}
+// The read and the replace hold the file's lock (lib.withLock), so updates at once each keep their line.
+function appendHeld(file){
   var had=fs.existsSync(file)?lib.readText(file):'';
   var out=had.trimEnd();
   out=(out?out+'\n\n':'')+paragraph+'\n';
-  fs.mkdirSync(path.dirname(file),{recursive:true});
-  fs.writeFileSync(file,out);
-  return {created:!had.trim(),sha256:lib.sha256(fs.readFileSync(file))};
+  return {created:!had.trim(),sha256:replaceWhole(file,Buffer.from(out,'utf8'))};
 }
+function appendTo(file){ return lib.withLock(file,function(){ return appendHeld(file); }); }
 
 var pb=name?lib.briefNamePath(root,name):lib.projectBriefPath(root);
 var pbRel=name?lib.BRIEFS_DIR_REL.split(path.sep).join('/')+'/'+name+'.md':lib.PROJECT_BRIEF_REL.split(path.sep).join('/');
@@ -79,8 +88,8 @@ var project=appendTo(pb);
 var run=null;
 if(runDir){
   var rb=path.join(runDir,'brief.md');
-  if(fs.existsSync(rb))run=appendTo(rb);
-  else { fs.copyFileSync(pb,rb); run={created:true,sha256:lib.sha256(fs.readFileSync(rb))}; }
+  // The run's brief takes the update, or the project's brief whole when the run has none; under its own lock.
+  run=lib.withLock(rb,function(){ return fs.existsSync(rb)?appendHeld(rb):{created:true,sha256:replaceWhole(rb,fs.readFileSync(pb))}; });
   lib.appendLog(runDir,{event:'brief.updated',date:date,words:lib.wordCount(text),name:name,
     project:{file:pbRel,sha256:project.sha256,created:project.created},
     run:{file:'brief.md',sha256:run.sha256,created:run.created}});

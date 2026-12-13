@@ -16,7 +16,7 @@
 var fs=require('fs'), path=require('path');
 var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
-var root=path.resolve(args.root&&args.root!==true?args.root:process.cwd());
+var root=lib.refuseFileRoot(path.resolve(args.root&&args.root!==true?args.root:process.cwd()));
 var briefs=lib.listBriefs(root);
 if(args.names===true){ process.stdout.write(briefs.map(function(b){return b.name+'\n';}).join('')); process.exit(0); }
 var runsDir=path.join(root,lib.RUNS_DIR);

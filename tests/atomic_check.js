@@ -24,6 +24,18 @@
 //     just after its open (a preload) left a 0-byte one another call could read. new-run.js's
 //     draft.md, add-draft.js's revision and champion.js's canon: under the limit no partial file
 //     stands under a draft or canon name, and during the pause the final name is absent or whole.
+//   - the third round of card 625 (Astra's items 6 to 9 and 16):
+//     - two reader updates at once (a preload holds one's read of reader.md): each reader.set line
+//       carries the hash of the reader it wrote, and reader.md holds one of the two whole (6);
+//     - a reader the file-size limit stops, given with a draft: no revision, no draft.added line, no
+//       reader and no temp file are left, and the stop is one error line (7);
+//     - the project's brief, a named brief and a brief update, each replaced while a run starts (a
+//       preload stretches writeFileSync's truncate-then-write): the run inherits a whole brief (8);
+//     - new-run.js and add-draft.js with a draft emptied just after its first read (a preload): the
+//       bytes saved are the bytes the word check read (9);
+//     - outside the six direct cases, a folder where a file belongs and a file given as --root, in
+//       brief.js, new-run.js, picker.js, seats.js, briefs.js, runs.js, speak.js, champion.js and
+//       check-answer.js: exit 2, one line saying which it is, nothing written (16).
 //
 // Run from the repo root:   node tests/atomic_check.js
 // Exit 0 on pass; exit 1 on any failure, one printed line per failure.
@@ -44,6 +56,7 @@ function nodeLater(script,args){
     c.on('close',function(code){ resolve({status:code,stdout:out,stderr:err}); });
   });
 }
+var lib=require(path.join(scripts,'lib.js'));
 function read(p){ return fs.readFileSync(p,'utf8'); }
 function logOf(run){ return read(path.join(run,'log.jsonl')).split('\n').filter(Boolean).map(function(l){return JSON.parse(l);}); }
 function tree(dir){ var out=[]; (function walk(d){ fs.readdirSync(d).sort().forEach(function(f){ var p=path.join(d,f); if(fs.statSync(p).isDirectory()){out.push(path.relative(dir,p)+'/');walk(p);} else out.push(path.relative(dir,p)+':'+fs.statSync(p).size); }); })(dir); return out.join('|'); }
@@ -97,6 +110,29 @@ async function main(){
   r=node('add-draft.js',['--run',run,'--file',files[0],'--reader','reader.txt']);
   check(r.status===2&&/^error: /.test(r.stderr)&&/reader\.md/.test(r.stderr)&&tree(run)===before,'add-draft.js on a run whose reader.md is a folder: expected exit 2 naming reader.md and no draft written, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200))+(tree(run)===before?'':' and the run changed'));
 
+  // Astra's item 16: the same refusal outside the six direct cases. A folder where a file belongs, and a file
+  // where a folder belongs (--root), is one line, exit 2, naming what it is, and nothing is written; a lister
+  // given a file as its root says so instead of "nothing yet".
+  var aFile=path.join(proj,'a-file'); fs.writeFileSync(aFile,'not a folder\n');
+  fs.writeFileSync(path.join(proj,'upd.md'),'The vote is on Friday.\n');
+  fs.writeFileSync(path.join(proj,'shiplink.md'),'https://example.com/letter\n');
+  var cwTree=function(){ return tree(path.join(proj,'combat-writing')); };
+  [['brief.js',['--update','a-folder'],/folder, not a file/],
+   ['brief.js',['--update','upd.md','--root','a-file'],/file, not a folder/],
+   ['new-run.js',['--draft','same.md','--root','a-file','--model','Test Model'],/file, not a folder/],
+   ['picker.js',['--off','--root','a-file'],/file, not a folder/],
+   ['seats.js',['--set','seat-2','Some Model','--root','a-file'],/file, not a folder/],
+   ['briefs.js',['--root','a-file'],/file, not a folder/],
+   ['runs.js',['--root','a-file'],/file, not a folder/],
+   ['speak.js',['--list','--root','a-file'],/file, not a folder/],
+   ['champion.js',['--run',run,'--kind','result','--file','a-folder'],/folder, not a file/],
+   ['champion.js',['--run',run,'--kind','shipped','--file','shiplink.md','--page','a-folder'],/folder, not a file/],
+   ['check-answer.js',[aFolder,'--run',run],/folder, not a file/]].forEach(function(c){
+    var cwBefore=cwTree(), fileBefore=read(aFile);
+    var r=node(c[0],c[1]), lines=String(r.stderr).trim().split('\n');
+    check(r.status===2&&lines.length===1&&/^error: /.test(lines[0])&&c[2].test(lines[0])&&cwTree()===cwBefore&&fs.statSync(aFile).isFile()&&read(aFile)===fileBefore,c[0]+' '+c[1].join(' ').replace(proj,'<proj>').replace(run,'<run>')+': expected exit 2, one line saying '+c[2]+', nothing written; got '+r.status+' '+JSON.stringify(lines.slice(0,2).join(' | ').slice(0,160)));
+  });
+
   // ---- champion.js shipped, a canon written by another call after the listing -------------------
   run=node('new-run.js',['--draft','first.md','--name','atomic-canon']).stdout.trim();
   check(!!run&&fs.existsSync(path.join(run,'log.jsonl')),'champion race, the ground: new-run.js should make the run; got '+JSON.stringify(run));
@@ -145,6 +181,15 @@ async function partial(){
   var canonPartial=fs.readdirSync(run).filter(function(f){ return /^canon(-\d+)?\.md$/.test(f)&&fs.statSync(path.join(run,f)).size<bigLen; });
   check(ch.status!==0&&canonPartial.length===0,'champion.js stopped by the file-size limit: no canon may hold part of the draft; got exit '+ch.status+', partial '+canonPartial.join(' '));
   check(oneLine(ch),'champion.js stopped by the file-size limit: one error line naming EFBIG; got '+JSON.stringify(String(ch.stderr).trim().split('\n').slice(0,2)));
+  // A reader the limit stops, given with a draft (Astra's item 7): the call adds nothing, neither the revision
+  // nor its line nor the reader, and leaves no file of its own behind.
+  var draftsBefore=fs.readdirSync(run).filter(function(f){ return /^draft(-\d+)?\.md$/.test(f); }).length;
+  var linesBefore=logOf(run).length, readerHad=fs.existsSync(path.join(run,'reader.md'));
+  var rl=limited('add-draft.js',['--run',run,'--file','first.md','--reader','big.md']);
+  var draftsAfter=fs.readdirSync(run).filter(function(f){ return /^draft(-\d+)?\.md$/.test(f); }).length;
+  var leftovers=fs.readdirSync(run).filter(function(f){ return /\.tmp$/.test(f); });
+  check(rl.status!==0&&draftsAfter===draftsBefore&&logOf(run).length===linesBefore&&fs.existsSync(path.join(run,'reader.md'))===readerHad&&leftovers.length===0,'add-draft.js with a reader the file-size limit stops: no revision, no log line, no reader and no temp file may be left; got exit '+rl.status+', drafts '+draftsBefore+' to '+draftsAfter+', lines '+linesBefore+' to '+logOf(run).length+', leftovers '+leftovers.join(' '));
+  check(oneLine(rl),'add-draft.js with a reader the file-size limit stops: one error line naming EFBIG; got '+JSON.stringify(String(rl.stderr).trim().split('\n').slice(0,2)));
   // A writer paused just after it opens a draft or canon file: while it sleeps, the final name is absent or whole.
   var pause=path.join(tmp,'pause-after-open.js');
   fs.writeFileSync(pause,"var fs=require('fs'),o=fs.openSync,dir=process.env.CW_PAUSE_IN&&fs.realpathSync(process.env.CW_PAUSE_IN);fs.openSync=function(p,f){var fd=o.apply(fs,arguments);if(dir&&String(p).indexOf(dir)===0&&/[wa]/.test(String(f))&&/^\\.?(draft|canon)(-\\d+)?\\.md/.test(require('path').basename(String(p)))){fs.appendFileSync(process.env.CW_PAUSE_LOG,String(p)+'\\n');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1500);}return fd;};\n");
@@ -185,7 +230,164 @@ async function partial(){
   check(leftovers.length===0,'no private file is left in a run folder: '+leftovers.join(' '));
 }
 
-main().then(partial).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+// A reader update records the reader it wrote (Astra's recheck of 0f0d0dc, item 6). add-draft.js wrote reader.md,
+// then read it back to log its hash, so a second call writing between the two logged the other call's hash under
+// this call's words and draft. A preload holds the first call's read of reader.md for 1.2 s while a second call
+// sets another reader: each reader.set line must carry the hash of its own reader, and reader.md is one of the two whole.
+async function readers(){
+  var run=node('new-run.js',['--draft','first.md','--name','atomic-readers']).stdout.trim();
+  check(!!run&&fs.existsSync(path.join(run,'log.jsonl')),'readers, the ground: new-run.js should make the run');
+  if(!run||!fs.existsSync(path.join(run,'log.jsonl')))return;
+  fs.writeFileSync(path.join(proj,'ra.md'),'Reader A, the chair.\n'); fs.writeFileSync(path.join(proj,'rb.md'),'Reader B, the treasurer of the fund.\n');
+  fs.writeFileSync(path.join(proj,'da.md'),'Dear board, buy it now.\n'); fs.writeFileSync(path.join(proj,'db.md'),'Dear board, buy it today.\n');
+  var hold=path.join(tmp,'hold-reader-read.js');
+  fs.writeFileSync(hold,"var fs=require('fs'),o=fs.readFileSync;fs.readFileSync=function(p){ if(/reader\\.md$/.test(String(p)))Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1200); return o.apply(fs,arguments); };\n");
+  var first=new Promise(function(resolve){ var c=cp.spawn(process.execPath,['-r',hold,path.join(scripts,'add-draft.js'),'--run',run,'--file','da.md','--reader','ra.md'],{cwd:proj}); c.on('close',resolve); });
+  await new Promise(function(r){ setTimeout(r,400); });
+  node('add-draft.js',['--run',run,'--file','db.md','--reader','rb.md']);
+  await first;
+  var want={'ra.md':lib.sha256(Buffer.from('Reader A, the chair.\n')),'rb.md':lib.sha256(Buffer.from('Reader B, the treasurer of the fund.\n'))};
+  var sets=logOf(run).filter(function(e){ return e.event==='reader.set'; });
+  check(sets.length===2&&sets.every(function(e){ return e.sha256===want[e.source]; }),'readers: each reader.set line must carry the hash of the reader it wrote; got '+JSON.stringify(sets.map(function(e){ return [e.source,e.with_draft,String(e.sha256).slice(0,12)]; })));
+  var now=lib.sha256(fs.readFileSync(path.join(run,'reader.md')));
+  check(now===want['ra.md']||now===want['rb.md'],'readers: reader.md must hold one of the two readers whole');
+}
+
+// A brief replaced while a run starts (Astra's item 8): the project's brief, a named brief and a brief update
+// are each replaced whole, so a run started in the middle inherits the old brief or the new one, never an
+// empty one. The stub stretches the moment between the truncate and the write of writeFileSync on a brief.
+async function briefs(){
+  var bp=fs.mkdtempSync(path.join(tmp,'briefs-'));
+  function at(script,args,pre){ return new Promise(function(resolve){ var c=cp.spawn(process.execPath,(pre?['-r',pre]:[]).concat([path.join(scripts,script)],args),{cwd:bp}); var out=''; c.stdout.on('data',function(d){out+=d;}); c.on('close',function(code){ resolve({status:code,stdout:out}); }); }); }
+  var hold=path.join(tmp,'hold-brief-write.js');
+  fs.writeFileSync(hold,"var fs=require('fs'),w=fs.writeFileSync;fs.writeFileSync=function(p){ if(/combat-writing[\\\\/](briefs[\\\\/][^\\\\/]+|brief)\\.md$/.test(String(p))){ fs.closeSync(fs.openSync(p,'w')); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1200); } return w.apply(fs,arguments); };\n");
+  fs.writeFileSync(path.join(bp,'d.md'),'Dear board, buy it now.\n');
+  fs.writeFileSync(path.join(bp,'old.md'),'The old brief: the board reads on paper.\n');
+  fs.writeFileSync(path.join(bp,'new.md'),'The new brief: the board reads on a phone.\n');
+  fs.writeFileSync(path.join(bp,'line.md'),'The vote is on Friday.\n');
+  var wait=function(ms){ return new Promise(function(r){ setTimeout(r,ms); }); };
+  var made=await at('new-run.js',['--draft','d.md','--brief','old.md','--name','brief-ground','--model','Test Model']);
+  var made2=await at('new-run.js',['--draft','d.md','--brief','old.md','--brief-name','board','--name','brief-ground-named','--model','Test Model']);
+  check(made.status===0&&made2.status===0,'briefs, the ground: the project brief and the named brief should be kept');
+  async function during(label,writerScript,writerArgs,readerArgs){
+    var wr=at(writerScript,writerArgs,hold); await wait(500);
+    var rd=await at('new-run.js',readerArgs); await wr;
+    var run=rd.stdout.trim().split('\n')[0];
+    var b=run&&fs.existsSync(path.join(run,'brief.md'))?fs.readFileSync(path.join(run,'brief.md'),'utf8'):'';
+    check(rd.status===0&&/^The (old|new) brief/.test(b)&&b.trim().length>0,label+': a run started while the brief was replaced must inherit a whole brief; got '+JSON.stringify(b));
+  }
+  await during('briefs (the project brief, new-run.js)','new-run.js',['--draft','d.md','--brief','new.md','--name','brief-writer','--model','Test Model'],['--draft','d.md','--name','brief-inherit','--model','Test Model']);
+  await during('briefs (a named brief, new-run.js)','new-run.js',['--draft','d.md','--brief','new.md','--brief-name','board','--name','brief-writer-named','--model','Test Model'],['--draft','d.md','--brief-name','board','--name','brief-pick','--model','Test Model']);
+  await during('briefs (an update, brief.js)','brief.js',['--update','line.md'],['--draft','d.md','--name','brief-inherit-2','--model','Test Model']);
+}
+
+// The bytes checked are the bytes saved (Astra's item 9): new-run.js and add-draft.js read the draft once. The
+// stub empties the draft file just after its first read, as another writer would; a second read would save a
+// draft with no words that the check never saw.
+function entries(){
+  var ep=fs.mkdtempSync(path.join(tmp,'entries-'));
+  var swap=path.join(tmp,'swap-after-read.js');
+  fs.writeFileSync(swap,"var fs=require('fs'),r=fs.readFileSync,w=fs.writeFileSync,done=false;fs.readFileSync=function(p){ var out=r.apply(fs,arguments); if(!done&&/swap\\.md$/.test(String(p))){ done=true; w.call(fs,p,'\\n'); } return out; };\n");
+  function run(script,args){ return cp.spawnSync(process.execPath,['-r',swap,path.join(scripts,script)].concat(args),{cwd:ep,encoding:'utf8'}); }
+  var words='Dear board, buy the company before Friday.\n';
+  fs.writeFileSync(path.join(ep,'swap.md'),words);
+  var nr=run('new-run.js',['--draft','swap.md','--name','entries','--model','Test Model']);
+  var dir=nr.stdout.trim().split('\n')[0], saved=dir&&fs.existsSync(path.join(dir,'draft.md'))?fs.readFileSync(path.join(dir,'draft.md'),'utf8'):null;
+  check(nr.status===0&&saved===words,'new-run.js: the draft saved must be the bytes it checked; got exit '+nr.status+', saved '+JSON.stringify(saved));
+  if(nr.status!==0||!dir)return;
+  fs.writeFileSync(path.join(ep,'swap.md'),words.replace('Friday','Monday'));
+  var ad=run('add-draft.js',['--run',dir,'--file','swap.md']);
+  var name=ad.stdout.trim(), saved2=name&&fs.existsSync(path.join(dir,name))?fs.readFileSync(path.join(dir,name),'utf8'):null;
+  check(ad.status===0&&saved2===words.replace('Friday','Monday'),'add-draft.js: the revision saved must be the bytes it checked; got exit '+ad.status+', saved '+JSON.stringify(saved2));
+}
+
+// Twelve brief updates at once lose none (item 8's named lost update, cured after the cross-read of 00faca3): each
+// update reads the brief, adds its line and replaces it, so two at once could each keep only their own. The
+// project's brief and the run's brief hold all twelve lines.
+async function updates(){
+  var up=fs.mkdtempSync(path.join(tmp,'updates-'));
+  function at(script,args){ return new Promise(function(resolve){ var c=cp.spawn(process.execPath,[path.join(scripts,script)].concat(args),{cwd:up}); var err=''; c.stderr.on('data',function(d){err+=d;}); c.on('close',function(code){ resolve({status:code,stderr:err}); }); }); }
+  fs.writeFileSync(path.join(up,'d.md'),'Dear board, buy the company before Friday.\n');
+  fs.writeFileSync(path.join(up,'b.md'),'The board reads on a phone.\n');
+  var made=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','d.md','--brief','b.md','--name','updates','--model','Test Model'],{cwd:up,encoding:'utf8'});
+  var run=made.stdout.trim().split('\n')[0];
+  check(made.status===0&&!!run,'updates, the ground: new-run.js should make the run');
+  if(made.status!==0||!run)return;
+  var N=12, lines=Array.from({length:N},function(_,k){ return 'Update line '+(k<9?'0':'')+(k+1)+' of the twelve.'; });
+  lines.forEach(function(l,k){ fs.writeFileSync(path.join(up,'u'+k+'.md'),l+'\n'); });
+  var res=await Promise.all(lines.map(function(_,k){ return at('brief.js',['--update','u'+k+'.md','--run',run]); }));
+  var project=read(path.join(up,'combat-writing','brief.md')), own=read(path.join(run,'brief.md'));
+  var lostP=lines.filter(function(l){ return project.indexOf(l)<0; }).length, lostR=lines.filter(function(l){ return own.indexOf(l)<0; }).length;
+  check(res.every(function(r){ return r.status===0; })&&lostP===0&&lostR===0,'updates: twelve brief updates at once must lose none; lost '+lostP+' of 12 in the project\'s brief and '+lostR+' of 12 in the run\'s; exits '+res.map(function(r){ return r.status; }).join(','));
+  check(fs.readdirSync(path.join(up,'combat-writing')).filter(function(f){ return /\.lock$|\.tmp$/.test(f); }).length===0,'updates: no lock or temp file is left after the twelve');
+}
+
+// A stale lock is taken over by one call alone (the cross-read of 1866080): a call that judged the lock stale and
+// was paused before it took it over must never take the lock a faster call made in between, on a file system that
+// gives the new lock the old one's inode at once (Linux, CI) as on one that does not. A preload, written here,
+// pauses the slow call once on its first look at a lock, by its path or through a file opened on it (and writes a
+// marker), and reports, as Linux does, the lock it moves aside under the inode it first saw; it pauses the fast
+// call once on its first replace of a brief, so that call still holds the lock when the slow one wakes. Both lines
+// must stand.
+async function takeover(){
+  var up=fs.mkdtempSync(path.join(tmp,'takeover-')), pre=path.join(up,'pause.js');
+  fs.writeFileSync(pre,[
+    "var fs=require('fs'), path=require('path');",
+    "function sleep(ms){ Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms); }",
+    "var statMs=+process.env.PAUSE_LOCK_STAT||0, renameMs=+process.env.PAUSE_BRIEF_RENAME||0, mark=process.env.PAUSE_MARK;",
+    "var st=fs.statSync, fst=fs.fstatSync, op=fs.openSync, rn=fs.renameSync, lockFds={};",
+    "function pause(){ if(!statMs)return; var ms=statMs; statMs=0; if(mark)fs.writeFileSync(mark,'paused'); sleep(ms); }",
+    "var sameIno=!!process.env.PAUSE_SAME_INO, firstIno=null;",
+    "fs.statSync=function(p){ var r=st.apply(fs,arguments); if(/\\.lock$/.test(String(p))){ if(firstIno===null)firstIno=r.ino; pause(); } else if(sameIno&&firstIno!==null&&/\\.taken$/.test(String(p)))r.ino=firstIno; return r; };",
+    "fs.openSync=function(p){ var fd=op.apply(fs,arguments); if(/\\.lock$/.test(String(p)))lockFds[fd]=true; return fd; };",
+    "fs.fstatSync=function(fd){ var r=fst.apply(fs,arguments); if(lockFds[fd])pause(); return r; };",
+    "fs.renameSync=function(a,b){ if(renameMs&&path.basename(String(b))==='brief.md'){ var ms=renameMs; renameMs=0; sleep(ms); } return rn.apply(fs,arguments); };"
+  ].join('\n')+'\n');
+  fs.writeFileSync(path.join(up,'d.md'),'Dear board, buy the company before Friday.\n');
+  fs.writeFileSync(path.join(up,'b.md'),'The board reads on a phone.\n');
+  var made=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','d.md','--brief','b.md','--name','takeover','--model','Test Model'],{cwd:up,encoding:'utf8'});
+  check(made.status===0,'takeover, the ground: new-run.js should make the run');
+  if(made.status!==0)return;
+  var cw=path.join(up,'combat-writing'), lock=path.join(cw,'.brief.md.lock'), mark=path.join(up,'paused');
+  fs.writeFileSync(lock,''); var old=(Date.now()-60000)/1000; fs.utimesSync(lock,old,old);
+  fs.writeFileSync(path.join(up,'slow.md'),'The slow update line.\n'); fs.writeFileSync(path.join(up,'fast.md'),'The fast update line.\n');
+  function run(file,env){ return new Promise(function(resolve){ var c=cp.spawn(process.execPath,['-r',pre,path.join(scripts,'brief.js'),'--update',file],{cwd:up,env:Object.assign({},process.env,env)}); var err=''; c.stderr.on('data',function(d){err+=d;}); c.on('close',function(code){ resolve({status:code,stderr:err}); }); }); }
+  var slow=run('slow.md',{PAUSE_LOCK_STAT:'1000',PAUSE_MARK:mark,PAUSE_SAME_INO:'1'});
+  var t=Date.now(); while(!fs.existsSync(mark)&&Date.now()-t<10000)await new Promise(function(r){ setTimeout(r,10); });
+  check(fs.existsSync(mark),'takeover, the ground: the slow call should reach its pause');
+  var fast=run('fast.md',{PAUSE_BRIEF_RENAME:'2500'});
+  var res=await Promise.all([slow,fast]), brief=read(path.join(cw,'brief.md'));
+  var kept=['The slow update line.','The fast update line.'].filter(function(l){ return brief.indexOf(l)>=0; });
+  check(res.every(function(r){ return r.status===0; })&&kept.length===2,'takeover: a call paused between its look at a stale lock and its takeover must not take the lock a faster call made; '+kept.length+' of 2 lines stand; exits '+res.map(function(r){ return r.status; }).join(',')+(res[0].stderr?'; '+res[0].stderr.trim():''));
+  check(fs.readdirSync(cw).filter(function(f){ return /\.lock/.test(f); }).length===0,'takeover: no lock file, and no lock taken over, is left after both: '+fs.readdirSync(cw).join(', '));
+}
+
+// A volume with no hard links (exFAT, FAT, some network shares; the cross-read of 6e3b26f): every link the plugin
+// makes there fails, and the brief's lock takes another road. A preload, written here, makes each link fail with
+// EPERM, as such a volume does. A brief given to new-run.js, an update through brief.js, and an update that takes
+// over a stale lock each exit 0 with the line in the brief, and no lock is left.
+async function nolinks(){
+  var up=fs.mkdtempSync(path.join(tmp,'nolinks-')), pre=path.join(up,'nolink.js');
+  fs.writeFileSync(pre,"var fs=require('fs'); fs.linkSync=function(a,b){ var e=new Error('EPERM: operation not permitted, link '+a+' -> '+b); e.code='EPERM'; throw e; };\n");
+  function at(script,args){ return cp.spawnSync(process.execPath,['-r',pre,path.join(scripts,script)].concat(args),{cwd:up,encoding:'utf8'}); }
+  fs.writeFileSync(path.join(up,'d.md'),'Dear board, buy the company before Friday.\n');
+  fs.writeFileSync(path.join(up,'b.md'),'The board reads on a phone.\n');
+  var made=at('new-run.js',['--draft','d.md','--brief','b.md','--name','nolinks','--model','Test Model']);
+  var cw=path.join(up,'combat-writing'), bp=path.join(cw,'brief.md');
+  check(made.status===0&&read(bp).indexOf('The board reads on a phone.')>=0,'no links: new-run.js --brief should exit 0 and keep the brief where no link can be made; exit '+made.status+'; '+String(made.stderr).trim().split('\n')[0]);
+  var run=String(made.stdout).trim().split('\n')[0];
+  fs.writeFileSync(path.join(up,'u1.md'),'The first update line.\n');
+  var u1=at('brief.js',run?['--update','u1.md','--run',run]:['--update','u1.md']);
+  check(u1.status===0&&read(bp).indexOf('The first update line.')>=0,'no links: brief.js --update should exit 0 and add its line where no link can be made; exit '+u1.status+'; '+String(u1.stderr).trim().split('\n')[0]);
+  var lock=path.join(cw,'.brief.md.lock'); fs.mkdirSync(cw,{recursive:true}); fs.writeFileSync(lock,''); var old=(Date.now()-60000)/1000; fs.utimesSync(lock,old,old);
+  fs.writeFileSync(path.join(up,'u2.md'),'The second update line.\n');
+  var u2=at('brief.js',['--update','u2.md']);
+  check(u2.status===0&&read(bp).indexOf('The second update line.')>=0,'no links: brief.js --update should take over a stale lock and add its line where no link can be made; exit '+u2.status+'; '+String(u2.stderr).trim().split('\n')[0]);
+  var left=fs.existsSync(cw)?fs.readdirSync(cw).filter(function(f){ return /\.lock|\.tmp$|\.new$|\.taken$/.test(f); }):[];
+  check(left.length===0,'no links: no lock or temp file is left: '+left.join(', '));
+}
+
+main().then(partial).then(readers).then(briefs).then(entries).then(updates).then(takeover).then(nolinks).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
   try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
   failures.forEach(function(f){ console.log('FAIL '+f); });
   if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }

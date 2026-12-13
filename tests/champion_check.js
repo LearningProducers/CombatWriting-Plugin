@@ -255,6 +255,56 @@ check(libq.pageText('<html><body><p>un<b>bold</b> and in<i>line</i></p></body></
 check(/^Hello world\s*$/.test(libq.pageText('<html><body><p>Hello world</p><b').text),'pageText: an unclosed tag at the end of the page leaves nothing');
 check(libq.pageText('<html><body><p>2 < 3 and 4 <= 5, 6 > 1</p></body></html>').text.indexOf('2 < 3 and 4 <= 5, 6 > 1')===0,'pageText: a bare "<" or ">" in the text stays text');
 check(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text.indexOf('<b> & <i>  x')===0,'pageText: entities decode after the markup is gone; got '+JSON.stringify(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text));
+// Astra's item 11: no script, style or attribute text reaches the page text, and no two blocks fuse.
+// A script holding "</scripture>" ends at "</script>" alone (the regression of #283: the script's later
+// text matched the canon); an attribute's value, ">" inside its quotes, is no text, on a cell's tag too;
+// a paragraph or a list item whose closing tag is left out, as HTML allows, and a term beside its
+// definition, stay apart.
+var libr=require(path.join(scripts,'lib.js')), CANON11='Dear board, buy the company before Friday.';
+function st11(canon,html){ return libr.canonMatch(canon,libr.pageText(html).text).status; }
+check(st11(CANON11,'<html><body><p>Hello</p><script>var a="</scripture>"; var b="Dear board, buy the company before Friday.";</script></body></html>')==='not-found','pageText: a script holding "</scripture>" ends at its own end tag, its later text never page text');
+check(st11(CANON11,'<html><body><p>Hello</p><img alt="Q3 > Q2. Dear board, buy the company before Friday."></body></html>')==='not-found','pageText: an attribute value holding ">" is no page text');
+check(st11(CANON11,'<html><body><table><tr><td title="x > Dear board, buy the company before Friday.">Hi</td></tr></table></body></html>')==='not-found','pageText: a cell\'s attribute value holding ">" is no page text');
+check(st11('Dear board, buy the company\n\nVote on Friday','<html><body><p>Dear board, buy the company<p>Vote on Friday</body></html>')==='matches','pageText: paragraphs whose closing tag is left out stay apart; got '+JSON.stringify(libr.pageText('<html><body><p>Dear board, buy the company<p>Vote on Friday</body></html>').text));
+check(st11('Buy the company\n\nVote on Friday','<html><body><ul><li>Buy the company<li>Vote on Friday</ul></body></html>')==='matches','pageText: list items whose closing tag is left out stay apart');
+check(st11('The price\n\n23 per seat','<html><body><dl><dt>The price</dt><dd>23 per seat</dd></dl></body></html>')==='matches','pageText: a term and its definition stay apart');
+// Astra's item 17: a page that is a fragment, a table or a list with no page around it, is read as HTML, the
+// same as the fragment inside a page: its tags never stand in the words, its attributes are no text.
+[['The price is 23 per seat','<table><tr><td>The price</td><td>is 23 per seat</td></tr></table>'],
+ [CANON11,'<table><tr><td title="Dear board, buy the company before Friday.">x</td></tr></table>'],
+ ['The price is 23 per seat','<tr><td>The price</td><td>is 23 per seat</td></tr>'],
+ ['Buy the company\n\nVote on Friday','<ol><li>Buy the company</li><li>Vote on Friday</li></ol>'],
+ ['The price\n\n23 per seat','<dl><dt>The price</dt><dd>23 per seat</dd></dl>']].forEach(function(c){
+  var frag=libr.pageText(c[1]), whole=libr.pageText('<html><body>'+c[1]+'</body></html>');
+  check(frag.kind==='html'&&libr.canonMatch(c[0],frag.text).status===libr.canonMatch(c[0],whole.text).status,'pageText: the fragment '+JSON.stringify(c[1].slice(0,40))+' reads as it does in a page; got '+frag.kind+', '+libr.canonMatch(c[0],frag.text).status+' against '+libr.canonMatch(c[0],whole.text).status);
+});
+// An older shipped line (the cross-read of #286): a line logged live with a status that gave no content
+// (204, 205) reads not live, the mark re-derived from the stored status through lib.statusLive; a digest the
+// same. With no status stored, or a status with content, the mark stands.
+function oldShip(o){ return libr.shippedLine(Object.assign({url:'https://example.com/letter',host:'example.com',canon:'canon.md',canon_new:true,draft:'draft.md',at:'2026-12-01T10:00:00Z',match:{status:'matches'}},o)); }
+[[{live:true,status:204},/· not live: HTTP 204, the address gave no page$/],[{live:true,status:205},/· not live: HTTP 205, the address gave no page$/],[{live:true,status:204,digest:true},/· not live: HTTP 204, the address gave no page$/],
+ [{live:true,status:200},/· live \(HTTP 200\): matches canon$/],[{live:true},/· live: matches canon$/]].forEach(function(c){
+  check(c[1].test(oldShip(c[0])),'shippedLine (an older line '+JSON.stringify(c[0])+'): got '+JSON.stringify(oldShip(c[0])));
+});
+// The run's state says the same as the line: its shipped entry's live field is the re-derived mark.
+(function(){
+  var sp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-old-ship-'));
+  fs.writeFileSync(path.join(sp,'d.md'),'Dear board, buy the company before Friday.\n');
+  var sr=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','d.md','--name','old-ship','--model','Test Model'],{cwd:sp,encoding:'utf8'}).stdout.trim().split('\n')[0];
+  fs.appendFileSync(path.join(sr,'log.jsonl'),JSON.stringify({ts:'2026-12-01T10:00:00Z',event:'champion.shipped',at:'2026-12-01T10:00:00Z',url:'https://example.com/letter',host:'example.com',canon:'canon.md',canon_new:true,draft:'draft.md',live:true,status:204,match:{status:'matches'}})+'\n');
+  var sh=libr.runState(sr).champion.shipped[0]||{};
+  check(sh.live===false&&/not live: HTTP 204/.test(sh.line||''),'runState (an older shipped line, status 204): live should be false beside its line; got '+JSON.stringify([sh.live,sh.line]));
+})();
+// A hostile page is read in linear time (the cross-read STOP of #287 at 00faca3, and the sweep after it): a page
+// of unclosed tokens, each of which a scan could follow to the end of the page, is read in well under the bound.
+// The reader's shapes ("<p " at 60 KB, "<a", '<a ="') and the sweep's (a cell, a comment, a script, "a <b").
+(function(){
+  var BOUND=1500;
+  [['<p ',60000],['<a',100000],['<a ="',120000],['<td ',100000],['<!--',100000],['<script>',400000],['a <b ',100000]].forEach(function(c){
+    var page='<html>'+c[0].repeat(Math.ceil(c[1]/c[0].length)), t=Date.now(); libr.pageText(page); var ms=Date.now()-t;
+    check(ms<BOUND,'pageText (linear): '+JSON.stringify(c[0])+' x '+Math.ceil(c[1]/c[0].length)+' took '+ms+' ms, the bound '+BOUND);
+  });
+})();
 // A digest the tool returned (issue 40): recorded as one, never measured, never "not found".
 var pageDigest=inboxFile('digest.page.md','The page says Dana asked the board to buy the company and that the numbers are in an appendix.\n');
 var sDigest=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageDigest,'--digest']);

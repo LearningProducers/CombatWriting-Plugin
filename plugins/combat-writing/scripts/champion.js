@@ -67,6 +67,7 @@ if(KINDS.indexOf(kind)<0)lib.die('--kind must be shipped, result or insight; got
 var runDir=path.resolve(args.run);
 lib.readSeats(runDir);
 if(!fs.existsSync(args.file))lib.die('file not found: '+args.file);
+lib.refuseFolder(args.file,'--file','nothing was recorded');
 var text=lib.readText(args.file).replace(/\r\n/g,'\n').replace(/^﻿/,'').trim();
 if(!text)lib.die('the file is empty: '+args.file+'; the words come from the inbox cut, never inline');
 var at=new Date().toISOString();
@@ -114,6 +115,7 @@ if(kind==='shipped'){
   if(args.page!==undefined){
     if(args.page===true)lib.die('--page needs a file');
     if(!fs.existsSync(args.page))lib.die('page file not found: '+args.page);
+    lib.refuseFolder(args.page,'--page','nothing was recorded');
     pageText=lib.readText(args.page).replace(/^﻿/,'');
     if(!pageText.trim())lib.die('the page file is empty: '+args.page+'; if the address gave nothing, say so with --live no');
     page=path.basename(args.page);

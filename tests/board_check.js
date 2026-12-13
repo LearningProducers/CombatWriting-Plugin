@@ -441,6 +441,15 @@ node('render-board.js',['--run',run]);
 check(!/data-seat="seat-1" data-audio=/.test(fs.readFileSync(path.join(run,'board.html'),'utf8')),'board (files): a recording of an answer written over since must play nothing');
 delete vjNow.spoken; fs.writeFileSync(vjPath,JSON.stringify(vjNow)); node('render-board.js',['--run',run]);
 
+// A code span is literal on the card (Astra's item 12, found by THE SMOKE of Part 171): no bold or italic inside
+// it, so "`2**10`" is "<code>2**10</code>", never a bold cut across the code; a power outside code is no bold
+// either, and a bold pair beside them still renders.
+var rlib=require(path.join(scripts,'lib.js'));
+[['The count is `2**10` seats, and **the ask** is late.','<p>The count is <code>2**10</code> seats, and <strong>the ask</strong> is late.</p>'],
+ ['The seats are 2**10 in all, and **the ask** is late.','<p>The seats are 2**10 in all, and <strong>the ask</strong> is late.</p>'],
+ ['Call `__init__` and `*args*` first.','<p>Call <code>__init__</code> and <code>*args*</code> first.</p>']].forEach(function(c){
+  check(rlib.renderLite(c[0])===c[1],'board (code is literal): '+JSON.stringify(c[0])+' should render '+JSON.stringify(c[1])+', got '+JSON.stringify(rlib.renderLite(c[0])));
+});
 // The draft's own text is text (issue 235): a draft holding a script tag, an image with a handler,
 // bold markup and an ampersand lands in the draft panel escaped, paragraph by paragraph, and
 // nowhere on the page as markup. The seats' words were held above; the draft's were held by no

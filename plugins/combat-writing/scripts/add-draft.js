@@ -33,7 +33,9 @@ lib.readSeats(runDir);
 if(hasFile&&!fs.existsSync(args.file))lib.die('file not found: '+args.file);
 // A folder where a file belongs is refused before anything is read or written.
 if(hasFile&&fs.statSync(args.file).isDirectory())lib.die('--file is a folder, not a file: '+args.file+'; nothing was added to the run');
-if(hasFile&&!lib.wordCount(lib.readText(args.file)))lib.die(lib.NO_WORDS+args.file+'; nothing was added to the run');
+// The draft is read once: the bytes checked for words are the bytes saved.
+var fileBuf=hasFile?fs.readFileSync(args.file):null;
+if(hasFile&&!lib.wordCount(fileBuf.toString('utf8')))lib.die(lib.NO_WORDS+args.file+'; nothing was added to the run');
 if(hasReader&&!fs.existsSync(args.reader))lib.die('reader not found: '+args.reader);
 if(hasReader&&fs.statSync(args.reader).isDirectory())lib.die('--reader is a folder, not a file: '+args.reader+'; nothing was added to the run');
 if(hasReader&&fs.existsSync(lib.readerPath(runDir))&&!fs.statSync(lib.readerPath(runDir)).isFile())lib.die(lib.READER_FILE+' in the run is a folder, not a file: '+lib.readerPath(runDir)+'; nothing was added to the run');
@@ -46,12 +48,22 @@ var name=null;
 // call made in the meantime is never written over, this call moves on to the next number, and no name
 // ever stands for part of the draft.
 // A write the system stops part way (a full disk, the file-size limit) is one line, and nothing is added.
+// The reader is staged first, whole, before the draft takes a name: a reader the system stops part way adds
+// nothing, neither the revision nor its line, and a draft that fails takes the staged reader with it.
+var staged=null;
+if(hasReader){
+  try{ staged=lib.stageWhole(runDir,lib.READER_FILE,Buffer.from(readerText+'\n','utf8')); }
+  catch(e){ lib.die('the reader could not be written ('+String(e.message).split('\n')[0]+'); nothing was added to the run'); }
+}
 function writeNew(p,buf){
   try{ return lib.publishNew(path.dirname(p),path.basename(p),buf); }
-  catch(e){ lib.die('the draft could not be written ('+String(e.message).split('\n')[0]+'); nothing was added to the run'); }
+  catch(e){
+    if(staged)try{ fs.unlinkSync(staged.tmp); }catch(_){}
+    lib.die('the draft could not be written ('+String(e.message).split('\n')[0]+'); nothing was added to the run');
+  }
 }
 if(hasFile){
-  var buf=fs.readFileSync(args.file);
+  var buf=fileBuf;
   var first=writeNew(path.join(runDir,'draft.md'),buf);
   name='draft.md';
   if(!first){
@@ -62,8 +74,10 @@ if(hasFile){
   lib.appendLog(runDir,Object.assign({event:'draft.added',file:name,first:first,stage:stage,source:path.basename(args.file),sha256:lib.sha256(buf)},lib.draftFacts(buf.toString('utf8'))));
 }
 if(hasReader){
+  // The reader replaces reader.md whole (lib.stageWhole, then a rename), and the line logs the hash of the
+  // bytes this call wrote, never the file read back: a second call may replace it in between.
   var had=fs.existsSync(lib.readerPath(runDir));
-  fs.writeFileSync(lib.readerPath(runDir),readerText+'\n');
-  lib.appendLog(runDir,{event:'reader.set',file:lib.READER_FILE,replaced:had,with_draft:name,stage:stage,source:path.basename(args.reader),sha256:lib.sha256(fs.readFileSync(lib.readerPath(runDir))),words:lib.wordCount(readerText)});
+  lib.replaceStaged(staged);
+  lib.appendLog(runDir,{event:'reader.set',file:lib.READER_FILE,replaced:had,with_draft:name,stage:stage,source:path.basename(args.reader),sha256:staged.sha256,words:lib.wordCount(readerText)});
 }
 process.stdout.write((name?name:lib.READER_FILE)+'\n');

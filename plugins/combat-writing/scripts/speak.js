@@ -70,6 +70,8 @@ var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_
 var lib=require('./lib.js');
 
 var args=lib.parseArgs(process.argv.slice(2));
+// A --root given is a folder, whatever the call: a file there is one line, as in every script that takes it.
+if(args.root&&args.root!==true)lib.refuseFileRoot(path.resolve(args.root));
 var VOICES_FILE='voices.json';
 
 // The engine is the Mac's own `say`, found the way any command is. The script reads no flag and no

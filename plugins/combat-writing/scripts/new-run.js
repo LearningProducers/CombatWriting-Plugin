@@ -80,7 +80,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 
 var hasDraft=!!args.draft&&args.draft!==true, hasBrief=!!args.brief&&args.brief!==true;
-var root=path.resolve(args.root&&args.root!==true?args.root:process.cwd());
+var root=lib.refuseFileRoot(path.resolve(args.root&&args.root!==true?args.root:process.cwd()));
 var noBrief=args['no-brief']===true;
 var projectBriefThere=!noBrief&&fs.existsSync(lib.projectBriefPath(root));
 if(args.draft===true)lib.die('--draft takes a file path');
@@ -88,7 +88,9 @@ if(args.brief===true)lib.die('--brief takes a file path');
 if(hasDraft&&!fs.existsSync(args.draft))lib.die('draft not found: '+args.draft);
 // A folder where a file belongs is refused before anything is read or written.
 if(hasDraft&&fs.statSync(args.draft).isDirectory())lib.die('--draft is a folder, not a file: '+args.draft+'; no run was made');
-if(hasDraft&&!lib.wordCount(lib.readText(args.draft)))lib.die(lib.NO_WORDS+args.draft+'; no run was made');
+// The draft is read once: the bytes checked for words are the bytes saved.
+var draftBuf=hasDraft?fs.readFileSync(args.draft):null;
+if(hasDraft&&!lib.wordCount(draftBuf.toString('utf8')))lib.die(lib.NO_WORDS+args.draft+'; no run was made');
 if(hasBrief&&!fs.existsSync(args.brief))lib.die('brief not found: '+args.brief);
 if(hasBrief&&fs.statSync(args.brief).isDirectory())lib.die('--brief is a folder, not a file: '+args.brief+'; no run was made');
 var hasReader=args.reader!==undefined;
@@ -120,6 +122,17 @@ if(args.stage!==undefined){
 
 // The guard reads briefName, so it stands after the block that sets it (the watchman caught it read before its declaration).
 if(!hasDraft&&!hasBrief&&!projectBriefThere&&!briefName)lib.die('--draft <file> or --brief <file> is required (a brief alone is allowed: the draft joins the run later through add-draft.js)');
+
+// The brief is read here, before any write, once: a brief that is a folder or cannot be read, given or
+// inherited, is one line and leaves no run, and the bytes read are the bytes the run keeps.
+var briefFile=hasBrief?path.resolve(args.brief):null;
+if(!briefFile&&briefName)briefFile=lib.briefNamePath(root,briefName);
+if(!briefFile&&projectBriefThere)briefFile=lib.projectBriefPath(root);
+var briefBuf=null;
+if(briefFile){
+  try{ briefBuf=fs.readFileSync(briefFile); }
+  catch(e){ lib.die('the brief could not be read ('+String(e.message).split('\n')[0]+'); no run was made'); }
+}
 
 if(args.seats!==undefined)lib.die('--seats is not an option: the crew is two fresh readers, seat-1 and seat-2 (--readers 1 for one), plus the outside seats the add-on registers, which take the second chair; never padded (Part 87)');
 var readers=lib.MAX_FRESH_READERS;
@@ -167,7 +180,7 @@ var draft=null;
 // A write the system stops part way (a full disk, the file-size limit) is one line, and the run folder this
 // call made, still empty but for its rounds folder, is taken back (rmdir removes only an empty folder).
 if(hasDraft){
-  draft=fs.readFileSync(args.draft);
+  draft=draftBuf;
   var published;
   try{ published=lib.publishNew(runDir,'draft.md',draft); }
   catch(e){
@@ -177,29 +190,28 @@ if(hasDraft){
   if(!published)lib.die('draft.md is already in '+runDir+'; nothing was written over it');
 }
 // The brief: the file given, else the project's when it exists and --no-brief was not said.
-var briefFile=hasBrief?path.resolve(args.brief):null;
-if(!briefFile&&briefName)briefFile=lib.briefNamePath(root,briefName);
-if(!briefFile&&projectBriefThere)briefFile=lib.projectBriefPath(root);
 var briefHash=null, briefSource=null, kept=null;
 if(briefFile){
-  var brief=fs.readFileSync(briefFile);
+  var brief=briefBuf;
   fs.writeFileSync(path.join(runDir,'brief.md'),brief);
   briefHash=lib.sha256(brief);
   briefSource=lib.briefSourceOf(briefFile,root);
   if(briefSource.source==='named')briefName=briefSource.from;
+  // A kept brief is replaced whole (lib.stageWhole, then a rename): a run started meanwhile inherits the old
+  // brief or the new one, never an empty one.
   // A brief given with a name is saved by that name (Part 86), the unnamed default untouched;
   // a brief given with none is the project's (issue 72): written unless it is that file, logged when it changed.
   if(briefName&&briefSource.source!=='named'){
     var nb=lib.briefNamePath(root,briefName);
     var beforeN=fs.existsSync(nb)?lib.sha256(fs.readFileSync(nb)):null;
     fs.mkdirSync(path.dirname(nb),{recursive:true});
-    fs.writeFileSync(nb,brief);
+    lib.withLock(nb,function(){ lib.replaceStaged(lib.stageWhole(path.dirname(nb),path.basename(nb),brief)); });
     if(beforeN!==briefHash)kept={file:lib.BRIEFS_DIR_REL.split(path.sep).join('/')+'/'+briefName+'.md',name:briefName,sha256:briefHash,replaced:beforeN};
   }else if(!briefName&&briefSource.source!=='project'){
     var pb=lib.projectBriefPath(root);
     var before=fs.existsSync(pb)?lib.sha256(fs.readFileSync(pb)):null;
     fs.mkdirSync(path.dirname(pb),{recursive:true});
-    fs.writeFileSync(pb,brief);
+    lib.withLock(pb,function(){ lib.replaceStaged(lib.stageWhole(path.dirname(pb),path.basename(pb),brief)); });
     if(before!==briefHash)kept={file:lib.PROJECT_BRIEF_REL.split(path.sep).join('/'),sha256:briefHash,replaced:before};
   }
 }

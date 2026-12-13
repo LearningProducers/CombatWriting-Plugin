@@ -247,8 +247,8 @@ function canonMatch(canon,page){
   return {found:found,of:paras.length,status:found&&found===paras.length?'matches':found?'partial':'not-found'};
 }
 // The page's text (issue 40): a page the host saved whole is HTML on most
-// channels, so before the match the markup is dropped: scripts, styles and comments go, block
-// ends become paragraph breaks, a table cell's opening and closing tags become spaces (a cell needs
+// channels, so before the match the markup is dropped: scripts, styles and comments go, a block's
+// tag, opening or closing, becomes a paragraph break, an attribute's value is never text, a table cell's opening and closing tags become spaces (a cell needs
 // no closing tag, so "2" and "3" in two cells never read as "23"), every other tag goes, a bare "<"
 // in the text stays, the common entities are decoded. A page
 // with no markup is measured as it is. Returns {kind: 'html' | 'text', text}.
@@ -256,21 +256,75 @@ function canonMatch(canon,page){
 // then the first ">" after it. A "<" with ">" right after it, or with no ">" anywhere after it, is
 // kept, unless atEnd, where the first "<" with no ">" after it drops the rest of the text (an
 // unclosed tag at the end of the page).
-function dropTags(s,atEnd){
-  var out='',i=0;
-  while(i<s.length){
-    if(s.charAt(i)==='<'){
-      var j=s.indexOf('>',i+1);
-      if(j>i+1){i=j+1;continue;}
-      if(j<0&&atEnd)break;
+// Where the tag that opens at i ends: the first ">" outside a quoted attribute value (a quote right after "=",
+// spaces between allowed), so a value holding ">" is part of its tag, never text. gt is the first ">" after i,
+// found by the caller. -1 when the tag never ends: no ">" after it, or a value whose quote never closes; a
+// browser reads the rest of the page as that tag. Each value is crossed by indexOf, so the tag is read once.
+function tagEnd(s,i,gt){
+  var k=i+1;
+  while(gt>=0){
+    var q=-1;
+    for(var m=k;m<gt;m++){
+      var c=s.charAt(m);
+      if(c==='"'||c==="'"){ var b=m-1; while(b>i&&/\s/.test(s.charAt(b)))b--; if(s.charAt(b)==='='){ q=m; break; } }
     }
-    out+=s.charAt(i);i++;
+    if(q<0)return gt;
+    var e=s.indexOf(s.charAt(q),q+1);
+    if(e<0)return -1;
+    k=e+1;
+    if(k>gt)gt=s.indexOf('>',k);
+  }
+  return -1;
+}
+// The walk that drops every tag, in one pass over the page (the cross-read of 00faca3: a walk that began again
+// at every "<" after a tag that never ended read the page once per "<"). A "<" with ">" right after it is text.
+// A tag that never ends ends the walk: the rest is that tag, kept as text in a pass and dropped by the last
+// (atEnd), so no tag opening reaches the text.
+function dropTags(s,atEnd){
+  var out='',i=0,gt=-2;
+  while(i<s.length){
+    var lt=s.indexOf('<',i);
+    if(lt<0){ out+=s.slice(i); break; }
+    out+=s.slice(i,lt); i=lt;
+    if(gt===-2||(gt>=0&&gt<=i))gt=s.indexOf('>',i+1);
+    var j=gt<0?-1:tagEnd(s,i,gt);
+    if(j<0){ if(!atEnd)out+=s.slice(i); break; }
+    if(j>i+1){ i=j+1; continue; }
+    out+='<'; i++;
   }
   return out;
 }
+// Script, style and comment, in one walk: each end is searched once, forward, and an unclosed one takes the rest
+// of the page, as a browser reads it. A script or style ends at "</script" or "</style" and a space, "/" or ">"
+// (never "</scripture>"); a comment at "-->" or "--!>".
+var PAGE_RAW_OPEN=/<(script|style)(?=[\s\/>])|<!--/gi;
+function dropRaw(s){
+  var out='',i=0,m;
+  PAGE_RAW_OPEN.lastIndex=0;
+  while((m=PAGE_RAW_OPEN.exec(s))){
+    out+=s.slice(i,m.index)+' ';
+    var close=m[1]?new RegExp('<\\/'+m[1]+'(?=[\\s\\/>])[^<>]*>','gi'):/--!?>/g;
+    close.lastIndex=m.index+m[0].length;
+    var c=close.exec(s);
+    if(!c){ i=s.length; break; }
+    i=c.index+c[0].length; PAGE_RAW_OPEN.lastIndex=i;
+  }
+  return out+s.slice(i);
+}
+// A block's tag, opening or closing, is a paragraph break, so a paragraph or a list item whose closing tag is
+// left out (HTML allows it) never fuses with the next; a cell's tag is a space. A tag's attributes may hold ">"
+// inside quotes. A script or style ends at "</script" or "</style" and a space, "/" or ">" (never "</scripture>").
+// An attribute list stops at "<", so no pattern reads past the next tag looking for this one's end.
+var PAGE_ATTRS='(?:[^<>"\']|"[^"<]*"|\'[^\'<]*\')*';
+var PAGE_BLOCK_TAGS='p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre|ul|ol|dl|dt|dd|table|thead|tbody|tfoot|caption|main|aside|nav|figure|figcaption|address|details|summary|form|fieldset|hr';
+var PAGE_BLOCK=new RegExp('<\\/?(?:'+PAGE_BLOCK_TAGS+')(?=[\\s\\/>])'+PAGE_ATTRS+'>','gi');
+// A page is read as HTML when it holds the page's own tags, a block's or a cell's, or a span: a fragment, a
+// table or a list with no page around it, is markup like the page it came from.
+var PAGE_MARKUP=new RegExp('<(?:html|head|body|span|br|'+PAGE_BLOCK_TAGS+'|t[dh])[\\s>\\/]','i');
+var PAGE_CELL=new RegExp('<\\/?t[dh](?=[\\s\\/>])'+PAGE_ATTRS+'>','gi');
 function pageText(raw){
   var s=String(raw||'').replace(/^﻿/,'');
-  if(!/<(?:html|head|body|p|div|article|section|br|h[1-6]|li|span)[\s>\/]/i.test(s))return {kind:'text',text:s};
+  if(!PAGE_MARKUP.test(s))return {kind:'text',text:s};
   // A "<" that opens no tag (before a space, a digit, "=" or the end: "2 < 3") is text: it becomes its
   // entity here and is decoded back with the others. The markup then goes pass after pass until a pass
   // removes nothing. A script or style block ends at its end tag in any case and with spaces before its
@@ -282,12 +336,14 @@ function pageText(raw){
   var before;
   do{
     before=s;
-    s=s.replace(/<script\b[\s\S]*?<\/script[^>]*>/gi,' ').replace(/<style\b[\s\S]*?<\/style[^>]*>/gi,' ').replace(/<!--[\s\S]*?--!?>/g,' ');
-    s=s.replace(/<\/(?:p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre)>/gi,'\n\n').replace(/<br\s*\/?>/gi,'\n').replace(/<\/?t[dh](?:[\s\/][^>]*)?>/gi,' ');
+    s=dropRaw(s);
+    s=s.replace(PAGE_BLOCK,'\n\n').replace(/<br\s*\/?>/gi,'\n').replace(PAGE_CELL,' ');
     s=dropTags(s,false);
   }while(s!==before);
   s=dropTags(s,true);
   s=s.replace(/</g,' ');
+  // An opening block tag leads with a break; the page's text starts at its first character that is not space.
+  s=s.trimStart();
   s=s.replace(/&nbsp;/g,' ').replace(/&#(\d+);/g,function(_,n){return codeChar(parseInt(n,10));}).replace(/&#x([0-9a-f]+);/gi,function(_,h){return codeChar(parseInt(h,16));})
     .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
   return {kind:'html',text:s};
@@ -317,14 +373,23 @@ function dateUtc(iso){ var d=timeOf(iso); return d?d.toISOString().slice(0,10):N
 // The statuses a fetched page is live for: a final status with content, 200 to 299 but 204 and 205 (no
 // content). No status reported is taken as live, the page being there. A 1xx, a 3xx, a 4xx and a 5xx are not.
 function statusLive(st){ return st===null||st===undefined||(st>=200&&st<300&&st!==204&&st!==205); }
+// A shipped line's live mark, re-derived from its stored status: a line logged live (or as a digest) before
+// statusLive, with a status that gave no content, is not live. With no status stored, the mark stands as logged.
+// The line and the run's state read this one answer.
+function liveMark(e){
+  var st=typeof e.status==='number'?e.status:null, mark=e.live===undefined?null:e.live;
+  if(st!==null&&mark!==false&&(mark===true||e.digest)&&!statusLive(st))mark=false;
+  return mark;
+}
 function shippedLine(e){
   var channel=e.host?e.host+(e.channel?' ('+e.channel+')':''):(e.channel||'');
   var canon=e.canon_new?e.canon+' froze '+e.draft:e.canon+' again ('+e.draft+')';
   // A page the fetch ended on a status with no content for (lib.statusLive) is not live, a digest included: the
   // live mark is read first. A 206 is part of a page: live, and not measured.
   var st=typeof e.status==='number'?e.status:null;
+  var mark=liveMark(e);
   var gone=st===304?'the address said not modified and gave no page':st!==null&&st>=300&&st<400?'the address gave a redirect, not the page':'the address gave no page';
-  var live=!e.url?'no page to check':e.digest&&e.live!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':e.live===true&&st===206?'live (HTTP 206): part of the page came back; not measured':e.live===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):e.live===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
+  var live=!e.url?'no page to check':e.digest&&mark!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':mark===true&&st===206?'live (HTTP 206): part of the page came back; not measured':mark===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):mark===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
   return 'Shipped '+whenUtc(e.at)+' · '+channel+' · '+canon+' · '+live;
 }
 function championEvents(log){ return log.filter(function(e){return /^champion\./.test(e.event||'');}); }
@@ -728,6 +793,10 @@ function parseArgs(argv){
 }
 
 function die(msg){ process.stderr.write('error: '+msg+'\n'); process.exit(2); }
+// A path of the wrong kind is one line, before anything is read or written: a folder where a file belongs,
+// a file where a folder belongs (--root).
+function refuseFolder(p,what,tail){ if(fs.existsSync(p)&&fs.statSync(p).isDirectory())die(what+' is a folder, not a file: '+p+(tail?'; '+tail:'')); }
+function refuseFileRoot(root){ if(fs.existsSync(root)&&!fs.statSync(root).isDirectory())die('--root is a file, not a folder: '+root); return root; }
 function sha256(buf){ return crypto.createHash('sha256').update(buf).digest('hex'); }
 function readText(p){ return fs.readFileSync(p,'utf8'); }
 
@@ -1150,6 +1219,79 @@ function latestCanon(runDir){ var c=listCanons(runDir); return c.length?c[c.leng
 // once linked or failed. Returns true when the name was taken by this call, false when it was already taken.
 // A filesystem with no hard links (some network and FAT volumes) falls back to an exclusive create of the
 // final name, removed again if its write fails; there a paused writer can still show a part of the bytes.
+// A file that is replaced, not numbered (the run's reader.md): its bytes are written whole to a private name
+// first (stageWhole), then renamed over the final name (replaceStaged), which the system does in one step, so
+// no reader of the file sees part of it. Returns the staged file: {tmp, path, sha256} of the bytes written.
+function stageWhole(dir,name,buf){
+  var tmp=path.join(dir,'.'+name+'.'+process.pid+'.'+crypto.randomBytes(6).toString('hex')+'.tmp');
+  var fd=fs.openSync(tmp,'wx');
+  try{ var off=0; while(off<buf.length)off+=fs.writeSync(fd,buf,off,buf.length-off); fs.fsyncSync(fd); }
+  catch(e){ fs.closeSync(fd); fs.unlinkSync(tmp); throw e; }
+  fs.closeSync(fd);
+  return {tmp:tmp,path:path.join(dir,name),sha256:sha256(buf)};
+}
+function replaceStaged(st){ fs.renameSync(st.tmp,st.path); }
+// One writer at a time for a file that is read, changed and replaced (a brief): a lock file beside it, held from
+// the read to the rename. A held lock is waited on, LOCK_WAIT_MS at most, then refused in one line; a lock older
+// than LOCK_STALE_MS was left by a call that died, and is taken over.
+// Each lock holds a token of its own call, and is made whole, token in it, by a link from a file of that call's
+// own, so no lock is ever seen empty. A lock is removed only by its token (dropLock): the stale one a call judged,
+// or the call's own, never a lock another call made between the look and the removal. An inode is no proof: a
+// file system may give the new lock the old one's inode at once.
+var LOCK_WAIT_MS=10000, LOCK_STALE_MS=30000;
+function lockToken(){ return process.pid+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2); }
+// The lock's age and token, both read through one open file, so both are of one lock; null when there is none.
+function readLock(lock){
+  var fd; try{ fd=fs.openSync(lock,'r'); }catch(e){ return null; }
+  try{ return {age:Date.now()-fs.fstatSync(fd).mtimeMs,token:fs.readFileSync(fd,'utf8')}; }
+  finally{ fs.closeSync(fd); }
+}
+// The codes a volume with no hard links (exFAT, FAT, some network shares) answers a link with.
+var NO_LINK_CODES=['EPERM','ENOTSUP','ENOSYS','EOPNOTSUPP','EXDEV'];
+// Moves the lock to a name of this call's own and removes it there when it holds token; any other lock is linked
+// back under its name, unless a third call made a new one in that instant (then that one stands). Where no link
+// can be made it is renamed back, over a lock a third call made in that instant.
+function dropLock(lock,token){
+  var own=lock+'.'+lockToken()+'.taken';
+  try{ fs.renameSync(lock,own); }catch(e){ return false; }
+  var same=false;
+  try{ same=fs.readFileSync(own,'utf8')===token; }catch(e){}
+  if(!same){
+    try{ fs.linkSync(own,lock); }
+    catch(e){ if(NO_LINK_CODES.indexOf(e.code)>=0){ try{ fs.renameSync(own,lock); return false; }catch(e2){} } }
+  }
+  try{ fs.unlinkSync(own); }catch(e){}
+  return same;
+}
+// Makes the lock by a link from made, whole with its token; where no link can be made, by an exclusive open that
+// writes the token after it, so there a lock is empty for an instant and a takeover reads as it did before tokens.
+function takeLock(made,lock,token){
+  try{ fs.linkSync(made,lock); }
+  catch(e){
+    if(NO_LINK_CODES.indexOf(e.code)<0)throw e;
+    fs.writeFileSync(lock,token,{flag:'wx'});
+  }
+}
+function withLock(file,fn){
+  var lock=path.join(path.dirname(file),'.'+path.basename(file)+'.lock'), token=lockToken(), made=lock+'.'+token+'.new', waited=0;
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(made,token,{flag:'wx'});
+  for(;;){
+    var now=new Date(); fs.utimesSync(made,now,now);
+    try{ takeLock(made,lock,token); break; }
+    catch(e){
+      if(e.code!=='EEXIST'){ try{ fs.unlinkSync(made); }catch(e2){} throw e; }
+      var info=readLock(lock);
+      if(!info)continue;
+      if(info.age>LOCK_STALE_MS){ dropLock(lock,info.token); continue; }
+      if(waited>=LOCK_WAIT_MS){ try{ fs.unlinkSync(made); }catch(e3){} die(path.basename(file)+' is being changed by another call (its lock, '+lock+', is held); nothing was written, try again'); }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10); waited+=10;
+    }
+  }
+  fs.unlinkSync(made);
+  try{ return fn(); }
+  finally{ dropLock(lock,token); }
+}
 function publishNew(dir,name,buf){
   var finalPath=path.join(dir,name);
   var tmp=path.join(dir,'.'+name+'.'+process.pid+'.'+crypto.randomBytes(6).toString('hex')+'.tmp');
@@ -1162,7 +1304,7 @@ function publishNew(dir,name,buf){
   try{ fs.linkSync(tmp,finalPath); return true; }
   catch(e){
     if(e.code==='EEXIST')return false;
-    if(['EPERM','ENOTSUP','ENOSYS','EOPNOTSUPP','EXDEV'].indexOf(e.code)<0)throw e;
+    if(NO_LINK_CODES.indexOf(e.code)<0)throw e;
     var fd2;
     try{ fd2=fs.openSync(finalPath,'wx'); }catch(e2){ if(e2.code==='EEXIST')return false; throw e2; }
     try{ var o=0; while(o<buf.length)o+=fs.writeSync(fd2,buf,o,buf.length-o); fs.fsyncSync(fd2); fs.closeSync(fd2); }
@@ -1723,9 +1865,18 @@ function voiceRank(name){ var i=VOICE_ORDER.indexOf(voiceBase(name)); return i<0
 // code, headings, list bullets, quote marks); the second pass appended under its heading.
 function isFenceLine(l){ var s=String(l).trim().replace(/^[`*_]+|[`*_]+$/g,'').trim(); return s===REWRITE_BEGIN||s===REWRITE_END; }
 function plainSpoken(text){
-  return String(text||'').replace(/\r\n/g,'\n').replace(/^﻿/,'').split('\n').map(function(l){
+  var out=String(text||'').replace(/\r\n/g,'\n').replace(/^﻿/,'').split('\n').map(function(l){
     return l.replace(/^\s*#{1,6}\s+/,'').replace(/^\s*>\s?/,'').replace(/^\s*(?:[*\-•]|\d+[.)])\s+/,'');
-  }).join('\n').replace(/\*\*|__|`/g,'').replace(/(^|[^*\w])\*(\S(?:[^*\n]*?\S)?)\*(?![\w*])/g,'$1$2').replace(/\n{3,}/g,'\n\n').trim();
+  }).join('\n');
+  // Emphasis goes by the quote match's one rule (dropEmphasis: a balanced pair in a formatting place), so a
+  // literal run such as "2**10" or "seat__total" is read as written; a code span is read whole, its backticks
+  // dropped and its marks kept. A backtick left over is dropped.
+  var held=[];
+  if(out.indexOf(CODE_HOLD)<0)out=out.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g,function(m,ticks,body){ held.push(body); return CODE_HOLD; });
+  out=dropEmphasis(out).replace(/`/g,'');
+  var k=0;
+  if(held.length)out=out.replace(/\uE000/g,function(){ return held[k++]; });
+  return out.replace(/\n{3,}/g,'\n\n').trim();
 }
 function spokenPlain(answer,crewText){
   var seen=false;
@@ -1917,12 +2068,15 @@ function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt
 // image, no raw HTML, nothing else. The draft itself is not run through this: it is the
 // author's text as pasted.
 function renderLite(text){
+  // A code span is literal: it stands aside while bold and italic are read, so nothing inside it is formatted.
+  // Bold takes the quote match's formatting place (dropEmphasis): a literal power such as 2**10 is no bold.
   function inline(l){
-    var e=escapeHtml(l);
-    e=e.replace(/`([^`\n]+)`/g,'<code>$1</code>');
-    e=e.replace(/\*\*([^\n]+?)\*\*/g,'<strong>$1</strong>').replace(/__([^\n]+?)__/g,'<strong>$1</strong>');
+    var e=escapeHtml(l), held=[];
+    if(e.indexOf(CODE_HOLD)<0)e=e.replace(/`([^`\n]+)`/g,function(m,c){ held.push('<code>'+c+'</code>'); return CODE_HOLD; });
+    e=emphasisPass(e,[2],function(t){ return '<strong>'+t+'</strong>'; });
     e=e.replace(/(^|[^*\w])\*(\S(?:[^*\n]*?\S)?)\*(?![\w*])/g,'$1<em>$2</em>');
-    return e;
+    var k=0;
+    return held.length?e.replace(/\uE000/g,function(){ return held[k++]; }):e;
   }
   var src=String(text||'').replace(/\r\n/g,'\n').replace(/^﻿/,'').trim();
   if(!src)return '';
@@ -2143,10 +2297,61 @@ function holdsWords(hay,needle){
 // balanced pair in a formatting place, the opening run after no word character and before no space,
 // the closing run the same run, after no space and before no word character. Anything else is
 // literal and stays: a name such as seat_total or _total, a product such as 2*3 or 2 * 3, seat_*total.
+// A run after a closing bracket or before an opening one belongs to an expression ("(2)*3*(4)"), and
+// nothing inside a code span (backticks) is emphasis ("`__init__`"): the spans stand aside, whole, while
+// the pairs outside them go, so a pair around a code span still goes.
+var CODE_HOLD='\uE000';
+// The emphasis rule in one walk (the sweep after the cross-read of 00faca3: the pattern it replaces followed each
+// run that opened and never closed to the end of the text, so a text of such runs was read once per run). A run
+// is a maximal run of one to three stars or underscores (of the lengths asked). It opens a pair when the character
+// before it is no letter, mark, digit, underscore, star or closing bracket (or it starts the text) and the one
+// after it is no space, star or underscore; it closes one when the character before it is no space, star,
+// underscore or backslash and the one after it is no letter, mark, digit, underscore, star or opening bracket.
+// Leftmost first, an opener takes the nearest closer of the same run after it, no pair begins inside the last
+// pair, and an opener needs its character before it outside the last pair too: the pairs the pattern took.
+// wrap(text) puts the pair's inside in place of the pair; null drops the marks. A pass is one walk; nested pairs
+// take a pass each, EM_PASSES at most.
+var EM_PASSES=16;
+var EM_BEFORE=/[\p{L}\p{M}\p{N}_*)\]}]/u, EM_OPEN_NEXT=/[\s*_]/u, EM_CLOSE_PREV=/[\s*_\\]/u, EM_AFTER=/[\p{L}\p{M}\p{N}_*(\[{]/u;
+function charBefore(s,i){
+  if(i<=0)return '';
+  var lo=s.charCodeAt(i-1);
+  if(lo>=0xDC00&&lo<=0xDFFF&&i>=2){ var hi=s.charCodeAt(i-2); if(hi>=0xD800&&hi<=0xDBFF)return s.slice(i-2,i); }
+  return s.charAt(i-1);
+}
+function charAt(s,i){ return i<s.length?String.fromCodePoint(s.codePointAt(i)):''; }
+function emphasisPass(s,lens,wrap){
+  var runs=[], i=0, n=s.length;
+  while(i<n){
+    var ch=s.charAt(i);
+    if(ch!=='*'&&ch!=='_'){ i++; continue; }
+    var j=i; while(j<n&&s.charAt(j)===ch)j++;
+    if(lens.indexOf(j-i)>=0){
+      var before=charBefore(s,i), after=charAt(s,j);
+      runs.push({start:i,end:j,str:s.slice(i,j),beforeLen:before.length,
+        opener:(i===0||!EM_BEFORE.test(before))&&after!==''&&!EM_OPEN_NEXT.test(after),
+        closer:before!==''&&!EM_CLOSE_PREV.test(before)&&(after===''||!EM_AFTER.test(after))});
+    }
+    i=j;
+  }
+  var nearest={}, closerAfter=new Array(runs.length);
+  for(var k=runs.length-1;k>=0;k--){ closerAfter[k]=nearest[runs[k].str]; if(runs[k].closer)nearest[runs[k].str]=k; }
+  var out='', pos=0;
+  for(var r=0;r<runs.length;r++){
+    var o=runs[r];
+    if(!o.opener||o.start<pos||(o.start>0&&o.start-o.beforeLen<pos)||closerAfter[r]===undefined)continue;
+    var c=runs[closerAfter[r]], inside=s.slice(o.end,c.start);
+    out+=s.slice(pos,o.start)+(wrap?wrap(inside):inside);
+    pos=c.end;
+  }
+  return out+s.slice(pos);
+}
 function dropEmphasis(s){
-  var prev;
-  do{ prev=s; s=s.replace(/(^|[^\p{L}\p{M}\p{N}_*])(\*{1,3}|_{1,3})(?![\s*_])([\s\S]*?[^\s*_\\])\2(?![\p{L}\p{M}\p{N}_*])/gu,'$1$3'); }while(s!==prev);
-  return s;
+  var held=[];
+  if(s.indexOf(CODE_HOLD)<0)s=s.replace(/(`+)[\s\S]*?[^`]\1(?!`)/g,function(m){ held.push(m); return CODE_HOLD; });
+  for(var pass=0;pass<EM_PASSES;pass++){ var next=emphasisPass(s,[1,2,3],null); if(next===s)break; s=next; }
+  var k=0;
+  return held.length?s.replace(/\uE000/g,function(){ return held[k++]; }):s;
 }
 
 // Quotes in an answer, each with the one other seat it is attributed to. A quote is a span in
@@ -2176,7 +2381,9 @@ function normalizeQuote(s){
 var ID_EDGE='[\\p{L}\\p{M}\\p{N}_]';
 function seatIdPattern(id){
   var m=/^seat-(\d+)$/.exec(id);
-  return new RegExp('(?<!'+ID_EDGE+')'+(m?'seat[-\\s]?'+m[1]:id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))+'(?!'+ID_EDGE+'|-'+ID_EDGE+')','giu');
+  // No identifier character, and no dash, point, slash, colon or at sign joined to one, on either side: a
+  // compound such as "seat-2.1" or "crew.seat-2" is another name, as a model's name is read (modelSpans).
+  return new RegExp('(?<!'+ID_EDGE+'|'+ID_EDGE+'[-./:@])'+(m?'seat[-\\s]?'+m[1]:id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))+'(?!'+ID_EDGE+'|[-./:@]'+ID_EDGE+')','giu');
 }
 // Where a model name stands in a line: the name whole, with no identifier character, and no dash,
 // point, slash, colon or at sign joined to one, on either side ("Beacon-Pro" holds no "Beacon").
@@ -2493,7 +2700,7 @@ function runState(runDir){
     tableRounds.forEach(function(r){ var c=grid[s.id][r]; if(c.rating!==null&&c.rating!==undefined)latest[s.id]={round:r,rating:c.rating}; if(c.kind!=='not-asked')latestTurn[s.id]={round:r,kind:c.kind}; });
   });
   var championOut={
-    shipped:shipped.map(function(e){ return {at:e.at,when:whenUtc(e.at),line:shippedLine(e),canon:e.canon,canon_new:!!e.canon_new,draft:e.draft,url:e.url||null,address_text:e.url?stripScheme(e.url):null,host:e.host||null,channel:e.channel||null,live:e.live===undefined?null:e.live,status:typeof e.status==='number'?e.status:null,digest:!!e.digest,page_kind:e.page_kind||null,match:e.match||null}; }),
+    shipped:shipped.map(function(e){ return {at:e.at,when:whenUtc(e.at),line:shippedLine(e),canon:e.canon,canon_new:!!e.canon_new,draft:e.draft,url:e.url||null,address_text:e.url?stripScheme(e.url):null,host:e.host||null,channel:e.channel||null,live:liveMark(e),status:typeof e.status==='number'?e.status:null,digest:!!e.digest,page_kind:e.page_kind||null,match:e.match||null}; }),
     results:champ.filter(function(e){return e.event==='champion.result';}).map(function(e){ return {at:e.at,date:dateUtc(e.at),text:String(e.text||'').replace(/\s+/g,' ').trim()}; }),
     insights:champ.filter(function(e){return e.event==='champion.insight';}).map(function(e){ return {at:e.at,date:dateUtc(e.at),text:e.text,vault:e.vault}; })
   };
@@ -2515,6 +2722,8 @@ function runState(runDir){
 }
 
 module.exports={
+  withLock:withLock,
+  refuseFolder:refuseFolder,refuseFileRoot:refuseFileRoot,
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
@@ -2527,7 +2736,7 @@ module.exports={
   MAX_FRESH_READERS:MAX_FRESH_READERS,READERS_FILE:READERS_FILE,READERS_REL:READERS_REL,freshReaders:freshReaders,crewAloneWords:crewAloneWords,readersPicksPath:readersPicksPath,readReaderPicks:readReaderPicks,
   PICKER_FILE:PICKER_FILE,PICKER_REL:PICKER_REL,PICKER_OPTION:PICKER_OPTION,PICKER_ON_CMD:PICKER_ON_CMD,pickerPath:pickerPath,readPicker:readPicker,projectOfRun:projectOfRun,
   parseArgs:parseArgs,die:die,sha256:sha256,readText:readText,holdSeats:holdSeats,isSeatName:isSeatName,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,appendLog:appendLog,readLog:readLog,logDamage:logDamage,logDamageLine:logDamageLine,readSeats:readSeats,isFreshReader:isFreshReader,isPaddedSeat:isPaddedSeat,seatLabel:seatLabel,seatShortName:seatShortName,seatKey:seatKey,askedIn:askedIn,wasAsked:wasAsked,nameSources:nameSources,
-  listDrafts:listDrafts,draftNumber:draftNumber,latestDraft:latestDraft,listNumbered:listNumbered,listCanons:listCanons,latestCanon:latestCanon,publishNew:publishNew,listRounds:listRounds,roundKind:roundKind,isFinalRound:isFinalRound,previousRound:previousRound,
+  listDrafts:listDrafts,draftNumber:draftNumber,latestDraft:latestDraft,listNumbered:listNumbered,listCanons:listCanons,latestCanon:latestCanon,publishNew:publishNew,stageWhole:stageWhole,replaceStaged:replaceStaged,listRounds:listRounds,roundKind:roundKind,isFinalRound:isFinalRound,previousRound:previousRound,
   GITIGNORE_FILE:GITIGNORE_FILE,GITIGNORE_LINES:GITIGNORE_LINES,GITIGNORE_LINE:GITIGNORE_LINE,inGitRepo:inGitRepo,writeGitignore:writeGitignore,
   BRIEFS_DIR:BRIEFS_DIR,BRIEFS_DIR_REL:BRIEFS_DIR_REL,BRIEF_NAME_RE:BRIEF_NAME_RE,briefsDir:briefsDir,briefNamePath:briefNamePath,isBriefName:isBriefName,listBriefs:listBriefs,briefFirstLine:briefFirstLine,briefNameKeptLine:briefNameKeptLine,
   PROJECT_BRIEF_FILE:PROJECT_BRIEF_FILE,PROJECT_BRIEF_REL:PROJECT_BRIEF_REL,PROJECT_BRIEF_KEPT_LINE:PROJECT_BRIEF_KEPT_LINE,projectBriefPath:projectBriefPath,briefSourceOf:briefSourceOf,briefWords:briefWords,briefLine:briefLine,

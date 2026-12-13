@@ -261,6 +261,13 @@ check(lr10.by==='hook'&&lr10.seconds['seat-2']===38.3&&lr10.files['seat-2']==='s
 check(Object.keys(vj10.renders['seat-1']).length===4&&vj10.renders['seat-1']['Zoe (Premium)'].seconds===38.3&&fs.existsSync(path.join(rd,'seat-1.zoe-premium.m4a')),'with sound: the extra voices are rendered with their seconds: '+J(vj10.renders['seat-1']));
 
 fs.rmSync(tmp,{recursive:true,force:true});
+// The spoken text keeps what the words mean (Astra's item 12, on the voice): a code span is read whole, its
+// backticks dropped and its marks kept ("`2**10`" is "2**10", never "210"), a literal run is no emphasis
+// ("2**10" stays), and a balanced emphasis pair still goes.
+var slib=require(path.join(scripts,'lib.js'));
+[['Use `2**10` seats.','Use 2**10 seats.'],['Call `__init__` first.','Call __init__ first.'],['The seats are 2**10 in all.','The seats are 2**10 in all.'],['The close is **soft** and *late*.','The close is soft and late.'],['Keep a_snake_case_word.','Keep a_snake_case_word.']].forEach(function(c){
+  check(slib.spokenPlain(c[0])===c[1],'spoken text: '+JSON.stringify(c[0])+' should read '+JSON.stringify(c[1])+', got '+JSON.stringify(slib.spokenPlain(c[0])));
+});
 if(failures.length){ console.log('speak_check: '+failures.length+' failure(s), '+(passes+failures.length)+' checks'); failures.forEach(function(f){console.log('  FAIL '+f);}); }
 else console.log('speak_check: all passed, '+passes+' checks');
 process.exit(failures.length?1:0);

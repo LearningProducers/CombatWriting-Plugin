@@ -409,6 +409,14 @@ var BP3={id:'seat-3',model:'Beacon-Pro',company:'Company B'};
 astra('9, Beacon-Pro is not Beacon','Beacon-Pro wrote "'+BUDGET+'".',[{seat:A1,text:aOwn},{seat:B2,text:'RATING: 4/10\n'+BUDGET+'.\n'},{seat:BP3,text:'RATING: 6/10\nFine.\n'}],'flip-invalid');
 astra('9, control: Beacon names seat-2 beside Beacon-Pro','Beacon wrote "'+BUDGET+'".',[{seat:A1,text:aOwn},{seat:B2,text:'RATING: 4/10\n'+BUDGET+'.\n'},{seat:BP3,text:'RATING: 6/10\nFine.\n'}],'flip-valid');
 astra('9, seat-2β is not seat-2','seat-2β wrote "'+BUDGET+'".',abc(BUDGET+'.'),'flip-invalid');
+// 15 (the third round). A compound id names no shorter seat: a point, a slash, a colon or an at sign joined to
+// an identifier character on either side makes another name ("seat-2.1", "seat-2/b", "crew.seat-2"), as a
+// model's name is read; a sentence end after the id ("seat-2.") still names it.
+['seat-2.1','seat-2/b','seat-2:x','seat-2@y','crew.seat-2','team/seat-2'].forEach(function(id){
+  astra('15, '+id+' is not seat-2',id+' wrote "'+BUDGET+'".',abc(BUDGET+'.'),'flip-invalid');
+});
+astra('15, control: seat-2 before a colon','I agree with seat-2: "'+BUDGET+'".',abc(BUDGET+'.'),'flip-valid');
+astra('15, control: seat-2 at a sentence end','"'+BUDGET+'", wrote seat-2.',abc(BUDGET+'.'),'flip-valid');
 // 6. A number keeps its sign, its point, its fraction, its currency and its percent: on the flip and the canon alike.
 [['The fee is -.25 per seat.','25 per seat'],['The fee is 25 per seat.','.25 per seat'],['The fee is -.25 per seat.','.25 per seat'],['The fee is -$100 per seat.','$100 per seat'],['The fee is $100 per seat.','100 per seat'],['The fee is 1/2 per seat.','2 per seat'],['The growth rate is 10% this year.','The growth rate is 10']].forEach(function(c){
   edgeCase('astra 6, "'+c[1]+'" from "'+c[0]+'"',c[0],c[1],'flip-invalid');
@@ -425,6 +433,31 @@ check(lib.normalizeQuote('".25 per seat"')==='.25 per seat','astra 6: normalizeQ
 });
 edgeCase('astra 14, control: the literal product whole','The cost is 2 * 3 per seat.','The cost is 2 * 3 per seat','flip-valid');
 edgeCase('astra 14, control: the grade whole','We assign A- to it.','We assign A- to it','flip-valid');
+// 12 (the third round). A composite expression keeps its stars, and code keeps its marks: a run after a closing
+// bracket or before an opening one is the expression's ("(2)*3*(4)"), and nothing inside backticks is emphasis
+// ("`__init__`"). Emphasis in parentheses and beside a code span still goes.
+[['The seats are (2)*3*(4) per desk.','The seats are (2)3(4) per desk'],['The total is [2]*3*[4] seats.','The total is [2]3[4] seats'],['Call `__init__` before the rest.','Call `init` before the rest'],['Pass `*args*` before the rest.','Pass `args` before the rest']].forEach(function(c){
+  edgeCase('astra 12, "'+c[1]+'" from "'+c[0]+'"',c[0],c[1],'flip-invalid');
+  check(lib.canonMatch(c[1],c[0]).status==='not-found','astra 12, canon: "'+c[1]+'" is not on a page holding "'+c[0]+'", got '+lib.canonMatch(c[1],c[0]).status);
+});
+edgeCase('astra 12, control: the expression whole','The seats are (2)*3*(4) per desk.','The seats are (2)*3*(4) per desk','flip-valid');
+edgeCase('astra 12, control: the code whole','Call `__init__` before the rest.','Call `__init__` before the rest','flip-valid');
+edgeCase('astra 12, control: emphasis in parentheses goes','The close is (*missing price information*) today.','missing price information','flip-valid');
+edgeCase('astra 12, control: emphasis beside code goes','Use `x` and **missing price information** now.','missing price information','flip-valid');
+
+// Emphasis is read in linear time (the sweep after the cross-read STOP of #287): runs that open and never close,
+// each of which the old pattern followed to the end of the text, through the quote match, the canon match, the
+// voice's text and the card.
+(function(){
+  var BOUND=1500;
+  ['*a ','_a ','**a ','*a _a '].forEach(function(u){
+    var txt=u.repeat(Math.ceil(120000/u.length));
+    [['normalizeQuote',function(){ lib.normalizeQuote(txt); }],['canonMatch',function(){ lib.canonMatch('Dear board, buy it.',txt); }],['spokenPlain',function(){ lib.spokenPlain(txt); }],['renderLite',function(){ lib.renderLite(txt); }]].forEach(function(f){
+      var t=Date.now(); f[1](); var ms=Date.now()-t;
+      check(ms<BOUND,'emphasis (linear): '+f[0]+' on '+JSON.stringify(u)+' x '+Math.ceil(120000/u.length)+' took '+ms+' ms, the bound '+BOUND);
+    });
+  });
+})();
 
 // A run for the findings that need packets on disk: seat-1 Atlas, seat-2 Beacon (a fresh reader), seat-3 Cedar.
 function astraRun(name,models,extraSeats){
