@@ -102,7 +102,14 @@ check(!!fr2&&/<span class="badge critique">Rewrite<\/span>/.test(fr2[1]),'board:
 check(!!fr2&&/<blockquote>Vote yes before Friday: the deal dies at the quarter close\.<\/blockquote>/.test(fr2[1]),'board: the frame quotes the rewrite\'s opening');
 check(!!fr2&&/<div class="read rewrite"><p class="meta">The rewrite, in full:<\/p>[^]*?Vote yes before Friday[^]*?The rest holds\.[^]*?<\/div>/.test(fr2[1]),'board: the whole rewrite sits under the frame');
 var fr1=/<figure class="frame[^"]*" data-seat="seat-1">([^]*?)<\/figure>/.exec(html);
-check(!!fr1&&/<span class="badge critique">Critique<\/span>/.test(fr1[1])&&fr1[1].indexOf('read rewrite')<0,'board: a seat that gave no rewrite keeps the critique badge and no rewrite block');
+check(!!fr1&&/<span class="badge critique">Critique<span class="mark">no rewrite<\/span><\/span>/.test(fr1[1])&&fr1[1].indexOf('read rewrite')<0,'board: a seat that gave no rewrite keeps the critique badge, marked no rewrite, and no rewrite block; got '+(fr1?(/<span class="badge[^]*?<\/span><\/span>|<span class="badge[^]*?<\/span>/.exec(fr1[1])||[''])[0]:'no frame'));
+// A rewrite asked and not given is shown as missing (card 625): the second check accepts the read, and the
+// mark says the rewrite is not there, on the scoreboard cell and in the state, never on a seat that gave one.
+var st5=lib.runState(run), cells5=st5.rounds.filter(function(r){return r.round==='01-battle';})[0];
+var cell1=cells5&&cells5.cells?cells5.cells['seat-1']:null, cell2=cells5&&cells5.cells?cells5.cells['seat-2']:null;
+check(!!cell1&&cell1.rewrite_missing===true&&/no rewrite/.test(cell1.mark)&&!!cell2&&cell2.rewrite_missing===false&&!/no rewrite/.test(cell2.mark),'state: the cell of a seat that gave no rewrite carries rewrite_missing and the mark; got '+JSON.stringify(cell1&&{m:cell1.rewrite_missing,mark:cell1.mark})+' '+JSON.stringify(cell2&&{m:cell2.rewrite_missing,mark:cell2.mark}));
+check(/<td class="num critique"><span class="critique"[^>]*>critique<\/span><br><span class="mark">no rewrite<\/span><\/td>/.test(html),'board: the scoreboard cell of the seat with no rewrite says no rewrite');
+check(node('render-record.js',['--run',run]).status===0&&/\| critique · no rewrite \|/.test(read(path.join(run,'record.md')))&&(read(path.join(run,'record.md')).match(/no rewrite/g)||[]).length===1,'record: the scoreboard cell of the seat with no rewrite says no rewrite, once');
 // The phrase the badge and the round line carried is gone from the page (issue 189).
 check(html.indexOf('no rating asked')<0,'board: no "no rating asked" anywhere on the page');
 // The fence lines leave the page (issue 108): not in the fold, not in the spoken text; the spoken text opens on the seat's words.

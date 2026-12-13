@@ -97,8 +97,10 @@ function cell(seat,round){
   var stop=lib.stoppedOf(log,seat.id,round,'rating');
   if(!check.ok)return {text:'failed read ('+check.reasons[0]+')'+(check.rating!==null?' · wrote '+check.rating+'/10':'')+truncMark(trunc)+stopMark(stop),rating:null,failed:true,reasons:check.reasons,truncated:trunc};
   var copy=lib.copyOf(logged,seats);
-  if(contract==='critique')return {text:'critique'+(copy?' · copy of '+copy.model:'')+truncMark(trunc)+stopMark(stop),rating:null,critique:true,truncated:trunc,copy:copy};
-  var flip=lastLog(function(e){return e.event==='flip.checked'&&e.round===round&&e.seat===seat.id;});
+  // A rewrite asked and not given: marked, so it shows as missing.
+  var noRw=!lib.rewriteOf(text)&&lib.rewriteSent(runDir,round,p,log);
+  if(contract==='critique')return {text:'critique'+(copy?' · copy of '+copy.model:'')+(noRw?' · no rewrite':'')+truncMark(trunc)+stopMark(stop),rating:null,critique:true,truncated:trunc,copy:copy};
+  var flip=lib.loggedFlip(log,round,seat.id,text);
   if(!flip){
     var inputs=lib.flipInputs(runDir,seat,round,seats);
     flip=lib.checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers);
@@ -107,7 +109,7 @@ function cell(seat,round){
   var mark={first:'',stand:' · Stand','held':' · held, no Stand',
     'flip-valid':' · flip from '+flip.from+', valid (quoted '+flip.cited+')',
     'flip-invalid':' · flip from '+flip.from+', INVALID ('+(flip.reason||'quote not found')+')',unrated:''}[flip.status]||'';
-  return {text:r+mark+(copy?' · copy of '+copy.model:'')+truncMark(trunc)+stopMark(stop),rating:check.rating,flip:flip,truncated:trunc,copy:copy};
+  return {text:r+mark+(copy?' · copy of '+copy.model:'')+(noRw?' · no rewrite':'')+truncMark(trunc)+stopMark(stop),rating:check.rating,flip:flip,truncated:trunc,copy:copy};
 }
 
 var grid={}; seats.forEach(function(s){grid[s.id]={};rounds.forEach(function(r){grid[s.id][r]=cell(s,r);});});

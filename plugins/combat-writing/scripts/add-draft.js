@@ -33,6 +33,9 @@ lib.readSeats(runDir);
 if(hasFile&&!fs.existsSync(args.file))lib.die('file not found: '+args.file);
 if(hasFile&&!lib.wordCount(lib.readText(args.file)))lib.die(lib.NO_WORDS+args.file+'; nothing was added to the run');
 if(hasReader&&!fs.existsSync(args.reader))lib.die('reader not found: '+args.reader);
+// The reader is read and judged before the draft is written, so a refusal writes nothing.
+var readerText=hasReader?lib.readText(args.reader).replace(/\r\n/g,'\n').trim():null;
+if(hasReader&&!readerText)lib.die('the reader file is empty: '+args.reader);
 var stage=(args.stage&&args.stage!==true)?String(args.stage).toLowerCase():null;
 var name=null;
 if(hasFile){
@@ -49,8 +52,6 @@ if(hasFile){
   lib.appendLog(runDir,Object.assign({event:'draft.added',file:name,first:first,stage:stage,source:path.basename(args.file),sha256:lib.sha256(buf)},lib.draftFacts(buf.toString('utf8'))));
 }
 if(hasReader){
-  var readerText=lib.readText(args.reader).replace(/\r\n/g,'\n').trim();
-  if(!readerText)lib.die('the reader file is empty: '+args.reader);
   var had=fs.existsSync(lib.readerPath(runDir));
   fs.writeFileSync(lib.readerPath(runDir),readerText+'\n');
   lib.appendLog(runDir,{event:'reader.set',file:lib.READER_FILE,replaced:had,with_draft:name,stage:stage,source:path.basename(args.reader),sha256:lib.sha256(fs.readFileSync(lib.readerPath(runDir))),words:lib.wordCount(readerText)});

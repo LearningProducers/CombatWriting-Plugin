@@ -236,13 +236,13 @@ function hostOf(url){ return stripScheme(url).replace(/^www\./i,'').split(/[\/?#
 // The match of a canon against a page's text (shipped with a link): paragraphs, not sentences.
 // Each canon paragraph and the whole page go through normalizeQuote, the flip check's normalizer
 // (curly quotes to straight, whitespace runs to one space, edge punctuation trimmed), and a
-// paragraph is found when the page holds it word for word. One definition of "word for word"
-// in the plugin: the one that judges a seat's quote. The marks are measured against the page
+// paragraph is found when the page holds it word for word, whole words (holdsWords). One
+// definition of "word for word" in the plugin: the one that judges a seat's quote. The marks are measured against the page
 // text the host saved, nothing more.
 function canonMatch(canon,page){
   var paras=String(canon||'').replace(/\r\n/g,'\n').split(/\n\s*\n/).map(function(p){return normalizeQuote(p);}).filter(Boolean);
   var hay=normalizeQuote(String(page||''));
-  var found=paras.filter(function(p){return hay.indexOf(p)>=0;}).length;
+  var found=paras.filter(function(p){return holdsWords(hay,p);}).length;
   return {found:found,of:paras.length,status:found&&found===paras.length?'matches':found?'partial':'not-found'};
 }
 // The page's text (issue 40): a page the host saved whole is HTML on most
@@ -1829,6 +1829,24 @@ function truncationLine(t){
   return 'Truncated at '+t.at+' words by '+(t.by==='checker'?'the checker':'the crew add-on')+' on the seat\'s second overrun; the seat returned '+t.words_returned+' words'+(t.cut_at==='sentence'?'; cut at the last sentence end before the cap':'')+(t.first_line_moved?'; its first line was found lower in the reply and moved to the top':'')+'.';
 }
 
+// Word for word, whole words: needle is in hay only where the match starts and ends on a word
+// edge, so a quote found inside longer words ("safe to publish" in "unsafe to publish") is not
+// there. A word character is a letter, a mark, a digit or an underscore, in any script. Both
+// sides are normalized by the caller (normalizeQuote).
+var WORD_CHAR=/[\p{L}\p{M}\p{N}_]/u;
+function holdsWords(hay,needle){
+  hay=String(hay||''); needle=String(needle||'');
+  if(!needle)return false;
+  var first=Array.from(needle)[0], last=Array.from(needle).pop();
+  for(var i=hay.indexOf(needle);i>=0;i=hay.indexOf(needle,i+1)){
+    var before=Array.from(hay.slice(Math.max(0,i-2),i)).pop()||'', after=Array.from(hay.slice(i+needle.length,i+needle.length+2))[0]||'';
+    var openEdge=!before||!WORD_CHAR.test(before)||!WORD_CHAR.test(first);
+    var closeEdge=!after||!WORD_CHAR.test(after)||!WORD_CHAR.test(last);
+    if(openEdge&&closeEdge)return true;
+  }
+  return false;
+}
+
 // Quotes in an answer, each with the other seat it is attributed to. A quote is a span in
 // straight or curly double quotes, at least three words long. It is attributed to a seat when
 // the same line, or the line before it, names that seat by id ("seat-2", "seat 2" or "seat2",
@@ -1860,6 +1878,13 @@ function attributedQuotes(text,self,others){
   return out;
 }
 
+// The logged flip check of one seat's answer in one round, reused only while the answer is the
+// text it read: check-flip.js logs the answer's sha256, and a line with another hash, or with none
+// (written before the hash was logged), is no answer for the text on disk, so the caller checks again.
+function loggedFlip(log,round,seatId,text){
+  var e=lastLogWhere(log,function(x){return x.event==='flip.checked'&&x.round===round&&x.seat===seatId;});
+  return e&&typeof e.sha256==='string'&&e.sha256===sha256(Buffer.from(String(text),'utf8'))?e:null;
+}
 // The flip check for one seat's rating answer in one round.
 //   previous: the seat's own answer in the round it read (text), or null when it has none.
 //   carried:  the other seats' answers in that round (from roundAnswers), the quotes are matched against these.
@@ -1883,7 +1908,7 @@ function checkFlip(text,self,previousText,carried){
     var q=quotes[i];
     var cited=carried.filter(function(c){return c.seat.id===q.seat.id&&!c.missing;})[0];
     if(!cited)continue;
-    if(normalizeQuote(cited.text).indexOf(q.quote)>=0)return {status:'flip-valid',from:from,to:to,quote:q.quote,cited:q.seat.id};
+    if(holdsWords(normalizeQuote(cited.text),q.quote))return {status:'flip-valid',from:from,to:to,quote:q.quote,cited:q.seat.id};
   }
   return {status:'flip-invalid',from:from,to:to,quote:quotes[0].quote,cited:quotes[0].seat.id,
     reason:'the quote attributed to '+quotes[0].seat.id+' is not in that seat\'s answer (altered or misattributed)'};
@@ -1912,6 +1937,7 @@ function truncationOf(log,seatId,round,read){
   if(!e||!e.truncated)return null;
   return Object.assign({by:e.event==='answer.checked'?'checker':'add-on'},e.truncated);
 }
+function withNoRewrite(mark,missing){ return missing?(mark?mark+' · ':'')+'no rewrite':mark; }
 function withTrunc(mark,t){ return t?(mark?mark+' · ':'')+'truncated at '+t.at+' words':mark; }
 // A reply the provider stopped: the crew add-on's crew.answered line carries `stopped` when the
 // API's finish_reason was length ({at: the output tokens the call asked for, completion_tokens,
@@ -1968,15 +1994,17 @@ function roundCell(runDir,seat,round,seats,log){
   var stop=stoppedOf(log,seat.id,round,'rating');
   var rw=rewriteOf(text);
   var copy=copyOf(logged,seats);
-  var base={file:rel,words:wordCount(text),word_cap:logged?logged.word_cap:null,contract:contract,answer:text,truncated:trunc,stopped:stop,note:note,verdict_line:verdictLine(text,contract),rewrite:rw?rw.text:null,copy:copy,from:null,cited:null,flip:null};
+  // A rewrite asked and not given (the second check accepts the read with a note): marked, so it shows as missing.
+  var noRw=!rw&&rewriteSent(runDir,round,p,log);
+  var base={file:rel,words:wordCount(text),word_cap:logged?logged.word_cap:null,contract:contract,answer:text,truncated:trunc,stopped:stop,note:note,verdict_line:verdictLine(text,contract),rewrite:rw?rw.text:null,rewrite_missing:noRw,copy:copy,from:null,cited:null,flip:null};
   if(!check.ok)return Object.assign(base,{kind:'failed',text:'failed read',title:check.reasons.join('; '),rating:null,wrote:check.rating,mark:withStopped(withTrunc('',trunc),stop),reasons:check.reasons});
-  if(contract==='critique')return Object.assign(base,{kind:'critique',text:'critique',title:copy?'the rewrite is a copy of '+copy.model+'\'s':'this round asked for no rating',rating:null,mark:withStopped(withTrunc(copyMark(copy),trunc),stop),reasons:[]});
-  var flip=lastLogWhere(log,function(e){return e.event==='flip.checked'&&e.round===round&&e.seat===seat.id;});
+  if(contract==='critique')return Object.assign(base,{kind:'critique',text:'critique',title:copy?'the rewrite is a copy of '+copy.model+'\'s':noRw?'the task asked for a rewrite and the answer holds none':'this round asked for no rating',rating:null,mark:withStopped(withTrunc(withNoRewrite(copyMark(copy),noRw),trunc),stop),reasons:[]});
+  var flip=loggedFlip(log,round,seat.id,text);
   if(!flip){ var inputs=flipInputs(runDir,seat,round,seats); flip=checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers); }
   var kind={first:'first',stand:'stand',held:'held','flip-valid':'flip-valid','flip-invalid':'flip-invalid',unrated:'first'}[flip.status]||'first';
   var mark={first:'',stand:'Stand',held:'held, no Stand','flip-valid':'flip from '+flip.from+', valid','flip-invalid':'flip from '+flip.from+', INVALID'}[kind]||'';
   var title={'flip-valid':'quoted '+flip.cited,'flip-invalid':flip.reason||'quote not found'}[kind]||'';
-  return Object.assign(base,{kind:kind,rating:check.rating,text:check.rating+'/10',mark:withStopped(withTrunc(mark,trunc),stop),title:title,reasons:[],from:flip.from===undefined?null:flip.from,cited:flip.cited||null,flip:flip.status});
+  return Object.assign(base,{kind:kind,rating:check.rating,text:check.rating+'/10',mark:withStopped(withTrunc(withNoRewrite(mark,noRw),trunc),stop),title:title,reasons:[],from:flip.from===undefined?null:flip.from,cited:flip.cited||null,flip:flip.status});
 }
 // One seat in a final round: its S/N read and its red-flag read, each missing, sound or failed.
 function finalCell(runDir,seat,round,log){
@@ -2083,7 +2111,7 @@ module.exports={
   READER_FILE:READER_FILE,READER_HEADING:READER_HEADING,READER_SHOWN:READER_SHOWN,readerPath:readerPath,readReader:readReader,readerWords:readerWords,
   BRIEF_UPDATE_RE:BRIEF_UPDATE_RE,BRIEF_UPDATE_SHOWN:BRIEF_UPDATE_SHOWN,briefUpdateParagraph:briefUpdateParagraph,newestBriefUpdate:newestBriefUpdate,briefUpdateWords:briefUpdateWords,
   URL_RE:URL_RE,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,pageText:pageText,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
-  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipInputs:flipInputs,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
-  normalizeQuote:normalizeQuote,attributedQuotes:attributedQuotes,checkFlip:checkFlip,
+  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipInputs:flipInputs,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
+  normalizeQuote:normalizeQuote,holdsWords:holdsWords,attributedQuotes:attributedQuotes,checkFlip:checkFlip,loggedFlip:loggedFlip,
   STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
 };

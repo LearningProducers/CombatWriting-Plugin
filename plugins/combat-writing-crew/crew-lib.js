@@ -36,8 +36,10 @@ function runFile(runDir,p,forWrite){
   return path.join(dir,path.basename(p));
 }
 // Whether a name stands in the run, a link counted without following it, so the wall, not a
-// missing file, names a link (a dangling one among them).
-function standsIn(p){ try{ fs.lstatSync(p); return true; }catch(e){ return false; } }
+// missing file, names a link (a dangling one among them). Absent only when lstat says so (ENOENT, or
+// ENOTDIR for a name under a file); any other refusal is thrown, so a folder the add-on may not
+// search never reads as empty.
+function standsIn(p){ try{ fs.lstatSync(p); return true; }catch(e){ if(e&&(e.code==='ENOENT'||e.code==='ENOTDIR'))return false; throw e; } }
 // The open file, checked again: a name swapped between runFile and the open is caught here.
 function heldOpen(runDir,p,fd){
   var st=fs.fstatSync(fd), shown=path.relative(runDir,p)||p;

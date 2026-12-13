@@ -46,6 +46,8 @@
 //     --page, with a value, or on result is refused; the skill names the shell fetch first, the
 //     web tool as the fallback, and --digest, and the rules skill, the help and the README carry
 //     the route in one wording.
+//   - An HTTP error status is no page: the shell fetch carries --fail and the skill sends its error exit to
+//     --live no; the canon match counts whole words only ("Ship it now" is not in "reship it nowhere").
 //   - The source: champion.js builds its address pattern from lib.URL_RE and holds no https?:
 //     literal, comments included (the network, fetch and child_process bans for every script are
 //     pinned by marketplace_check.js and open_board_check.js).
@@ -238,7 +240,13 @@ check(/Three lines on screen after a `shipped`: the Shipped line, the opener's l
 check(/\.paste\.md/.test(skill)&&/Parse only after that file exists/.test(skill)&&/<slug>\.shipped\.md/.test(skill)&&/<slug>\.result\.md/.test(skill)&&/<slug>\.insight\.md/.test(skill)&&/<slug>\.page\.md/.test(skill),'champion skill: the inbox cut');
 check(/One fetch: never a second, never any other address, never a fetch for `result` or `insight`, never by a script\./.test(skill),'champion skill: one fetch, by the host, for shipped alone');
 // The route (issue 40): a shell fetch when there is a shell, the web tool when there is none, --digest for a digest.
-check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --globoff --proto =http,https --proto-redir =http,https --max-time 30 -o combat-writing/inbox/<slug>.page.md -- '<address>'`")>=0&&/add `--digest`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
+check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --fail --globoff --proto =http,https --proto-redir =http,https --max-time 30 -o combat-writing/inbox/<slug>.page.md -- '<address>'`")>=0&&/add `--digest`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
+// An error status is no page (card 625): --fail makes curl exit with an error on a 404 or a 500 and keep the
+// error page out of the file, and the skill names that exit among the cases for --live no.
+check(/an HTTP error status, which `--fail` turns into an error exit/.test(skill),'champion skill: must say an HTTP error status is a fetch that exits with an error, so --live no');
+// Word for word means whole words, in the canon match as in the flip check (card 625).
+var libc=require(path.join(scripts,'lib.js'));
+check(libc.canonMatch('Ship it now.','We reship it nowhere.').status==='not-found'&&libc.canonMatch('Ship it now.\n\nThen wait.','Ship it now. Then wait.').status==='matches'&&libc.canonMatch('Ship it now.\n\nThen wait.','Ship it now. Then waiting.').status==='partial','lib.canonMatch: a canon paragraph found only inside longer words must not count');
 // The shell fetch takes the address as one quoted word after the end of curl's options, and keeps to http and https, redirects included.
 check(skill.indexOf('Put the address inside single quotes; if it holds a single quote, write it as `%27`.')>=0&&skill.indexOf('Fetch only an address that begins `http://`, `https://` or `www.`, the forms `lib.URL_RE` counts; for any other, fetch nothing, pass neither `--page` nor `--live`, and say so.')>=0,'champion skill: the address quoted with %27 for a single quote, and only an http, https or www. address fetched');
 ['combat-writing','help'].forEach(function(n){ check(/by whichever route of (its|your) own returns the page as it is/.test(read(path.join(plugin,'skills',n,'SKILL.md'))),n+' skill: must carry the route in its one wording'); });

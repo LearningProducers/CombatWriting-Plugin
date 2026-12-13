@@ -23,6 +23,8 @@
 //   - flip-invalid, no quote: a changed rating with no attributed quote.
 //   - flip-invalid, self-quote: quoting one's own earlier turn does not count.
 //   - a quote under three words does not count.
+//   - whole words: a quote found only inside longer words ("safe to publish" in "unsafe to
+//     publish", "find none" in "find nonexistent") is flip-invalid; lib.holdsWords, the one test.
 //   - a seat with no answer file is "missing", exit 1; a non-rating first line is
 //     "unrated", exit 1; every check appends flip.checked to the log.
 //   - check-flip.js refuses a final round and an unknown seat (exit 2).
@@ -55,6 +57,11 @@ fs.writeFileSync(path.join(r1,'seat-2.answer.md'),'RATING: 4/10\nThere is no evi
 fs.writeFileSync(path.join(r1,'seat-3.answer.md'),'RATING: 6/10\n'+S3LINE+' Fix the close.\n');
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
 var r2=path.join(run,'rounds','02-battle');
+
+// The packet states what the checker holds a flip to (card 625): the quote in double quotes, word for word,
+// at least three words, the seat named on the quote's line or the line before it.
+var pk2=fs.readFileSync(path.join(r2,'seat-1.packet.md'),'utf8');
+check(pk2.indexOf('If your new rating differs from your latest one, quote the line that moved you in double quotes, word for word, at least three words, and name the seat it came from on the same line or the line just before it; then say why.')>=0,'packet: a rerate packet that carries other seats states the flip quote\'s minimum and where the seat is named');
 
 // Each case: write seat-1's round-2 answer, run check-flip, compare with lib.checkFlip.
 var prevAnswers=lib.roundAnswers(run,'01-sparring',seats);
@@ -98,6 +105,22 @@ flipCase('missing','seat-1',null,'missing',1);
 // seat-2 holds; seat-3 flips with a valid quote of seat-2.
 flipCase('seat-2 stand','seat-2','RATING: 4/10\nStand. Nothing here adds evidence.\n','stand',0);
 flipCase('seat-3 flips on seat-2','seat-3','RATING: 4/10\nseat-2 is right: "'+S2LINE+'" I was grading the prose, not the case.\n','flip-valid',0,function(s){check(s.cited==='seat-2'&&s.from===6&&s.to===4,'seat-3 flip: '+JSON.stringify(s));});
+
+// Word for word means whole words: a quote found only inside longer words is not in the answer
+// (card 625: "safe to publish" passed inside "unsafe to publish"). Read through lib.checkFlip on
+// texts made here, so the flip.checked count of the run above is untouched.
+var W2='RATING: 4/10\nThe letter is unsafe to publish as written. The board will ask for numbers and find nonexistent ones.\n';
+var wordCarried=[{seat:seats[0],text:ownPrev},{seat:seats[1],text:W2}];
+function wordCase(name,quote,want){
+  var res=lib.checkFlip('RATING: 6/10\nseat-2 wrote "'+quote+'" and that moved me.\n',seats[0],ownPrev,wordCarried);
+  check(res.status===want,'whole words, '+name+': lib.checkFlip says '+res.status+', expected '+want);
+}
+wordCase('a quote inside a longer first word','safe to publish as written','flip-invalid');
+wordCase('a quote inside a longer last word','ask for numbers and find none','flip-invalid');
+wordCase('the same words, whole','unsafe to publish as written','flip-valid');
+wordCase('whole words in the middle of a sentence','The board will ask for numbers','flip-valid');
+wordCase('whole words at the end of the answer','find nonexistent ones','flip-valid');
+check(typeof lib.holdsWords==='function'&&lib.holdsWords('unsafe to publish','safe to publish')===false&&lib.holdsWords('it is safe to publish.','safe to publish')===true&&lib.holdsWords('safe to publish','safe to publish')===true&&lib.holdsWords('café to publish','é to publish')===false&&lib.holdsWords('2026 plans','026 plans')===false&&lib.holdsWords('a safe to publish, b','safe to publish')===true,'lib.holdsWords: found only where the match starts and ends on a word edge');
 
 // Attribution by model name, on its own: a run whose seats carry different model names (seats.json
 // edited after creation, as the add-on will write it), where the attributing line holds no seat id.
@@ -171,6 +194,22 @@ check(nn.status===1&&/"status":"flip-invalid"/.test(nn.stdout)&&/"from":8/.test(
 var flips=logOf(run).filter(function(e){return e.event==='flip.checked';});
 check(flips.length===20,'log: expected 20 flip.checked lines, got '+flips.length);
 check(flips.every(function(e){return e.round==='02-battle'&&typeof e.status==='string'&&e.ts;}),'log: a flip.checked line is malformed');
+
+// A logged check is for the text it read (card 625): check-flip logs the answer's sha256, and the record,
+// the board and the state reuse a flip.checked line only while the answer still has that hash; a changed
+// answer is checked again on the text it holds now.
+var f3=path.join(r2,'seat-3.answer.md');
+fs.writeFileSync(f3,'RATING: 4/10\nseat-2 is right: "'+S2LINE+'" I was grading the prose, not the case.\n');
+node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-3']);
+var logged3=logOf(run).filter(function(e){return e.event==='flip.checked'&&e.seat==='seat-3';}).pop();
+check(logged3&&logged3.status==='flip-valid'&&logged3.sha256===lib.sha256(fs.readFileSync(f3)),'check-flip logs the sha256 of the answer it read; got '+JSON.stringify(logged3&&{s:logged3.status,h:logged3.sha256}));
+fs.writeFileSync(f3,'RATING: 4/10\nI changed my mind on my own.\n');
+var cell3=lib.runState(run).rounds.filter(function(r){return r.round==='02-battle';})[0].cells['seat-3'];
+check(cell3&&cell3.kind==='flip-invalid','state: a changed answer is checked again, not read from the old line; got '+(cell3&&cell3.kind));
+node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
+var b3=fs.readFileSync(path.join(run,'board.html'),'utf8'), rec3=fs.readFileSync(path.join(run,'record.md'),'utf8');
+check(/flip from 6, INVALID/.test(b3)&&!/flip from 6, valid/.test(b3),'board: a changed answer shows the flip it holds now (INVALID), not the logged valid one');
+check(/\| 4\/10 · flip from 6, INVALID \(/.test(rec3)&&!/4\/10 · flip from 6, valid/.test(rec3),'record: a changed answer shows the flip it holds now; got '+((rec3.match(/[^\n]*seat-3[^\n]*/g)||[]).slice(0,3).join(' / ')));
 
 // Refusals.
 fs.mkdirSync(path.join(run,'rounds','03-final'));

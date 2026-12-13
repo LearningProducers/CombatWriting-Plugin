@@ -40,7 +40,8 @@ else{
   result.own_previous=inputs.own?inputs.own.round:null;
   result.own_rating=inputs.ownRated?inputs.ownRated.round:null;
 }
-var summary=Object.assign({round:args.round,seat:seat.id},result);
+// The hash of the answer read, so a renderer reuses this line only while the answer is unchanged (lib.loggedFlip).
+var summary=Object.assign({round:args.round,seat:seat.id},result,{sha256:fs.existsSync(answerPath)?lib.sha256(fs.readFileSync(answerPath)):null});
 lib.appendLog(runDir,Object.assign({event:'flip.checked'},summary));
 var line={first:'FIRST rating '+result.to+'/10, nothing earlier to hold or flip',
   stand:'STAND at '+result.to+'/10',held:'HELD at '+result.to+'/10 without saying Stand',

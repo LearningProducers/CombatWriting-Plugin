@@ -91,6 +91,9 @@ if(hasBrief&&!fs.existsSync(args.brief))lib.die('brief not found: '+args.brief);
 var hasReader=args.reader!==undefined;
 if(args.reader===true)lib.die('--reader takes a file path');
 if(hasReader&&!fs.existsSync(args.reader))lib.die('reader not found: '+args.reader);
+// The reader is read and judged here, before any write, so a refusal leaves no run folder and no brief behind.
+var readerText=hasReader?lib.readText(args.reader).replace(/\r\n/g,'\n').trim():null;
+if(hasReader&&!readerText)lib.die('the reader file is empty: '+args.reader);
 if(noBrief&&hasBrief)lib.die('--no-brief and --brief together: one or the other');
 var briefName=null;
 if(args['brief-name']!==undefined){
@@ -182,8 +185,6 @@ if(briefFile){
 // The reader rides in the run alone (Part 84): reader.md, never the project's brief.
 var reader=null;
 if(hasReader){
-  var readerText=lib.readText(args.reader).replace(/\r\n/g,'\n').trim();
-  if(!readerText)lib.die('the reader file is empty: '+args.reader);
   fs.writeFileSync(lib.readerPath(runDir),readerText+'\n');
   reader={file:lib.READER_FILE,sha256:lib.sha256(fs.readFileSync(lib.readerPath(runDir))),words:lib.wordCount(readerText)};
 }

@@ -29,7 +29,8 @@
 //     link is refused at the open, which follows no link, for that reason (ELOOP or the wall's
 //     words). A write the system cuts short once (fs.writeSync made to write half, once) still
 //     lands whole. A dangling link in the place of seats.json or log.jsonl is refused by the wall,
-//     never read as a missing file or an empty log.
+//     never read as a missing file or an empty log. Absence is ENOENT or ENOTDIR alone: an lstat
+//     refused for another reason (EACCES) is thrown, never read as an empty log.
 //   - seats.json as a link is refused by crew_register, and the file it points at is unchanged.
 //   - log.jsonl as a link: the add-on's own append refuses it and the file it points at is unchanged.
 //   - The key file on Windows: with the platform read as win32, a key file that is owner-only on
@@ -238,6 +239,15 @@ async function main(){
   fs.unlinkSync(path.join(run,'log.jsonl')); fs.symlinkSync(path.join(outside,'no-such-log.jsonl'),path.join(run,'log.jsonl'));
   thrown=null; var logRead=null; try{ logRead=lib.readLog(run); }catch(e){ thrown=e.message; }
   check(!!thrown&&/log\.jsonl is not a regular file/.test(thrown)&&logRead===null,'a dangling link in the place of log.jsonl should be refused by the wall, not read as an empty log, got '+(thrown||JSON.stringify(logRead)));
+
+  // Absence is ENOENT or ENOTDIR alone (card 625): any other lstat error (a folder the add-on may not
+  // search, EACCES) is thrown, so an unreadable log never reads as an empty one.
+  run=newRun();
+  var realLstat=fs.lstatSync, logName=path.join(run,'log.jsonl');
+  fs.lstatSync=function(p){ if(String(p)===logName){ var e=new Error('EACCES: permission denied, lstat \''+p+'\''); e.code='EACCES'; throw e; } return realLstat.apply(fs,arguments); };
+  thrown=null; logRead=null; try{ logRead=lib.readLog(run); }catch(e){ thrown=e.message; }finally{ fs.lstatSync=realLstat; }
+  check(!!thrown&&/EACCES/.test(thrown)&&logRead===null,'an lstat refused for log.jsonl should be thrown, not read as an empty log, got '+(thrown||JSON.stringify(logRead)));
+  check(lib.standsIn(path.join(run,'no-such-file'))===false&&lib.standsIn(path.join(run,'seats.json','below'))===false&&lib.standsIn(path.join(run,'seats.json'))===true,'standsIn: a missing name and a name under a file read as absent; a file stands');
 
   // The key file on Windows.
   var keyDir=path.join(tmp,'keyhome','.combat-writing'); fs.mkdirSync(keyDir,{recursive:true}); fs.chmodSync(keyDir,0o700);

@@ -708,4 +708,23 @@ What is built.
 
 Delivers: the listed plugin's `README.md`, `skills/champion/SKILL.md`, `scripts/lib.js` and its version in two places; the add-on's `crew-lib.js`, `server.js` and its version in two places; `tests/brief_check.js`, `tests/crew_paths_check.js`, `tests/readme_check.js`; this part, and the status lines of Parts 164 and 165.
 
-Status: in progress — 2026-12-13 — draft pull request open on main; a cross-read and a Fable read are owed before it is marked ready.
+Status: delivered — 2026-12-13 — merged in pull request 282 (`026d794`); cw 0.9.37 and the add-on 0.5.33 tagged. Astra's read of `dd08d5b` stood in the Fable read's place and named the findings Part 167 builds.
+
+## Part 167 — Astra's read of dd08d5b (cw 0.9.38, crew 0.5.34)
+
+Astra's read of pull request 282 rated it 8 and the plugin 6: "Hold the directory submission." It named nine findings; seat 2 measured the first three. On the desk's order on card 625, and the founder's yes to the added order, the three are built and the other six measured, each real one built, item 7 (the first run's cost) left as a product point. Red first for each.
+
+What is built.
+
+1. A flip's quote is found by whole words. `checkFlip` matched with a bare substring, so "safe to publish" was found inside "unsafe to publish". `lib.holdsWords` finds the quote only where it starts and ends on a word edge, a word character a letter, a mark, a digit or an underscore in any script. `canonMatch`, which shares the definition of word for word, uses it too. `tests/flip_check.js` 3 of 89 red, `tests/champion_check.js` 1 of its canon checks.
+2. A dead link is no page. The champion skill's shell fetch adds `--fail`, so a 404 or a 500 exits with an error and writes no file, and the skill names an HTTP error status among the cases for `--live no`. Measured on a localhost server: without the flag a 404 exited 0 and saved a 469-byte error page, read as live; with it, exit 22 and no file. `tests/champion_check.js` 2 red.
+3. A refused reader writes nothing. `new-run.js` wrote the run folder, the ignore file, the draft, the run's brief and the project's brief before it refused an empty reader file; `add-draft.js` wrote the draft and its log line first, against its own header. Both read and judge the reader before any write. `tests/reader_check.js` 3 of 67 red.
+4. The packet states what the checker holds a flip to: the quote in double quotes, word for word, at least three words, the seat named on its line or the line before. `tests/flip_check.js` pins the line.
+5. A rewrite asked and not given shows as missing. The second check accepts the read and logs the missing fence in `section_notes`, which no renderer read: the board showed a plain Critique badge. The cell now carries `rewrite_missing` and the mark "no rewrite" on the state, the board's badge and scoreboard, and the record. `tests/rewrite_check.js` 4 of 103 red.
+6. A logged flip is reused only for the text it read. `check-flip.js` logs the answer's sha256, and `lib.loggedFlip` hands the state, the board and the record a `flip.checked` line only while the answer has that hash; a changed answer, or a line written before the hash, is checked again. `tests/flip_check.js` 4 of 93 red: a valid flip, the answer replaced by an unquoted one, still read valid.
+7. The add-on's `standsIn` reads absence only from ENOENT or ENOTDIR; any other `lstat` refusal is thrown, so an unreadable log never reads as empty. `readLog` has no live caller, and the two live callers refused either way, with a reason that named absence. `tests/crew_paths_check.js` 1 of 21 red.
+8. The listing README names the two roads its crew lines left out: with no key and no local Ollama model named the crew is two fresh readers; one model offered seats one reader, no agent tool leaves the host alone. Paid inside the 1,100-word ceiling. `tests/readme_check.js` pins both.
+
+Delivers: the listed plugin's `scripts/lib.js`, `check-flip.js`, `new-run.js`, `add-draft.js`, `packet.js`, `render-board.js`, `render-record.js`, `skills/champion/SKILL.md`, `README.md` and its version in two places; the add-on's `crew-lib.js` and its version in two places; `tests/flip_check.js`, `tests/champion_check.js`, `tests/reader_check.js`, `tests/rewrite_check.js`, `tests/crew_paths_check.js`, `tests/readme_check.js`; this part, and the status line of Part 166.
+
+Status: in progress — 2026-12-13 — draft pull request open on main; a cross-read and an Astra read are owed before it is marked ready.
