@@ -1837,7 +1837,7 @@ function truncationLine(t){
 // there. A word character is a letter, a mark or a digit, in any script. Some marks join what stands
 // on both sides of them, so the edge is not there either: an underscore or an apostrophe between two
 // word characters ("seat_total", "don't"), a point or a comma between two digits ("1.25", "1,250").
-// A sign or a dash just before a number is part of it ("-100"). A hyphen between letters is an edge
+// A sign (a hyphen-minus, a plus or a minus) just before a number is part of it ("-100"); an en dash is not. A hyphen between letters is an edge
 // ("well-known"). Both sides are normalized by the caller (normalizeQuote), which drops emphasis marks.
 var WORD_CHAR=/[\p{L}\p{M}\p{N}]/u, DIGIT_CHAR=/\p{N}/u;
 function joinedBy(prev,mark,next){

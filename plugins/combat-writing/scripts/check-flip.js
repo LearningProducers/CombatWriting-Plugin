@@ -9,7 +9,8 @@
 // whose rating changed must quote a line from another seat's answer, in double quotes,
 // attributed to that seat by id ("seat-2", "seat 2" or "seat2", any case) or, when the name
 // belongs to exactly one other seat, by model name; the quote is matched word for word,
-// whitespace and quote marks normalized, against the cited seat's answer file. A quote that
+// whitespace, quote marks and emphasis marks normalized, against the cited seat's answer file,
+// starting and ending on a word edge (lib.holdsWords names the edges). A quote that
 // does not match there marks the flip invalid. A seat that holds its rating should say Stand.
 //
 // Statuses: first (no earlier rating of its own), stand, held (held without saying Stand),

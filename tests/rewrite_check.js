@@ -16,6 +16,8 @@
 //     verdictLine frames a rewrite by its opening with the greeting line skipped.
 //   - check-answer.js: an answer with no fence on a rewrite round FAILs the first check and is noted
 //     on the second; a fenced answer is OK with rewrite true on the log line.
+//   - An empty fence is no rewrite: lib.hasRewrite, the checker's rewrite false, and the state, the
+//     board's badge and cell and the record marking a missing or empty rewrite "no rewrite".
 //   - render-board.js: the Rewrite badge, the opening framed, the whole rewrite under the frame.
 //   - The add-on: the two mirrored lines equal the plugin's; packetRules reads rewrite and
 //     verdict_first; the server's system line says the fence.
