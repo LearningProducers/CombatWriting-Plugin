@@ -24,7 +24,9 @@
 //   - flip-invalid, self-quote: quoting one's own earlier turn does not count.
 //   - a quote under three words does not count.
 //   - edges: emphasis marks are no word; an underscore or apostrophe between letters, a point or
-//     comma between digits, and a sign before a number join; minimums on the normalized quote; a
+//     comma between digits, and a sign before a number join; a quote's own leading sign is kept
+//     (found only where the source holds it, never after a range's dash), on the flip check and
+//     the canon match alike; minimums on the normalized quote; a
 //     model name attributes only whole (Beacon is not BeaconPlus).
 //   - check-flip.js reads the answer once: the logged hash is the checked text's. The verdict
 //     follows every input: the cited answer and the earlier rating as they stand on disk.
@@ -146,6 +148,15 @@ edgeCase('the whole decimal','The tool costs 1.25 per user each month.','1.25 pe
 edgeCase('a thousands comma joins','The plan costs 1,250 per user each year.','250 per user each year','flip-invalid');
 edgeCase('a minus sign belongs to its number','Throughput drops -100 per day under load.','100 per day under load','flip-invalid');
 edgeCase('a plus sign belongs to its number','Signups rose +100 per day after launch.','100 per day after launch','flip-invalid');
+// A quote that opens with a negative number keeps its sign (the cross-read of b04f202): normalizing once
+// trimmed the quote's leading "-", and the sign rule then refused the match after the source's "-"; the
+// same trim passed a sign the source never had.
+edgeCase('a quote that opens with a minus sign keeps it','Throughput is -100 per day for each seat.','-100 per day for each seat','flip-valid');
+edgeCase('a sign the source never had','Throughput is 100 per day for each seat.','-100 per day for each seat','flip-invalid');
+edgeCase('a range dash is no sign','Aim for 80-100 per day for each seat.','-100 per day for each seat','flip-invalid');
+edgeCase('a quote that opens with a plus sign','Signups rose +100 per day for each seat.','+100 per day for each seat','flip-valid');
+check(lib.normalizeQuote('"-100 per day"')==='-100 per day'&&lib.normalizeQuote('- 100 per day')==='100 per day'&&lib.normalizeQuote('--100 per day')==='-100 per day','normalizeQuote: a sign just before a digit is kept, a dash standing alone is trimmed; got '+JSON.stringify([lib.normalizeQuote('"-100 per day"'),lib.normalizeQuote('- 100 per day'),lib.normalizeQuote('--100 per day')]));
+check(lib.canonMatch('-100 per day for each seat.','Our numbers: -100 per day for each seat.').status==='matches'&&lib.canonMatch('-100 per day for each seat.','Our numbers: 100 per day for each seat.').status==='not-found','canonMatch: a canon paragraph that opens with a negative number is found only with its sign');
 edgeCase('a decimal after the quote joins','The price per user is 1.25 today.','The price per user is 1','flip-invalid');
 edgeCase('a sentence point after a number is an edge','The price per user is 25. That is fair.','The price per user is 25','flip-valid');
 // The minimums hold on the quote as normalized (card 625): padding inside the quotes is no character.

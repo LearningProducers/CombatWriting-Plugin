@@ -235,7 +235,8 @@ function stripScheme(url){ return String(url||'').replace(/^https?:\/\//i,''); }
 function hostOf(url){ return stripScheme(url).replace(/^www\./i,'').split(/[\/?#]/)[0]; }
 // The match of a canon against a page's text (shipped with a link): paragraphs, not sentences.
 // Each canon paragraph and the whole page go through normalizeQuote, the flip check's normalizer
-// (curly quotes to straight, whitespace runs to one space, edge punctuation trimmed), and a
+// (curly quotes to straight, whitespace runs to one space, edge punctuation trimmed but a sign
+// before a digit kept), and a
 // paragraph is found when the page holds it word for word, whole words (holdsWords). One
 // definition of "word for word" in the plugin: the one that judges a seat's quote. The marks are measured against the page
 // text the host saved, nothing more.
@@ -1837,7 +1838,9 @@ function truncationLine(t){
 // there. A word character is a letter, a mark or a digit, in any script. Some marks join what stands
 // on both sides of them, so the edge is not there either: an underscore or an apostrophe between two
 // word characters ("seat_total", "don't"), a point or a comma between two digits ("1.25", "1,250").
-// A sign (a hyphen-minus, a plus or a minus) just before a number is part of it ("-100"); an en dash is not. A hyphen between letters is an edge
+// A sign (a hyphen-minus, a plus or a minus) just before a number is part of it ("-100"); an en dash is not.
+// A quote that opens with such a sign is at an edge only where no word character stands before it, so
+// "-100" is not found in "80-100". A hyphen between letters is an edge
 // ("well-known"). Both sides are normalized by the caller (normalizeQuote), which drops emphasis marks.
 var WORD_CHAR=/[\p{L}\p{M}\p{N}]/u, DIGIT_CHAR=/\p{N}/u;
 function joinedBy(prev,mark,next){
@@ -1853,7 +1856,7 @@ function holdsWords(hay,needle){
   for(var i=hay.indexOf(needle);i>=0;i=hay.indexOf(needle,i+1)){
     var pre=Array.from(hay.slice(Math.max(0,i-4),i)), j=i+needle.length, post=Array.from(hay.slice(j,j+4));
     var b1=pre[pre.length-1]||'', b2=pre[pre.length-2]||'', a1=post[0]||'', a2=post[1]||'';
-    var openEdge=!b1?true:WORD_CHAR.test(b1)?!WORD_CHAR.test(first):joinedBy(b2,b1,first)?false:!(/[-+−]/.test(b1)&&DIGIT_CHAR.test(first));
+    var openEdge=!b1?true:WORD_CHAR.test(b1)?!WORD_CHAR.test(first)&&!(/[-+−]/.test(first)&&DIGIT_CHAR.test(cps[1]||'')):joinedBy(b2,b1,first)?false:!(/[-+−]/.test(b1)&&DIGIT_CHAR.test(first));
     var closeEdge=!a1?true:WORD_CHAR.test(a1)?!WORD_CHAR.test(last):!joinedBy(last,a1,a2);
     if(openEdge&&closeEdge)return true;
   }
@@ -1875,7 +1878,10 @@ function dropEmphasis(s){
 // any case; "seat-12" never names seat-1) or by its model name when that name belongs to
 // exactly one other seat (the whole name, or the name with a possessive after it). Nothing else
 // counts as attribution.
-function normalizeQuote(s){ return dropEmphasis(s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'")).replace(/\s+/g,' ').replace(/^[\s"'.,;:!?…-]+|[\s"'.,;:!?…-]+$/g,''); }
+// The edge punctuation is trimmed from both ends, but a sign just before a digit stays ("-100"): it is
+// part of its number (holdsWords), so trimming it would refuse a quote whose source holds the sign and
+// pass one whose source does not.
+function normalizeQuote(s){ return dropEmphasis(s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'")).replace(/\s+/g,' ').replace(/^(?:[\s"'.,;:!?…]|-(?!\p{N}))+/u,'').replace(/[\s"'.,;:!?…-]+$/,''); }
 function seatIdPattern(id){
   var m=/^seat-(\d+)$/.exec(id);
   return m?new RegExp('\\bseat[-\\s]?'+m[1]+'\\b','i'):new RegExp('(^|[^A-Za-z0-9-])'+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^A-Za-z0-9-])');
