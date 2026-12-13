@@ -223,6 +223,26 @@ check(/A brief you type is the project's from then on/.test(readme)&&/`brief upd
 var claude=read(path.join(root,'CLAUDE.md')), rulings=read(path.join(root,'RULINGS.md'));
 check(/The fifth \(issue 65, 2026-10-26; issue 72, the same day\) is `combat-writing\/brief\.md`/.test(claude)&&/`brief\.js`/.test(claude)&&/battle when the paste carries no `draft:` \(issue 65, 2026-10-26/.test(rulings)&&!/`keep` on a brief line/.test(claude)&&!/`keep` on a brief line/.test(rulings),'CLAUDE.md: the fifth write location, brief.js among the writers; RULINGS.md (issue 224): battle\'s new run with its issue; no keep in either');
 fs.rmSync(proj,{recursive:true,force:true});
+// A brief that cannot be read leaves no run (Astra's item 10): the project's brief or a named brief that is a
+// folder, and a brief the person cannot read, given or inherited, are refused in one line before the run folder
+// is made, never after it holds a draft and no brief.
+(function(){
+  var op=fs.mkdtempSync(path.join(os.tmpdir(),'cw-brief-orphan-'));
+  fs.writeFileSync(path.join(op,'d.md'),'Dear board, buy the company before Friday.\n');
+  function runsIn(){ var d=path.join(op,'combat-writing','runs'); return fs.existsSync(d)?fs.readdirSync(d).length:0; }
+  function refused(label,args,prep,undo){
+    prep(); var before=runsIn(); var r=node('new-run.js',['--draft','d.md','--model','Test Model'].concat(args),op); var after=runsIn(); undo();
+    var lines=String(r.stderr).trim().split('\n');
+    check(r.status!==0&&after===before,label+': no run may be left; got exit '+r.status+', runs '+before+' to '+after);
+    check(lines.length===1&&/^error: /.test(lines[0])&&/no run was made/.test(lines[0]),label+': one error line saying no run was made; got '+JSON.stringify(lines.slice(0,2)));
+  }
+  var cw=path.join(op,'combat-writing'), pb=path.join(cw,'brief.md'), nb=path.join(cw,'briefs','board.md'), lock=path.join(op,'locked.md');
+  refused('the project brief a folder',[],function(){ fs.mkdirSync(pb,{recursive:true}); },function(){ fs.rmdirSync(pb); });
+  refused('a named brief a folder',['--brief-name','board'],function(){ fs.mkdirSync(nb,{recursive:true}); },function(){ fs.rmdirSync(nb); });
+  refused('the project brief unreadable',[],function(){ fs.writeFileSync(pb,'The rules.\n'); fs.chmodSync(pb,0); },function(){ fs.chmodSync(pb,0o600); fs.unlinkSync(pb); });
+  refused('a given brief unreadable',['--brief','locked.md'],function(){ fs.writeFileSync(lock,'The rules.\n'); fs.chmodSync(lock,0); },function(){ fs.chmodSync(lock,0o600); });
+})();
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'brief_check: '+failures.length+' failure(s), ':'brief_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);
