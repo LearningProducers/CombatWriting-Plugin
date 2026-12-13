@@ -1869,8 +1869,9 @@ function truncationLine(t){
 // a point, a comma, a slash or a dash between two digits ("1.25", "1,250", "1/2", "80-100").
 // A number keeps what is attached to it: a sign before it ("-100", "-.25", "-$100"), a point or a
 // comma just before its digits (".25"), a currency sign before or after it ("$100", "100€"), a
-// percent sign after it ("10%"). A hyphen between letters is an edge ("well-known"), but a sign
-// after a word that ends the word is part of it (the grade "A-"). Both sides are normalized by the
+// percent sign after it ("10%"). A hyphen between letters is an edge ("well-known"), and so is a
+// double hyphen ("weak--the"), but a single sign after a word that ends the word is part of it (the
+// grade "A-"). Both sides are normalized by the
 // caller (normalizeQuote), which drops emphasis marks.
 var WORD_CHAR=/[\p{L}\p{M}\p{N}_]/u, DIGIT_CHAR=/\p{N}/u, SIGN_CHAR=/[-+−]/, CURRENCY_CHAR=/\p{Sc}/u;
 function joinedBy(prev,mark,next){
@@ -1908,7 +1909,7 @@ function holdsWords(hay,needle){
       :WORD_CHAR.test(a1)?!WORD_CHAR.test(last)
       :joinedBy(last,a1,a2)?false
       :(/[%‰‱]/.test(a1)||CURRENCY_CHAR.test(a1))&&DIGIT_CHAR.test(last)?false
-      :SIGN_CHAR.test(a1)&&WORD_CHAR.test(last)&&!WORD_CHAR.test(a2)?false
+      :SIGN_CHAR.test(a1)&&WORD_CHAR.test(last)&&!WORD_CHAR.test(a2)&&!SIGN_CHAR.test(a2)?false
       :true;
     if(openEdge&&closeEdge)return true;
   }
@@ -1934,7 +1935,8 @@ function dropEmphasis(s){
 // whole name, ended where an identifier ends, so Beacon is not named inside Beacon-Pro; or the name
 // with a possessive after it). When the sentence holds nothing but the quote, the sentence before it
 // names the seat, on the same line or, for a quote that opens its line, the last sentence of the line
-// before. A sentence that names two seats, or a name that two of them carry, attributes nothing.
+// before; a quote whose own words end a sentence stands alone, so a reason after it on the same line is
+// the next sentence (sentencesOf). A sentence that names two seats, or a name that two of them carry, attributes nothing.
 // The edge punctuation is trimmed from both ends, but what belongs to a number stays (a sign or a
 // point just before a digit, "-100", ".25") and so does a sign that ends a word (the grade "A-"):
 // holdsWords holds them, so trimming them would refuse a quote whose source holds them and pass one
@@ -1973,11 +1975,16 @@ function quoteSpans(line){
   while((m=re.exec(line)))out.push({open:m.index,close:m.index+m[0].length,text:m[1]});
   return out;
 }
-// The sentences of one line outside its quotes: [{from, to}], cut after a sentence end and a space.
-function sentencesOf(outside){
+// The sentences of one line outside its quotes: [{from, to}], cut after a sentence end and a space. A quote
+// whose own words end a sentence (its last mark inside the quotes a point, a question or an exclamation mark,
+// an ellipsis) ends one there too when a space or the line's end follows its closing mark: `"The ask is late."
+// That moved me.` is two sentences.
+function sentencesOf(outside,spans){
+  var ends={};
+  (spans||[]).forEach(function(q){ if(/[.!?…]["'”’]*\s*$/.test(q.text)&&(q.close===outside.length||/\s/.test(outside[q.close])))ends[q.close-1]=true; });
   var out=[], from=0;
   for(var i=0;i<outside.length;i++){
-    if(/[.!?…]/.test(outside[i])&&(i+1===outside.length||/\s/.test(outside[i+1]))){out.push({from:from,to:i+1});from=i+1;}
+    if((ends[i]||/[.!?…]/.test(outside[i]))&&(i+1===outside.length||/\s/.test(outside[i+1]))){out.push({from:from,to:i+1});from=i+1;}
   }
   if(from<outside.length)out.push({from:from,to:outside.length});
   return out;
@@ -2005,7 +2012,7 @@ function attributedQuotes(text,self,others){
   var parsed=lines.map(function(line){
     var spans=quoteSpans(line), outside=line;
     spans.forEach(function(q){ outside=outside.slice(0,q.open)+' '.repeat(q.close-q.open)+outside.slice(q.close); });
-    return {line:line,spans:spans,outside:outside,sentences:sentencesOf(outside)};
+    return {line:line,spans:spans,outside:outside,sentences:sentencesOf(outside,spans)};
   });
   function hasWords(s){ return /[\p{L}\p{N}]/u.test(s); }
   parsed.forEach(function(p,i){
