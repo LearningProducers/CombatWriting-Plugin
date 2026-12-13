@@ -123,6 +123,17 @@ if(args.stage!==undefined){
 // The guard reads briefName, so it stands after the block that sets it (the watchman caught it read before its declaration).
 if(!hasDraft&&!hasBrief&&!projectBriefThere&&!briefName)lib.die('--draft <file> or --brief <file> is required (a brief alone is allowed: the draft joins the run later through add-draft.js)');
 
+// The brief is read here, before any write, once: a brief that is a folder or cannot be read, given or
+// inherited, is one line and leaves no run, and the bytes read are the bytes the run keeps.
+var briefFile=hasBrief?path.resolve(args.brief):null;
+if(!briefFile&&briefName)briefFile=lib.briefNamePath(root,briefName);
+if(!briefFile&&projectBriefThere)briefFile=lib.projectBriefPath(root);
+var briefBuf=null;
+if(briefFile){
+  try{ briefBuf=fs.readFileSync(briefFile); }
+  catch(e){ lib.die('the brief could not be read ('+String(e.message).split('\n')[0]+'); no run was made'); }
+}
+
 if(args.seats!==undefined)lib.die('--seats is not an option: the crew is two fresh readers, seat-1 and seat-2 (--readers 1 for one), plus the outside seats the add-on registers, which take the second chair; never padded (Part 87)');
 var readers=lib.MAX_FRESH_READERS;
 if(args.readers!==undefined){
@@ -179,12 +190,9 @@ if(hasDraft){
   if(!published)lib.die('draft.md is already in '+runDir+'; nothing was written over it');
 }
 // The brief: the file given, else the project's when it exists and --no-brief was not said.
-var briefFile=hasBrief?path.resolve(args.brief):null;
-if(!briefFile&&briefName)briefFile=lib.briefNamePath(root,briefName);
-if(!briefFile&&projectBriefThere)briefFile=lib.projectBriefPath(root);
 var briefHash=null, briefSource=null, kept=null;
 if(briefFile){
-  var brief=fs.readFileSync(briefFile);
+  var brief=briefBuf;
   fs.writeFileSync(path.join(runDir,'brief.md'),brief);
   briefHash=lib.sha256(brief);
   briefSource=lib.briefSourceOf(briefFile,root);
