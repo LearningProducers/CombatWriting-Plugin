@@ -347,8 +347,12 @@ function shippedLine(e){
   // A page the fetch ended on a status with no content for (lib.statusLive) is not live, a digest included: the
   // live mark is read first. A 206 is part of a page: live, and not measured.
   var st=typeof e.status==='number'?e.status:null;
+  // The mark is re-derived from the stored status: a line logged live (or as a digest) before statusLive, with a
+  // status that gave no content, reads not live. With no status stored, the mark stands as logged.
+  var mark=e.live;
+  if(st!==null&&mark!==false&&(mark===true||e.digest)&&!statusLive(st))mark=false;
   var gone=st===304?'the address said not modified and gave no page':st!==null&&st>=300&&st<400?'the address gave a redirect, not the page':'the address gave no page';
-  var live=!e.url?'no page to check':e.digest&&e.live!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':e.live===true&&st===206?'live (HTTP 206): part of the page came back; not measured':e.live===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):e.live===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
+  var live=!e.url?'no page to check':e.digest&&mark!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':mark===true&&st===206?'live (HTTP 206): part of the page came back; not measured':mark===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):mark===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
   return 'Shipped '+whenUtc(e.at)+' · '+channel+' · '+canon+' · '+live;
 }
 function championEvents(log){ return log.filter(function(e){return /^champion\./.test(e.event||'');}); }
