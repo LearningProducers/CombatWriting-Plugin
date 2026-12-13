@@ -317,9 +317,10 @@ function dateUtc(iso){ var d=timeOf(iso); return d?d.toISOString().slice(0,10):N
 function shippedLine(e){
   var channel=e.host?e.host+(e.channel?' ('+e.channel+')':''):(e.channel||'');
   var canon=e.canon_new?e.canon+' froze '+e.draft:e.canon+' again ('+e.draft+')';
+  // A page the fetch ended on 300 or more for is not live, a digest included: the live mark is read first.
   var st=typeof e.status==='number'?e.status:null;
   var gone=st!==null&&st>=300&&st<400?'the address gave a redirect, not the page':'the address gave no page';
-  var live=!e.url?'no page to check':e.digest?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':e.live===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):e.live===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
+  var live=!e.url?'no page to check':e.digest&&e.live!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':e.live===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):e.live===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
   return 'Shipped '+whenUtc(e.at)+' · '+channel+' · '+canon+' · '+live;
 }
 function championEvents(log){ return log.filter(function(e){return /^champion\./.test(e.event||'');}); }
