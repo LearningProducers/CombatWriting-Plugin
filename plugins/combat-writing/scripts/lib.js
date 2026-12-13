@@ -1231,40 +1231,51 @@ function stageWhole(dir,name,buf){
   return {tmp:tmp,path:path.join(dir,name),sha256:sha256(buf)};
 }
 function replaceStaged(st){ fs.renameSync(st.tmp,st.path); }
-// One writer at a time for a file that is read, changed and replaced (a brief): a lock file beside it, made by an
-// exclusive open, held from the read to the rename. A held lock is waited on, LOCK_WAIT_MS at most, then refused
-// in one line; a lock older than LOCK_STALE_MS was left by a call that died, and is taken over.
-// A lock is removed only by its inode (dropLock): the stale one a call judged, or the call's own, never a lock
-// another call made between the look and the removal.
+// One writer at a time for a file that is read, changed and replaced (a brief): a lock file beside it, held from
+// the read to the rename. A held lock is waited on, LOCK_WAIT_MS at most, then refused in one line; a lock older
+// than LOCK_STALE_MS was left by a call that died, and is taken over.
+// Each lock holds a token of its own call, and is made whole, token in it, by a link from a file of that call's
+// own, so no lock is ever seen empty. A lock is removed only by its token (dropLock): the stale one a call judged,
+// or the call's own, never a lock another call made between the look and the removal. An inode is no proof: a
+// file system may give the new lock the old one's inode at once.
 var LOCK_WAIT_MS=10000, LOCK_STALE_MS=30000;
-// Moves the lock to a name of this call's own and removes it there when it is the file ino names; any other lock
-// is linked back under its name, unless a third call made a new one in that instant (then that one stands).
-function dropLock(lock,ino){
-  var own=lock+'.'+process.pid+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'.taken';
+function lockToken(){ return process.pid+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2); }
+// The lock's age and token, both read through one open file, so both are of one lock; null when there is none.
+function readLock(lock){
+  var fd; try{ fd=fs.openSync(lock,'r'); }catch(e){ return null; }
+  try{ return {age:Date.now()-fs.fstatSync(fd).mtimeMs,token:fs.readFileSync(fd,'utf8')}; }
+  finally{ fs.closeSync(fd); }
+}
+// Moves the lock to a name of this call's own and removes it there when it holds token; any other lock is linked
+// back under its name, unless a third call made a new one in that instant (then that one stands).
+function dropLock(lock,token){
+  var own=lock+'.'+lockToken()+'.taken';
   try{ fs.renameSync(lock,own); }catch(e){ return false; }
   var same=false;
-  try{ same=fs.statSync(own).ino===ino; }catch(e){}
+  try{ same=fs.readFileSync(own,'utf8')===token; }catch(e){}
   if(!same){ try{ fs.linkSync(own,lock); }catch(e){} }
   try{ fs.unlinkSync(own); }catch(e){}
   return same;
 }
 function withLock(file,fn){
-  var lock=path.join(path.dirname(file),'.'+path.basename(file)+'.lock'), fd=null, waited=0;
+  var lock=path.join(path.dirname(file),'.'+path.basename(file)+'.lock'), token=lockToken(), made=lock+'.'+token+'.new', waited=0;
   fs.mkdirSync(path.dirname(file),{recursive:true});
-  while(fd===null){
-    try{ fd=fs.openSync(lock,'wx'); }
+  fs.writeFileSync(made,token,{flag:'wx'});
+  for(;;){
+    var now=new Date(); fs.utimesSync(made,now,now);
+    try{ fs.linkSync(made,lock); break; }
     catch(e){
-      if(e.code!=='EEXIST')throw e;
-      var info=null; try{ info=fs.statSync(lock); }catch(e2){}
+      if(e.code!=='EEXIST'){ try{ fs.unlinkSync(made); }catch(e2){} throw e; }
+      var info=readLock(lock);
       if(!info)continue;
-      if(Date.now()-info.mtimeMs>LOCK_STALE_MS){ dropLock(lock,info.ino); continue; }
-      if(waited>=LOCK_WAIT_MS)die(path.basename(file)+' is being changed by another call (its lock, '+lock+', is held); nothing was written, try again');
+      if(info.age>LOCK_STALE_MS){ dropLock(lock,info.token); continue; }
+      if(waited>=LOCK_WAIT_MS){ try{ fs.unlinkSync(made); }catch(e3){} die(path.basename(file)+' is being changed by another call (its lock, '+lock+', is held); nothing was written, try again'); }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10); waited+=10;
     }
   }
-  var mine=fs.fstatSync(fd).ino;
+  fs.unlinkSync(made);
   try{ return fn(); }
-  finally{ fs.closeSync(fd); dropLock(lock,mine); }
+  finally{ dropLock(lock,token); }
 }
 function publishNew(dir,name,buf){
   var finalPath=path.join(dir,name);
