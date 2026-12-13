@@ -185,7 +185,10 @@ check(!!crewNeed&&!newer(crewNeed,floor),'the add-on\'s README names a Claude Co
 // The key sentence: no key the add-on can find, and a pointer, never a copied list.
 var brings=p.split('\n').filter(function(l){ return l.indexOf('**What one install brings.**')===0; })[0]||'';
 check(brings.length>0,'plugins/combat-writing/README.md: no "What one install brings" paragraph');
-check(/with no key the add-on can find, the crew is its two fresh readers/.test(brings),'plugins/combat-writing/README.md: "What one install brings" does not say that with no key the add-on can find, the crew is its two fresh readers');
+// The keyless road (card 625): a local Ollama model named seats a seat with no key, so the two-reader crew needs both absent.
+check(/with none found and no local Ollama model named, the crew is its two fresh readers/.test(brings),'plugins/combat-writing/README.md: "What one install brings" does not say that with no key and no local Ollama model named, the crew is its two fresh readers');
+// The one-reader road (card 625): one model offered seats one reader; with no agent tool the host reads alone.
+check(/One model offered: one reader\. No agent tool: the host alone\./.test(p),'plugins/combat-writing/README.md: the crew paragraph does not name the one-reader road and the host alone');
 check(!/prompt left empty/.test(brings),'plugins/combat-writing/README.md: "What one install brings" still says a prompt left empty decides the crew');
 var pointer=/the add-on's README, under "([^"]+)"/.exec(brings);
 check(!!pointer&&new RegExp('^## '+(pointer?pointer[1].replace(/[.*+?^${}()|[\]\\]/g,'\\$&'):'x')+'$','m').test(crewReadme),'plugins/combat-writing/README.md: "What one install brings" does not point at a heading the add-on\'s README holds for where a key is read from');

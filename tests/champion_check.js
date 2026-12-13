@@ -39,6 +39,8 @@
 //     --file, an empty file, --page with no address, --live yes, --live no with --page, a missing
 //     page file, --at not a date, shipped on a brief-only run, insight on a run copied outside
 //     combat-writing/runs/, --page on result.
+//   - Table cells stay apart (Astra's read of 0228f96, finding 15): cells holding "The price is 2" and
+//     "3 per seat" do not match the canon "The price is 23 per seat".
 //   - The page's route and kind (issue 40): an HTML page holding the canon inside markup,
 //     with a script, a style and entities, matches by its text (page_kind html); a page with no
 //     markup is page_kind text; --page with --digest records a digest the host's tool returned
@@ -46,6 +48,8 @@
 //     --page, with a value, or on result is refused; the skill names the shell fetch first, the
 //     web tool as the fallback, and --digest, and the rules skill, the help and the README carry
 //     the route in one wording.
+//   - An HTTP error status is no page: the shell fetch carries --fail and the skill sends its error exit to
+//     --live no; the canon match counts whole words only ("Ship it now" is not in "reship it nowhere").
 //   - The source: champion.js builds its address pattern from lib.URL_RE and holds no https?:
 //     literal, comments included (the network, fetch and child_process bans for every script are
 //     pinned by marketplace_check.js and open_board_check.js).
@@ -167,6 +171,51 @@ check(sHtml.status===0&&/· live: matches canon$/.test(sHtml.stdout.trim()),'shi
 var eHtml=champLines(run).pop();
 check(eHtml.page_kind==='html'&&eHtml.digest===false&&eHtml.match&&eHtml.match.status==='matches','shipped (HTML page): log line wrong: '+JSON.stringify(eHtml));
 check(champLines(run).filter(function(e){return e.page==='site.page.md';}).pop().page_kind==='text','shipped (text page): page_kind must be text');
+// Table cells stay apart (Astra's read of 0228f96, finding 15, card 625): a page whose two cells hold "The price
+// is 2" and "3 per seat" does not hold the canon "The price is 23 per seat".
+write(path.join(proj,'cells.md'),'The price is 23 per seat.\n');
+var runCells=seatMore(node('new-run.js',['--readers','1','--draft','cells.md','--name','cells','--stage','sparring','--model','Test Model']).stdout.trim(),2,'Test Model');
+var shipCells=inboxFile('cells.shipped.md','https://example.com/price\n');
+var pageCells=inboxFile('cells.page.md','<!doctype html><html><body><table><tr><td>The price is 2</td><td>3 per seat</td></tr></table></body></html>\n');
+var sCells=node('champion.js',['--run',runCells,'--kind','shipped','--file',shipCells,'--page',pageCells]);
+check(sCells.status===0&&!/matches canon/.test(sCells.stdout)&&/· live: not found$/.test(sCells.stdout.trim()),'shipped (table cells): two cells are not one number; got '+JSON.stringify(sCells.stdout.trim())+' '+sCells.stderr);
+// A cell needs no closing tag in HTML (the cross-read of 89522f2): the next cell's opening tag ends it, so
+// "<td>The price is 2<td>3 per seat</tr>" holds no "23" either. Control: a cell that holds the whole canon
+// still matches, and the word of an unclosed header cell does not join the next cell's.
+var libt=require(path.join(scripts,'lib.js'));
+check(libt.canonMatch('The price is 23 per seat.',libt.pageText('<html><body><table><tr><td>The price is 2<td>3 per seat</tr></table></body></html>').text).status==='not-found','pageText: an opening cell tag is a cell boundary; "The price is 23 per seat" is not on that page');
+check(libt.canonMatch('The price is 23 per seat.',libt.pageText('<html><body><table><tr><th>Price<td>The price is 23 per seat</tr></table></body></html>').text).status==='matches','pageText: a cell after an unclosed header cell holds the whole canon; the header\'s word does not join it');
+check(libt.canonMatch('The price is 23 per seat.',libt.pageText('<html><body><table><tr><td>The price is 23 per seat</td></tr></table></body></html>').text).status==='matches','pageText: control, one closed cell holding the whole canon matches');
+check(require(path.join(scripts,'lib.js')).canonMatch('The price is 2 3 per seat.',require(path.join(scripts,'lib.js')).pageText('<html><body><table><tr><td>The price is 2</td><td>3 per seat</td></tr></table></body></html>').text).status==='matches','pageText: a cell boundary reads as a space between the cells');
+// The markup goes until a pass removes nothing (CodeQL on 89522f2, incomplete multi-character sanitization):
+// a tag cut by another tag leaves no tag, and an entity decoded after the markup is gone stays page text.
+// This pin passed before the loop too: no page was found that one pass leaves a tag in; the loop makes it sure.
+var libp=require(path.join(scripts,'lib.js'));
+var broken=libp.pageText('<html><body><p>a</p><scr<script>x</script>ipt>alert(1)</script><<i>i>b</body></html>').text;
+check(!/<[a-z\/!]/i.test(broken),'pageText: a tag cut by another tag leaves no tag behind; got '+JSON.stringify(broken));
+check(libp.pageText('<p>&lt;b&gt; stays text</p>').text.indexOf('<b> stays text')===0,'pageText: an entity decoded after the markup is gone stays page text');
+// CodeQL on d1ee505 and the cross-read of it (lpi-ops-97): a script or style end tag may carry spaces
+// ("</script >"), a comment may end "--!>", and a self-closing cell ("<td/>") is still a cell; none of them
+// lets markup or a script's body into the page text, and two cells never fuse. A bare "<" in the text
+// ("2 < 3") stays text, an unclosed tag at the end goes, and entities still decode last.
+var libq=require(path.join(scripts,'lib.js'));
+var leak=libq.pageText('<html><body><p>Hi</p><script>var x=1</script >after<style>p{color:red}</style\n>end<!-- hidden --!>shown</body></html>').text;
+check(leak.indexOf('var x')<0&&leak.indexOf('color')<0&&leak.indexOf('hidden')<0,'pageText: an end tag with spaces and a "--!>" comment end keep script, style and comment out of the text; got '+JSON.stringify(leak));
+check(/after/.test(leak)&&/end/.test(leak)&&/shown/.test(leak),'pageText: the text after a spaced end tag and a "--!>" comment stays; got '+JSON.stringify(leak));
+check(libq.canonMatch('The price is 23 per seat.',libq.pageText('<html><body><table><tr><td>The price is 2<td/>3 per seat</tr></table></body></html>').text).status==='not-found','pageText: a self-closing cell is a cell boundary too');
+check(!/<[A-Za-z\/!?]/.test(libq.pageText('<html><body><p>a</p><<i>i>b <scr<b>ipt>c <p>tail <b').text),'pageText: no tag opening is left in the text, an unclosed tag at the end included');
+var up=libq.pageText('<HTML><BODY><P>One</P><SCRIPT type="x">var y=2</SCRIPT >two<STYLE>b{}</STYLE  >three<!-- a -->four</BODY></HTML>').text;
+check(up.indexOf('var y')<0&&up.indexOf('b{}')<0&&up.indexOf(' a ')<0&&/two/.test(up)&&/three/.test(up)&&/four/.test(up),'pageText: upper-case script and style end tags with spaces and a plain comment go, the text between stays; got '+JSON.stringify(up));
+// No markup leaves pageText by a regex replace that deletes it (the desk, after three CodeQL rounds on
+// one delete-by-regex): every replace of a pattern opening on "<" puts something in its place, and the
+// tags themselves go by the walk, dropTags.
+var ptSrc=fs.readFileSync(path.join(scripts,'lib.js'),'utf8');
+ptSrc=ptSrc.slice(ptSrc.indexOf('function pageText('),ptSrc.indexOf('\n}\n',ptSrc.indexOf('function pageText('))+2);
+check(ptSrc.length>200&&!/replace\(\/<[^\n]*?\/[gimsuy]*\s*,\s*''\)/.test(ptSrc)&&/dropTags\(s,false\)/.test(ptSrc),'pageText: no regex replace deletes markup; the tags go by dropTags');
+check(libq.pageText('<html><body><p>un<b>bold</b> and in<i>line</i></p></body></html>').text.indexOf('unbold and inline')===0,'pageText: a tag inside a word leaves the word whole');
+check(/^Hello world\s*$/.test(libq.pageText('<html><body><p>Hello world</p><b').text),'pageText: an unclosed tag at the end of the page leaves nothing');
+check(libq.pageText('<html><body><p>2 < 3 and 4 <= 5, 6 > 1</p></body></html>').text.indexOf('2 < 3 and 4 <= 5, 6 > 1')===0,'pageText: a bare "<" or ">" in the text stays text');
+check(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text.indexOf('<b> & <i>  x')===0,'pageText: entities decode after the markup is gone; got '+JSON.stringify(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text));
 // A digest the tool returned (issue 40): recorded as one, never measured, never "not found".
 var pageDigest=inboxFile('digest.page.md','The page says Dana asked the board to buy the company and that the numbers are in an appendix.\n');
 var sDigest=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageDigest,'--digest']);
@@ -238,7 +287,13 @@ check(/Three lines on screen after a `shipped`: the Shipped line, the opener's l
 check(/\.paste\.md/.test(skill)&&/Parse only after that file exists/.test(skill)&&/<slug>\.shipped\.md/.test(skill)&&/<slug>\.result\.md/.test(skill)&&/<slug>\.insight\.md/.test(skill)&&/<slug>\.page\.md/.test(skill),'champion skill: the inbox cut');
 check(/One fetch: never a second, never any other address, never a fetch for `result` or `insight`, never by a script\./.test(skill),'champion skill: one fetch, by the host, for shipped alone');
 // The route (issue 40): a shell fetch when there is a shell, the web tool when there is none, --digest for a digest.
-check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --globoff --proto =http,https --proto-redir =http,https --max-time 30 -o combat-writing/inbox/<slug>.page.md -- '<address>'`")>=0&&/add `--digest`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
+check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --fail --globoff --proto =http,https --proto-redir =http,https --max-time 30 -o combat-writing/inbox/<slug>.page.md -- '<address>'`")>=0&&/add `--digest`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
+// An error status is no page (card 625): --fail makes curl exit with an error on a 404 or a 500 and keep the
+// error page out of the file, and the skill names that exit among the cases for --live no.
+check(/an HTTP error status, which `--fail` turns into an error exit/.test(skill),'champion skill: must say an HTTP error status is a fetch that exits with an error, so --live no');
+// Word for word means whole words, in the canon match as in the flip check (card 625).
+var libc=require(path.join(scripts,'lib.js'));
+check(libc.canonMatch('Ship it now.','We reship it nowhere.').status==='not-found'&&libc.canonMatch('Ship it now.\n\nThen wait.','Ship it now. Then wait.').status==='matches'&&libc.canonMatch('Ship it now.\n\nThen wait.','Ship it now. Then waiting.').status==='partial','lib.canonMatch: a canon paragraph found only inside longer words must not count');
 // The shell fetch takes the address as one quoted word after the end of curl's options, and keeps to http and https, redirects included.
 check(skill.indexOf('Put the address inside single quotes; if it holds a single quote, write it as `%27`.')>=0&&skill.indexOf('Fetch only an address that begins `http://`, `https://` or `www.`, the forms `lib.URL_RE` counts; for any other, fetch nothing, pass neither `--page` nor `--live`, and say so.')>=0,'champion skill: the address quoted with %27 for a single quote, and only an http, https or www. address fetched');
 ['combat-writing','help'].forEach(function(n){ check(/by whichever route of (its|your) own returns the page as it is/.test(read(path.join(plugin,'skills',n,'SKILL.md'))),n+' skill: must carry the route in its one wording'); });

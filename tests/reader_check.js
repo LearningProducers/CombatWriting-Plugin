@@ -14,7 +14,8 @@
 //     no heading and reader_included false.
 //   - add-draft.js --reader with --file writes reader.md beside the new draft and logs reader.set
 //     naming the draft; --reader alone writes it with no draft added and prints reader.md; the newest
-//     stands; an empty file is refused; the next packet carries the new text.
+//     stands; an empty file is refused, by both scripts before anything is written (no run folder, no
+//     project brief, no draft, no log line); the next packet carries the new text.
 //   - record.md shows the reader under the brief; board.html shows it in Run details under the
 //     brief, escaped; state.json carries reader {present, file, text, line}; the short form adds no
 //     line.
@@ -63,6 +64,26 @@ check(bad.status===2&&/reader not found/.test(bad.stderr),'new-run: a missing re
 fs.writeFileSync(path.join(proj,'empty.md'),'  \n');
 var bad2=node('new-run.js',['--draft','draft.md','--reader','empty.md','--name','x']);
 check(bad2.status===2&&/reader file is empty/.test(bad2.stderr),'new-run: an empty reader file is refused');
+// The refusal comes before any write (card 625): with a new brief beside the empty reader, the project's
+// brief keeps its bytes and no run folder is made.
+function runsNow(){ var d=path.join(proj,'combat-writing','runs'); return fs.existsSync(d)?fs.readdirSync(d).sort().join(','):''; }
+var runsBefore=runsNow(), ignoreBefore=fs.existsSync(path.join(proj,'combat-writing','.gitignore'));
+fs.writeFileSync(path.join(proj,'brief-new.md'),'A brief that must not land.\n');
+var bad3=node('new-run.js',['--draft','draft.md','--brief','brief-new.md','--reader','empty.md','--name','y']);
+check(bad3.status===2&&/reader file is empty/.test(bad3.stderr),'new-run: an empty reader file beside a brief is refused');
+check(read(lib.projectBriefPath(proj))===briefText,'new-run: a refused empty reader must leave the project brief as it was');
+check(runsNow()===runsBefore,'new-run: a refused empty reader must make no run folder; runs now '+runsNow());
+check(fs.existsSync(path.join(proj,'combat-writing','.gitignore'))===ignoreBefore,'new-run: a refused empty reader must write no ignore file');
+// The same on a first run in a git repository (card 625): the project above already had a run, so its ignore
+// file stood before the refusal. A fresh project holding a .git entry and nothing else: the refused first
+// run leaves no combat-writing folder at all, no ignore file in it.
+var gitProj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-reader-git-'));
+fs.mkdirSync(path.join(gitProj,'.git'));
+fs.writeFileSync(path.join(gitProj,'draft.md'),draftText); fs.writeFileSync(path.join(gitProj,'brief.md'),briefText); fs.writeFileSync(path.join(gitProj,'empty.md'),'  \n');
+var bad4=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','draft.md','--brief','brief.md','--reader','empty.md','--name','z'],{cwd:gitProj,encoding:'utf8'});
+check(bad4.status===2&&/reader file is empty/.test(bad4.stderr),'new-run, first run in a git repository: an empty reader is refused');
+check(!fs.existsSync(path.join(gitProj,'combat-writing')),'new-run, first run in a git repository: the refusal leaves no combat-writing folder and no ignore file');
+fs.rmSync(gitProj,{recursive:true,force:true});
 
 // 2. packet.js: the reader under its heading after the brief, before the draft; logged; the link in it read as unread.
 var p=node('packet.js',['--run',run,'--round','01-battle','--seat','seat-1']);
@@ -126,6 +147,11 @@ var a3=node('add-draft.js',['--run',run]);
 check(a3.status===2&&/--file <path> is required/.test(a3.stderr),'add-draft with neither --file nor --reader is refused');
 var a4=node('add-draft.js',['--run',run,'--reader','empty.md']);
 check(a4.status===2&&/reader file is empty/.test(a4.stderr),'add-draft: an empty reader file is refused');
+// With a draft beside it, the refusal comes before the draft is written (card 625), as the script's header says.
+var draftsBefore=lib.listDrafts(run).length, logBefore=logOf(run).length;
+var a5=node('add-draft.js',['--run',run,'--file','rev.md','--reader','empty.md']);
+check(a5.status===2&&/reader file is empty/.test(a5.stderr),'add-draft --file with an empty reader is refused');
+check(lib.listDrafts(run).length===draftsBefore&&logOf(run).length===logBefore,'add-draft: a refused empty reader must add no draft and no log line; drafts '+lib.listDrafts(run).length+' of '+draftsBefore+', log lines '+logOf(run).length+' of '+logBefore);
 var p4=node('packet.js',['--run',run,'--round','04-battle','--seat','seat-1']);
 var t4=read(p4.stdout.trim());
 check(t4.indexOf('A third reader, alone.')>t4.indexOf(lib.READER_HEADING)&&t4.indexOf(readerText)<0,'the next packet carries the newest reader and not the old one');

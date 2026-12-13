@@ -129,20 +129,22 @@ function cell(seat,round){
   var text=lib.readText(p);
   var contract=lib.contractSent(runDir,round,p,log);
   var logged=lastLog(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&(!e.contract||e.contract===contract);});
-  var check=lib.checkAnswer(text,logged?logged.word_cap:null,contract);
+  var check=lib.checkAnswer(text,lib.capInForce(runDir,round,p,logged,log),contract);
   var trunc=truncationOf(seat,round,'rating');
   // A reply the provider stopped (lib.stoppedOf): the mark beside the truncated mark, never in its place.
   var stop=lib.stoppedOf(log,seat.id,round,'rating');
   var words=lib.wordCount(text);
   if(!check.ok)return {kind:'failed',text:'failed read',title:check.reasons.join('; '),rating:null,mark:lib.withStopped(withTrunc('',trunc),stop),answer:text,words:words,contract:contract,reasons:check.reasons};
   var copy=lib.copyOf(logged,seats);
-  if(contract==='critique')return {kind:'critique',text:'critique',title:copy?'the rewrite is a copy of '+copy.model+'\'s':'this round asked for no rating',rating:null,mark:lib.withStopped(withTrunc(lib.copyMark(copy),trunc),stop),answer:text,words:words,contract:contract,rewrite:(lib.rewriteOf(text)||{}).text||null,copy:copy};
-  var flip=lastLog(function(e){return e.event==='flip.checked'&&e.round===round&&e.seat===seat.id;});
-  if(!flip){var inputs=lib.flipInputs(runDir,seat,round,seats);flip=lib.checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers);}
+  // A rewrite asked and not given: marked, so it shows as missing (lib.withNoRewrite).
+  var noRw=!lib.hasRewrite(text)&&lib.rewriteSent(runDir,round,p,log);
+  if(contract==='critique')return {kind:'critique',text:'critique',title:copy?'the rewrite is a copy of '+copy.model+'\'s':noRw?'the task asked for a rewrite and the answer holds none':'this round asked for no rating',rating:null,mark:lib.withStopped(withTrunc(lib.withNoRewrite(lib.copyMark(copy),noRw),trunc),stop),answer:text,words:words,contract:contract,rewrite:(lib.rewriteOf(text)||{}).text||null,copy:copy};
+  // Checked again on the files as they stand, never read from a logged line (lib.js roundCell says why).
+  var inputs=lib.flipInputs(runDir,seat,round,seats), flip=lib.checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers,inputs.roster);
   var kind={first:'first',stand:'stand',held:'held','flip-valid':'flip-valid','flip-invalid':'flip-invalid',unrated:'first'}[flip.status]||'first';
   var mark={first:'',stand:'Stand',held:'held, no Stand','flip-valid':'flip from '+flip.from+', valid','flip-invalid':'flip from '+flip.from+', INVALID'}[kind]||'';
   var title={'flip-valid':'quoted '+flip.cited,'flip-invalid':flip.reason||'quote not found'}[kind]||'';
-  return {kind:kind,rating:check.rating,text:check.rating+'/10',mark:lib.withStopped(withTrunc(copy?(mark?mark+' · ':'')+lib.copyMark(copy):mark,trunc),stop),title:title,from:flip.from,answer:text,words:words,contract:contract,rewrite:(lib.rewriteOf(text)||{}).text||null,copy:copy};
+  return {kind:kind,rating:check.rating,text:check.rating+'/10',mark:lib.withStopped(withTrunc(lib.withNoRewrite(copy?(mark?mark+' · ':'')+lib.copyMark(copy):mark,noRw),trunc),stop),title:title,from:flip.from,answer:text,words:words,contract:contract,rewrite:(lib.rewriteOf(text)||{}).text||null,copy:copy};
 }
 function finalCell(seat,round){
   return ['sn','redflag'].map(function(c){
@@ -150,7 +152,7 @@ function finalCell(seat,round){
     if(!fs.existsSync(p))return {c:c,missing:true,why:lib.missingWhy(lib.missingReason(log,seat.id,round,c))};
     var logged=lastLog(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&e.contract===c;});
     var text=lib.readText(p);
-    var r=lib.checkAnswer(text,logged?logged.word_cap:null,c);
+    var r=lib.checkAnswer(text,lib.capInForce(runDir,round,p,logged,log),c);
     return {c:c,ok:r.ok,value:r.value,truncated:truncationOf(seat,round,c),stopped:lib.stoppedOf(log,seat.id,round,c),answer:text,words:lib.wordCount(text)};
   });
 }

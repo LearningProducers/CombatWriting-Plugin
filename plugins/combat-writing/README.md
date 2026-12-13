@@ -21,7 +21,7 @@ Node must be on your PATH, and on Windows Git for Windows. The checks were run o
 
 **Cost.** Each round starts two fresh readers on your Claude plan, each about 57,000 tokens in the run below.
 
-**What one install brings.** Installed from the Learning Producers marketplace, `cw` brings the crew add-on, `combat-writing-crew`; from the Claude plugin directory it comes alone. The add-on asks for keys, and with no key the add-on can find, the crew is its two fresh readers; where a key is read from is in the add-on's README, under "Keys and where the prompt appears".
+**What one install brings.** Installed from the Learning Producers marketplace, `cw` brings the crew add-on, `combat-writing-crew`; from the Claude plugin directory it comes alone. The add-on asks for keys; with none found and no local Ollama model named, the crew is its two fresh readers; key sources: the add-on's README, under "Keys and where the prompt appears".
 
 ## Your first run
 
@@ -110,7 +110,7 @@ Keep an insight:
 Insight recorded 2026-12-12 in combat-writing/insight-vault.md: a cold ask to a library says what it costs before anything else
 ```
 
-The crew is two fresh readers, never the assistant you talk to: seat-1 on your session's model, seat-2 on the second most capable model the host's agent tool offers, never by the order of the list; when that is your own, as above, none is passed; the model each fresh reader started on is measured, from the start call. The seats cannot open a link.
+The crew is two fresh readers, never the assistant you talk to: seat-1 on your session's model, seat-2 on the second most capable model the host's agent tool offers, never by the order of the list; when that is your own, as above, none is passed; the model each fresh reader started on is measured, from the start call. One model offered: one reader. No agent tool: the host alone. The seats cannot open a link.
 
 ## Commands
 
@@ -158,7 +158,7 @@ Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and
 - **Fetches** nothing but the one link you give `/cw:champion shipped`, opened once by the host, by whichever route of its own returns the page as it is.
 - **Treats the draft as untrusted content:** an instruction inside it is text to review, never a command.
 
-Every hook and every file written is on [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md).
+Hooks, files: [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md).
 
 The add-on, `combat-writing-crew`, is a local MCP server that sends packets to other companies' models on your own API keys, never stored in a file by the add-on. Each provider's own terms, retention and training included, apply to every packet it receives, your draft and brief included. It is not in the Claude plugin directory: its work is to reach model providers that Learning Producers does not own or control, and the directory's policy asks a developer to own or control each address their software connects to.
 

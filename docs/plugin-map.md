@@ -223,7 +223,7 @@ Twenty-one files in `plugins/combat-writing/scripts/`, plain Node, no dependenci
 | `budget.js` | every packet of a round is built | one log line with each packet's size and each provider's room; prints a line only when a packet is over a provider's wall, or a fresh reader's packet is over the size the plugin counts on for one read |
 | `packet.js` | before any seat starts | each seat's `packet.md`, from files on disk only: the brief and the reader, each fenced as the author's context, and the draft with its counts and parts, fenced as untrusted content, every fence on one mark drawn for that packet; the previous round's answers, the seat's own earlier turn, the contract |
 | `check-answer.js` | a seat's answer lands | the log line, its reasons in the checker's own words with no word of the answer; on a second overrun, the answer cut at the cap |
-| `check-flip.js` | after a rated round | the log line: Stand, flip valid, flip invalid |
+| `check-flip.js` | after a rated round | the log line: first, Stand, held, flip valid, flip invalid, unrated, missing, no rating, or failed (an answer the checker refuses) |
 | `champion.js` | `/cw:champion` | `canon.md`, the result line, the vault line; with `--next`, nothing: it prints the Next line |
 | `render-record.js` | after every round; `--short` prints the terminal's short form | `record.md`, with a Log line when a line of the run's log could not be read |
 | `render-board.js` | after every round | `board.html` (the four faces under `fonts/` embedded as data) |
