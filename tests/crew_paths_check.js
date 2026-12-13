@@ -26,7 +26,10 @@
 //   - The race, in this process: lstat made to report a lone regular file for one name, once, as a
 //     swap between the look and the open would. A hard-linked answer is refused on the open file
 //     with every outside byte kept; a hard-linked packet is refused with nothing read; a symbolic
-//     link is refused at the open, which follows no link. A long write lands whole.
+//     link is refused at the open, which follows no link, for that reason (ELOOP or the wall's
+//     words). A write the system cuts short once (fs.writeSync made to write half, once) still
+//     lands whole. A dangling link in the place of seats.json or log.jsonl is refused by the wall,
+//     never read as a missing file or an empty log.
 //   - seats.json as a link is refused by crew_register, and the file it points at is unchanged.
 //   - log.jsonl as a link: the add-on's own append refuses it and the file it points at is unchanged.
 //   - The key file on Windows: with the platform read as win32, a key file that is owner-only on
@@ -212,11 +215,29 @@ async function main(){
   target=outsideFile('race-sym-answer.md','RACE KEEP ME\n');
   victim=path.join(raceDir,'seat-3.answer.md'); fs.symlinkSync(target,victim);
   thrown=raced(victim,function(){ lib.writeRunText(run,victim,'OVERWRITTEN\n',false); });
-  check(!!thrown&&read(target)==='RACE KEEP ME\n','a symbolic link swapped in after the look should be refused at the open and the file it points at left as it was, got '+thrown+' / outside now '+JSON.stringify(read(target)));
-  // Every byte of a long write lands.
-  var long='x'.repeat(300000)+'\n';
-  lib.writeRunText(run,path.join(raceDir,'long.md'),long,false);
-  check(read(path.join(raceDir,'long.md'))===long,'a long write should land whole');
+  check(!!thrown&&/ELOOP|not a regular file/.test(thrown)&&read(target)==='RACE KEEP ME\n','a symbolic link swapped in after the look should be refused at the open, the reason ELOOP or the wall\'s words, and the file it points at left as it was, got '+thrown+' / outside now '+JSON.stringify(read(target)));
+  // Every byte lands when the system writes fewer than asked: fs.writeSync is made to write half
+  // of what it is handed, once, as a short write would; a write that reads no count stops there.
+  var long='x'.repeat(300000)+'\n', realWrite=fs.writeSync, shorted=false;
+  fs.writeSync=function(fd,b){
+    if(!shorted){
+      shorted=true;
+      if(typeof b==='string')return realWrite.call(fs,fd,b.slice(0,Math.floor(b.length/2)));
+      if(Buffer.isBuffer(b)){ var off=arguments[2]||0, len=arguments[3]===undefined?b.length-off:arguments[3]; return realWrite.call(fs,fd,b,off,Math.floor(len/2)); }
+    }
+    return realWrite.apply(fs,arguments);
+  };
+  try{ lib.writeRunText(run,path.join(raceDir,'long.md'),long,false); }finally{ fs.writeSync=realWrite; }
+  check(shorted&&read(path.join(raceDir,'long.md'))===long,'a write the system cut short once should still land whole, got '+read(path.join(raceDir,'long.md')).length+' of '+long.length+' characters');
+
+  // A dangling link in the place of seats.json or log.jsonl: the wall names a link, never a missing file.
+  run=newRun();
+  fs.unlinkSync(path.join(run,'seats.json')); fs.symlinkSync(path.join(outside,'no-such-seats.json'),path.join(run,'seats.json'));
+  thrown=null; try{ lib.readSeats(run); }catch(e){ thrown=e.message; }
+  check(!!thrown&&/seats\.json is not a regular file/.test(thrown)&&!fs.existsSync(path.join(outside,'no-such-seats.json')),'a dangling link in the place of seats.json should be refused by the wall, the reason naming a link, got '+thrown);
+  fs.unlinkSync(path.join(run,'log.jsonl')); fs.symlinkSync(path.join(outside,'no-such-log.jsonl'),path.join(run,'log.jsonl'));
+  thrown=null; var logRead=null; try{ logRead=lib.readLog(run); }catch(e){ thrown=e.message; }
+  check(!!thrown&&/log\.jsonl is not a regular file/.test(thrown)&&logRead===null,'a dangling link in the place of log.jsonl should be refused by the wall, not read as an empty log, got '+(thrown||JSON.stringify(logRead)));
 
   // The key file on Windows.
   var keyDir=path.join(tmp,'keyhome','.combat-writing'); fs.mkdirSync(keyDir,{recursive:true}); fs.chmodSync(keyDir,0o700);

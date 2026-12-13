@@ -35,6 +35,9 @@ function runFile(runDir,p,forWrite){
   if(!st&&!forWrite)throw new Error(shown+' is not in the run');
   return path.join(dir,path.basename(p));
 }
+// Whether a name stands in the run, a link counted without following it, so the wall, not a
+// missing file, names a link (a dangling one among them).
+function standsIn(p){ try{ fs.lstatSync(p); return true; }catch(e){ return false; } }
 // The open file, checked again: a name swapped between runFile and the open is caught here.
 function heldOpen(runDir,p,fd){
   var st=fs.fstatSync(fd), shown=path.relative(runDir,p)||p;
@@ -59,7 +62,7 @@ function appendLog(runDir,obj){
 }
 function readLog(runDir){
   var p=path.join(runDir,'log.jsonl');
-  if(!fs.existsSync(p))return [];
+  if(!standsIn(p))return [];
   return readRunText(runDir,p).split('\n').filter(Boolean).map(function(l){try{return JSON.parse(l);}catch(e){return null;}}).filter(Boolean);
 }
 // A SEAT'S NAME HAS ONE SHAPE (issue 247). A seat's model and maker stand in every packet, in the
@@ -111,7 +114,7 @@ function holdSeats(file){
 }
 function readSeats(runDir){
   var p=path.join(runDir,'seats.json');
-  if(!fs.existsSync(p))throw new Error('no seats.json in '+runDir+'; is this a Combat Writing run folder?');
+  if(!standsIn(p))throw new Error('no seats.json in '+runDir+'; is this a Combat Writing run folder?');
   return holdSeats(JSON.parse(readRunText(runDir,p)));
 }
 function writeSeats(runDir,seatsFile){ writeRunText(runDir,path.join(runDir,'seats.json'),JSON.stringify(seatsFile,null,2)+'\n',false); }
@@ -557,7 +560,7 @@ function scrubKeys(text){
 var ERROR_MAX=300;
 function errorLine(text){ return oneLine(scrubIds(text),ERROR_MAX); }
 
-module.exports={runFile:runFile,readRunText:readRunText,writeRunText:writeRunText,isModelId:isModelId,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,holdSeats:holdSeats,errorLine:errorLine,scrubKeys:scrubKeys,MODEL_ID_RE:MODEL_ID_RE,MODEL_UNREPORTED:MODEL_UNREPORTED,MAKER_UNREPORTED:MAKER_UNREPORTED,readText:readText,readManifest:readManifest,manifestVersion:manifestVersion,appendLog:appendLog,readLog:readLog,readSeats:readSeats,writeSeats:writeSeats,
+module.exports={runFile:runFile,standsIn:standsIn,readRunText:readRunText,writeRunText:writeRunText,isModelId:isModelId,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,holdSeats:holdSeats,errorLine:errorLine,scrubKeys:scrubKeys,MODEL_ID_RE:MODEL_ID_RE,MODEL_UNREPORTED:MODEL_UNREPORTED,MAKER_UNREPORTED:MAKER_UNREPORTED,readText:readText,readManifest:readManifest,manifestVersion:manifestVersion,appendLog:appendLog,readLog:readLog,readSeats:readSeats,writeSeats:writeSeats,
   loadProviders:loadProviders,keyFor:keyFor,keyShape:keyShape,keyHint:keyHint,keyNext:keyNext,keyField:keyField,keyFilePath:keyFilePath,keyFileShown:keyFileShown,readKeyFile:readKeyFile,KEY_FILE:KEY_FILE,CONFIGURE_COMMAND:CONFIGURE_COMMAND,CAUSES:CAUSES,request:request,vendorOf:vendorOf,makerOf:makerOf,sizeOf:sizeOf,
   eligibleCatalog:eligibleCatalog,resolveSeat:resolveSeat,estimateTokens:estimateTokens,budgetFor:budgetFor,makeWindow:makeWindow,windowKey:windowKey,
   parseCapRefusal:parseCapRefusal,tokensForCap:tokensForCap,loweredMaxTokens:loweredMaxTokens,capRefusalReason:capRefusalReason,finishReason:finishReason,stoppedBy:stoppedBy,TOKENS_PER_WORD:TOKENS_PER_WORD,FIRST_LINE_TOKENS:FIRST_LINE_TOKENS,CAP_MARGIN:CAP_MARGIN,scrubIds:scrubIds,

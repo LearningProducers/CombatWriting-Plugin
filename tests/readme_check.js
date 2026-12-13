@@ -52,6 +52,8 @@
 //     HTML comments are not counted. The paragraph ceiling also holds two sections of
 //     docs/plugin-map.md, "What is written where" and "What runs where", where the detail the
 //     READMEs point at stands. The counter is proved on invented text first.
+//   - The listing README's section on what it runs, sends and fetches says each provider's own
+//     terms apply to every packet it receives, "your draft and brief included".
 //
 // Run from the repo root:   node tests/readme_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -264,6 +266,14 @@ var mapPage=read('docs/plugin-map.md');
 Object.keys(files).forEach(function(rel){
   check(/docs\/plugin-map\.md/.test(sectionOf(files[rel],rel==='README.md'?'What the plugin does, sends and fetches':'What it runs, sends and fetches')),rel+': the section on what the plugin runs, sends and fetches does not link the map page, docs/plugin-map.md, where the detail stands');
 });
+
+// The listing README says what an outside provider receives and whose terms then govern it: every
+// packet, the person's draft and brief in it, under the provider's own terms. A cut made for the
+// word ceiling dropped the draft and brief once; this holds the sentence whole.
+(function(){
+  var rel='plugins/combat-writing/README.md', sec=sectionOf(files[rel],'What it runs, sends and fetches');
+  check(/provider's own terms[^.]*apply to every packet it receives, your draft and brief included\./.test(sec),rel+': the section on what it runs, sends and fetches must say each provider\'s own terms apply to every packet it receives, "your draft and brief included"');
+})();
 
 // The listing README's own list says when each hook runs and names each program the plugin starts besides Node.
 (function(){

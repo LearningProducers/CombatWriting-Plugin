@@ -15,7 +15,7 @@ Combat Writing is a method for drafts that make decisions, move money, and have 
 
 **The floor.** The plugin needs Claude Code 2.1.295 or later. From that version Claude Code reads `onFailure` in `hooks/hooks.json`, so the fence stops a call when its hook cannot start, exits with an error or runs past its time; an earlier one lets the call through. The manifest's `engines` holds this floor, read from 2.1.323; 2.1.75 and earlier refuse the manifest.
 
-**Update Claude Code first.** On 2.1.76 to 2.1.294 it installs, but its fence fails open: a reader is not held to its own two files when the hook fails.
+**Update Claude Code first.** On 2.1.76 to 2.1.294 it installs, but its fence fails open: a reader is not held to its two files if the hook fails.
 
 Node must be on your PATH, and on Windows Git for Windows. The checks were run on Node 22 alone. Windows without Git Bash is not supported: never measured. When Node is not on your PATH, nothing of your own work is stopped, with two exceptions [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md) names.
 
@@ -25,7 +25,7 @@ Node must be on your PATH, and on Windows Git for Windows. The checks were run o
 
 ## Your first run
 
-Real output from 2026-12-12, Claude Code 2.1.346, the add-on left out; the draft is invented. The scripts were run by hand, as each skill says. Paths are shortened; the Seats line, the legend and the brief note are cut.
+Real output, 2026-12-12, Claude Code 2.1.346, no add-on, an invented draft. The scripts were run by hand, as each skill says. Paths shortened; the Seats line, the legend and the brief note are cut.
 
 Store the draft and brief:
 
@@ -47,7 +47,7 @@ brief: I run a small writing workshop for adults. I want one free trial evening 
 
 No rounds yet. The draft and the brief are stored; no seat has read it. Next: /cw:sparring for the first reads and ratings, or /cw:battle to start with the discussion.
 
-Started at: strategy: the draft and the brief pasted stored first. No round yet.
+Started at: strategy: the draft and a pasted brief stored first. No round yet.
 
 Draft: 47 words · 4 paragraphs · 5 lines
 
@@ -79,7 +79,7 @@ Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 
 Both readers found one gap: the brief says the evening is free; the draft never does.
 
-One question to both:
+Ask both:
 
 ```
 /cw:battle fq: What one fact would make her say yes?
@@ -110,7 +110,7 @@ Keep what you learned:
 Insight recorded 2026-12-12 in combat-writing/insight-vault.md: a cold ask to a library says what it costs before anything else
 ```
 
-The crew is two fresh readers, never the assistant you talk to: seat-1 on your session's model, seat-2 on the second most capable model the host's agent tool offers, never by the order of the list (above, the same model); the model each fresh reader started on is measured, from the start call. The seats cannot open a link.
+The crew is two fresh readers, never the assistant you talk to: seat-1 on your session's model, seat-2 on the second most capable model the host's agent tool offers, never by the order of the list; when that is your own, as above, none is passed; the model each fresh reader started on is measured, from the start call. The seats cannot open a link.
 
 ## Commands
 
@@ -147,7 +147,7 @@ The pieces of a paste go in any order; with no keyword, a one-keypress picker as
 
 ## Where files land
 
-Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and `board.html`, the result, opened in your browser. The terminal shows the crew line, the scoreboard, the board's path and the picker (the one line of text where the picker is off), and nothing else. Pastes go to `combat-writing/inbox/`. Also written: `combat-writing/insight-vault.md`, `combat-writing/brief.md`, `combat-writing/briefs/<name>.md`, `combat-writing/seats.json`, `combat-writing/voices.json` and `combat-writing/picker.json`, and on the first run inside a git repository `combat-writing/.gitignore`. Nothing is written anywhere else in your project. Outside it the plugin writes only in the data folder Claude Code keeps for it, and nothing in the system's temporary folder.
+Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and `board.html`, opened in your browser. The terminal shows the crew line, the scoreboard, the board's path and the picker (the one line of text where the picker is off), and nothing else. Pastes go to `combat-writing/inbox/`. Also written: `combat-writing/insight-vault.md`, `combat-writing/brief.md`, `combat-writing/briefs/<name>.md`, `combat-writing/seats.json`, `combat-writing/voices.json` and `combat-writing/picker.json`, and on the first run inside a git repository `combat-writing/.gitignore`. Nothing is written anywhere else in your project. Outside it the plugin writes only in the data folder Claude Code keeps for it, and nothing in the system's temporary folder.
 
 ## What it runs, sends and fetches
 
@@ -160,7 +160,7 @@ Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and
 
 Every hook and every file written is on [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md).
 
-The add-on, `combat-writing-crew`, is a local MCP server that sends packets to other companies' models on your own API keys, never stored in a file by the add-on. Each provider's own terms, retention and training included, apply to every packet it receives. It is not in the Claude plugin directory: its work is to reach model providers that Learning Producers does not own or control, and the directory's policy asks a developer to own or control each address their software connects to.
+The add-on, `combat-writing-crew`, is a local MCP server that sends packets to other companies' models on your own API keys, never stored in a file by the add-on. Each provider's own terms, retention and training included, apply to every packet it receives, your draft and brief included. It is not in the Claude plugin directory: its work is to reach model providers that Learning Producers does not own or control, and the directory's policy asks a developer to own or control each address their software connects to.
 
 ## Privacy and support
 

@@ -211,7 +211,7 @@ function briefWords(created,dflt){
   if(b.name)return 'the brief '+b.name;
   if(b.source==='project')return 'the project\'s brief';
   if(b.source==='last')return 'the brief from run '+(b.from||'?');
-  if(b.source==='pasted')return 'the brief pasted';
+  if(b.source==='pasted')return 'a pasted brief';
   return dflt;
 }
 // The short form's Brief line, printed on every short form (issue 72: a round's too, so the hook's
