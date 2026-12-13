@@ -4,7 +4,7 @@ description: "Champion. The piece went out. `shipped <link>` or `shipped email t
 argument-hint: "shipped [<url> | email to <recipient> | <channel>] | result: <text> | insight: <text> [run: <folder or word>]"
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
-Run the Champion stage of Combat Writing on `$ARGUMENTS` (issue 13: every stage has a command). Champion is steps 15 to 19 of the method: publish, watch the numbers, acknowledge, follow through, and write the Insight Vault. This command records them; it reads no draft, builds no packet, starts no seat and gives no verdict. One command, three keywords and no more: `shipped` freezes the final draft as canon in the run; `result:` writes a fact about the piece in the field into the run's record; `insight:` writes a lesson that outlives the run into the project's vault. Each writes to a different place, so none folds into another. The rules that hold across every command are in the `combat-writing` skill.
+Run the Champion stage of Combat Writing on `$ARGUMENTS` (issue 13: every stage has a command). Champion is steps 15 to 19 of the method: publish, watch the numbers, acknowledge, follow through, and write the Insight Vault. This command records them; it reads no draft, builds no packet, starts no seat and gives no verdict. One command, three keywords and no more: `shipped` freezes the final draft as canon in the run; `result:` writes a fact about the piece in the field into the run's record; `insight:` writes an insight that outlives the run into the project's vault. Each writes to a different place, so none folds into another. The rules that hold across every command are in the `combat-writing` skill.
 
 ## 1. Record the paste, then read the arguments
 

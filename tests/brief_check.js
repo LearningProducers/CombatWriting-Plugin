@@ -93,7 +93,9 @@ check(read(lib.projectBriefPath(proj))===briefText,'run B: the pasted brief must
 var keptB=logOf(runB).filter(function(e){return e.event==='brief.kept';});
 check(keptB.length===1&&keptB[0].sha256===sha(briefText)&&keptB[0].replaced===sha(oldBrief),'run B: brief.kept must carry the new sha and the sha it replaced, got '+JSON.stringify(keptB));
 var sB=short(runB).stdout;
-check(/^Started at: battle: the run was made from a pasted draft, with no strategy stage \(the brief pasted came with it\)\. No round yet\.$/m.test(sB)&&/^Brief: stored, pasted with the draft\.$/m.test(sB),'run B: the Started-at and Brief lines for a pasted brief, got '+sB);
+check(/^Started at: battle: the run was made from a pasted draft, with no strategy stage \(a pasted brief came with it\)\. No round yet\.$/m.test(sB)&&/^Brief: stored, pasted with the draft\.$/m.test(sB),'run B: the Started-at and Brief lines for a pasted brief, got '+sB);
+// The strategy stage with a pasted brief reads as one sentence: the draft and a pasted brief stored first.
+check(lib.startedAtLine('/nowhere',[{event:'run.created',stage:'strategy',draft:{words:1},brief:{source:'pasted'}}],[])==='strategy: the draft and a pasted brief stored first. No round yet.','the Started-at line for a strategy run with a pasted brief must read "strategy: the draft and a pasted brief stored first. No round yet.", got '+lib.startedAtLine('/nowhere',[{event:'run.created',stage:'strategy',draft:{words:1},brief:{source:'pasted'}}],[]));
 check(!fs.existsSync(path.join(runA,'draft-2.md'))&&fs.readdirSync(path.join(proj,'combat-writing','runs')).length===2,'run B: a new run must be its own folder and leave run A with no draft-2.md');
 // A round on run B, so the Brief line's place on a round's short form is measured below.
 var pB=node('packet.js',['--run',runB,'--round','01-battle','--seat','seat-1','--sn','sn.md']);

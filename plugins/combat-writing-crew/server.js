@@ -172,8 +172,6 @@ function freshSeatTwoUnread(runDir,seatsFile){
   });
   return read?null:s2;
 }
-// Whether a name stands in the run, a link counted without following it, so the wall names a link.
-function standsIn(p){ try{ fs.lstatSync(p); return true; }catch(e){ return false; } }
 function registerSeats(runDir){
   var seatsFile=lib.readSeats(runDir);
   return listSeats().then(function(seats){
@@ -300,7 +298,7 @@ function answer(args){
   // A retry note: the failed check's reasons, so an outside seat's second try is not blind. It rides after
   // the packet in the user message, the way the host appends the reasons to a fresh reader's task.
   var note=args.note!==undefined&&args.note!==null&&String(args.note).trim()?String(args.note).trim():'';
-  if(!standsIn(path.join(runDir,'seats.json')))throw new Error('run folder not found or not a Combat Writing run: '+runDir);
+  if(!lib.standsIn(path.join(runDir,'seats.json')))throw new Error('run folder not found or not a Combat Writing run: '+runDir);
   if(!/^\d\d-[a-z][a-z0-9-]*$/.test(round))throw new Error('round must look like 02-battle');
   if(['rating','sn','redflag','crew'].indexOf(read)<0)throw new Error('read must be rating, sn, redflag or crew');
   var seatsFile=lib.readSeats(runDir);
@@ -313,7 +311,7 @@ function answer(args){
   var suffix=read==='rating'?'':'.'+read;
   var packetPath=path.join(runDir,'rounds',round,seatId+suffix+'.packet.md');
   var answerPath=path.join(runDir,'rounds',round,seatId+suffix+'.answer.md');
-  if(!standsIn(packetPath))throw new Error('no packet at '+path.relative(runDir,packetPath)+'; build it with the listed plugin\'s packet.js first');
+  if(!lib.standsIn(packetPath))throw new Error('no packet at '+path.relative(runDir,packetPath)+'; build it with the listed plugin\'s packet.js first');
   var k=lib.keyFor(provider);
   if(!k){
     lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,reason:'no key for '+provider.name+': '+lib.keyHint(provider),key_shape:lib.keyShape(provider),next:lib.keyField(provider).next,field:lib.keyField(provider).field});
