@@ -77,7 +77,7 @@ function cell(seat,round){
     var f=lib.finalCell(runDir,seat,round,log), snP=f.sn, rfP=f.redflag;
     var snText=(snP.missing?'S/N missing':snP.ok?'S/N '+snP.value+'%':'S/N failed read')+(snP.truncated?' (truncated at '+snP.truncated.at+' words)':'')+(snP.stopped?' ('+lib.stoppedMark(snP.stopped)+')':'');
     var rfText=(rfP.missing?'red flags missing':rfP.ok?(rfP.value===0?'no red flags':rfP.value+' red flag'+(rfP.value===1?'':'s')):'red-flag read failed')+(rfP.truncated?' (truncated at '+rfP.truncated.at+' words)':'')+(rfP.stopped?' ('+lib.stoppedMark(rfP.stopped)+')':'');
-    return {text:snText+' · '+rfText,rating:null,final:true,sn:snP,redflag:rfP};
+    return {text:snText+' · '+rfText+lib.earlierDraftMark(f),rating:null,final:true,sn:snP,redflag:rfP};
   }
   var c=lib.roundCell(runDir,seat,round,seats,log);
   if(c.kind==='missing')return {text:'missing',rating:null,missing:true};
@@ -177,7 +177,8 @@ rounds.forEach(function(r){
   if(pb)out.push('');
   // The round's task in words, from the packet through lib.roundTask, never the inbox file name.
   var task=lib.roundTask(runDir,r,log);
-  if(pb)out.push('Draft read: '+pb.draft+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
+  var newestDraft=lib.latestDraft(runDir);
+  if(pb)out.push('Draft read: '+pb.draft+(lib.isFinalRound(r)&&newestDraft&&pb.draft!==newestDraft?', an earlier draft (the newest is '+newestDraft+')':'')+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
   var askedHere=lib.askedIn(runDir,r,log);
   var notAskedHere=askedHere?seats.filter(function(s){return !askedHere[s.id];}).map(function(s){return s.id;}):[];
   if(notAskedHere.length)out.push('');

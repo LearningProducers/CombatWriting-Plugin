@@ -120,12 +120,18 @@ function cell(seat,round){
 }
 function finalCell(seat,round){
   var f=lib.finalCell(runDir,seat,round,log);
-  return ['sn','redflag'].map(function(k){ var x=Object.assign({c:k},f[k]); if(x.missing)x.why=lib.missingWhy(x.reason); return x; });
+  var out=['sn','redflag'].map(function(k){ var x=Object.assign({c:k},f[k]); if(x.missing)x.why=lib.missingWhy(x.reason); return x; });
+  out.text=f.text; out.draft=f.draft; out.newest=f.newest; out.earlier=f.earlier;
+  return out;
 }
-function finalText(f){
-  var snT=f[0].missing?'S/N missing':f[0].ok?'S/N '+f[0].value+'%':'S/N failed read';
-  var rfT=f[1].missing?'red flags missing':f[1].ok?(f[1].value===0?'no red flags':f[1].value+' red flag'+(f[1].value===1?'':'s')):'red-flag read failed';
-  return snT+' · '+rfT;
+function finalText(f){ return f.text; }
+// The draft each final round read, in words under the final reads' note: named, and marked when a revision came after.
+function finalDraftLine(round){
+  var cells=seats.map(function(s){ return finalCell(s,round); }).filter(function(f){ return f.draft; });
+  if(!cells.length)return '';
+  var drafts=cells.map(function(f){ return f.draft; }).filter(function(d,i,a){ return a.indexOf(d)===i; }), newest=cells[0].newest;
+  var earlier=drafts.some(function(d){ return d!==newest; });
+  return '<p class="note">'+esc(round)+' read '+esc(drafts.join(' and '))+(earlier?', an earlier draft; the newest is '+esc(newest)+'.':', the newest draft.')+'</p>';
 }
 
 var grid={}; seats.forEach(function(s){grid[s.id]={};tableRounds.forEach(function(r){grid[s.id][r]=cell(s,r);});});
@@ -349,7 +355,8 @@ if(rounds.length){
   html.push('<ul class="rounds">'+rounds.map(function(r){return '<li>'+roundLine(r)+'</li>'+whyLines(r).map(function(l){return '<li class="why">'+l+'</li>';}).join('');}).join('')+'</ul>');
   if(finalRounds.length){
     html.push('<h2>Final reads</h2>');
-    html.push('<p class="note">The S/N ratio and red-flag reads of the newest draft, one pair per seat, never averaged.</p>');
+    html.push('<p class="note">The S/N ratio and red-flag reads, one pair per seat, never averaged.</p>');
+    finalRounds.forEach(function(r){ html.push(finalDraftLine(r)); });
     html.push('<table><thead><tr><th>Seat</th>'+finalRounds.map(function(r){return '<th>'+esc(r)+' S/N</th><th>'+esc(r)+' red flags</th>';}).join('')+'</tr></thead><tbody>');
     seats.forEach(function(s){
       html.push('<tr><td>'+esc(lib.seatLabel(s))+'</td>'+finalRounds.map(function(r){

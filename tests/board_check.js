@@ -484,16 +484,17 @@ check(fs.readFileSync(path.join(mkRun,'board.html'),'utf8').indexOf('data-audio=
 // revision arrived; the record, the board and the state name draft.md and mark it an earlier draft, and nothing
 // says the reads are of the newest draft.
 var fd=node('new-run.js',['--readers','1','--draft','draft.md','--name','final-draft','--model','Test Model']).stdout.trim();
-node('packet.js',['--run',fd,'--round','01-final','--seat','seat-1','--final','sn']); node('packet.js',['--run',fd,'--round','01-final','--seat','seat-1','--final','redflag']);
-write(path.join(fd,'rounds','01-final','seat-1.sn.answer.md'),'S/N RATIO: 70%\nSignal: the number.\n');
-write(path.join(fd,'rounds','01-final','seat-1.redflag.answer.md'),'NO RED FLAGS\nNone.\n');
-['sn','redflag'].forEach(function(k){ node('check-answer.js',[path.join(fd,'rounds','01-final','seat-1.'+k+'.answer.md'),'--run',fd]); });
+node('packet.js',['--run',fd,'--round','01-sparring','--seat','seat-1']); write(path.join(fd,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+node('packet.js',['--run',fd,'--round','02-final','--seat','seat-1','--final','sn']); node('packet.js',['--run',fd,'--round','02-final','--seat','seat-1','--final','redflag']);
+write(path.join(fd,'rounds','02-final','seat-1.sn.answer.md'),'S/N RATIO: 70%\nSignal: the number.\n');
+write(path.join(fd,'rounds','02-final','seat-1.redflag.answer.md'),'NO RED FLAGS\nNone.\n');
+['sn','redflag'].forEach(function(k){ node('check-answer.js',[path.join(fd,'rounds','02-final','seat-1.'+k+'.answer.md'),'--run',fd]); });
 fs.writeFileSync(path.join(proj,'fd-rev.md'),'Dear board, a revision.\n');
 node('add-draft.js',['--run',fd,'--file','fd-rev.md']);
 node('render-board.js',['--run',fd]);
 var fdHtml=fs.readFileSync(path.join(fd,'board.html'),'utf8');
-check(fdHtml.indexOf('reads of the newest draft')<0&&fdHtml.indexOf('<p class="note">01-final read draft.md, an earlier draft; the newest is draft-2.md.</p>')>=0,'final draft: the board names the draft the final round read and marks it earlier');
-check(/<p class="final">01-final: S\/N 70% · no red flags · an earlier draft \(draft\.md\)<\/p>/.test(fdHtml),'final draft: the card\'s final line marks the earlier draft');
+check(fdHtml.indexOf('reads of the newest draft')<0&&fdHtml.indexOf('<p class="note">02-final read draft.md, an earlier draft; the newest is draft-2.md.</p>')>=0,'final draft: the board names the draft the final round read and marks it earlier');
+check(/<p class="final">02-final: S\/N 70% · no red flags · an earlier draft \(draft\.md\)<\/p>/.test(fdHtml),'final draft: the card\'s final line marks the earlier draft');
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'board_check: '+failures.length+' failure(s), ':'board_check: all passed, ')+passes+' checks');
