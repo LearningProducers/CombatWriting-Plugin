@@ -301,7 +301,28 @@ function entries(){
   check(ad.status===0&&saved2===words.replace('Friday','Monday'),'add-draft.js: the revision saved must be the bytes it checked; got exit '+ad.status+', saved '+JSON.stringify(saved2));
 }
 
-main().then(partial).then(readers).then(briefs).then(entries).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+// Twelve brief updates at once lose none (item 8's named lost update, cured after the cross-read of 00faca3): each
+// update reads the brief, adds its line and replaces it, so two at once could each keep only their own. The
+// project's brief and the run's brief hold all twelve lines.
+async function updates(){
+  var up=fs.mkdtempSync(path.join(tmp,'updates-'));
+  function at(script,args){ return new Promise(function(resolve){ var c=cp.spawn(process.execPath,[path.join(scripts,script)].concat(args),{cwd:up}); var err=''; c.stderr.on('data',function(d){err+=d;}); c.on('close',function(code){ resolve({status:code,stderr:err}); }); }); }
+  fs.writeFileSync(path.join(up,'d.md'),'Dear board, buy the company before Friday.\n');
+  fs.writeFileSync(path.join(up,'b.md'),'The board reads on a phone.\n');
+  var made=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','d.md','--brief','b.md','--name','updates','--model','Test Model'],{cwd:up,encoding:'utf8'});
+  var run=made.stdout.trim().split('\n')[0];
+  check(made.status===0&&!!run,'updates, the ground: new-run.js should make the run');
+  if(made.status!==0||!run)return;
+  var N=12, lines=Array.from({length:N},function(_,k){ return 'Update line '+(k<9?'0':'')+(k+1)+' of the twelve.'; });
+  lines.forEach(function(l,k){ fs.writeFileSync(path.join(up,'u'+k+'.md'),l+'\n'); });
+  var res=await Promise.all(lines.map(function(_,k){ return at('brief.js',['--update','u'+k+'.md','--run',run]); }));
+  var project=read(path.join(up,'combat-writing','brief.md')), own=read(path.join(run,'brief.md'));
+  var lostP=lines.filter(function(l){ return project.indexOf(l)<0; }).length, lostR=lines.filter(function(l){ return own.indexOf(l)<0; }).length;
+  check(res.every(function(r){ return r.status===0; })&&lostP===0&&lostR===0,'updates: twelve brief updates at once must lose none; lost '+lostP+' of 12 in the project\'s brief and '+lostR+' of 12 in the run\'s; exits '+res.map(function(r){ return r.status; }).join(','));
+  check(fs.readdirSync(path.join(up,'combat-writing')).filter(function(f){ return /\.lock$|\.tmp$/.test(f); }).length===0,'updates: no lock or temp file is left after the twelve');
+}
+
+main().then(partial).then(readers).then(briefs).then(entries).then(updates).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
   try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
   failures.forEach(function(f){ console.log('FAIL '+f); });
   if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }
