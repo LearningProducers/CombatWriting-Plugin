@@ -98,6 +98,14 @@ function plainName(f){ return typeof f==='string'&&f!==''&&f===path.basename(f)&
 // the seat's own voice first; a render listed but missing on disk is left out.
 function voiceFile(round,seatId){
   var v=voicesOf(round); if(!v||!v.files||!v.files[seatId])return null;
+  // A recording of an answer written over since plays nothing: the hashes voices.json kept for the files it spoke
+  // must be the files as they stand. A record from before the hashes plays as it did.
+  var said=v.spoken&&v.spoken[seatId];
+  if(said&&typeof said.answer_sha256==='string'){
+    var ap=path.join(runDir,'rounds',round,seatId+'.answer.md'), cp=path.join(runDir,'rounds',round,seatId+'.crew.answer.md');
+    if(!fs.existsSync(ap)||lib.sha256(fs.readFileSync(ap))!==said.answer_sha256)return null;
+    if((said.crew_sha256||null)!==(fs.existsSync(cp)?lib.sha256(fs.readFileSync(cp)):null))return null;
+  }
   var f=v.files[seatId]; if(!plainName(f)||!fs.existsSync(path.join(runDir,'rounds',round,f)))return null;
   var voice=(v.assigned&&v.assigned[seatId])||'';
   var renders={};
@@ -121,7 +129,7 @@ function cell(seat,round){
 function finalCell(seat,round){
   var f=lib.finalCell(runDir,seat,round,log);
   var out=['sn','redflag'].map(function(k){ var x=Object.assign({c:k},f[k]); if(x.missing)x.why=lib.missingWhy(x.reason); return x; });
-  out.text=f.text; out.draft=f.draft; out.newest=f.newest; out.earlier=f.earlier;
+  out.text=f.text; out.draft=f.draft; out.newest=f.newest; out.earlier=f.earlier; out.draft_changed=f.draft_changed;
   return out;
 }
 function finalText(f){ return f.text; }
@@ -131,7 +139,8 @@ function finalDraftLine(round){
   if(!cells.length)return '';
   var drafts=cells.map(function(f){ return f.draft; }).filter(function(d,i,a){ return a.indexOf(d)===i; }), newest=cells[0].newest;
   var earlier=drafts.some(function(d){ return d!==newest; });
-  return '<p class="note">'+esc(round)+' read '+esc(drafts.join(' and '))+(earlier?', an earlier draft; the newest is '+esc(newest)+'.':', the newest draft.')+'</p>';
+  var changed=cells.filter(function(f){ return f.draft_changed; }).map(function(f){ return f.draft; }).filter(function(d,i,a){ return a.indexOf(d)===i; });
+  return '<p class="note">'+esc(round)+' read '+esc(drafts.join(' and '))+(earlier?', an earlier draft; the newest is '+esc(newest)+'.':', the newest draft.')+(changed.length?' '+esc(changed.join(' and '))+' changed since it was read.':'')+'</p>';
 }
 
 var grid={}; seats.forEach(function(s){grid[s.id]={};tableRounds.forEach(function(r){grid[s.id][r]=cell(s,r);});});

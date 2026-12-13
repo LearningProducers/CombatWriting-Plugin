@@ -266,6 +266,31 @@ fs.rmSync(proj,{recursive:true,force:true});
   check(/valid \(quoted seat-2 from “File it under C:\\\\\\\|board and the vote holds\\\\”\)$/.test(cells[2]||''),'record: the quoted sentence should keep its backslashes and its pipe, escaped; got '+cells[2]);
 })();
 
+// The draft a round read is held by its hash (the sweep after the cross-read of 71841b4): packet.built logs the
+// draft's sha256, so a draft edited by hand after a round read it says so on that round's draft line and on the
+// final reads, never claiming the round read the words the file holds now.
+(function(){
+  var dp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-record-draft-'));
+  function nd(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:dp,encoding:'utf8'}); }
+  fs.writeFileSync(path.join(dp,'draft.md'),'Dear board, buy the company.\n');
+  var drun=nd('new-run.js',['--draft','draft.md','--name','draft-bytes','--model','Test Model']).stdout.trim();
+  ['seat-1','seat-2'].forEach(function(s){ nd('packet.js',['--run',drun,'--round','01-sparring','--seat',s]); });
+  write(path.join(drun,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+  write(path.join(drun,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nThe board will ask for numbers.\n');
+  ['seat-1','seat-2'].forEach(function(s){ ['sn','redflag'].forEach(function(m){ nd('packet.js',['--run',drun,'--round','02-final','--seat',s,'--final',m]); }); write(path.join(drun,'rounds','02-final',s+'.sn.answer.md'),'S/N RATIO: 70%\nThe vote line carries it.\n'); write(path.join(drun,'rounds','02-final',s+'.redflag.answer.md'),'NO RED FLAGS\nNothing to distrust.\n'); });
+  var line=JSON.parse(fs.readFileSync(path.join(drun,'log.jsonl'),'utf8').split('\n').filter(Boolean).filter(function(l){ return /"packet.built"/.test(l); })[0]);
+  check(line.draft_sha256===require('crypto').createHash('sha256').update(fs.readFileSync(path.join(drun,'draft.md'))).digest('hex'),'draft bytes: packet.built should log the sha256 of the draft it read; got '+line.draft_sha256);
+  fs.writeFileSync(path.join(drun,'draft.md'),'Dear board, buy the company now.\n');
+  nd('render-record.js',['--run',drun]);
+  var drec=fs.readFileSync(path.join(drun,'record.md'),'utf8');
+  check(/Draft read: draft\.md, changed since this round read it\./.test(drec),'draft bytes: the round line should say the draft changed since the round read it');
+  var fc=require(path.join(scripts,'lib.js')).runState(drun).rounds.filter(function(r){ return r.round==='02-final'; })[0];
+  var cellText=fc&&fc.cells&&fc.cells['seat-1']&&fc.cells['seat-1'].text;
+  nd('render-board.js',['--run',drun]);
+  check(/02-final read draft\.md, the newest draft\. draft\.md changed since it was read\./.test(fs.readFileSync(path.join(drun,'board.html'),'utf8')),'draft bytes: the board\'s final note should say the draft changed since it was read');
+  check(/draft\.md, changed since it was read/.test(String(cellText)),'draft bytes: the final cell should say the draft changed since it was read; got '+cellText);
+})();
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'record_check: '+failures.length+' failure(s), ':'record_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);

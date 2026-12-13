@@ -586,6 +586,44 @@ var ri5w=rebuiltUnchecked('rebuild-then-rewritten');
 ans(ri5w,'02-battle','seat-1',sect('RATING: 6/10\nBeacon wrote "'+BUDGET+'" and that moved me, on the packet as rebuilt.\n'));
 check(flipOf(ri5w,'02-battle','seat-1').sum.status==='flip-valid','record integrity (rebuild-then-rewritten): an answer written after the rebuild is held to the rebuilt packet, which carried seat-2; got '+flipOf(ri5w,'02-battle','seat-1').sum.status);
 
+// checked-then-rewritten (the cross-read of 71841b4): a check binds the bytes it checked, not the file name.
+// v1 is checked against P1, which carried Beacon's line; P1 is rebuilt as P2 without it; v2, written after and
+// never checked, quotes the line again. v2 was written to P2, so the flip is INVALID until anything says otherwise.
+var ri5v=riRun('checked-then-rewritten');
+['seat-1','seat-2'].forEach(function(s){ pk(ri5v,'01-sparring',s); });
+ans(ri5v,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri5v,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+pk(ri5v,'02-battle','seat-1',['--rerate']); ans(ri5v,'02-battle','seat-1',MOVED);
+node('check-answer.js',[path.join(ri5v,'rounds','02-battle','seat-1.answer.md'),'--run',ri5v]);
+check(flipOf(ri5v,'02-battle','seat-1').sum.status==='flip-valid','record integrity (checked-then-rewritten), the ground: v1 quotes what P1 carried');
+ans(ri5v,'01-sparring','seat-2','RATING: 4/10\nThe close is the problem, nothing else.\n');
+pk(ri5v,'02-battle','seat-1',['--rerate']);
+ans(ri5v,'02-battle','seat-1',sect('RATING: 6/10\nBeacon wrote "'+BUDGET+'" and that still moves me, on the packet as rebuilt.\n'));
+check(flipOf(ri5v,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri5v,'02-battle','seat-1').kind==='flip-invalid','record integrity (checked-then-rewritten): a check of an earlier answer must not hold a later one to its packet; got '+flipOf(ri5v,'02-battle','seat-1').sum.status+' / '+stateCell(ri5v,'02-battle','seat-1').kind);
+
+// A check's verdict holds the bytes it checked (the sweep after the cross-read of 71841b4): the second check
+// that turns a section fault into a note, and the checker's cut, hold the answer they read, never one written
+// in its place later.
+var riS=riRun('second-check-bytes');
+['seat-1','seat-2'].forEach(function(s){ pk(riS,'01-sparring',s); });
+ans(riS,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(riS,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+pk(riS,'02-battle','seat-1',['--rerate']);
+var fS=path.join(riS,'rounds','02-battle','seat-1.answer.md');
+ans(riS,'02-battle','seat-1','RATING: 8/10\nThe ask lands, no labels this time.\n'); node('check-answer.js',[fS,'--run',riS]);
+ans(riS,'02-battle','seat-1','RATING: 8/10\nThe ask lands, still no labels.\n'); node('check-answer.js',[fS,'--run',riS]);
+check(stateCell(riS,'02-battle','seat-1').kind!=='failed','second check, the ground: the second answer is accepted with a note');
+ans(riS,'02-battle','seat-1','RATING: 8/10\nA third answer, no labels and never checked.\n');
+check(stateCell(riS,'02-battle','seat-1').kind==='failed','second check: a later answer with no sections, never checked, is a failed read; the second check accepted other bytes; got '+stateCell(riS,'02-battle','seat-1').kind);
+var riT=riRun('cut-bytes');
+['seat-1','seat-2'].forEach(function(s){ pk(riT,'01-sparring',s); });
+ans(riT,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(riT,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+pk(riT,'02-battle','seat-1',['--rerate']);
+var fT=path.join(riT,'rounds','02-battle','seat-1.answer.md'), longT=sect('RATING: 8/10\nThe ask lands. '+'The ask lands in the first line and the date is right. '.repeat(70)+'\n');
+ans(riT,'02-battle','seat-1',longT); node('check-answer.js',[fT,'--run',riT]);
+ans(riT,'02-battle','seat-1',longT); node('check-answer.js',[fT,'--run',riT]);
+check(!!stateCell(riT,'02-battle','seat-1').truncated,'cut, the ground: the second overrun is cut and marked');
+ans(riT,'02-battle','seat-1',sect('RATING: 8/10\nThe ask lands, short this time.\n'));
+check(!stateCell(riT,'02-battle','seat-1').truncated,'cut: a later answer the checker never cut carries no truncated mark; got '+JSON.stringify(stateCell(riT,'02-battle','seat-1').truncated));
+
 // crew: a second-pass packet built on a later round is no first-pass evidence (item 13).
 var ri6=riRun('crew');
 ['seat-1','seat-2'].forEach(function(s){ pk(ri6,'01-sparring',s); });
