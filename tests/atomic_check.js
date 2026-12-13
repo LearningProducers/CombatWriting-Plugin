@@ -218,7 +218,35 @@ async function readers(){
   check(now===want['ra.md']||now===want['rb.md'],'readers: reader.md must hold one of the two readers whole');
 }
 
-main().then(partial).then(readers).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+// A brief replaced while a run starts (Astra's item 8): the project's brief, a named brief and a brief update
+// are each replaced whole, so a run started in the middle inherits the old brief or the new one, never an
+// empty one. The stub stretches the moment between the truncate and the write of writeFileSync on a brief.
+async function briefs(){
+  var bp=fs.mkdtempSync(path.join(tmp,'briefs-'));
+  function at(script,args,pre){ return new Promise(function(resolve){ var c=cp.spawn(process.execPath,(pre?['-r',pre]:[]).concat([path.join(scripts,script)],args),{cwd:bp}); var out=''; c.stdout.on('data',function(d){out+=d;}); c.on('close',function(code){ resolve({status:code,stdout:out}); }); }); }
+  var hold=path.join(tmp,'hold-brief-write.js');
+  fs.writeFileSync(hold,"var fs=require('fs'),w=fs.writeFileSync;fs.writeFileSync=function(p){ if(/combat-writing[\\\\/](briefs[\\\\/][^\\\\/]+|brief)\\.md$/.test(String(p))){ fs.closeSync(fs.openSync(p,'w')); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1200); } return w.apply(fs,arguments); };\n");
+  fs.writeFileSync(path.join(bp,'d.md'),'Dear board, buy it now.\n');
+  fs.writeFileSync(path.join(bp,'old.md'),'The old brief: the board reads on paper.\n');
+  fs.writeFileSync(path.join(bp,'new.md'),'The new brief: the board reads on a phone.\n');
+  fs.writeFileSync(path.join(bp,'line.md'),'The vote is on Friday.\n');
+  var wait=function(ms){ return new Promise(function(r){ setTimeout(r,ms); }); };
+  var made=await at('new-run.js',['--draft','d.md','--brief','old.md','--name','brief-ground','--model','Test Model']);
+  var made2=await at('new-run.js',['--draft','d.md','--brief','old.md','--brief-name','board','--name','brief-ground-named','--model','Test Model']);
+  check(made.status===0&&made2.status===0,'briefs, the ground: the project brief and the named brief should be kept');
+  async function during(label,writerScript,writerArgs,readerArgs){
+    var wr=at(writerScript,writerArgs,hold); await wait(500);
+    var rd=await at('new-run.js',readerArgs); await wr;
+    var run=rd.stdout.trim().split('\n')[0];
+    var b=run&&fs.existsSync(path.join(run,'brief.md'))?fs.readFileSync(path.join(run,'brief.md'),'utf8'):'';
+    check(rd.status===0&&/^The (old|new) brief/.test(b)&&b.trim().length>0,label+': a run started while the brief was replaced must inherit a whole brief; got '+JSON.stringify(b));
+  }
+  await during('briefs (the project brief, new-run.js)','new-run.js',['--draft','d.md','--brief','new.md','--name','brief-writer','--model','Test Model'],['--draft','d.md','--name','brief-inherit','--model','Test Model']);
+  await during('briefs (a named brief, new-run.js)','new-run.js',['--draft','d.md','--brief','new.md','--brief-name','board','--name','brief-writer-named','--model','Test Model'],['--draft','d.md','--brief-name','board','--name','brief-pick','--model','Test Model']);
+  await during('briefs (an update, brief.js)','brief.js',['--update','line.md'],['--draft','d.md','--name','brief-inherit-2','--model','Test Model']);
+}
+
+main().then(partial).then(readers).then(briefs).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
   try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
   failures.forEach(function(f){ console.log('FAIL '+f); });
   if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }
