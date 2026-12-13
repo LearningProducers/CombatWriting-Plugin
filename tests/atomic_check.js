@@ -14,6 +14,10 @@
 //   - a folder given as --brief or --draft to new-run.js is refused, exit 2, before the run folder or
 //     the project's brief is written; a folder as --file or --reader to add-draft.js, and a run whose
 //     reader.md is a folder, are refused before the draft is written.
+//   - champion.js shipped, when another call wrote canon.md after this one listed the run (staged
+//     by a preload that hides the canon files from the listing): the other call's canon.md keeps
+//     its bytes, this call's canon is canon-2.md, and its champion.shipped line names canon-2.md.
+//     The name was chosen by listing and then written, so it could overwrite another's canon.
 //
 // Run from the repo root:   node tests/atomic_check.js
 // Exit 0 on pass; exit 1 on any failure, one printed line per failure.
@@ -86,6 +90,18 @@ async function main(){
   before=tree(run);
   r=node('add-draft.js',['--run',run,'--file',files[0],'--reader','reader.txt']);
   check(r.status===2&&/^error: /.test(r.stderr)&&/reader\.md/.test(r.stderr)&&tree(run)===before,'add-draft.js on a run whose reader.md is a folder: expected exit 2 naming reader.md and no draft written, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200))+(tree(run)===before?'':' and the run changed'));
+
+  // ---- champion.js shipped, a canon written by another call after the listing -------------------
+  run=node('new-run.js',['--draft','first.md','--name','atomic-canon']).stdout.trim();
+  var other='Another call froze these bytes first.\n';
+  fs.writeFileSync(path.join(run,'canon.md'),other);
+  var hide=path.join(tmp,'hide-canons.js');
+  fs.writeFileSync(hide,"var fs=require('fs'),real=fs.readdirSync;fs.readdirSync=function(p){var out=real.apply(fs,arguments);return String(p)===process.env.CW_HIDE_IN?out.filter(function(f){return !/^canon(-\\d+)?\\.md$/.test(typeof f==='string'?f:f.name);}):out;};\n");
+  fs.writeFileSync(path.join(proj,'ship.md'),'email to the board\n');
+  var sh=cp.spawnSync(process.execPath,['-r',hide,path.join(scripts,'champion.js'),'--run',run,'--kind','shipped','--file','ship.md'],{cwd:proj,encoding:'utf8',env:Object.assign({},process.env,{CW_HIDE_IN:run})});
+  var shipped=logOf(run).filter(function(e){return e.event==='champion.shipped';}).pop()||{};
+  check(sh.status===0&&read(path.join(run,'canon.md'))===other,'champion.js shipped after another call wrote canon.md: that canon must keep its bytes; got exit '+sh.status+' '+JSON.stringify(read(path.join(run,'canon.md')).slice(0,60))+' '+sh.stderr.slice(0,200));
+  check(fs.existsSync(path.join(run,'canon-2.md'))&&read(path.join(run,'canon-2.md'))===read(path.join(run,'draft.md'))&&shipped.canon==='canon-2.md'&&shipped.canon_new===true,'champion.js shipped after another call wrote canon.md: this call\'s canon is canon-2.md, logged so; got '+JSON.stringify({canon:shipped.canon,isnew:shipped.canon_new}));
 }
 
 main().catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
