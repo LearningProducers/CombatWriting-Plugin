@@ -288,6 +288,21 @@ var hE=read(path.join(runE,'board.html'));
 check(/<td class="num critique"><span class="critique"[^>]*>critique<\/span><br><span class="mark">no rewrite<\/span><\/td>/.test(hE)&&/<span class="badge critique">Critique<span class="mark">no rewrite<\/span><\/span>/.test(hE),'board: an empty fence shows Critique, marked no rewrite, on the card and the scoreboard');
 check(/\| critique · no rewrite \|/.test(read(path.join(runE,'record.md'))),'record: an empty fence is marked no rewrite');
 
+// The second check names the defect by its kind (the record-integrity plan, item 6): an answer that carries its
+// two sections but no rewrite fence fails its first check; on the second it is accepted, and the line names the
+// rewrite, never the two sections.
+var nk=node('new-run.js',['--readers','1','--draft','draft.md','--name','note-kind','--model','Test Model']).stdout.trim();
+node('packet.js',['--run',nk,'--round','01-battle','--seat','seat-1','--n','rw.md']);
+write(path.join(nk,'rounds','01-battle','seat-1.answer.md'),'Not ready: the ask is buried.\n');
+node('check-answer.js',[path.join(nk,'rounds','01-battle','seat-1.answer.md'),'--run',nk]);
+node('packet.js',['--run',nk,'--round','02-battle','--seat','seat-1','--sn','rw.md']);
+var nkA=path.join(nk,'rounds','02-battle','seat-1.answer.md');
+write(nkA,'Answer\n\nNot ready: the ask is still buried.\n\nTo the crew\n\nNothing more.\n');
+var nk1=node('check-answer.js',[nkA,'--run',nk]);
+check(nk1.status===1&&/rewrite/i.test(nk1.stdout.split('\n')[0]),'note kind, the ground: no fence fails the first check on the rewrite; got '+nk1.stdout.split('\n')[0]);
+var nk2=node('check-answer.js',[nkA,'--run',nk]);
+var nkLine=nk2.stdout.split('\n')[0];
+check(nk2.status===0&&nkLine.indexOf('without its two sections')<0&&/accepted without its rewrite on the second check/.test(nkLine),'note kind: the second check names the missing rewrite, never the two sections; got '+nkLine);
 fs.rmSync(proj,{recursive:true,force:true});
 if(failures.length){ console.log('rewrite_check: '+failures.length+' failure(s), '+(passes+failures.length)+' checks'); failures.forEach(function(f){console.log('FAIL '+f);}); process.exit(1); }
 console.log('rewrite_check: all passed, '+passes+' checks');
