@@ -488,6 +488,109 @@ var rec8=fs.readFileSync(path.join(run8,'record.md'),'utf8'), b8=fs.readFileSync
 check(!/over the cap of 500/.test(rec8)&&!/over the cap of 500/.test(b8),'astra 13: the record and the board hold the answer to the 600 its packet sent, not 500');
 check(/flip from 8, valid/.test(rec8)&&/flip from 8, valid/.test(b8),'astra 13: the record and the board show the flip from the 8 they accept');
 
+// Record integrity (card 625, the record-integrity plan, items 1, 13, 15, 16 and 17): the evidence a flip is held
+// to is the packet the seat was sent, never the files as they stand now. Astra's cases from its read of 0228f96.
+function riRun(name){ return astraRun('ri-'+name,['Atlas','Beacon']); }
+function ans(r,round,seatId,text,suffix){ fs.writeFileSync(path.join(r,'rounds',round,seatId+(suffix||'')+'.answer.md'),text); }
+function pk(r,round,seatId,extra){ return node('packet.js',['--run',r,'--round',round,'--seat',seatId].concat(extra||[])); }
+var MOVED='RATING: 6/10\nBeacon wrote "'+BUDGET+'" and that moved me.\n';
+// changed: the cited file replaced with the claimed words after the packet was built.
+var ri1=riRun('changed');
+['seat-1','seat-2'].forEach(function(s){ pk(ri1,'01-sparring',s); });
+ans(ri1,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri1,'01-sparring','seat-2','RATING: 4/10\nA different point.\n');
+['seat-1','seat-2'].forEach(function(s){ pk(ri1,'02-battle',s,['--rerate']); });
+ans(ri1,'02-battle','seat-1',MOVED); ans(ri1,'02-battle','seat-2','RATING: 4/10\nStand.\n');
+check(flipOf(ri1,'02-battle','seat-1').sum.status==='flip-invalid','record integrity (changed), the ground: the packet carried "A different point." alone');
+ans(ri1,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+check(flipOf(ri1,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri1,'02-battle','seat-1').kind==='flip-invalid','record integrity (changed): a cited file replaced after the packet was built must not make the quote valid; got '+flipOf(ri1,'02-battle','seat-1').line);
+// crew-late: a second pass written after the next packet was built was never carried.
+var ri2=riRun('crew-late');
+fs.writeFileSync(path.join(proj,'ri-sn.md'),'Say where the ask should go.\n');
+['seat-1','seat-2'].forEach(function(s){ pk(ri2,'01-battle',s,['--sn','ri-sn.md']); });
+ans(ri2,'01-battle','seat-1','Answer\nRATING: 8/10\nThe ask lands.\n\nTo the crew\nNothing to add.\n'); ans(ri2,'01-battle','seat-2','Answer\nThe close is weak.\n\nTo the crew\nNothing yet.\n');
+['seat-1','seat-2'].forEach(function(s){ pk(ri2,'02-battle',s,['--rerate']); });
+var ri2p=fs.readFileSync(path.join(ri2,'rounds','02-battle','seat-1.packet.md'),'utf8');
+pk(ri2,'01-battle','seat-2',['--crew']); ans(ri2,'01-battle','seat-2',BUDGET+'. Every seat should press on it.\n','.crew');
+ans(ri2,'02-battle','seat-1',MOVED); ans(ri2,'02-battle','seat-2','RATING: 4/10\nStand.\n');
+check(ri2p.indexOf(BUDGET)<0,'record integrity (crew-late), the ground: the round 02 packet was built before the second pass');
+check(flipOf(ri2,'02-battle','seat-1').sum.status!=='flip-valid'&&stateCell(ri2,'02-battle','seat-1').kind!=='flip-valid','record integrity (crew-late): a second pass written after the packet was built must not back the quote; got '+flipOf(ri2,'02-battle','seat-1').line);
+// baseline-late: no earlier rating when the packet was built; one written later is not the baseline.
+var ri3=riRun('baseline-late');
+pk(ri3,'01-sparring','seat-2'); ans(ri3,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+['seat-1','seat-2'].forEach(function(s){ pk(ri3,'02-battle',s,['--rerate']); });
+ans(ri3,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n',''); ans(ri3,'02-battle','seat-1',MOVED);
+check(stateCell(ri3,'02-battle','seat-1').kind==='first'&&flipOf(ri3,'02-battle','seat-1').sum.status!=='flip-valid','record integrity (baseline-late): the packet stated no earlier rating, so the 6 is a first rating; got '+stateCell(ri3,'02-battle','seat-1').kind+' '+flipOf(ri3,'02-battle','seat-1').line);
+// baseline-changed: the packet stated 8; the 8 replaced by a 9 afterwards does not move the baseline.
+var ri4=riRun('baseline-changed');
+['seat-1','seat-2'].forEach(function(s){ pk(ri4,'01-sparring',s); });
+ans(ri4,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri4,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+['seat-1','seat-2'].forEach(function(s){ pk(ri4,'02-battle',s,['--rerate']); });
+ans(ri4,'01-sparring','seat-1','RATING: 9/10\nThe ask lands.\n'); ans(ri4,'02-battle','seat-1',MOVED);
+check(stateCell(ri4,'02-battle','seat-1').from===8&&flipOf(ri4,'02-battle','seat-1').sum.from===8,'record integrity (baseline-changed): the flip is from the 8 the packet stated; got '+stateCell(ri4,'02-battle','seat-1').from+' '+flipOf(ri4,'02-battle','seat-1').line);
+// rebuild: the packet rebuilt after the missing answer appeared does not become the evidence for an answer
+// already checked against the first one.
+var ri5=riRun('rebuild');
+pk(ri5,'01-sparring','seat-1'); ans(ri5,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n');
+pk(ri5,'02-battle','seat-1',['--rerate']); ans(ri5,'02-battle','seat-1',MOVED);
+node('check-answer.js',[path.join(ri5,'rounds','02-battle','seat-1.answer.md'),'--run',ri5]);
+check(flipOf(ri5,'02-battle','seat-1').sum.status==='flip-invalid','record integrity (rebuild), the ground: seat-2 had not answered when the packet was built');
+pk(ri5,'01-sparring','seat-2'); ans(ri5,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+pk(ri5,'02-battle','seat-1',['--rerate']);
+check(flipOf(ri5,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri5,'02-battle','seat-1').kind==='flip-invalid','record integrity (rebuild): a packet rebuilt after the answer was checked must not back it; got '+flipOf(ri5,'02-battle','seat-1').line);
+// crew: a second-pass packet built on a later round is no first-pass evidence (item 13).
+var ri6=riRun('crew');
+['seat-1','seat-2'].forEach(function(s){ pk(ri6,'01-sparring',s); });
+ans(ri6,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri6,'01-sparring','seat-2','RATING: 4/10\nA different point.\n');
+['seat-1','seat-2'].forEach(function(s){ pk(ri6,'02-battle',s,['--rerate']); });
+ans(ri6,'02-battle','seat-1',MOVED); ans(ri6,'02-battle','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+check(flipOf(ri6,'02-battle','seat-1').sum.status==='flip-invalid','record integrity (crew), the ground: the packet carried round 01 alone');
+pk(ri6,'02-battle','seat-1',['--crew']);
+check(flipOf(ri6,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri6,'02-battle','seat-1').kind==='flip-invalid','record integrity (crew): a --crew packet on round 02 must not make round 02 the evidence; got '+flipOf(ri6,'02-battle','seat-1').line);
+// no-line: a navigation packet that shared nothing stays the evidence when its log line is gone.
+var ri7=riRun('no-line');
+['seat-1','seat-2'].forEach(function(s){ pk(ri7,'01-sparring',s); });
+ans(ri7,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri7,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+fs.writeFileSync(path.join(proj,'ri-n.md'),'Tighten the close.\n');
+['seat-1','seat-2'].forEach(function(s){ pk(ri7,'02-battle',s,['--n','ri-n.md','--rerate']); });
+ans(ri7,'02-battle','seat-1',MOVED);
+check(flipOf(ri7,'02-battle','seat-1').sum.status!=='flip-valid','record integrity (no-line), the ground: a navigation packet shares nothing');
+var ri7log=path.join(ri7,'log.jsonl');
+fs.writeFileSync(ri7log,fs.readFileSync(ri7log,'utf8').split('\n').filter(function(l){ return !(l.indexOf('"packet.built"')>=0&&l.indexOf('"round":"02-battle"')>=0&&l.indexOf('"seat":"seat-1"')>=0); }).join('\n'));
+check(flipOf(ri7,'02-battle','seat-1').sum.status!=='flip-valid'&&stateCell(ri7,'02-battle','seat-1').kind!=='flip-valid','record integrity (no-line): with its log line gone, the saved navigation packet still carried nothing; got '+flipOf(ri7,'02-battle','seat-1').line);
+// legacy: a packet.built line with no carried list; the packet text still decides.
+var ri8=riRun('legacy');
+pk(ri8,'01-sparring','seat-1'); ans(ri8,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n');
+pk(ri8,'02-battle','seat-1',['--rerate']);
+pk(ri8,'01-sparring','seat-2'); ans(ri8,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+ans(ri8,'02-battle','seat-1',MOVED);
+var ri8log=path.join(ri8,'log.jsonl');
+fs.writeFileSync(ri8log,fs.readFileSync(ri8log,'utf8').split('\n').map(function(l){ if(!l)return l; var e=JSON.parse(l); if(e.event==='packet.built'){ delete e.carried; delete e.roster; } return JSON.stringify(e); }).join('\n'));
+check(flipOf(ri8,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri8,'02-battle','seat-1').kind==='flip-invalid','record integrity (legacy): a line with no carried list reads the packet, which carried no seat-2; got '+flipOf(ri8,'02-battle','seat-1').line);
+// no-packet: an answer with no packet saved is still read from the files, and says so.
+var ri9=riRun('no-packet');
+['seat-1','seat-2'].forEach(function(s){ pk(ri9,'01-sparring',s); });
+ans(ri9,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri9,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+pk(ri9,'02-battle','seat-2',['--rerate']);
+ans(ri9,'02-battle','seat-1',MOVED);
+var c9=stateCell(ri9,'02-battle','seat-1');
+check(c9.kind==='flip-valid'&&c9.flip_evidence==='files'&&/no packet/.test(c9.title),'record integrity (no-packet): a flip read from the files, no packet saved, says so; got '+JSON.stringify(c9&&{kind:c9.kind,evidence:c9.flip_evidence,title:c9.title}));
+node('render-record.js',['--run',ri9]);
+check(/flip from 8, valid \(quoted seat-2; read from the files, no packet saved\)/.test(fs.readFileSync(path.join(ri9,'record.md'),'utf8')),'record integrity (no-packet): the record says the flip was read from the files');
+// unasked: an answer from a seat the round was not put to is no evidence.
+var ri10=riRun('unasked');
+pk(ri10,'01-sparring','seat-1'); ans(ri10,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n');
+ans(ri10,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+pk(ri10,'02-battle','seat-1',['--rerate']); ans(ri10,'02-battle','seat-1',MOVED);
+check(flipOf(ri10,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri10,'02-battle','seat-1').kind==='flip-invalid','record integrity (unasked): an unasked seat\'s answer is no evidence; got '+flipOf(ri10,'02-battle','seat-1').line);
+// orphan-crew: a spare second-pass reply in a sparring round is no evidence.
+var ri11=riRun('orphan-crew');
+['seat-1','seat-2'].forEach(function(s){ pk(ri11,'01-sparring',s); });
+ans(ri11,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri11,'01-sparring','seat-2','RATING: 4/10\nA different point.\n');
+ans(ri11,'01-sparring','seat-2',BUDGET+'. Press on it.\n','.crew');
+['seat-1','seat-2'].forEach(function(s){ pk(ri11,'02-battle',s,['--rerate']); });
+ans(ri11,'02-battle','seat-1',MOVED);
+check(flipOf(ri11,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri11,'02-battle','seat-1').kind==='flip-invalid','record integrity (orphan-crew): a spare crew reply in a sparring round is no evidence; got '+flipOf(ri11,'02-battle','seat-1').line);
+
 // Refusals.
 fs.mkdirSync(path.join(run,'rounds','03-final'));
 check(node('check-flip.js',['--run',run,'--round','03-final','--seat','seat-1']).status===2,'final round should exit 2');
