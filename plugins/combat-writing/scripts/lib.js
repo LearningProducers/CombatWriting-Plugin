@@ -1150,6 +1150,18 @@ function latestCanon(runDir){ var c=listCanons(runDir); return c.length?c[c.leng
 // once linked or failed. Returns true when the name was taken by this call, false when it was already taken.
 // A filesystem with no hard links (some network and FAT volumes) falls back to an exclusive create of the
 // final name, removed again if its write fails; there a paused writer can still show a part of the bytes.
+// A file that is replaced, not numbered (the run's reader.md): its bytes are written whole to a private name
+// first (stageWhole), then renamed over the final name (replaceStaged), which the system does in one step, so
+// no reader of the file sees part of it. Returns the staged file: {tmp, path, sha256} of the bytes written.
+function stageWhole(dir,name,buf){
+  var tmp=path.join(dir,'.'+name+'.'+process.pid+'.'+crypto.randomBytes(6).toString('hex')+'.tmp');
+  var fd=fs.openSync(tmp,'wx');
+  try{ var off=0; while(off<buf.length)off+=fs.writeSync(fd,buf,off,buf.length-off); fs.fsyncSync(fd); }
+  catch(e){ fs.closeSync(fd); fs.unlinkSync(tmp); throw e; }
+  fs.closeSync(fd);
+  return {tmp:tmp,path:path.join(dir,name),sha256:sha256(buf)};
+}
+function replaceStaged(st){ fs.renameSync(st.tmp,st.path); }
 function publishNew(dir,name,buf){
   var finalPath=path.join(dir,name);
   var tmp=path.join(dir,'.'+name+'.'+process.pid+'.'+crypto.randomBytes(6).toString('hex')+'.tmp');
@@ -2506,7 +2518,7 @@ module.exports={
   MAX_FRESH_READERS:MAX_FRESH_READERS,READERS_FILE:READERS_FILE,READERS_REL:READERS_REL,freshReaders:freshReaders,crewAloneWords:crewAloneWords,readersPicksPath:readersPicksPath,readReaderPicks:readReaderPicks,
   PICKER_FILE:PICKER_FILE,PICKER_REL:PICKER_REL,PICKER_OPTION:PICKER_OPTION,PICKER_ON_CMD:PICKER_ON_CMD,pickerPath:pickerPath,readPicker:readPicker,projectOfRun:projectOfRun,
   parseArgs:parseArgs,die:die,sha256:sha256,readText:readText,holdSeats:holdSeats,isSeatName:isSeatName,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,appendLog:appendLog,readLog:readLog,logDamage:logDamage,logDamageLine:logDamageLine,readSeats:readSeats,isFreshReader:isFreshReader,isPaddedSeat:isPaddedSeat,seatLabel:seatLabel,seatShortName:seatShortName,seatKey:seatKey,askedIn:askedIn,wasAsked:wasAsked,nameSources:nameSources,
-  listDrafts:listDrafts,draftNumber:draftNumber,latestDraft:latestDraft,listNumbered:listNumbered,listCanons:listCanons,latestCanon:latestCanon,publishNew:publishNew,listRounds:listRounds,roundKind:roundKind,isFinalRound:isFinalRound,previousRound:previousRound,
+  listDrafts:listDrafts,draftNumber:draftNumber,latestDraft:latestDraft,listNumbered:listNumbered,listCanons:listCanons,latestCanon:latestCanon,publishNew:publishNew,stageWhole:stageWhole,replaceStaged:replaceStaged,listRounds:listRounds,roundKind:roundKind,isFinalRound:isFinalRound,previousRound:previousRound,
   GITIGNORE_FILE:GITIGNORE_FILE,GITIGNORE_LINES:GITIGNORE_LINES,GITIGNORE_LINE:GITIGNORE_LINE,inGitRepo:inGitRepo,writeGitignore:writeGitignore,
   BRIEFS_DIR:BRIEFS_DIR,BRIEFS_DIR_REL:BRIEFS_DIR_REL,BRIEF_NAME_RE:BRIEF_NAME_RE,briefsDir:briefsDir,briefNamePath:briefNamePath,isBriefName:isBriefName,listBriefs:listBriefs,briefFirstLine:briefFirstLine,briefNameKeptLine:briefNameKeptLine,
   PROJECT_BRIEF_FILE:PROJECT_BRIEF_FILE,PROJECT_BRIEF_REL:PROJECT_BRIEF_REL,PROJECT_BRIEF_KEPT_LINE:PROJECT_BRIEF_KEPT_LINE,projectBriefPath:projectBriefPath,briefSourceOf:briefSourceOf,briefWords:briefWords,briefLine:briefLine,

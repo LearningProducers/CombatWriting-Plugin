@@ -62,8 +62,11 @@ if(hasFile){
   lib.appendLog(runDir,Object.assign({event:'draft.added',file:name,first:first,stage:stage,source:path.basename(args.file),sha256:lib.sha256(buf)},lib.draftFacts(buf.toString('utf8'))));
 }
 if(hasReader){
+  // The reader replaces reader.md whole (lib.stageWhole, then a rename), and the line logs the hash of the
+  // bytes this call wrote, never the file read back: a second call may replace it in between.
   var had=fs.existsSync(lib.readerPath(runDir));
-  fs.writeFileSync(lib.readerPath(runDir),readerText+'\n');
-  lib.appendLog(runDir,{event:'reader.set',file:lib.READER_FILE,replaced:had,with_draft:name,stage:stage,source:path.basename(args.reader),sha256:lib.sha256(fs.readFileSync(lib.readerPath(runDir))),words:lib.wordCount(readerText)});
+  var staged=lib.stageWhole(runDir,lib.READER_FILE,Buffer.from(readerText+'\n','utf8'));
+  lib.replaceStaged(staged);
+  lib.appendLog(runDir,{event:'reader.set',file:lib.READER_FILE,replaced:had,with_draft:name,stage:stage,source:path.basename(args.reader),sha256:staged.sha256,words:lib.wordCount(readerText)});
 }
 process.stdout.write((name?name:lib.READER_FILE)+'\n');
