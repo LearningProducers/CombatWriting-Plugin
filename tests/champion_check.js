@@ -173,6 +173,15 @@ var page302=inboxFile('moved.page.md','<html><body><p>Moved.</p></body></html>\n
 var s302=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',page302,'--status','302']);
 var e302=champLines(run).pop();
 check(s302.status===0&&/· not live: HTTP 302, the address gave a redirect, not the page$/.test(s302.stdout.trim())&&e302.status===302&&e302.live===false&&e302.match===null,'shipped (a final 302): not live, with the status, nothing measured; got '+JSON.stringify(s302.stdout.trim())+' '+JSON.stringify(e302)+' '+s302.stderr);
+// A digest whose fetch ended on an error or a redirect is no live page either (the cross-read of e6aea93):
+// the line must not open "live" when the log says live:false.
+[['404','the address gave no page'],['302','the address gave a redirect, not the page']].forEach(function(c){
+  var sd=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageSoft,'--digest','--status',c[0]]);
+  var ed=champLines(run).pop();
+  check(sd.status===0&&new RegExp('· not live: HTTP '+c[0]+', '+c[1]+'$').test(sd.stdout.trim())&&ed.live===false&&ed.digest===true&&ed.match===null,'shipped (a digest, HTTP '+c[0]+'): not live, with the status; got '+JSON.stringify(sd.stdout.trim())+' '+JSON.stringify(ed));
+});
+var stDigest=node('render-state.js',['--run',run]).stdout;
+check(stDigest.indexOf('not live: HTTP 404, the address gave no page')>=0&&!/live \(HTTP (404|302)\): a digest/.test(stDigest),'state (a digest with an error status): the state\'s shipped lines must read not live; got '+JSON.stringify((stDigest.match(/[^"]*HTTP (404|302)[^"]*/g)||[]).slice(0,3)));
 var s404=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--live','no','--status','404']);
 check(s404.status===0&&/· not live: HTTP 404, the address gave no page$/.test(s404.stdout.trim())&&champLines(run).pop().status===404,'shipped (--live no, HTTP 404): the status must ride; got '+JSON.stringify(s404.stdout.trim())+' '+s404.stderr);
 // An HTML page is measured by its text (issue 40): the canon's paragraphs inside markup, with
