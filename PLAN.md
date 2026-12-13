@@ -788,11 +788,11 @@ Found, not built, for the next two parts on the desk's order: flip evidence read
 
 Delivers: the listed plugin's `scripts/lib.js`, `check-flip.js`, `new-run.js`, `add-draft.js`, `packet.js`, `render-board.js`, `render-record.js`, `skills/champion/SKILL.md`, `skills/battle/SKILL.md`, `skills/combat-writing/SKILL.md`, `README.md` and its version in two places; the add-on's `crew-lib.js` and its version in two places; `tests/flip_check.js`, `tests/champion_check.js`, `tests/reader_check.js`, `tests/rewrite_check.js`, `tests/crew_paths_check.js`, `tests/readme_check.js`; `docs/plugin-map.md`; this part, and the status line of Part 166.
 
-Status: in progress — 2026-12-13 — draft pull request 283 open on main; Astra's read of `0228f96` cured on the branch (items 22 to 38); a cross-read from `0228f96` to the new head is owed before it is marked ready.
+Status: delivered — 2026-12-13 — merged in pull request 283 (`b5a739b`); Astra's read of `0228f96` cured on the branch (items 22 to 38); CodeQL clean at `8f284f7`.
 
 ## Part 168 — the atomic writes (cw 0.9.39, crew 0.5.35)
 
-Card 625, the founder's go of 2026-12-13 relayed by the desk. The second review of `5a75a1c` on card 625 named four record faults that predate pull request 283 (two marked P0, measured on disk then); the record-integrity plan held them for this part. Stacked on pull request 283 at `8f284f7`; when 283 merges, main is merged in.
+Card 625, the founder's go of 2026-12-13 relayed by the desk. The second review of `5a75a1c` on card 625 named four record faults that predate pull request 283 (two marked P0, measured on disk then); the record-integrity plan held them for this part. Stacked on pull request 283 at `8f284f7`; 283 merged at `b5a739b` and main is merged in.
 
 What is built.
 
@@ -801,6 +801,7 @@ What is built.
 3. A folder where a file belongs is refused before anything is read or written. A folder as `--draft`, `--brief` or `--reader` to `new-run.js`, as `--file` or `--reader` to `add-draft.js`, or a run whose `reader.md` is a folder, threw with a stack (`new-run.js --brief` after making the run folder; `add-draft.js` with a `reader.md` folder after writing the draft). Each now exits 2 with a line naming the folder.
 4. The add-on reads an error as an error. `server.js` `isFolder` returned false on every error, so a rounds folder it could not look inside (EACCES here, EIO on a failing disk) read as rounds seat-2 never answered, and `crew_register` dropped the answered seat-2 for a new model. Only a path that is not there (`ENOENT`, `ENOTDIR`) is no folder; any other error is thrown and `crew_register` refuses with it.
 5. The champion line keeps the HTTP status. A 200 that reads "Page not found" and a final 302 both read "live: not found", with nothing to tell them from a page that lost the canon. The skill's shell fetch adds `-w '%{http_code}'`, which prints the status the fetch ended on, an error exit included (measured on a localhost server: a 404 exit 22 and "404", a bare 302 exit 0 and "302", a followed redirect "200"). `champion.js --status <code>` takes it beside `--page` or `--live no`; the log line and the state carry `status`; the line reads "live (HTTP 200): not found", "not live: HTTP 302, the address gave a redirect, not the page", "not live: HTTP 404, the address gave no page". A page that ended on 300 or more is not live and is not measured. A route that reports no status passes none, and the line reads as before.
+6. A digest is read as live only when the log does not say otherwise (the cross-read of `e6aea93`, lpi-ops-97). `shippedLine` read the digest before the live mark, so `--page` with `--digest` and `--status 404` or `302` logged `live:false` and printed "live (HTTP 404): a digest came back" on the line, the state and the board. Red first: `tests/champion_check.js` 3 failures on `e6aea93` (the two lines and the state); 123 of 123 on the cure.
 
 Red first: `tests/atomic_check.js`, a new file, with real processes started together: 9, 5 and 11 failures on three runs at `8f284f7` (the two races are timing; they showed on two of three runs, the folder cases on every run), 14 of 14 on the cure and on five reruns; the `--draft` folder case was added with the cure. `tests/champion_check.js` 7 failures (the three status lines, the three refusals, the refusal writing nothing), 120 of 120 on the cure. `tests/crew_repairs_check.js` item 10, 2 failures (seat-2 moved to the Groq model, no error), 157 of 157 on the cure.
 
@@ -810,4 +811,4 @@ For the founder (CLAUDE.md, his typed line): the Champion bullet's fetch sentenc
 
 Delivers: the listed plugin's `scripts/add-draft.js`, `new-run.js`, `champion.js`, `lib.js`, `skills/champion/SKILL.md`, `skills/combat-writing/SKILL.md` and its version in two places; the add-on's `server.js` and its version in two places; `tests/atomic_check.js`, `tests/champion_check.js`, `tests/crew_repairs_check.js`; `docs/plugin-map.md`'s row for the new test.
 
-Status: in progress — 2026-12-13 — draft pull request open on main, stacked on 283.
+Status: in progress — 2026-12-13 — draft pull request 284 open on main; the cross-read of `e6aea93` cured (item 6).
