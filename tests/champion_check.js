@@ -278,6 +278,14 @@ check(st11('The price\n\n23 per seat','<html><body><dl><dt>The price</dt><dd>23 
   var frag=libr.pageText(c[1]), whole=libr.pageText('<html><body>'+c[1]+'</body></html>');
   check(frag.kind==='html'&&libr.canonMatch(c[0],frag.text).status===libr.canonMatch(c[0],whole.text).status,'pageText: the fragment '+JSON.stringify(c[1].slice(0,40))+' reads as it does in a page; got '+frag.kind+', '+libr.canonMatch(c[0],frag.text).status+' against '+libr.canonMatch(c[0],whole.text).status);
 });
+// An older shipped line (the cross-read of #286): a line logged live with a status that gave no content
+// (204, 205) reads not live, the mark re-derived from the stored status through lib.statusLive; a digest the
+// same. With no status stored, or a status with content, the mark stands.
+function oldShip(o){ return libr.shippedLine(Object.assign({url:'https://example.com/letter',host:'example.com',canon:'canon.md',canon_new:true,draft:'draft.md',at:'2026-12-01T10:00:00Z',match:{status:'matches'}},o)); }
+[[{live:true,status:204},/· not live: HTTP 204, the address gave no page$/],[{live:true,status:205},/· not live: HTTP 205, the address gave no page$/],[{live:true,status:204,digest:true},/· not live: HTTP 204, the address gave no page$/],
+ [{live:true,status:200},/· live \(HTTP 200\): matches canon$/],[{live:true},/· live: matches canon$/]].forEach(function(c){
+  check(c[1].test(oldShip(c[0])),'shippedLine (an older line '+JSON.stringify(c[0])+'): got '+JSON.stringify(oldShip(c[0])));
+});
 // A digest the tool returned (issue 40): recorded as one, never measured, never "not found".
 var pageDigest=inboxFile('digest.page.md','The page says Dana asked the board to buy the company and that the numbers are in an appendix.\n');
 var sDigest=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageDigest,'--digest']);
