@@ -1611,16 +1611,19 @@ function flipInputs(runDir,seat,round,seats){
   // failed its contract is no number to flip from (roundAnswers checks it as the record does).
   if(ratedRound){var rated=roundAnswers(runDir,ratedRound,[seat])[0];if(!rated.missing&&rated.contract==='rating')ownRated=rated;}
   if(!ownRated)ownRated=latestOwnRating(runDir,seat,round);
-  return {readsRound:reads,own:own,ownRated:ownRated,prevAnswers:prevAnswers,roster:roster,evidence:pv&&pv.unverified?'unverified':'files',packet:pv?pv.file:null};
+  return {readsRound:reads,own:own,ownRated:ownRated,prevAnswers:prevAnswers,roster:roster,evidence:pv&&pv.unverified?'unverified':'files',evidence_note:pv&&!pv.unverified?EVIDENCE_UNFENCED:pv?null:EVIDENCE_FILES,packet:pv?pv.file:null};
 }
 // The flip of one answer, held to its evidence: checkFlip on flipInputs, the evidence named on the result.
 // A changed rating whose packet cannot be rebuilt is INVALID: no quote can be verified against it.
 var EVIDENCE_FILES='read from the files, no packet saved';
+// A packet saved before the fence lines carries nothing the flip check can read, so the files are read.
+var EVIDENCE_UNFENCED='read from the files, no packet with fence lines saved';
 var EVIDENCE_UNVERIFIED='the packet this answer read was rebuilt after its check and the version it read is not kept, so no quote can be verified';
 function flipOf(runDir,seat,round,seats,text){
   var inputs=flipInputs(runDir,seat,round,seats);
   var flip=checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers,inputs.roster);
   flip.evidence=inputs.evidence;
+  if(inputs.evidence==='files')flip.evidence_note=inputs.evidence_note||EVIDENCE_FILES;
   if(inputs.evidence==='unverified'&&(flip.status==='flip-valid'||flip.status==='flip-invalid')){ flip.status='flip-invalid'; flip.reason=EVIDENCE_UNVERIFIED; delete flip.cited; }
   return {flip:flip,inputs:inputs};
 }
@@ -2382,8 +2385,8 @@ function roundCell(runDir,seat,round,seats,log){
   var flip=flipOf(runDir,seat,round,seats,text).flip;
   var kind={first:'first',stand:'stand',held:'held','flip-valid':'flip-valid','flip-invalid':'flip-invalid',unrated:'first'}[flip.status]||'first';
   var mark={first:'',stand:'Stand',held:'held, no Stand','flip-valid':'flip from '+flip.from+', valid','flip-invalid':'flip from '+flip.from+', INVALID'}[kind]||'';
-  var title={'flip-valid':'quoted '+flip.cited+(flip.source?' from “'+flip.source+'”':'')+(flip.evidence==='files'?'; '+EVIDENCE_FILES:''),'flip-invalid':flip.reason||'quote not found'}[kind]||'';
-  return Object.assign(base,{kind:kind,rating:check.rating,text:check.rating+'/10',mark:withStopped(withTrunc(withNoRewrite(copy?(mark?mark+' · ':'')+copyMark(copy):mark,noRw),trunc),stop),title:title,reasons:[],from:flip.from===undefined?null:flip.from,cited:flip.cited||null,flip:flip.status,flip_reason:flip.reason||null,flip_evidence:flip.evidence||null,flip_source:flip.source||null});
+  var title={'flip-valid':'quoted '+flip.cited+(flip.source?' from “'+flip.source+'”':'')+(flip.evidence==='files'?'; '+(flip.evidence_note||EVIDENCE_FILES):''),'flip-invalid':flip.reason||'quote not found'}[kind]||'';
+  return Object.assign(base,{kind:kind,rating:check.rating,text:check.rating+'/10',mark:withStopped(withTrunc(withNoRewrite(copy?(mark?mark+' · ':'')+copyMark(copy):mark,noRw),trunc),stop),title:title,reasons:[],from:flip.from===undefined?null:flip.from,cited:flip.cited||null,flip:flip.status,flip_reason:flip.reason||null,flip_evidence:flip.evidence||null,flip_evidence_note:flip.evidence_note||null,flip_source:flip.source||null});
 }
 // One seat in a final round: its S/N read and its red-flag read, each missing, sound or failed.
 function finalCell(runDir,seat,round,log){
