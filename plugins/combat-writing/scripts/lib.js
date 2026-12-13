@@ -2417,10 +2417,18 @@ function finalCell(runDir,seat,round,log){
   out.draft=line&&typeof line.draft==='string'?line.draft:null;
   out.newest=latestDraft(runDir);
   out.earlier=!!(out.draft&&out.newest&&out.draft!==out.newest);
+  out.draft_changed=draftChangedSince(runDir,line);
   out.text=finalText(out);
   return out;
 }
-function earlierDraftMark(f){ return f&&f.earlier?' · an earlier draft ('+f.draft+')':''; }
+function earlierDraftMark(f){ return (f&&f.earlier?' · an earlier draft ('+f.draft+')':'')+(f&&f.draft_changed?' · '+f.draft+', changed since it was read':''); }
+// Whether the draft a packet line names has changed since that packet read it: the line's draft_sha256 against
+// the file as it stands. A line from before the hash was logged, or a draft gone, says nothing.
+function draftChangedSince(runDir,line){
+  if(!line||typeof line.draft!=='string'||typeof line.draft_sha256!=='string')return false;
+  var p=path.join(runDir,line.draft); if(!fs.existsSync(p))return false;
+  return sha256(fs.readFileSync(p))!==line.draft_sha256;
+}
 function finalText(f){
   var snT=f.sn.missing?'S/N missing':f.sn.ok?'S/N '+f.sn.value+'%':'S/N failed read';
   var rfT=f.redflag.missing?'red flags missing':f.redflag.ok?(f.redflag.value===0?'no red flags':f.redflag.value+' red flag'+(f.redflag.value===1?'':'s')):'red-flag read failed';
@@ -2498,6 +2506,7 @@ function runState(runDir){
 }
 
 module.exports={
+  draftChangedSince:draftChangedSince,
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
   DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,

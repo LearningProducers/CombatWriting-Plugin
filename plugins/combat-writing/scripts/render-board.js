@@ -121,7 +121,7 @@ function cell(seat,round){
 function finalCell(seat,round){
   var f=lib.finalCell(runDir,seat,round,log);
   var out=['sn','redflag'].map(function(k){ var x=Object.assign({c:k},f[k]); if(x.missing)x.why=lib.missingWhy(x.reason); return x; });
-  out.text=f.text; out.draft=f.draft; out.newest=f.newest; out.earlier=f.earlier;
+  out.text=f.text; out.draft=f.draft; out.newest=f.newest; out.earlier=f.earlier; out.draft_changed=f.draft_changed;
   return out;
 }
 function finalText(f){ return f.text; }
@@ -131,7 +131,8 @@ function finalDraftLine(round){
   if(!cells.length)return '';
   var drafts=cells.map(function(f){ return f.draft; }).filter(function(d,i,a){ return a.indexOf(d)===i; }), newest=cells[0].newest;
   var earlier=drafts.some(function(d){ return d!==newest; });
-  return '<p class="note">'+esc(round)+' read '+esc(drafts.join(' and '))+(earlier?', an earlier draft; the newest is '+esc(newest)+'.':', the newest draft.')+'</p>';
+  var changed=cells.filter(function(f){ return f.draft_changed; }).map(function(f){ return f.draft; }).filter(function(d,i,a){ return a.indexOf(d)===i; });
+  return '<p class="note">'+esc(round)+' read '+esc(drafts.join(' and '))+(earlier?', an earlier draft; the newest is '+esc(newest)+'.':', the newest draft.')+(changed.length?' '+esc(changed.join(' and '))+' changed since it was read.':'')+'</p>';
 }
 
 var grid={}; seats.forEach(function(s){grid[s.id]={};tableRounds.forEach(function(r){grid[s.id][r]=cell(s,r);});});

@@ -172,7 +172,7 @@ rounds.forEach(function(r){
   // The round's task in words, from the packet through lib.roundTask, never the inbox file name.
   var task=lib.roundTask(runDir,r,log);
   var newestDraft=lib.latestDraft(runDir);
-  if(pb)out.push('Draft read: '+pb.draft+(lib.isFinalRound(r)&&newestDraft&&pb.draft!==newestDraft?', an earlier draft (the newest is '+newestDraft+')':'')+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
+  if(pb)out.push('Draft read: '+pb.draft+(lib.isFinalRound(r)&&newestDraft&&pb.draft!==newestDraft?', an earlier draft (the newest is '+newestDraft+')':'')+(lib.draftChangedSince(runDir,pb)?', changed since this round read it':'')+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
   var askedHere=lib.askedIn(runDir,r,log);
   var notAskedHere=askedHere?seats.filter(function(s){return !askedHere[s.id];}).map(function(s){return s.id;}):[];
   if(notAskedHere.length)out.push('');

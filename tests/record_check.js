@@ -286,6 +286,8 @@ fs.rmSync(proj,{recursive:true,force:true});
   check(/Draft read: draft\.md, changed since this round read it\./.test(drec),'draft bytes: the round line should say the draft changed since the round read it');
   var fc=require(path.join(scripts,'lib.js')).runState(drun).rounds.filter(function(r){ return r.round==='02-final'; })[0];
   var cellText=fc&&fc.cells&&fc.cells['seat-1']&&fc.cells['seat-1'].text;
+  nd('render-board.js',['--run',drun]);
+  check(/02-final read draft\.md, the newest draft\. draft\.md changed since it was read\./.test(fs.readFileSync(path.join(drun,'board.html'),'utf8')),'draft bytes: the board\'s final note should say the draft changed since it was read');
   check(/draft\.md, changed since it was read/.test(String(cellText)),'draft bytes: the final cell should say the draft changed since it was read; got '+cellText);
 })();
 
