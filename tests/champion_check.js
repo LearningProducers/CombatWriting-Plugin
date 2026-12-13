@@ -179,6 +179,13 @@ var shipCells=inboxFile('cells.shipped.md','https://example.com/price\n');
 var pageCells=inboxFile('cells.page.md','<!doctype html><html><body><table><tr><td>The price is 2</td><td>3 per seat</td></tr></table></body></html>\n');
 var sCells=node('champion.js',['--run',runCells,'--kind','shipped','--file',shipCells,'--page',pageCells]);
 check(sCells.status===0&&!/matches canon/.test(sCells.stdout)&&/· live: not found$/.test(sCells.stdout.trim()),'shipped (table cells): two cells are not one number; got '+JSON.stringify(sCells.stdout.trim())+' '+sCells.stderr);
+// A cell needs no closing tag in HTML (the cross-read of 89522f2): the next cell's opening tag ends it, so
+// "<td>The price is 2<td>3 per seat</tr>" holds no "23" either. Control: a cell that holds the whole canon
+// still matches, and the word of an unclosed header cell does not join the next cell's.
+var libt=require(path.join(scripts,'lib.js'));
+check(libt.canonMatch('The price is 23 per seat.',libt.pageText('<html><body><table><tr><td>The price is 2<td>3 per seat</tr></table></body></html>').text).status==='not-found','pageText: an opening cell tag is a cell boundary; "The price is 23 per seat" is not on that page');
+check(libt.canonMatch('The price is 23 per seat.',libt.pageText('<html><body><table><tr><th>Price<td>The price is 23 per seat</tr></table></body></html>').text).status==='matches','pageText: a cell after an unclosed header cell holds the whole canon; the header\'s word does not join it');
+check(libt.canonMatch('The price is 23 per seat.',libt.pageText('<html><body><table><tr><td>The price is 23 per seat</td></tr></table></body></html>').text).status==='matches','pageText: control, one closed cell holding the whole canon matches');
 check(require(path.join(scripts,'lib.js')).canonMatch('The price is 2 3 per seat.',require(path.join(scripts,'lib.js')).pageText('<html><body><table><tr><td>The price is 2</td><td>3 per seat</td></tr></table></body></html>').text).status==='matches','pageText: a cell boundary reads as a space between the cells');
 // The markup goes until a pass removes nothing (CodeQL on 89522f2, incomplete multi-character sanitization):
 // a tag cut by another tag leaves no tag, and an entity decoded after the markup is gone stays page text.
