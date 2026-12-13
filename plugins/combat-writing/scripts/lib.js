@@ -247,8 +247,8 @@ function canonMatch(canon,page){
   return {found:found,of:paras.length,status:found&&found===paras.length?'matches':found?'partial':'not-found'};
 }
 // The page's text (issue 40): a page the host saved whole is HTML on most
-// channels, so before the match the markup is dropped: scripts, styles and comments go, block
-// ends become paragraph breaks, a table cell's opening and closing tags become spaces (a cell needs
+// channels, so before the match the markup is dropped: scripts, styles and comments go, a block's
+// tag, opening or closing, becomes a paragraph break, an attribute's value is never text, a table cell's opening and closing tags become spaces (a cell needs
 // no closing tag, so "2" and "3" in two cells never read as "23"), every other tag goes, a bare "<"
 // in the text stays, the common entities are decoded. A page
 // with no markup is measured as it is. Returns {kind: 'html' | 'text', text}.
@@ -256,11 +256,23 @@ function canonMatch(canon,page){
 // then the first ">" after it. A "<" with ">" right after it, or with no ">" anywhere after it, is
 // kept, unless atEnd, where the first "<" with no ">" after it drops the rest of the text (an
 // unclosed tag at the end of the page).
+// Where the tag that opens at i ends: the first ">" outside a quoted attribute value (a quote right after
+// "=", spaces between allowed), so a value holding ">" is part of its tag, never text. -1 when none ends it.
+function tagEnd(s,i){
+  var q=null;
+  for(var k=i+1;k<s.length;k++){
+    var c=s.charAt(k);
+    if(q){ if(c===q)q=null; continue; }
+    if(c==='>')return k;
+    if(c==='"'||c==="'"){ var b=k-1; while(b>i&&/\s/.test(s.charAt(b)))b--; if(s.charAt(b)==='=')q=c; }
+  }
+  return -1;
+}
 function dropTags(s,atEnd){
   var out='',i=0;
   while(i<s.length){
     if(s.charAt(i)==='<'){
-      var j=s.indexOf('>',i+1);
+      var j=tagEnd(s,i);
       if(j>i+1){i=j+1;continue;}
       if(j<0&&atEnd)break;
     }
@@ -268,6 +280,12 @@ function dropTags(s,atEnd){
   }
   return out;
 }
+// A block's tag, opening or closing, is a paragraph break, so a paragraph or a list item whose closing tag is
+// left out (HTML allows it) never fuses with the next; a cell's tag is a space. A tag's attributes may hold ">"
+// inside quotes. A script or style ends at "</script" or "</style" and a space, "/" or ">" (never "</scripture>").
+var PAGE_ATTRS='(?:[^>"\']|"[^"]*"|\'[^\']*\')*';
+var PAGE_BLOCK=new RegExp('<\\/?(?:p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre|ul|ol|dl|dt|dd|table|thead|tbody|tfoot|caption|main|aside|nav|figure|figcaption|address|details|summary|form|fieldset|hr)(?=[\\s\\/>])'+PAGE_ATTRS+'>','gi');
+var PAGE_CELL=new RegExp('<\\/?t[dh](?=[\\s\\/>])'+PAGE_ATTRS+'>','gi');
 function pageText(raw){
   var s=String(raw||'').replace(/^﻿/,'');
   if(!/<(?:html|head|body|p|div|article|section|br|h[1-6]|li|span)[\s>\/]/i.test(s))return {kind:'text',text:s};
@@ -282,12 +300,14 @@ function pageText(raw){
   var before;
   do{
     before=s;
-    s=s.replace(/<script\b[\s\S]*?<\/script[^>]*>/gi,' ').replace(/<style\b[\s\S]*?<\/style[^>]*>/gi,' ').replace(/<!--[\s\S]*?--!?>/g,' ');
-    s=s.replace(/<\/(?:p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre)>/gi,'\n\n').replace(/<br\s*\/?>/gi,'\n').replace(/<\/?t[dh](?:[\s\/][^>]*)?>/gi,' ');
+    s=s.replace(/<script(?=[\s\/>])[\s\S]*?<\/script(?=[\s\/>])[^>]*>/gi,' ').replace(/<style(?=[\s\/>])[\s\S]*?<\/style(?=[\s\/>])[^>]*>/gi,' ').replace(/<!--[\s\S]*?--!?>/g,' ');
+    s=s.replace(PAGE_BLOCK,'\n\n').replace(/<br\s*\/?>/gi,'\n').replace(PAGE_CELL,' ');
     s=dropTags(s,false);
   }while(s!==before);
   s=dropTags(s,true);
   s=s.replace(/</g,' ');
+  // An opening block tag leads with a break; the page's text starts at its first character that is not space.
+  s=s.trimStart();
   s=s.replace(/&nbsp;/g,' ').replace(/&#(\d+);/g,function(_,n){return codeChar(parseInt(n,10));}).replace(/&#x([0-9a-f]+);/gi,function(_,h){return codeChar(parseInt(h,16));})
     .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
   return {kind:'html',text:s};
