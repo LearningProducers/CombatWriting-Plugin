@@ -163,7 +163,17 @@ async function partial(){
   var midRun=fs.readdirSync(runsDir).filter(function(d){ return before.indexOf(d)<0; }).filter(function(d){ var f=path.join(runsDir,d,'draft.md'); return fs.existsSync(f)&&fs.statSync(f).size!==firstLen; });
   var rn=await pn;
   var nn=pausedOn(); check(nn>nc,'new-run.js paused after its open: the stub should have paused it'); check(rn.status===0&&midRun.length===0,'new-run.js paused after its open: no draft.md may be seen with part of its bytes; seen in '+midRun.join(' '));
-  var leftovers=[run2].concat(fs.readdirSync(runsDir).map(function(d){return path.join(runsDir,d);})).filter(function(d){ return fs.statSync(d).isDirectory()&&fs.readdirSync(d).some(function(f){ return /\.tmp$/.test(f); }); });
+  // A filesystem with no hard links: link fails with EPERM, and the draft and the canon still land whole, the old name kept.
+  var nolink=path.join(tmp,'no-link.js');
+  fs.writeFileSync(nolink,"require('fs').linkSync=function(){ var e=new Error('EPERM: operation not permitted, link'); e.code='EPERM'; throw e; };\n");
+  var run3=node('new-run.js',['--draft','first.md','--name','atomic-nolink']).stdout.trim();
+  var nl=cp.spawnSync(process.execPath,['-r',nolink,path.join(scripts,'add-draft.js'),'--run',run3,'--file','big.md'],{cwd:proj,encoding:'utf8'});
+  var nlc=cp.spawnSync(process.execPath,['-r',nolink,path.join(scripts,'champion.js'),'--run',run3,'--kind','shipped','--file','ship2.md'],{cwd:proj,encoding:'utf8'});
+  var nl2=cp.spawnSync(process.execPath,['-r',nolink,path.join(scripts,'add-draft.js'),'--run',run3,'--file','big.md'],{cwd:proj,encoding:'utf8'});
+  check(nl.status===0&&nl.stdout.trim()==='draft-2.md'&&read(path.join(run3,'draft-2.md'))===big,'no hard links: add-draft.js should still write draft-2.md whole; got exit '+nl.status+' '+nl.stdout.trim()+nl.stderr.trim());
+  check(nlc.status===0&&fs.existsSync(path.join(run3,'canon.md'))&&read(path.join(run3,'canon.md'))===big,'no hard links: champion.js should still write canon.md whole; got exit '+nlc.status+' '+nlc.stderr.trim());
+  check(nl2.status===0&&nl2.stdout.trim()==='draft-3.md'&&read(path.join(run3,'draft-2.md'))===big,'no hard links: a second revision takes the next name and keeps draft-2.md; got '+nl2.stdout.trim()+nl2.stderr.trim());
+  var leftovers=[run2,run3].concat(fs.readdirSync(runsDir).map(function(d){return path.join(runsDir,d);})).filter(function(d){ return fs.statSync(d).isDirectory()&&fs.readdirSync(d).some(function(f){ return /\.tmp$/.test(f); }); });
   check(leftovers.length===0,'no private file is left in a run folder: '+leftovers.join(' '));
 }
 

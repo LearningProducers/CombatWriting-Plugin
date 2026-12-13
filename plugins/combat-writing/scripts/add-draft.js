@@ -42,12 +42,10 @@ var readerText=hasReader?lib.readText(args.reader).replace(/\r\n/g,'\n').trim():
 if(hasReader&&!readerText)lib.die('the reader file is empty: '+args.reader);
 var stage=(args.stage&&args.stage!==true)?String(args.stage).toLowerCase():null;
 var name=null;
-// A name is taken by creating its file, never by looking first: a file another call made in the
-// meantime is never written over, and this call moves on to the next number.
-function writeNew(p,buf){
-  try{ fs.writeFileSync(p,buf,{flag:'wx'}); return true; }
-  catch(e){ if(e.code==='EEXIST')return false; throw e; }
-}
+// A name is taken by publishing its file whole (lib.publishNew), never by looking first: a file another
+// call made in the meantime is never written over, this call moves on to the next number, and no name
+// ever stands for part of the draft.
+function writeNew(p,buf){ return lib.publishNew(path.dirname(p),path.basename(p),buf); }
 if(hasFile){
   var buf=fs.readFileSync(args.file);
   var first=writeNew(path.join(runDir,'draft.md'),buf);

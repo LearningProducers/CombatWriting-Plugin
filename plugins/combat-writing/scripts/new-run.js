@@ -163,7 +163,8 @@ fs.mkdirSync(path.join(runDir,'rounds'));
 var ignore=lib.writeGitignore(root);
 
 var draft=null;
-if(hasDraft){draft=fs.readFileSync(args.draft);fs.writeFileSync(path.join(runDir,'draft.md'),draft);}
+// The draft is published whole or not at all (lib.publishNew): a write stopped part way leaves no draft.md.
+if(hasDraft){draft=fs.readFileSync(args.draft);if(!lib.publishNew(runDir,'draft.md',draft))lib.die('draft.md is already in '+runDir+'; nothing was written over it');}
 // The brief: the file given, else the project's when it exists and --no-brief was not said.
 var briefFile=hasBrief?path.resolve(args.brief):null;
 if(!briefFile&&briefName)briefFile=lib.briefNamePath(root,briefName);

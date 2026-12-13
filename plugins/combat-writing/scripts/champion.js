@@ -114,12 +114,13 @@ if(kind==='shipped'){
   var sha=lib.sha256(draftBuf);
   var canons=lib.listCanons(runDir);
   var canon, canonNew;
-  // A canon's name is taken by creating its file, never by looking first (the add-draft cure): a canon another
-  // call wrote in the meantime is never written over. Found holding these same bytes, it is this canon shipped
-  // again and nothing is written; holding other bytes, this call moves on to the next number.
+  // A canon's name is taken by publishing its file whole (lib.publishNew, the add-draft cure), never by looking
+  // first: a canon another call wrote in the meantime is never written over, and no canon name ever stands for
+  // part of the draft. Found holding these same bytes, it is this canon shipped again and nothing is written;
+  // holding other bytes, this call moves on to the next number.
   function claim(name){
-    try{ fs.writeFileSync(path.join(runDir,name),draftBuf,{flag:'wx'}); return 'new'; }
-    catch(e){ if(e.code!=='EEXIST')throw e; return lib.sha256(fs.readFileSync(path.join(runDir,name)))===sha?'same':'taken'; }
+    if(lib.publishNew(runDir,name,draftBuf))return 'new';
+    return lib.sha256(fs.readFileSync(path.join(runDir,name)))===sha?'same':'taken';
   }
   var newest=canons.length?canons[canons.length-1]:null;
   if(newest&&lib.sha256(fs.readFileSync(path.join(runDir,newest)))===sha){ canon=newest; canonNew=false; }

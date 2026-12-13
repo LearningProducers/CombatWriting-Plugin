@@ -1138,6 +1138,36 @@ function latestDraft(runDir){ var d=listDrafts(runDir); return d.length?d[d.leng
 function listCanons(runDir){ return listNumbered(runDir,'canon'); }
 function latestCanon(runDir){ var c=listCanons(runDir); return c.length?c[c.length-1]:null; }
 
+// A draft or a canon is published whole or not at all. Its bytes are written to a private name in the
+// same folder (a dot, the name, the process, a random part, .tmp), flushed, then linked to the final name.
+// The link fails when the name is taken, so a name another call took is never written over, and the name
+// never stands for part of the bytes: a write stopped part way (a full disk, the file-size limit) leaves
+// no file under it, and a writer paused mid-write leaves the name absent. The private name is removed
+// once linked or failed. Returns true when the name was taken by this call, false when it was already taken.
+// A filesystem with no hard links (some network and FAT volumes) falls back to an exclusive create of the
+// final name, removed again if its write fails; there a paused writer can still show a part of the bytes.
+function publishNew(dir,name,buf){
+  var finalPath=path.join(dir,name);
+  var tmp=path.join(dir,'.'+name+'.'+process.pid+'.'+crypto.randomBytes(6).toString('hex')+'.tmp');
+  var fd=fs.openSync(tmp,'wx');
+  try{
+    var off=0; while(off<buf.length)off+=fs.writeSync(fd,buf,off,buf.length-off);
+    fs.fsyncSync(fd);
+  }catch(e){ fs.closeSync(fd); fs.unlinkSync(tmp); throw e; }
+  fs.closeSync(fd);
+  try{ fs.linkSync(tmp,finalPath); return true; }
+  catch(e){
+    if(e.code==='EEXIST')return false;
+    if(['EPERM','ENOTSUP','ENOSYS','EOPNOTSUPP','EXDEV'].indexOf(e.code)<0)throw e;
+    var fd2;
+    try{ fd2=fs.openSync(finalPath,'wx'); }catch(e2){ if(e2.code==='EEXIST')return false; throw e2; }
+    try{ var o=0; while(o<buf.length)o+=fs.writeSync(fd2,buf,o,buf.length-o); fs.fsyncSync(fd2); fs.closeSync(fd2); }
+    catch(e3){ fs.closeSync(fd2); fs.unlinkSync(finalPath); throw e3; }
+    return true;
+  }
+  finally{ if(fs.existsSync(tmp))fs.unlinkSync(tmp); }
+}
+
 // Rounds in order: rounds/01-sparring, rounds/02-debate, ... sorted by their two-digit prefix.
 function listRounds(runDir){
   var dir=path.join(runDir,'rounds');
@@ -2456,7 +2486,7 @@ module.exports={
   MAX_FRESH_READERS:MAX_FRESH_READERS,READERS_FILE:READERS_FILE,READERS_REL:READERS_REL,freshReaders:freshReaders,crewAloneWords:crewAloneWords,readersPicksPath:readersPicksPath,readReaderPicks:readReaderPicks,
   PICKER_FILE:PICKER_FILE,PICKER_REL:PICKER_REL,PICKER_OPTION:PICKER_OPTION,PICKER_ON_CMD:PICKER_ON_CMD,pickerPath:pickerPath,readPicker:readPicker,projectOfRun:projectOfRun,
   parseArgs:parseArgs,die:die,sha256:sha256,readText:readText,holdSeats:holdSeats,isSeatName:isSeatName,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,appendLog:appendLog,readLog:readLog,logDamage:logDamage,logDamageLine:logDamageLine,readSeats:readSeats,isFreshReader:isFreshReader,isPaddedSeat:isPaddedSeat,seatLabel:seatLabel,seatShortName:seatShortName,seatKey:seatKey,askedIn:askedIn,wasAsked:wasAsked,nameSources:nameSources,
-  listDrafts:listDrafts,draftNumber:draftNumber,latestDraft:latestDraft,listNumbered:listNumbered,listCanons:listCanons,latestCanon:latestCanon,listRounds:listRounds,roundKind:roundKind,isFinalRound:isFinalRound,previousRound:previousRound,
+  listDrafts:listDrafts,draftNumber:draftNumber,latestDraft:latestDraft,listNumbered:listNumbered,listCanons:listCanons,latestCanon:latestCanon,publishNew:publishNew,listRounds:listRounds,roundKind:roundKind,isFinalRound:isFinalRound,previousRound:previousRound,
   GITIGNORE_FILE:GITIGNORE_FILE,GITIGNORE_LINES:GITIGNORE_LINES,GITIGNORE_LINE:GITIGNORE_LINE,inGitRepo:inGitRepo,writeGitignore:writeGitignore,
   BRIEFS_DIR:BRIEFS_DIR,BRIEFS_DIR_REL:BRIEFS_DIR_REL,BRIEF_NAME_RE:BRIEF_NAME_RE,briefsDir:briefsDir,briefNamePath:briefNamePath,isBriefName:isBriefName,listBriefs:listBriefs,briefFirstLine:briefFirstLine,briefNameKeptLine:briefNameKeptLine,
   PROJECT_BRIEF_FILE:PROJECT_BRIEF_FILE,PROJECT_BRIEF_REL:PROJECT_BRIEF_REL,PROJECT_BRIEF_KEPT_LINE:PROJECT_BRIEF_KEPT_LINE,projectBriefPath:projectBriefPath,briefSourceOf:briefSourceOf,briefWords:briefWords,briefLine:briefLine,
