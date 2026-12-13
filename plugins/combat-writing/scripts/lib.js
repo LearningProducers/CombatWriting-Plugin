@@ -1552,8 +1552,15 @@ function packetFor(runDir,round,seatId,log){
   var p=path.join(runDir,'rounds',round,seatId+'.packet.md');
   if(!fs.existsSync(p))return null;
   var text=readText(p), sha=sha256(Buffer.from(text,'utf8'));
-  var rel='rounds/'+round+'/'+seatId+'.answer.md', bound=null;
-  (log||readLog(runDir)).forEach(function(e){ if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===rel&&typeof e.packet_sha256==='string')bound=e.packet_sha256; });
+  var rel='rounds/'+round+'/'+seatId+'.answer.md', bound=null, rebuilt=null;
+  var ap=path.join(runDir,rel), answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
+  (log||readLog(runDir)).forEach(function(e){
+    if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===rel&&typeof e.packet_sha256==='string')bound=e.packet_sha256;
+    // The answer as it stands was on disk when its packet was rebuilt: the earliest such rebuild names the
+    // version it was written to, and no later check moves it (packet.js's answer binding).
+    if(!rebuilt&&answerSha&&e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.answer===rel&&e.answer_sha256===answerSha&&typeof e.answer_packet_sha256==='string')rebuilt=e.answer_packet_sha256;
+  });
+  if(rebuilt)bound=rebuilt;
   if(!bound||bound===sha)return {text:text,file:path.join('rounds',round,seatId+'.packet.md'),kept:false};
   var k=path.join(runDir,'rounds',round,seatId+'.packet.'+bound.slice(0,12)+'.md');
   if(fs.existsSync(k)){ var kt=readText(k); if(sha256(Buffer.from(kt,'utf8'))===bound)return {text:kt,file:path.join('rounds',round,path.basename(k)),kept:true}; }

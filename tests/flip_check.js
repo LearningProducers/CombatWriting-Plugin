@@ -344,9 +344,11 @@ fs.writeFileSync(s3File,s3Before);
 check(cellOf('seat-3').kind==='flip-valid','baseline: the earlier answer put back, the flip is valid again, got '+cellOf('seat-3').kind);
 // Evidence the packet did not carry (the recheck of d96b511): seat-2's answer is missing when seat-3's packet
 // is built, seat-3 quotes it anyway and check-flip says invalid; seat-2's answer then appears, and the state,
-// the board and the record still say invalid, since seat-3 never read it.
+// the board and the record still say invalid, since seat-3 never read it. seat-3 writes its answer again after
+// the rebuild: an answer already on disk at a rebuild was written to the version it replaced (packet.js binds it).
 fs.renameSync(s2File,s2File+'.away');
 node('packet.js',['--run',run,'--round','02-battle','--seat','seat-3','--rerate']);
+fs.writeFileSync(f3,sect('RATING: 4/10\nseat-2 is right: "'+S2LINE+'" I read the packet as it was rebuilt.\n'));
 var late=node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-3']);
 check(late.status===1&&/"status":"flip-invalid"/.test(late.stdout),'late answer: a quote of a seat the packet did not carry is invalid at the check, got '+late.stdout.split('\n')[0]);
 fs.renameSync(s2File+'.away',s2File);
