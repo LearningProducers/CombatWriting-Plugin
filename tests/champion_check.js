@@ -255,6 +255,19 @@ check(libq.pageText('<html><body><p>un<b>bold</b> and in<i>line</i></p></body></
 check(/^Hello world\s*$/.test(libq.pageText('<html><body><p>Hello world</p><b').text),'pageText: an unclosed tag at the end of the page leaves nothing');
 check(libq.pageText('<html><body><p>2 < 3 and 4 <= 5, 6 > 1</p></body></html>').text.indexOf('2 < 3 and 4 <= 5, 6 > 1')===0,'pageText: a bare "<" or ">" in the text stays text');
 check(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text.indexOf('<b> & <i>  x')===0,'pageText: entities decode after the markup is gone; got '+JSON.stringify(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text));
+// Astra's item 11: no script, style or attribute text reaches the page text, and no two blocks fuse.
+// A script holding "</scripture>" ends at "</script>" alone (the regression of #283: the script's later
+// text matched the canon); an attribute's value, ">" inside its quotes, is no text, on a cell's tag too;
+// a paragraph or a list item whose closing tag is left out, as HTML allows, and a term beside its
+// definition, stay apart.
+var libr=require(path.join(scripts,'lib.js')), CANON11='Dear board, buy the company before Friday.';
+function st11(canon,html){ return libr.canonMatch(canon,libr.pageText(html).text).status; }
+check(st11(CANON11,'<html><body><p>Hello</p><script>var a="</scripture>"; var b="Dear board, buy the company before Friday.";</script></body></html>')==='not-found','pageText: a script holding "</scripture>" ends at its own end tag, its later text never page text');
+check(st11(CANON11,'<html><body><p>Hello</p><img alt="Q3 > Q2. Dear board, buy the company before Friday."></body></html>')==='not-found','pageText: an attribute value holding ">" is no page text');
+check(st11(CANON11,'<html><body><table><tr><td title="x > Dear board, buy the company before Friday.">Hi</td></tr></table></body></html>')==='not-found','pageText: a cell\'s attribute value holding ">" is no page text');
+check(st11('Dear board, buy the company\n\nVote on Friday','<html><body><p>Dear board, buy the company<p>Vote on Friday</body></html>')==='matches','pageText: paragraphs whose closing tag is left out stay apart; got '+JSON.stringify(libr.pageText('<html><body><p>Dear board, buy the company<p>Vote on Friday</body></html>').text));
+check(st11('Buy the company\n\nVote on Friday','<html><body><ul><li>Buy the company<li>Vote on Friday</ul></body></html>')==='matches','pageText: list items whose closing tag is left out stay apart');
+check(st11('The price\n\n23 per seat','<html><body><dl><dt>The price</dt><dd>23 per seat</dd></dl></body></html>')==='matches','pageText: a term and its definition stay apart');
 // A digest the tool returned (issue 40): recorded as one, never measured, never "not found".
 var pageDigest=inboxFile('digest.page.md','The page says Dana asked the board to buy the company and that the numbers are in an appendix.\n');
 var sDigest=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageDigest,'--digest']);
