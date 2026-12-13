@@ -1240,17 +1240,34 @@ function copyShare(rewrite,source){
 function rewriteCopy(runDir,round,seatId,text,seats,log){
   log=log||readLog(runDir);
   var rw=rewriteOf(text); if(!rw||!rw.text)return null;
-  var e=null; for(var i=log.length-1;i>=0;i--){ var x=log[i]; if(x.event==='packet.built'&&x.round===round&&x.seat===seatId&&!x.pass){e=x;break;} }
-  if(!e||!e.carried||!e.carried.length)return null;
   var byId={}; (seats||[]).forEach(function(s){byId[s.id]=s;});
   var best=null;
+  function measure(id,rd,src){
+    var srw=rewriteOf(src); var source=srw&&srw.text?srw.text:src;
+    var share=copyShare(rw.text,source);
+    if(share>=COPY_SHARE&&(!best||share>best.share))best={seat:id,model:byId[id]?byId[id].model:id,round:rd||null,share:Math.round(share*100)/100};
+  }
+  // The sources are what the seat's packet carried (the record-integrity plan, item 2): a file changed after
+  // the packet was built is never measured in its place. A packet written before the fence lines, or none
+  // saved, falls back to the files the packet.built line names.
+  var pv=packetFor(runDir,round,seatId,log);
+  var ev=pv&&!pv.unverified?packetCarried(pv.text):null;
+  if(ev){
+    ev.carried.forEach(function(c){
+      if(!c.id||c.id===seatId)return;
+      var cut=c.text.indexOf('\n\n'+CREW_PASS_HEADING+'\n\n');
+      measure(c.id,ev.readsRound||round,cut>=0?c.text.slice(0,cut):c.text);
+    });
+    return best;
+  }
+  if(pv&&pv.unverified)return null;
+  var e=null; for(var i=log.length-1;i>=0;i--){ var x=log[i]; if(x.event==='packet.built'&&x.round===round&&x.seat===seatId&&!x.pass){e=x;break;} }
+  if(!e||!e.carried||!e.carried.length)return null;
   e.carried.forEach(function(c){
     if(!c||!c.seat||c.seat===seatId)return;
     var p=path.join(runDir,'rounds',c.round||e.reads_round||'',c.seat+'.answer.md');
     if(!fs.existsSync(p))return;
-    var src=readText(p); var srw=rewriteOf(src); var source=srw&&srw.text?srw.text:src;
-    var share=copyShare(rw.text,source);
-    if(share>=COPY_SHARE&&(!best||share>best.share))best={seat:c.seat,model:byId[c.seat]?byId[c.seat].model:c.seat,round:c.round||e.reads_round||null,share:Math.round(share*100)/100};
+    measure(c.seat,c.round||e.reads_round||null,readText(p));
   });
   return best;
 }
@@ -2294,7 +2311,9 @@ function roundCell(runDir,seat,round,seats,log){
   var trunc=truncationOf(log,seat.id,round,'rating');
   var stop=stoppedOf(log,seat.id,round,'rating');
   var rw=hasRewrite(text)?rewriteOf(text):null;
-  var copy=copyOf(logged,seats);
+  // The copy is measured again on this answer as it stands (item 2), never read from a line logged when the
+  // answer held other words.
+  var copy=(rw&&rewriteSent(runDir,round,p,log))?copyOf({copy:rewriteCopy(runDir,round,seat.id,text,seats,log)},seats):null;
   // A rewrite asked and not given, an empty fence among them (the second check accepts the read with a note):
   // marked, so it shows as missing.
   var noRw=!rw&&rewriteSent(runDir,round,p,log);

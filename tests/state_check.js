@@ -205,10 +205,16 @@ check(none.status===2&&/--run is required/.test(none.stderr),'render-state with 
 // A rated answer whose rewrite was found a copy: the state, the board and the record each name the copy
 // (the board did; the state's rated cell did not, until the three read one cell).
 var cp9=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','copy-rated','--model','Test Model']).stdout.trim(),2,'Copy Source');
-node('packet.js',['--run',cp9,'--round','01-sparring','--seat','seat-1']);
-fs.writeFileSync(path.join(cp9,'rounds','01-sparring','seat-1.answer.md'),'RATING: 6/10\nThe ask lands late.\n');
-fs.appendFileSync(path.join(cp9,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'answer.checked',round:'01-sparring',seat:'seat-1',file:'rounds/01-sparring/seat-1.answer.md',ok:true,contract:'rating',copy:{seat:'seat-2',round:'01-sparring',share:0.9}})+'\n');
-var cs9=lib.runState(cp9).rounds.filter(function(r){return r.round==='01-sparring';})[0];
+var CP9RW='Dana,\n\nVote yes before Friday: the deal dies at the quarter close, and the board loses its one chance.\n\nThe rest holds.';
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',cp9,'--round','01-sparring','--seat',s]); });
+fs.writeFileSync(path.join(cp9,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+fs.writeFileSync(path.join(cp9,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nThe ask is late. My version:\n=== REWRITE BEGIN ===\n'+CP9RW+'\n=== REWRITE END ===\n');
+write(path.join(proj,'cp9.md'),'Rate it, then rewrite it.\n');
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',cp9,'--round','02-battle','--seat',s,'--sn','cp9.md','--rerate']); });
+fs.writeFileSync(path.join(cp9,'rounds','02-battle','seat-1.answer.md'),'RATING: 6/10\n\nAnswer\n=== REWRITE BEGIN ===\n'+CP9RW+'\n=== REWRITE END ===\nThe ask lands late; the date leads now.\n\nTo the crew\n\nCopy Source wrote "Vote yes before Friday"; I kept it.\n');
+var k9=node('check-answer.js',[path.join(cp9,'rounds','02-battle','seat-1.answer.md'),'--run',cp9]);
+check(k9.status===0&&/copy of Copy Source/.test(k9.stdout),'one cell (a rated copy), the ground: the check finds the copy; got '+k9.stdout.split('\n')[0]+' '+k9.stderr);
+var cs9=lib.runState(cp9).rounds.filter(function(r){return r.round==='02-battle';})[0];
 var cell9=cs9&&cs9.cells?cs9.cells['seat-1']:null;
 check(!!cell9&&cell9.rating===6&&/copy of Copy Source/.test(cell9.mark||''),'one cell (a rated copy): the state names the copy; got '+JSON.stringify(cell9&&{rating:cell9.rating,mark:cell9.mark}));
 node('render-record.js',['--run',cp9]); node('render-board.js',['--run',cp9]);
