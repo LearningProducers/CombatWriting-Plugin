@@ -355,7 +355,7 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   mode:finalMode?'final-'+finalMode:crewPass?'crew':cold?'cold':nav?'navigation':fq?'focus':seatAlone?'seat':(synthesis||synthesisTerm)?'synthesis':'read',
   contract:contract,rerate:rerate,shares:shares,sections:sections,prompted:prompted,rewrite:rewrite,first_round:firstRound,pass:crewPass?'crew':null,links_unread:linked,
   file:path.relative(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),kept:kept,
-  answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,draft:draftName,draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
+  answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,draft:draftName,draft_sha256:lib.sha256(fs.readFileSync(path.join(runDir,draftName))),draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
   question:question?path.basename(question.file):null,sfq:sfq?path.basename(sfq.file):null,sn:sn?path.basename(sn.file):null,n:nav?path.basename(nav.file):null,fq:fq?path.basename(fq.file):null,
   reads_round:shares?prev:null,own_previous:own?own.round:null,own_rating:ownRated?ownRated.round:null,
   carried:carried.map(function(o){return {seat:o.seat.id,round:o.round};}),

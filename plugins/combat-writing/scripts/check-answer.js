@@ -82,6 +82,9 @@ if(runDir&&fs.existsSync(path.join(runDir,'log.jsonl'))){
   // The packet this answer was checked against, by its sha256: a packet rebuilt later is never its evidence.
   var pk=round?lib.packetPathOf(runDir,round,file):null;
   summary.packet_sha256=pk&&fs.existsSync(pk)?lib.sha256(fs.readFileSync(pk)):null;
+  // The answer it checked, by its sha256 (after any cut): the check binds those bytes, never the file name, so
+  // an answer written again later is not held to this check.
+  summary.answer_sha256=lib.sha256(fs.readFileSync(file));
   lib.appendLog(runDir,Object.assign({event:'answer.checked',round:round,seat:seatId},summary,{file:rel.join('/')}));
 }
 // Each note named by its kind (the record-integrity plan, item 6): a missing or broken rewrite is never called
