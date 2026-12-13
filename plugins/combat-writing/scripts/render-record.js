@@ -85,8 +85,9 @@ function cell(seat,round){
   var tail=(c.copy?' · copy of '+c.copy.model:'')+(c.rewrite_missing?' · no rewrite':'')+truncMark(c.truncated)+stopMark(c.stopped);
   if(c.kind==='failed')return {text:'failed read ('+c.reasons[0]+')'+(c.wrote!==null&&c.wrote!==undefined?' · wrote '+c.wrote+'/10':'')+truncMark(c.truncated)+stopMark(c.stopped),rating:null,failed:true,reasons:c.reasons,truncated:c.truncated};
   if(c.kind==='critique')return {text:'critique'+tail,rating:null,critique:true,truncated:c.truncated,copy:c.copy};
+  // The sentence a quote was cut from rides in the full record only: the short form on the terminal holds no answer text.
   var mark={first:'',stand:' · Stand','held':' · held, no Stand',
-    'flip-valid':' · flip from '+c.from+', valid (quoted '+c.cited+(c.flip_evidence==='files'?'; '+lib.EVIDENCE_FILES:'')+')',
+    'flip-valid':' · flip from '+c.from+', valid (quoted '+c.cited+(c.flip_source&&args.short!==true?' from “'+c.flip_source.replace(/\|/g,'\\|')+'”':'')+(c.flip_evidence==='files'?'; '+lib.EVIDENCE_FILES:'')+')',
     'flip-invalid':' · flip from '+c.from+', INVALID ('+(c.flip_reason||'quote not found')+')'}[c.kind]||'';
   return {text:c.rating+'/10'+mark+tail,rating:c.rating,flip:c.flip,truncated:c.truncated,copy:c.copy};
 }

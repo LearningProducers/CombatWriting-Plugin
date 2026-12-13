@@ -192,7 +192,7 @@ check(/<th>Latest<\/th>/.test(html),'board: no Latest column');
 });
 check(/<td class="num critique"><span class="critique" title="this round asked for no rating">critique<\/span><\/td>/.test(html),'board: no critique cell for the no-rating round');
 check(/<span class="failed" title="this round asked for no rating[^"]*">failed read<\/span>/.test(html),'board: a RATING line in a no-rating round should be a failed read');
-check(/<td class="num flip-valid">6\/10<br><span class="mark" title="quoted seat-2">flip from 8, valid<\/span><\/td>/.test(html),'board: valid flip cell wrong');
+check(/<td class="num flip-valid">6\/10<br><span class="mark" title="quoted seat-2 from “The board will ask for numbers and find none\.”">flip from 8, valid<\/span><\/td>/.test(html),'board: valid flip cell wrong');
 // An invalid flip (issue 261): the reason stands in words, in the scoreboard's cell under the mark and on the seat's
 // card, where it was a title alone (a hover) and absent.
 var flipWhy=(/<td class="num flip-invalid">8\/10<br><span class="mark" title="([^"]*)">flip from 6, INVALID<\/span><span class="flip-why">([^<]+)<\/span><\/td>/.exec(html)||[]);

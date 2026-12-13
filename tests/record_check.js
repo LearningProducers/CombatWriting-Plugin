@@ -118,7 +118,7 @@ var rows={}; lines.forEach(function(l){var m=/^\| Test Model \(Anthropic\), (sea
 check(Object.keys(rows).length===3,'record: expected 3 scoreboard rows, got '+Object.keys(rows).length);
 var s1=rows['seat-1']||[], s2=rows['seat-2']||[], s3=rows['seat-3']||[];
 check(s1[0]==='8/10','seat-1 round 1 cell: '+s1[0]);
-check(s1[1]==='6/10 · flip from 8, valid (quoted seat-2)','seat-1 round 2 cell: '+s1[1]);
+check(s1[1]==='6/10 · flip from 8, valid (quoted seat-2 from “'+S2LINE+'”)','seat-1 round 2 cell: '+s1[1]);
 check(s1[2]==='critique','seat-1 round 3 (no rating) cell: '+s1[2]);
 check(s1[3]==='S/N 70% · 1 red flag','seat-1 final cell: '+s1[3]);
 check(/^██████░░░░ 6\/10$/.test(s1[4]||''),'seat-1 latest bar should keep the latest rating across the critique round: '+s1[4]);

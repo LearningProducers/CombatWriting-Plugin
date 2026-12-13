@@ -317,7 +317,7 @@ var s2File=path.join(r1,'seat-2.answer.md'), s2Before=fs.readFileSync(s2File,'ut
 fs.writeFileSync(s2File,'RATING: 4/10\nThere is no evidence at all.\n');
 check(cellOf('seat-3').kind==='flip-valid','the packet as sent: with the cited line gone from seat-2\'s file, the packet still carried it, got '+cellOf('seat-3').kind);
 node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
-check(/flip from 6, valid/.test(fs.readFileSync(path.join(run,'board.html'),'utf8'))&&/\| 4\/10 · flip from 6, valid \(quoted seat-2\)/.test(fs.readFileSync(path.join(run,'record.md'),'utf8')),'the packet as sent: the board and the record keep the flip valid once the file changed');
+check(/flip from 6, valid/.test(fs.readFileSync(path.join(run,'board.html'),'utf8'))&&/\| 4\/10 · flip from 6, valid \(quoted seat-2 from “The board will ask for numbers and find none\.”\)/.test(fs.readFileSync(path.join(run,'record.md'),'utf8')),'the packet as sent: the board and the record keep the flip valid once the file changed');
 fs.writeFileSync(s2File,s2Before);
 // seat-3's earlier rating moved from 6 to 4 in its file: the packet stated 6, so the 4 still flips from 6.
 var s3File=path.join(r1,'seat-3.answer.md'), s3Before=fs.readFileSync(s3File,'utf8');
@@ -584,7 +584,7 @@ ans(ri9,'02-battle','seat-1',MOVED);
 var c9=stateCell(ri9,'02-battle','seat-1');
 check(c9.kind==='flip-valid'&&c9.flip_evidence==='files'&&/no packet/.test(c9.title),'record integrity (no-packet): a flip read from the files, no packet saved, says so; got '+JSON.stringify(c9&&{kind:c9.kind,evidence:c9.flip_evidence,title:c9.title}));
 node('render-record.js',['--run',ri9]);
-check(/flip from 8, valid \(quoted seat-2; read from the files, no packet saved\)/.test(fs.readFileSync(path.join(ri9,'record.md'),'utf8')),'record integrity (no-packet): the record says the flip was read from the files');
+check(/flip from 8, valid \(quoted seat-2 from “[^”]*”; read from the files, no packet saved\)/.test(fs.readFileSync(path.join(ri9,'record.md'),'utf8')),'record integrity (no-packet): the record says the flip was read from the files');
 // unasked: an answer from a seat the round was not put to is no evidence.
 var ri10=riRun('unasked');
 pk(ri10,'01-sparring','seat-1'); ans(ri10,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n');

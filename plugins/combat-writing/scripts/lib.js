@@ -2037,6 +2037,23 @@ function numberAt(cps,i){
   if((c==='.'||c===',')&&DIGIT_CHAR.test(cps[i+1]||''))return true;
   return CURRENCY_CHAR.test(c)&&!CURRENCY_CHAR.test(cps[i+1]||'')&&numberAt(cps,i+1);
 }
+// The cited answer's sentence that holds a quote (the record-integrity plan, item 7): the fewest whole sentences
+// of the passage, one line, so a reader sees what the quote was cut from ("safe to publish" from "It is not safe
+// to publish."). A window past SOURCE_CAP characters is cut around the quote with an ellipsis on the cut side.
+var SOURCE_CAP=280;
+function quoteSource(passage,quote){
+  var sents=[];
+  String(passage||'').split(/\n+/).forEach(function(l){ l.split(/(?<=[.!?…])\s+/).forEach(function(x){ x=x.trim(); if(x)sents.push(x); }); });
+  for(var n=1;n<=sents.length;n++)for(var i=0;i+n<=sents.length;i++){
+    var w=sents.slice(i,i+n).join(' ').replace(/\s+/g,' ');
+    if(!holdsWords(normalizeQuote(w),quote))continue;
+    if(w.length<=SOURCE_CAP)return w;
+    var k=Math.max(0,w.replace(/[“”]/g,'"').replace(/[‘’]/g,"'").indexOf(quote.slice(0,24)));
+    var a=Math.max(0,Math.min(k-80,w.length-SOURCE_CAP)), b=Math.min(w.length,a+SOURCE_CAP);
+    return (a>0?'…':'')+w.slice(a,b).trim()+(b<w.length?'…':'');
+  }
+  return null;
+}
 function holdsWords(hay,needle){
   hay=String(hay||''); needle=String(needle||'');
   if(!needle)return false;
@@ -2226,7 +2243,8 @@ function checkFlip(text,self,previousText,carried,roster){
   for(var i=0;i<quotes.length;i++){
     var q=quotes[i];
     var cited=carried.filter(function(c){return c.seat.id===q.seat.id&&!c.missing;})[0];
-    if(quotePassages(cited).some(function(p){return holdsWords(normalizeQuote(p),q.quote);}))return {status:'flip-valid',from:from,to:to,quote:q.quote,cited:q.seat.id};
+    var held=quotePassages(cited).filter(function(p){return holdsWords(normalizeQuote(p),q.quote);})[0];
+    if(held!==undefined)return {status:'flip-valid',from:from,to:to,quote:q.quote,cited:q.seat.id,source:quoteSource(held,q.quote)};
   }
   return {status:'flip-invalid',from:from,to:to,quote:quotes[0].quote,cited:quotes[0].seat.id,
     reason:'the quote attributed to '+quotes[0].seat.id+' is not in that seat\'s answer (altered or misattributed)'};
@@ -2325,8 +2343,8 @@ function roundCell(runDir,seat,round,seats,log){
   var flip=flipOf(runDir,seat,round,seats,text).flip;
   var kind={first:'first',stand:'stand',held:'held','flip-valid':'flip-valid','flip-invalid':'flip-invalid',unrated:'first'}[flip.status]||'first';
   var mark={first:'',stand:'Stand',held:'held, no Stand','flip-valid':'flip from '+flip.from+', valid','flip-invalid':'flip from '+flip.from+', INVALID'}[kind]||'';
-  var title={'flip-valid':'quoted '+flip.cited+(flip.evidence==='files'?'; '+EVIDENCE_FILES:''),'flip-invalid':flip.reason||'quote not found'}[kind]||'';
-  return Object.assign(base,{kind:kind,rating:check.rating,text:check.rating+'/10',mark:withStopped(withTrunc(withNoRewrite(copy?(mark?mark+' · ':'')+copyMark(copy):mark,noRw),trunc),stop),title:title,reasons:[],from:flip.from===undefined?null:flip.from,cited:flip.cited||null,flip:flip.status,flip_reason:flip.reason||null,flip_evidence:flip.evidence||null});
+  var title={'flip-valid':'quoted '+flip.cited+(flip.source?' from “'+flip.source+'”':'')+(flip.evidence==='files'?'; '+EVIDENCE_FILES:''),'flip-invalid':flip.reason||'quote not found'}[kind]||'';
+  return Object.assign(base,{kind:kind,rating:check.rating,text:check.rating+'/10',mark:withStopped(withTrunc(withNoRewrite(copy?(mark?mark+' · ':'')+copyMark(copy):mark,noRw),trunc),stop),title:title,reasons:[],from:flip.from===undefined?null:flip.from,cited:flip.cited||null,flip:flip.status,flip_reason:flip.reason||null,flip_evidence:flip.evidence||null,flip_source:flip.source||null});
 }
 // One seat in a final round: its S/N read and its red-flag read, each missing, sound or failed.
 function finalCell(runDir,seat,round,log){
