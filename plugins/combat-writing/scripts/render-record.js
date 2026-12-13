@@ -109,7 +109,8 @@ if(damageLine){ out.push('**Log:** '+damageLine); out.push(''); }
 out.push('**Seat key:** '+lib.seatKey(seats));
 out.push('');
 // Each draft with its hash and its counts: words, paragraphs, lines, measured from the file.
-function draftLabel(d){var e=lastLog(function(x){return (x.event==='draft.added'&&x.file===d)||(x.event==='run.created'&&d==='draft.md');});var sha=e?(e.sha256||(e.draft&&e.draft.sha256)):null;var f=lib.draftFacts(lib.readText(path.join(runDir,d)));return d+' ('+(sha?'sha256 '+sha.slice(0,12)+'…; ':'')+lib.draftFactsLine(f)+')';}
+// The hash of the draft as it stands (item 4), never the stored one alone: a hand edit says so beside it.
+function draftLabel(d){var e=lastLog(function(x){return (x.event==='draft.added'&&x.file===d)||(x.event==='run.created'&&d==='draft.md');});var stored=e?(e.sha256||(e.draft&&e.draft.sha256)):null;var buf=fs.readFileSync(path.join(runDir,d)),sha=lib.sha256(buf);var f=lib.draftFacts(buf.toString('utf8'));return d+' (sha256 '+sha.slice(0,12)+'…'+(stored&&stored!==sha?', changed since it was stored, which was '+stored.slice(0,12)+'…':'')+'; '+lib.draftFactsLine(f)+')';}
 out.push('**Drafts:** '+(drafts.length?drafts.map(draftLabel).join(', ')+'.':'none yet; the brief is stored and the draft joins the run when sparring or battle brings it.'));
 var newestText=drafts.length?lib.readText(path.join(runDir,drafts[drafts.length-1])):null;
 var newestFacts=newestText!==null?lib.draftFacts(newestText):null;

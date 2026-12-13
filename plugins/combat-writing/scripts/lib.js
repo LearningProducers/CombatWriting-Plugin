@@ -2386,7 +2386,10 @@ function runState(runDir){
   var draftsOut=drafts.map(function(d){
     var e=lastLogWhere(log,function(x){return (x.event==='draft.added'&&x.file===d)||(x.event==='run.created'&&d==='draft.md');});
     var buf=fs.readFileSync(path.join(runDir,d)), text=buf.toString('utf8'), f=draftFacts(text);
-    return {file:d,n:draftNumber(d),sha256:(e&&(e.sha256||(e.draft&&e.draft.sha256)))||sha256(buf),facts:f,facts_line:draftFactsLine(f),facts_full:draftFactsFull(f),one_line_warning:oneLineWarning(f),newest:d===newestDraft,text:text};
+    // The hash of the file as it stands (the record-integrity plan, item 4), the stored one beside it, and
+    // changed when a hand edit made them differ.
+    var stored=(e&&(e.sha256||(e.draft&&e.draft.sha256)))||null, now=sha256(buf);
+    return {file:d,n:draftNumber(d),sha256:now,stored_sha256:stored,changed:!!stored&&stored!==now,facts:f,facts_line:draftFactsLine(f),facts_full:draftFactsFull(f),one_line_warning:oneLineWarning(f),newest:d===newestDraft,text:text};
   });
   var champ=championEvents(log);
   var shipped=champ.filter(function(e){return e.event==='champion.shipped';});
