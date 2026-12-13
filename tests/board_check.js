@@ -72,6 +72,8 @@ var failures=[], passes=0;
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
 function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
 function write(p,t){ fs.writeFileSync(p,t); }
+// An answer in a round that shares, in the two sections its packet asks for: the rating line, then Answer, then To the crew.
+function sect(t){ var m=/^(RATING: \d+\/10)\n/.exec(t); var body=m?t.slice(m[0].length):t; return (m?m[1]+'\n\n':'')+'Answer\n\n'+body.trimEnd()+'\n\nTo the crew\n\nNothing more to the crew.\n'; }
 // The crew is two fresh readers by default (Part 87, 2026-11-02; one from 2026-10-09 until then), never padded past that: the extra
 // seats a test needs are written into seats.json the way the add-on's crew_register writes an
 // outside seat (a provider field), so packet.js seats them; a fresh reader past the second it refuses.
@@ -88,19 +90,19 @@ write(path.join(r1,'seat-2.answer.md'),'RATING: 4/10\n'+S2LINE+'\n');
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r1,s+'.answer.md'),'--run',run]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
 var r2=path.join(run,'rounds','02-battle');
-write(path.join(r2,'seat-1.answer.md'),'RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n');
-write(path.join(r2,'seat-2.answer.md'),'RATING: 4/10\nStand. Nothing new.\n');
-write(path.join(r2,'seat-3.answer.md'),'RATING: 7/10\nHedging on purpose.\n');
+write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n'));
+write(path.join(r2,'seat-2.answer.md'),sect('RATING: 4/10\nStand. Nothing new.\n'));
+write(path.join(r2,'seat-3.answer.md'),sect('RATING: 7/10\nHedging on purpose.\n'));
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(r2,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','02-battle','--seat',s]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','03-battle','--seat',s,'--rerate']); });
 var r3=path.join(run,'rounds','03-battle');
-write(path.join(r3,'seat-1.answer.md'),'RATING: 8/10\nseat-2 wrote "the numbers are all there" so I moved back up.\n');
-write(path.join(r3,'seat-2.answer.md'),'RATING: 4/10\nStand.\n');
+write(path.join(r3,'seat-1.answer.md'),sect('RATING: 8/10\nseat-2 wrote "the numbers are all there" so I moved back up.\n'));
+write(path.join(r3,'seat-2.answer.md'),sect('RATING: 4/10\nStand.\n'));
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r3,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','03-battle','--seat',s]); });
 // 04-battle without --rerate: a critique round. seat-1 critiques, seat-2 is missing, seat-3 writes a RATING line anyway.
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','04-battle','--seat',s]); });
 var rc=path.join(run,'rounds','04-battle');
-write(path.join(rc,'seat-1.answer.md'),'The close is the problem, as seat-2 said.\n');
+write(path.join(rc,'seat-1.answer.md'),sect('The close is the problem, as seat-2 said.\n'));
 write(path.join(rc,'seat-3.answer.md'),'RATING: 8/10\nRating anyway.\n');
 ['seat-1','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(rc,s+'.answer.md'),'--run',run]); });
 node('add-draft.js',['--run',run,'--file','draft.md']);
@@ -161,7 +163,7 @@ check(!!f1&&/<span class="badge critique">Critique<\/span>/.test(f1[1]),'board: 
 check(!!f1&&/<blockquote>The close is the problem, as seat-2 said\.<\/blockquote>/.test(f1[1]),'board: seat-1\'s frame should quote its verdict sentence');
 check(!!f1&&/<figcaption>— Test Model \(Anthropic\), seat-1 <span class="seat">· round 04-battle<\/span><\/figcaption>/.test(f1[1]),'board: seat-1\'s citation is wrong');
 check(!!f1&&/<p class="final">05-final: S\/N 70% · 1 red flag<\/p>/.test(f1[1]),'board: seat-1\'s frame should carry its final numbers');
-check(!!f1&&/<div class="full"><div class="read"><p>The close is the problem, as seat-2 said\.<\/p><\/div><button type="button" class="fold" aria-expanded="false">\+ The full critique \(8 words\)<\/button><\/div>/.test(f1[1]),'board: seat-1\'s full read should be on the card with the fold button under it');
+check(!!f1&&/<div class="full"><div class="read"><p>Answer<\/p><p>The close is the problem, as seat-2 said\.<\/p><p>To the crew<\/p><p>Nothing more to the crew\.<\/p><\/div><button type="button" class="fold" aria-expanded="false">\+ The full critique \(17 words\)<\/button><\/div>/.test(f1[1]),'board: seat-1\'s full read should be on the card with the fold button under it');
 var f2=/<figure class="frame missing co-anthropic" data-seat="seat-2">([\s\S]*?)<\/figure>/.exec(html);
 check(!!f2&&/<span class="badge missing">Missing<\/span>/.test(f2[1])&&/<blockquote>No answer this round\. Nothing stands in for it\.<\/blockquote>/.test(f2[1])&&f2[1].indexOf('class="full"')<0&&f2[1].indexOf('class="ix')<0,'board: seat-2\'s frame should say missing with no read and no index');
 check(!!f2&&/<p class="final">05-final: S\/N 55% · no red flags<\/p>/.test(f2[1]),'board: seat-2\'s frame should carry its final numbers');
@@ -190,7 +192,7 @@ check(/<th>Latest<\/th>/.test(html),'board: no Latest column');
 });
 check(/<td class="num critique"><span class="critique" title="this round asked for no rating">critique<\/span><\/td>/.test(html),'board: no critique cell for the no-rating round');
 check(/<span class="failed" title="this round asked for no rating[^"]*">failed read<\/span>/.test(html),'board: a RATING line in a no-rating round should be a failed read');
-check(/<td class="num flip-valid">6\/10<br><span class="mark" title="quoted seat-2">flip from 8, valid<\/span><\/td>/.test(html),'board: valid flip cell wrong');
+check(/<td class="num flip-valid">6\/10<br><span class="mark" title="quoted seat-2 from “The board will ask for numbers and find none\.”">flip from 8, valid<\/span><\/td>/.test(html),'board: valid flip cell wrong');
 // An invalid flip (issue 261): the reason stands in words, in the scoreboard's cell under the mark and on the seat's
 // card, where it was a title alone (a hover) and absent.
 var flipWhy=(/<td class="num flip-invalid">8\/10<br><span class="mark" title="([^"]*)">flip from 6, INVALID<\/span><span class="flip-why">([^<]+)<\/span><\/td>/.exec(html)||[]);
@@ -378,7 +380,7 @@ check(node('render-board.js',['--run',bad]).status===2,'render-board: a folder w
 // Read aloud on every read frame (issue 82): seat-1's critique frame carries the controls and its answer as
 // plain text; the missing and failed frames carry none; the fresh run carries none; the script wires every
 // frame to speech synthesis with pause, resume and stop; the page still has one href and no outside request.
-check(!!f1&&/<div class="read-controls"><button type="button" class="seat-speak" aria-label="Read this seat's critique aloud">🔊 Read aloud<\/button> <button type="button" class="seat-pause"[^>]*disabled>Pause<\/button> <button type="button" class="seat-stop"[^>]*disabled>Stop<\/button> <select class="seat-voice" aria-label="Voice for this seat" hidden><option value="">Voice: automatic<\/option><\/select> <span class="meta seat-status" aria-live="polite"><\/span><\/div><div class="seat-text" hidden>The close is the problem, as seat-2 said\.<\/div><div class="full">/.test(f1[1]),'board (read aloud): seat-1\'s frame should carry the controls and the plain text before its read; got '+(f1?f1[1].slice(0,400):''));
+check(!!f1&&/<div class="read-controls"><button type="button" class="seat-speak" aria-label="Read this seat's critique aloud">🔊 Read aloud<\/button> <button type="button" class="seat-pause"[^>]*disabled>Pause<\/button> <button type="button" class="seat-stop"[^>]*disabled>Stop<\/button> <select class="seat-voice" aria-label="Voice for this seat" hidden><option value="">Voice: automatic<\/option><\/select> <span class="meta seat-status" aria-live="polite"><\/span><\/div><div class="seat-text" hidden>The close is the problem, as seat-2 said\.\n\nTo the crew\n\nNothing more to the crew\.<\/div><div class="full">/.test(f1[1]),'board (read aloud): seat-1\'s frame should carry the controls and the plain text before its read; got '+(f1?f1[1].slice(0,400):''));
 check(!!f2&&f2[1].indexOf('seat-speak')<0&&!!f3&&f3[1].indexOf('seat-speak')<0,'board (read aloud): a missing or failed frame carries no control');
 // A voice per seat (issue 101): the page picks a voice for every seat but seat-1, from the browser's list,
 // the page's language first, local voices first, then by name; seat-1 keeps the default; the canon's reader sets none.
@@ -427,6 +429,17 @@ var seat1Frame=/<figure class="frame [^"]*" data-seat="seat-1" data-audio="([^"]
 var renders1=null; try{ renders1=JSON.parse(seat1Frame[3].replace(/&quot;/g,'"').replace(/&amp;/g,'&')); }catch(e){}
 check(!!seat1Frame&&seat1Frame[1]==='rounds/'+rnd+'/seat-1.m4a'&&seat1Frame[2]==='Ava (Premium)'&&!!renders1&&JSON.stringify(renders1)===JSON.stringify({'Ava (Premium)':{src:'rounds/'+rnd+'/seat-1.m4a',seconds:38.2},'Nathan (Enhanced)':{src:'rounds/'+rnd+'/seat-1.nathan-enhanced.m4a',seconds:40.1}}),'board (files): seat-1 carries its file, its voice and the rendered voices on disk, its own first, a listed render missing on disk left out: '+(seat1Frame?seat1Frame.slice(1).join(' | '):'none'));
 check((h1.match(/data-audio=/g)||[]).length===1,'board (files): a seat whose file is listed but missing on disk carries none');
+// A recording of an answer written over since plays nothing (the sweep after the cross-read of 71841b4): the
+// voices.json hash of the answer it spoke must be the answer as it stands; a record with no hash plays as before.
+var vjPath=path.join(roundsDir,rnd,'voices.json'), vjNow=JSON.parse(fs.readFileSync(vjPath,'utf8'));
+var a1Sha=require('crypto').createHash('sha256').update(fs.readFileSync(path.join(roundsDir,rnd,'seat-1.answer.md'))).digest('hex');
+vjNow.spoken={'seat-1':{answer_sha256:a1Sha,crew_sha256:null}}; fs.writeFileSync(vjPath,JSON.stringify(vjNow));
+node('render-board.js',['--run',run]);
+check(/data-seat="seat-1" data-audio=/.test(fs.readFileSync(path.join(run,'board.html'),'utf8')),'board (files): a recording of the answer as it stands plays');
+vjNow.spoken={'seat-1':{answer_sha256:'0'.repeat(64),crew_sha256:null}}; fs.writeFileSync(vjPath,JSON.stringify(vjNow));
+node('render-board.js',['--run',run]);
+check(!/data-seat="seat-1" data-audio=/.test(fs.readFileSync(path.join(run,'board.html'),'utf8')),'board (files): a recording of an answer written over since must play nothing');
+delete vjNow.spoken; fs.writeFileSync(vjPath,JSON.stringify(vjNow)); node('render-board.js',['--run',run]);
 
 // The draft's own text is text (issue 235): a draft holding a script tag, an image with a handler,
 // bold markup and an ampersand lands in the draft panel escaped, paragraph by paragraph, and
@@ -456,7 +469,7 @@ check(!/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|<img\b|<iframe
 var mkRun=mk, hostile='<img src=x onerror=alert(61)>';
 // A card whose latest turn is an invalid flip: the seat rated 6, then 8 with no quote from another seat.
 node('packet.js',['--run',mkRun,'--round','02-battle','--seat','seat-1','--rerate']);
-write(path.join(mkRun,'rounds','02-battle','seat-1.answer.md'),'RATING: 8/10\nOn a second look the ask lands.\n');
+write(path.join(mkRun,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 8/10\nOn a second look the ask lands.\n'));
 node('check-answer.js',[path.join(mkRun,'rounds','02-battle','seat-1.answer.md'),'--run',mkRun]);
 node('render-board.js',['--run',mkRun]);
 var fcHtml=fs.readFileSync(path.join(mkRun,'board.html'),'utf8'), fc=(/<figure class="frame flip-invalid[^>]*>[\s\S]*?<\/figure>/.exec(fcHtml)||[])[0]||'';
@@ -478,6 +491,21 @@ check(/data-audio="rounds\/02-battle\/seat-1\.m4a"/.test(vHtml)&&vHtml.indexOf('
 write(path.join(vRound,'voices.json'),JSON.stringify({files:{'seat-1':'../../outside.m4a'},assigned:{'seat-1':'Ava (Premium)'}}));
 node('render-board.js',['--run',mkRun]);
 check(fs.readFileSync(path.join(mkRun,'board.html'),'utf8').indexOf('data-audio=')<0,'board (the audio address): a seat\'s own file named by a path out of the round\'s folder gives the frame no audio at all');
+// Final reads bound to their draft (the record-integrity plan, item 3): a final round read draft.md, then a
+// revision arrived; the record, the board and the state name draft.md and mark it an earlier draft, and nothing
+// says the reads are of the newest draft.
+var fd=node('new-run.js',['--readers','1','--draft','draft.md','--name','final-draft','--model','Test Model']).stdout.trim();
+node('packet.js',['--run',fd,'--round','01-sparring','--seat','seat-1']); write(path.join(fd,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+node('packet.js',['--run',fd,'--round','02-final','--seat','seat-1','--final','sn']); node('packet.js',['--run',fd,'--round','02-final','--seat','seat-1','--final','redflag']);
+write(path.join(fd,'rounds','02-final','seat-1.sn.answer.md'),'S/N RATIO: 70%\nSignal: the number.\n');
+write(path.join(fd,'rounds','02-final','seat-1.redflag.answer.md'),'NO RED FLAGS\nNone.\n');
+['sn','redflag'].forEach(function(k){ node('check-answer.js',[path.join(fd,'rounds','02-final','seat-1.'+k+'.answer.md'),'--run',fd]); });
+fs.writeFileSync(path.join(proj,'fd-rev.md'),'Dear board, a revision.\n');
+node('add-draft.js',['--run',fd,'--file','fd-rev.md']);
+node('render-board.js',['--run',fd]);
+var fdHtml=fs.readFileSync(path.join(fd,'board.html'),'utf8');
+check(fdHtml.indexOf('reads of the newest draft')<0&&fdHtml.indexOf('<p class="note">02-final read draft.md, an earlier draft; the newest is draft-2.md.</p>')>=0,'final draft: the board names the draft the final round read and marks it earlier');
+check(/<p class="final">02-final: S\/N 70% · no red flags · an earlier draft \(draft\.md\)<\/p>/.test(fdHtml),'final draft: the card\'s final line marks the earlier draft');
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'board_check: '+failures.length+' failure(s), ':'board_check: all passed, ')+passes+' checks');

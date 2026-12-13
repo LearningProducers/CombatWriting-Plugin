@@ -42,11 +42,13 @@ var readerText=hasReader?lib.readText(args.reader).replace(/\r\n/g,'\n').trim():
 if(hasReader&&!readerText)lib.die('the reader file is empty: '+args.reader);
 var stage=(args.stage&&args.stage!==true)?String(args.stage).toLowerCase():null;
 var name=null;
-// A name is taken by creating its file, never by looking first: a file another call made in the
-// meantime is never written over, and this call moves on to the next number.
+// A name is taken by publishing its file whole (lib.publishNew), never by looking first: a file another
+// call made in the meantime is never written over, this call moves on to the next number, and no name
+// ever stands for part of the draft.
+// A write the system stops part way (a full disk, the file-size limit) is one line, and nothing is added.
 function writeNew(p,buf){
-  try{ fs.writeFileSync(p,buf,{flag:'wx'}); return true; }
-  catch(e){ if(e.code==='EEXIST')return false; throw e; }
+  try{ return lib.publishNew(path.dirname(p),path.basename(p),buf); }
+  catch(e){ lib.die('the draft could not be written ('+String(e.message).split('\n')[0]+'); nothing was added to the run'); }
 }
 if(hasFile){
   var buf=fs.readFileSync(args.file);

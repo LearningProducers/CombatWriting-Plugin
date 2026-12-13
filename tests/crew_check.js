@@ -433,6 +433,12 @@ fake.listen(0,'127.0.0.1',function(){
     check(/Under 600 words in all/.test(req.body.messages[0].content),'truncation: the system line should state the cap sent, 600');
     var e=logOf(run).filter(function(x){return x.event==='crew.answered'&&x.round==='04-battle';}).pop()||{};
     check(e.truncated&&e.truncated.at===e.word_cap&&e.truncated.words_returned>e.word_cap&&e.truncated.words_kept===e.word_cap&&e.truncated.first_line_moved===true&&e.truncated.cut_at==='word'&&e.contract==='rating','truncation: log line wrong '+JSON.stringify(e.truncated)+' cap '+e.word_cap);
+    // The line holds the bytes it wrote (the sweep after the cross-read of 71841b4): crew.answered carries the
+    // answer's sha256, so its truncated and stopped marks never mark an answer written over it.
+    var plib=require(path.join(crewDir,'..','combat-writing','scripts','lib.js'));
+    var fileSha=require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+    check(e.answer_sha256===fileSha,'truncation: crew.answered should carry the sha256 of the answer it wrote; got '+e.answer_sha256);
+    check(!!plib.truncationOf(logOf(run),'seat-2','04-battle','rating',fileSha)&&!plib.truncationOf(logOf(run),'seat-2','04-battle','rating','0'.repeat(64)),'truncation: the add-on\'s cut marks the answer it wrote and no other');
     var ca=node('check-answer.js',[f,'--run',run]);
     check(ca.status===0&&/OK rating 8\/10/.test(ca.stdout),'truncation: the listed plugin\'s checker should pass the cut file, got '+ca.stdout.split('\n')[0]);
     node('check-flip.js',['--run',run,'--round','04-battle','--seat','seat-2']);

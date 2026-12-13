@@ -14,6 +14,16 @@
 //   - a folder given as --brief or --draft to new-run.js is refused, exit 2, before the run folder or
 //     the project's brief is written; a folder as --file or --reader to add-draft.js, and a run whose
 //     reader.md is a folder, are refused before the draft is written.
+//   - champion.js shipped, when another call wrote canon.md after this one listed the run (staged
+//     by a preload that hides the canon files from the listing): the other call's canon.md keeps
+//     its bytes, this call's canon is canon-2.md, and its champion.shipped line names canon-2.md.
+//     The name was chosen by listing and then written, so it could overwrite another's canon.
+//   - a draft or a canon is never seen half written (Astra's recheck of 0f0d0dc, P1 1). A name taken
+//     by an exclusive open shows the file before its bytes: a write stopped by the file-size limit
+//     (EFBIG, under `ulimit -f 8`) left a partial file under the final name, and a writer paused
+//     just after its open (a preload) left a 0-byte one another call could read. new-run.js's
+//     draft.md, add-draft.js's revision and champion.js's canon: under the limit no partial file
+//     stands under a draft or canon name, and during the pause the final name is absent or whole.
 //
 // Run from the repo root:   node tests/atomic_check.js
 // Exit 0 on pass; exit 1 on any failure, one printed line per failure.
@@ -86,9 +96,96 @@ async function main(){
   before=tree(run);
   r=node('add-draft.js',['--run',run,'--file',files[0],'--reader','reader.txt']);
   check(r.status===2&&/^error: /.test(r.stderr)&&/reader\.md/.test(r.stderr)&&tree(run)===before,'add-draft.js on a run whose reader.md is a folder: expected exit 2 naming reader.md and no draft written, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200))+(tree(run)===before?'':' and the run changed'));
+
+  // ---- champion.js shipped, a canon written by another call after the listing -------------------
+  run=node('new-run.js',['--draft','first.md','--name','atomic-canon']).stdout.trim();
+  check(!!run&&fs.existsSync(path.join(run,'log.jsonl')),'champion race, the ground: new-run.js should make the run; got '+JSON.stringify(run));
+  if(!run||!fs.existsSync(path.join(run,'log.jsonl')))return;
+  var other='Another call froze these bytes first.\n';
+  fs.writeFileSync(path.join(run,'canon.md'),other);
+  var hide=path.join(tmp,'hide-canons.js');
+  fs.writeFileSync(hide,"var fs=require('fs'),real=fs.readdirSync;fs.readdirSync=function(p){var out=real.apply(fs,arguments);return String(p)===process.env.CW_HIDE_IN?out.filter(function(f){return !/^canon(-\\d+)?\\.md$/.test(typeof f==='string'?f:f.name);}):out;};\n");
+  fs.writeFileSync(path.join(proj,'ship.md'),'email to the board\n');
+  var sh=cp.spawnSync(process.execPath,['-r',hide,path.join(scripts,'champion.js'),'--run',run,'--kind','shipped','--file','ship.md'],{cwd:proj,encoding:'utf8',env:Object.assign({},process.env,{CW_HIDE_IN:run})});
+  var shipped=logOf(run).filter(function(e){return e.event==='champion.shipped';}).pop()||{};
+  check(sh.status===0&&read(path.join(run,'canon.md'))===other,'champion.js shipped after another call wrote canon.md: that canon must keep its bytes; got exit '+sh.status+' '+JSON.stringify(read(path.join(run,'canon.md')).slice(0,60))+' '+sh.stderr.slice(0,200));
+  check(fs.existsSync(path.join(run,'canon-2.md'))&&read(path.join(run,'canon-2.md'))===read(path.join(run,'draft.md'))&&shipped.canon==='canon-2.md'&&shipped.canon_new===true,'champion.js shipped after another call wrote canon.md: this call\'s canon is canon-2.md, logged so; got '+JSON.stringify({canon:shipped.canon,isnew:shipped.canon_new}));
 }
 
-main().catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+// A writer stopped part way, and one paused after its open: no draft or canon name ever holds part of its bytes.
+async function partial(){
+  var big=''; for(var i=0;big.length<20000;i++)big+='Paragraph '+i+' of a long letter to the board, with the ask and the date in it.\n\n';
+  fs.writeFileSync(path.join(proj,'big.md'),big);
+  var bigLen=Buffer.byteLength(big);
+  // The shell sets the file-size limit and runs node on the script. The two paths reach it as environment
+  // values the constant command reads, never as part of the command or its arguments.
+  function limited(script,args){ return cp.spawnSync('/bin/sh',['-c','ulimit -f 8; exec "$CW_NODE" "$CW_SCRIPT" "$@"','sh'].concat(args),{cwd:proj,encoding:'utf8',env:Object.assign({},process.env,{CW_NODE:process.execPath,CW_SCRIPT:path.join(scripts,script)})}); }
+  function partials(dir){ return fs.readdirSync(dir).filter(function(f){ return /^(draft|canon)(-\d+)?\.md$/.test(f)&&fs.statSync(path.join(dir,f)).size!==bigLen&&fs.statSync(path.join(dir,f)).size<bigLen&&read(path.join(dir,f))!==read(path.join(proj,'first.md')); }); }
+  var runsDir=path.join(proj,'combat-writing','runs');
+  // new-run.js under the limit: no run folder holds a partial draft.md.
+  var nr=limited('new-run.js',['--draft','big.md','--name','atomic-efbig']);
+  var efRuns=fs.readdirSync(runsDir).filter(function(d){ return /atomic-efbig/.test(d); });
+  var nrPartial=efRuns.filter(function(d){ var f=path.join(runsDir,d,'draft.md'); return fs.existsSync(f)&&fs.statSync(f).size<bigLen; });
+  check(nr.status!==0&&nrPartial.length===0,'new-run.js stopped by the file-size limit: no draft.md may hold part of the draft; got exit '+nr.status+', partial in '+nrPartial.join(' '));
+  // The stop is one line, never a stack trace, and new-run.js leaves no run folder it made for nothing (the
+  // cross-read of 30ecf22: a folder holding only rounds/, which the runs list skips).
+  function oneLine(r){ var lines=String(r.stderr).trim().split('\n'); return lines.length===1&&/^error: /.test(lines[0])&&/EFBIG/.test(lines[0]); }
+  check(oneLine(nr)&&efRuns.length===0,'new-run.js stopped by the file-size limit: one error line naming EFBIG, and no run folder left; got '+JSON.stringify(String(nr.stderr).trim().split('\n').slice(0,2))+', folders '+efRuns.join(' '));
+  // add-draft.js under the limit: no revision holds part of the draft.
+  var run=node('new-run.js',['--draft','first.md','--name','atomic-partial']).stdout.trim();
+  check(!!run&&fs.existsSync(path.join(run,'log.jsonl')),'partial writes, the ground: new-run.js should make the run');
+  if(!run||!fs.existsSync(path.join(run,'log.jsonl')))return;
+  var ad=limited('add-draft.js',['--run',run,'--file','big.md']);
+  check(ad.status!==0&&partials(run).length===0,'add-draft.js stopped by the file-size limit: no revision may hold part of the draft; got exit '+ad.status+', partial '+partials(run).join(' '));
+  check(oneLine(ad),'add-draft.js stopped by the file-size limit: one error line naming EFBIG; got '+JSON.stringify(String(ad.stderr).trim().split('\n').slice(0,2)));
+  // champion.js under the limit, on a run whose newest draft is the long one: no canon holds part of it.
+  check(node('add-draft.js',['--run',run,'--file','big.md']).status===0,'partial writes, the ground: the long revision is added with no limit');
+  fs.writeFileSync(path.join(proj,'ship2.md'),'email to the board\n');
+  var ch=limited('champion.js',['--run',run,'--kind','shipped','--file','ship2.md']);
+  var canonPartial=fs.readdirSync(run).filter(function(f){ return /^canon(-\d+)?\.md$/.test(f)&&fs.statSync(path.join(run,f)).size<bigLen; });
+  check(ch.status!==0&&canonPartial.length===0,'champion.js stopped by the file-size limit: no canon may hold part of the draft; got exit '+ch.status+', partial '+canonPartial.join(' '));
+  check(oneLine(ch),'champion.js stopped by the file-size limit: one error line naming EFBIG; got '+JSON.stringify(String(ch.stderr).trim().split('\n').slice(0,2)));
+  // A writer paused just after it opens a draft or canon file: while it sleeps, the final name is absent or whole.
+  var pause=path.join(tmp,'pause-after-open.js');
+  fs.writeFileSync(pause,"var fs=require('fs'),o=fs.openSync,dir=process.env.CW_PAUSE_IN&&fs.realpathSync(process.env.CW_PAUSE_IN);fs.openSync=function(p,f){var fd=o.apply(fs,arguments);if(dir&&String(p).indexOf(dir)===0&&/[wa]/.test(String(f))&&/^\\.?(draft|canon)(-\\d+)?\\.md/.test(require('path').basename(String(p)))){fs.appendFileSync(process.env.CW_PAUSE_LOG,String(p)+'\\n');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1500);}return fd;};\n");
+  var pauseLog=path.join(tmp,'pauses.log'); fs.writeFileSync(pauseLog,'');
+  function pausedOn(){ return read(pauseLog).split('\n').filter(Boolean).length; }
+  function paused(script,args,dir){
+    return new Promise(function(resolve){
+      var c=cp.spawn(process.execPath,['-r',pause,path.join(scripts,script)].concat(args),{cwd:proj,env:Object.assign({},process.env,{CW_PAUSE_IN:dir,CW_PAUSE_LOG:pauseLog})});
+      var out=''; c.stdout.on('data',function(d){out+=d;}); c.on('close',function(code){ resolve({status:code,stdout:out}); });
+    });
+  }
+  function seen(dir,re,want){ return fs.readdirSync(dir).filter(function(f){ return re.test(f)&&fs.statSync(path.join(dir,f)).size!==want; }); }
+  var wait=function(ms){ return new Promise(function(r){ setTimeout(r,ms); }); };
+  var run2=node('new-run.js',['--draft','first.md','--name','atomic-pause']).stdout.trim();
+  var firstLen=fs.statSync(path.join(proj,'first.md')).size;
+  var pa=paused('add-draft.js',['--run',run2,'--file','big.md'],run2); await wait(700);
+  var midAdd=seen(run2,/^draft-\d+\.md$/,bigLen); var ra=await pa;
+  var na=pausedOn(); check(na>0,'add-draft.js paused after its open: the stub should have paused it'); check(ra.status===0&&midAdd.length===0,'add-draft.js paused after its open: no revision may be seen with part of its bytes; seen '+midAdd.join(' '));
+  var pc=paused('champion.js',['--run',run2,'--kind','shipped','--file','ship2.md'],run2); await wait(700);
+  var midCanon=seen(run2,/^canon(-\d+)?\.md$/,bigLen); var rc=await pc;
+  var nc=pausedOn(); check(nc>na,'champion.js paused after its open: the stub should have paused it'); check(rc.status===0&&midCanon.length===0&&fs.existsSync(path.join(run2,'canon.md'))&&fs.statSync(path.join(run2,'canon.md')).size===bigLen,'champion.js paused after its open: no canon may be seen with part of its bytes; seen '+midCanon.join(' '));
+  var before=fs.readdirSync(runsDir);
+  var pn=paused('new-run.js',['--draft','first.md','--name','atomic-pause-run'],runsDir); await wait(700);
+  var midRun=fs.readdirSync(runsDir).filter(function(d){ return before.indexOf(d)<0; }).filter(function(d){ var f=path.join(runsDir,d,'draft.md'); return fs.existsSync(f)&&fs.statSync(f).size!==firstLen; });
+  var rn=await pn;
+  var nn=pausedOn(); check(nn>nc,'new-run.js paused after its open: the stub should have paused it'); check(rn.status===0&&midRun.length===0,'new-run.js paused after its open: no draft.md may be seen with part of its bytes; seen in '+midRun.join(' '));
+  // A filesystem with no hard links: link fails with EPERM, and the draft and the canon still land whole, the old name kept.
+  var nolink=path.join(tmp,'no-link.js');
+  fs.writeFileSync(nolink,"require('fs').linkSync=function(){ var e=new Error('EPERM: operation not permitted, link'); e.code='EPERM'; throw e; };\n");
+  var run3=node('new-run.js',['--draft','first.md','--name','atomic-nolink']).stdout.trim();
+  var nl=cp.spawnSync(process.execPath,['-r',nolink,path.join(scripts,'add-draft.js'),'--run',run3,'--file','big.md'],{cwd:proj,encoding:'utf8'});
+  var nlc=cp.spawnSync(process.execPath,['-r',nolink,path.join(scripts,'champion.js'),'--run',run3,'--kind','shipped','--file','ship2.md'],{cwd:proj,encoding:'utf8'});
+  var nl2=cp.spawnSync(process.execPath,['-r',nolink,path.join(scripts,'add-draft.js'),'--run',run3,'--file','big.md'],{cwd:proj,encoding:'utf8'});
+  check(nl.status===0&&nl.stdout.trim()==='draft-2.md'&&read(path.join(run3,'draft-2.md'))===big,'no hard links: add-draft.js should still write draft-2.md whole; got exit '+nl.status+' '+nl.stdout.trim()+nl.stderr.trim());
+  check(nlc.status===0&&fs.existsSync(path.join(run3,'canon.md'))&&read(path.join(run3,'canon.md'))===big,'no hard links: champion.js should still write canon.md whole; got exit '+nlc.status+' '+nlc.stderr.trim());
+  check(nl2.status===0&&nl2.stdout.trim()==='draft-3.md'&&read(path.join(run3,'draft-2.md'))===big,'no hard links: a second revision takes the next name and keeps draft-2.md; got '+nl2.stdout.trim()+nl2.stderr.trim());
+  var leftovers=[run2,run3].concat(fs.readdirSync(runsDir).map(function(d){return path.join(runsDir,d);})).filter(function(d){ return fs.statSync(d).isDirectory()&&fs.readdirSync(d).some(function(f){ return /\.tmp$/.test(f); }); });
+  check(leftovers.length===0,'no private file is left in a run folder: '+leftovers.join(' '));
+}
+
+main().then(partial).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
   try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
   failures.forEach(function(f){ console.log('FAIL '+f); });
   if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }

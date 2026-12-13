@@ -44,6 +44,8 @@ var failures=[], passes=0;
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
 function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
 function write(p,t){ fs.writeFileSync(p,t); }
+// An answer in a round that shares, in the two sections its packet asks for: the rating line, then Answer, then To the crew.
+function sect(t){ var m=/^(RATING: \d+\/10)\n/.exec(t); var body=m?t.slice(m[0].length):t; return (m?m[1]+'\n\n':'')+'Answer\n\n'+body.trimEnd()+'\n\nTo the crew\n\nNothing more to the crew.\n'; }
 // The crew is two fresh readers by default (Part 87, 2026-11-02; one from 2026-10-09 until then), never padded past that: the extra
 // seats a test needs are written into seats.json the way the add-on's crew_register writes an
 // outside seat (a provider field), so packet.js seats them; a fresh reader past the second it refuses.
@@ -63,15 +65,15 @@ write(path.join(r1,'seat-2.answer.md'),'RATING: 4/10\n'+S2LINE+'\n');
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r1,s+'.answer.md'),'--run',run]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
 var r2=path.join(run,'rounds','02-battle');
-write(path.join(r2,'seat-1.answer.md'),'RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n');
-write(path.join(r2,'seat-2.answer.md'),'RATING: 4/10\nStand. Nothing new.\n');
-write(path.join(r2,'seat-3.answer.md'),'RATING: 9/10\nseat-2 wrote "the numbers are all there" so I moved up.\n');
+write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n'));
+write(path.join(r2,'seat-2.answer.md'),sect('RATING: 4/10\nStand. Nothing new.\n'));
+write(path.join(r2,'seat-3.answer.md'),sect('RATING: 9/10\nseat-2 wrote "the numbers are all there" so I moved up.\n'));
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(r2,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','02-battle','--seat',s]); });
 // 03-battle without --rerate: a critique round. seat-1 critiques; seat-2 writes a RATING line anyway (a failed read); seat-3 never answers.
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','03-battle','--seat',s]); });
 var rc=path.join(run,'rounds','03-battle');
-write(path.join(rc,'seat-1.answer.md'),'The close still reads like an apology. seat-2 wrote "Stand. Nothing new." and I agree.\n');
-write(path.join(rc,'seat-2.answer.md'),'RATING: 4/10\nStand again.\n');
+write(path.join(rc,'seat-1.answer.md'),sect('The close still reads like an apology. seat-2 wrote "Stand. Nothing new." and I agree.\n'));
+write(path.join(rc,'seat-2.answer.md'),sect('RATING: 4/10\nStand again.\n'));
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(rc,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','03-battle','--seat',s]); });
 fs.writeFileSync(path.join(proj,'rev.md'),'Dear board, buy the company: revenue up 40%.\n');
 var added=node('add-draft.js',['--run',run,'--file','rev.md']).stdout.trim();
@@ -116,7 +118,7 @@ var rows={}; lines.forEach(function(l){var m=/^\| Test Model \(Anthropic\), (sea
 check(Object.keys(rows).length===3,'record: expected 3 scoreboard rows, got '+Object.keys(rows).length);
 var s1=rows['seat-1']||[], s2=rows['seat-2']||[], s3=rows['seat-3']||[];
 check(s1[0]==='8/10','seat-1 round 1 cell: '+s1[0]);
-check(s1[1]==='6/10 · flip from 8, valid (quoted seat-2)','seat-1 round 2 cell: '+s1[1]);
+check(s1[1]==='6/10 · flip from 8, valid (quoted seat-2 from “'+S2LINE+'”)','seat-1 round 2 cell: '+s1[1]);
 check(s1[2]==='critique','seat-1 round 3 (no rating) cell: '+s1[2]);
 check(s1[3]==='S/N 70% · 1 red flag','seat-1 final cell: '+s1[3]);
 check(/^██████░░░░ 6\/10$/.test(s1[4]||''),'seat-1 latest bar should keep the latest rating across the critique round: '+s1[4]);
@@ -212,7 +214,83 @@ check(node('render-record.js',['--run',bad]).status===2,'render: a folder with n
 
 var creditHits=creditFree(path.join(proj,'combat-writing'));
 check(creditHits.length===0,'credit line found in run files: '+creditHits.join(', '));
+// Final reads bound to their draft (the record-integrity plan, item 3): a final round read draft.md, then a
+// revision arrived; the record, the board and the state name draft.md and mark it an earlier draft, and nothing
+// says the reads are of the newest draft.
+var fd=node('new-run.js',['--readers','1','--draft','draft.md','--name','final-draft','--model','Test Model']).stdout.trim();
+node('packet.js',['--run',fd,'--round','01-final','--seat','seat-1','--final','sn']); node('packet.js',['--run',fd,'--round','01-final','--seat','seat-1','--final','redflag']);
+write(path.join(fd,'rounds','01-final','seat-1.sn.answer.md'),'S/N RATIO: 70%\nSignal: the number.\n');
+write(path.join(fd,'rounds','01-final','seat-1.redflag.answer.md'),'NO RED FLAGS\nNone.\n');
+['sn','redflag'].forEach(function(k){ node('check-answer.js',[path.join(fd,'rounds','01-final','seat-1.'+k+'.answer.md'),'--run',fd]); });
+fs.writeFileSync(path.join(proj,'fd-rev.md'),'Dear board, a revision.\n');
+node('add-draft.js',['--run',fd,'--file','fd-rev.md']);
+node('render-record.js',['--run',fd]);
+var fdRec=fs.readFileSync(path.join(fd,'record.md'),'utf8');
+check(/\| S\/N 70% · no red flags · an earlier draft \(draft\.md\) \|/.test(fdRec),'final draft: the scoreboard cell marks the earlier draft; got '+(fdRec.split('\n').filter(function(l){return /^\| .*seat-1/.test(l);})[0]||''));
+check(/### Round 01-final\n\nDraft read: draft\.md, an earlier draft \(the newest is draft-2\.md\)\./.test(fdRec),'final draft: the round names the draft it read and marks it earlier');
+var fdCell=(JSON.parse(node('render-state.js',['--run',fd]).stdout).rounds.filter(function(r){return r.round==='01-final';})[0]||{}).cells;
+fdCell=fdCell&&fdCell['seat-1'];
+check(!!fdCell&&fdCell.draft==='draft.md'&&fdCell.earlier===true,'final draft: the state names the draft and marks it earlier; got '+JSON.stringify(fdCell&&{draft:fdCell.draft,earlier:fdCell.earlier,text:fdCell.text}));
+// A draft's hash recomputed (item 4): the record prints the hash of draft.md as it stands and says it changed.
+var dh=node('new-run.js',['--readers','1','--draft','draft.md','--name','draft-hash','--model','Test Model']).stdout.trim();
+var dhWas=require('crypto').createHash('sha256').update(fs.readFileSync(path.join(dh,'draft.md'))).digest('hex');
+fs.writeFileSync(path.join(dh,'draft.md'),'Dear board, an edit by hand.\n');
+var dhNow=require('crypto').createHash('sha256').update(fs.readFileSync(path.join(dh,'draft.md'))).digest('hex');
+node('render-record.js',['--run',dh]);
+var dhRec=fs.readFileSync(path.join(dh,'record.md'),'utf8');
+check(dhRec.indexOf('draft.md (sha256 '+dhNow.slice(0,12)+'…, changed since it was stored, which was '+dhWas.slice(0,12)+'…; ')>=0,'draft hash: the record prints the file\'s hash and says it changed; got '+(dhRec.split('\n').filter(function(l){return l.indexOf('**Drafts:**')===0;})[0]||''));
 fs.rmSync(proj,{recursive:true,force:true});
+// The quoted sentence in a table cell keeps the table whole (CodeQL on 9ac334b: the pipe was escaped and the backslash was not).
+// A sentence ending in a backslash, or holding one before a pipe, must leave the row its own cells: a backslash is escaped
+// before the pipe, so no "\" in the sentence can turn the escape of the next pipe into a plain backslash.
+(function(){
+  var bp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-record-bs-'));
+  function nb(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:bp,encoding:'utf8'}); }
+  fs.writeFileSync(path.join(bp,'draft.md'),'Dear board, buy the company.\n');
+  var brun=nb('new-run.js',['--draft','draft.md','--name','backslash','--model','Test Model']).stdout.trim();
+  var LINE='File it under C:\\|board and the vote holds\\';
+  ['seat-1','seat-2'].forEach(function(s){ nb('packet.js',['--run',brun,'--round','01-sparring','--seat',s]); });
+  write(path.join(brun,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands in the first line.\n');
+  write(path.join(brun,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\n'+LINE+'\n');
+  ['seat-1','seat-2'].forEach(function(s){ nb('check-answer.js',[path.join(brun,'rounds','01-sparring',s+'.answer.md'),'--run',brun]); });
+  ['seat-1','seat-2'].forEach(function(s){ nb('packet.js',['--run',brun,'--round','02-battle','--seat',s,'--rerate']); });
+  write(path.join(brun,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+LINE+'" and that moved me.\n'));
+  write(path.join(brun,'rounds','02-battle','seat-2.answer.md'),sect('RATING: 4/10\nStand.\n'));
+  ['seat-1','seat-2'].forEach(function(s){ nb('check-answer.js',[path.join(brun,'rounds','02-battle',s+'.answer.md'),'--run',brun]); nb('check-flip.js',['--run',brun,'--round','02-battle','--seat',s]); });
+  nb('render-record.js',['--run',brun]);
+  var row=fs.readFileSync(path.join(brun,'record.md'),'utf8').split('\n').filter(function(l){ return /^\| Test Model \(Anthropic\), seat-1 \|/.test(l); })[0]||'';
+  // Split as GitHub's table does: a pipe is a cell border unless an odd run of backslashes stands before it.
+  var cells=[], cur='', bs=0; for(var i=0;i<row.length;i++){ var ch=row[i]; if(ch==='|'&&bs%2===0){ cells.push(cur); cur=''; } else cur+=ch; bs=ch==='\\'?bs+1:0; } cells.push(cur);
+  cells=cells.slice(1,-1).map(function(c){ return c.trim(); });
+  check(cells.length===4,'record: a quoted sentence with a backslash before a pipe must keep the row at 4 cells (seat, 01, 02, latest); got '+cells.length+': '+row);
+  check(/valid \(quoted seat-2 from “File it under C:\\\\\\\|board and the vote holds\\\\”\)$/.test(cells[2]||''),'record: the quoted sentence should keep its backslashes and its pipe, escaped; got '+cells[2]);
+})();
+
+// The draft a round read is held by its hash (the sweep after the cross-read of 71841b4): packet.built logs the
+// draft's sha256, so a draft edited by hand after a round read it says so on that round's draft line and on the
+// final reads, never claiming the round read the words the file holds now.
+(function(){
+  var dp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-record-draft-'));
+  function nd(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:dp,encoding:'utf8'}); }
+  fs.writeFileSync(path.join(dp,'draft.md'),'Dear board, buy the company.\n');
+  var drun=nd('new-run.js',['--draft','draft.md','--name','draft-bytes','--model','Test Model']).stdout.trim();
+  ['seat-1','seat-2'].forEach(function(s){ nd('packet.js',['--run',drun,'--round','01-sparring','--seat',s]); });
+  write(path.join(drun,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+  write(path.join(drun,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nThe board will ask for numbers.\n');
+  ['seat-1','seat-2'].forEach(function(s){ ['sn','redflag'].forEach(function(m){ nd('packet.js',['--run',drun,'--round','02-final','--seat',s,'--final',m]); }); write(path.join(drun,'rounds','02-final',s+'.sn.answer.md'),'S/N RATIO: 70%\nThe vote line carries it.\n'); write(path.join(drun,'rounds','02-final',s+'.redflag.answer.md'),'NO RED FLAGS\nNothing to distrust.\n'); });
+  var line=JSON.parse(fs.readFileSync(path.join(drun,'log.jsonl'),'utf8').split('\n').filter(Boolean).filter(function(l){ return /"packet.built"/.test(l); })[0]);
+  check(line.draft_sha256===require('crypto').createHash('sha256').update(fs.readFileSync(path.join(drun,'draft.md'))).digest('hex'),'draft bytes: packet.built should log the sha256 of the draft it read; got '+line.draft_sha256);
+  fs.writeFileSync(path.join(drun,'draft.md'),'Dear board, buy the company now.\n');
+  nd('render-record.js',['--run',drun]);
+  var drec=fs.readFileSync(path.join(drun,'record.md'),'utf8');
+  check(/Draft read: draft\.md, changed since this round read it\./.test(drec),'draft bytes: the round line should say the draft changed since the round read it');
+  var fc=require(path.join(scripts,'lib.js')).runState(drun).rounds.filter(function(r){ return r.round==='02-final'; })[0];
+  var cellText=fc&&fc.cells&&fc.cells['seat-1']&&fc.cells['seat-1'].text;
+  nd('render-board.js',['--run',drun]);
+  check(/02-final read draft\.md, the newest draft\. draft\.md changed since it was read\./.test(fs.readFileSync(path.join(drun,'board.html'),'utf8')),'draft bytes: the board\'s final note should say the draft changed since it was read');
+  check(/draft\.md, changed since it was read/.test(String(cellText)),'draft bytes: the final cell should say the draft changed since it was read; got '+cellText);
+})();
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'record_check: '+failures.length+' failure(s), ':'record_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);

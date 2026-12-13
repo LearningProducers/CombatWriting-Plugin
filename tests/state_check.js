@@ -41,6 +41,8 @@ var failures=[], passes=0;
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
 function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
 function write(p,t){ fs.writeFileSync(p,t); }
+// An answer in a round that shares, in the two sections its packet asks for: the rating line, then Answer, then To the crew.
+function sect(t){ var m=/^(RATING: \d+\/10)\n/.exec(t); var body=m?t.slice(m[0].length):t; return (m?m[1]+'\n\n':'')+'Answer\n\n'+body.trimEnd()+'\n\nTo the crew\n\nNothing more to the crew.\n'; }
 function seatMore(run,n,model,company){ var f=path.join(run,'seats.json'); var sj=JSON.parse(fs.readFileSync(f,'utf8')); for(var i=sj.seats.length+1;i<=n;i++)sj.seats.push({id:'seat-'+i,model:model,company:company||'Anthropic',provider:'test-fixture',source:'test fixture: an outside seat as the add-on would register it'}); fs.writeFileSync(f,JSON.stringify(sj,null,2)+'\n'); return run; }
 function listing(dir){ return fs.readdirSync(dir).sort().map(function(n){ var p=path.join(dir,n); var st=fs.statSync(p); return n+':'+(st.isDirectory()?'d':st.size); }).join(','); }
 
@@ -55,20 +57,20 @@ write(path.join(r1,'seat-2.answer.md'),'RATING: 4/10\n'+S2LINE+'\n');
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r1,s+'.answer.md'),'--run',run]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
 var r2=path.join(run,'rounds','02-battle');
-write(path.join(r2,'seat-1.answer.md'),'RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n');
-write(path.join(r2,'seat-2.answer.md'),'RATING: 4/10\nStand. Nothing new.\n');
-write(path.join(r2,'seat-3.answer.md'),'RATING: 7/10\nHedging on purpose.\n');
+write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n'));
+write(path.join(r2,'seat-2.answer.md'),sect('RATING: 4/10\nStand. Nothing new.\n'));
+write(path.join(r2,'seat-3.answer.md'),sect('RATING: 7/10\nHedging on purpose.\n'));
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(r2,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','02-battle','--seat',s]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','03-battle','--seat',s,'--rerate']); });
 var r3=path.join(run,'rounds','03-battle');
-write(path.join(r3,'seat-1.answer.md'),'RATING: 8/10\nseat-2 wrote "the numbers are all there" so I moved back up.\n');
-write(path.join(r3,'seat-2.answer.md'),'RATING: 4/10\nStand.\n');
+write(path.join(r3,'seat-1.answer.md'),sect('RATING: 8/10\nseat-2 wrote "the numbers are all there" so I moved back up.\n'));
+write(path.join(r3,'seat-2.answer.md'),sect('RATING: 4/10\nStand.\n'));
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r3,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','03-battle','--seat',s]); });
 // 04-battle without --rerate: a critique round; seat-3 alone gets a seat line.
 write(path.join(proj,'q3.md'),'Is the close too soft?\n');
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','04-battle','--seat',s].concat(s==='seat-3'?['--question','q3.md']:[])); });
 var rc=path.join(run,'rounds','04-battle');
-write(path.join(rc,'seat-1.answer.md'),'The close is the problem, as seat-2 said.\n');
+write(path.join(rc,'seat-1.answer.md'),sect('The close is the problem, as seat-2 said.\n'));
 write(path.join(rc,'seat-3.answer.md'),'RATING: 8/10\nRating anyway.\n');
 ['seat-1','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(rc,s+'.answer.md'),'--run',run]); });
 node('add-draft.js',['--run',run,'--file','draft.md']);
@@ -125,7 +127,7 @@ check(R['02-battle']&&R['02-battle'].announced===null,'state: no announce.js ran
 var c=function(r,s){ return (R[r]&&R[r].cells&&R[r].cells[s])||{}; };
 check(c('01-sparring','seat-1').kind==='first'&&c('01-sparring','seat-1').rating===8&&c('01-sparring','seat-1').text==='8/10'&&c('01-sparring','seat-1').verdict_line==='The ask lands in the first line.'&&c('01-sparring','seat-1').words===9&&c('01-sparring','seat-1').file===path.join('rounds','01-sparring','seat-1.answer.md')&&c('01-sparring','seat-1').answer.indexOf('RATING: 8/10')===0,'state: 01-sparring seat-1 cell wrong: '+JSON.stringify(c('01-sparring','seat-1')));
 check(c('01-sparring','seat-3').kind==='missing'&&c('01-sparring','seat-3').text==='missing'&&c('01-sparring','seat-3').rating===null,'state: 01-sparring seat-3 should be missing');
-check(c('02-battle','seat-1').kind==='flip-valid'&&c('02-battle','seat-1').rating===6&&c('02-battle','seat-1').from===8&&c('02-battle','seat-1').cited==='seat-2'&&c('02-battle','seat-1').mark==='flip from 8, valid'&&c('02-battle','seat-1').title==='quoted seat-2','state: 02-battle seat-1 should be a valid flip from 8: '+JSON.stringify(c('02-battle','seat-1')));
+check(c('02-battle','seat-1').kind==='flip-valid'&&c('02-battle','seat-1').rating===6&&c('02-battle','seat-1').from===8&&c('02-battle','seat-1').cited==='seat-2'&&c('02-battle','seat-1').mark==='flip from 8, valid'&&c('02-battle','seat-1').title==='quoted seat-2 from “'+S2LINE+'”','state: 02-battle seat-1 should be a valid flip from 8: '+JSON.stringify(c('02-battle','seat-1')));
 check(c('02-battle','seat-2').kind==='stand'&&c('02-battle','seat-2').rating===4&&c('02-battle','seat-2').mark==='Stand','state: 02-battle seat-2 should Stand');
 var seven=c('02-battle','seat-3');
 check(seven.kind==='failed'&&seven.rating===null&&seven.text==='failed read'&&seven.wrote===7&&/7 is forbidden/.test(seven.title)&&seven.reasons.length>=1,'state: the 7/10 answer must be a failed read with rating null: '+JSON.stringify(seven));
@@ -189,6 +191,44 @@ check(bad.status===2&&/no seats\.json/.test(bad.stderr),'render-state on a folde
 var none=node('render-state.js',[]);
 check(none.status===2&&/--run is required/.test(none.stderr),'render-state with no --run should exit 2');
 
+// 9. One scoreboard function (card 625, the record-integrity plan, item 8): the record and the board read a
+// cell's word and marks from lib.roundCell and lib.finalCell, the state's own cells, and decide none of it
+// themselves. Neither renderer calls the checker, the flip inputs or the copy reader.
+['render-record.js','render-board.js'].forEach(function(f){
+  var src=fs.readFileSync(path.join(scripts,f),'utf8');
+  ['checkAnswer(','flipInputs(','copyOf(','checkFlip('].forEach(function(call){
+    check(src.indexOf(call)<0,'one scoreboard function: '+f+' still calls '+call+' itself; it reads lib.roundCell and lib.finalCell');
+  });
+  check(/lib\.roundCell\(/.test(src)&&/lib\.finalCell\(/.test(src),'one scoreboard function: '+f+' should read lib.roundCell and lib.finalCell');
+});
+
+// A rated answer whose rewrite was found a copy: the state, the board and the record each name the copy
+// (the board did; the state's rated cell did not, until the three read one cell).
+var cp9=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','copy-rated','--model','Test Model']).stdout.trim(),2,'Copy Source');
+var CP9RW='Dana,\n\nVote yes before Friday: the deal dies at the quarter close, and the board loses its one chance.\n\nThe rest holds.';
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',cp9,'--round','01-sparring','--seat',s]); });
+fs.writeFileSync(path.join(cp9,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+fs.writeFileSync(path.join(cp9,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nThe ask is late. My version:\n=== REWRITE BEGIN ===\n'+CP9RW+'\n=== REWRITE END ===\n');
+write(path.join(proj,'cp9.md'),'Rate it, then rewrite it.\n');
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',cp9,'--round','02-battle','--seat',s,'--sn','cp9.md','--rerate']); });
+fs.writeFileSync(path.join(cp9,'rounds','02-battle','seat-1.answer.md'),'RATING: 6/10\n\nAnswer\n=== REWRITE BEGIN ===\n'+CP9RW+'\n=== REWRITE END ===\nThe ask lands late; the date leads now.\n\nTo the crew\n\nCopy Source wrote "Vote yes before Friday"; I kept it.\n');
+var k9=node('check-answer.js',[path.join(cp9,'rounds','02-battle','seat-1.answer.md'),'--run',cp9]);
+check(k9.status===0&&/copy of Copy Source/.test(k9.stdout),'one cell (a rated copy), the ground: the check finds the copy; got '+k9.stdout.split('\n')[0]+' '+k9.stderr);
+var cs9=lib.runState(cp9).rounds.filter(function(r){return r.round==='02-battle';})[0];
+var cell9=cs9&&cs9.cells?cs9.cells['seat-1']:null;
+check(!!cell9&&cell9.rating===6&&/copy of Copy Source/.test(cell9.mark||''),'one cell (a rated copy): the state names the copy; got '+JSON.stringify(cell9&&{rating:cell9.rating,mark:cell9.mark}));
+node('render-record.js',['--run',cp9]); node('render-board.js',['--run',cp9]);
+check(/6\/10[^|]* · copy of Copy Source/.test(fs.readFileSync(path.join(cp9,'record.md'),'utf8')),'one cell (a rated copy): the record names the copy');
+check(/copy of Copy Source/.test(fs.readFileSync(path.join(cp9,'board.html'),'utf8')),'one cell (a rated copy): the board names the copy');
+
+// A draft's hash recomputed (the record-integrity plan, item 4): draft.md edited by hand after it was stored shows
+// the hash of the file as it stands, and says it changed since it was stored.
+var dh=node('new-run.js',['--readers','1','--draft','draft.md','--name','draft-hash','--model','Test Model']).stdout.trim();
+var dhWas=lib.sha256(fs.readFileSync(path.join(dh,'draft.md')));
+fs.writeFileSync(path.join(dh,'draft.md'),'Dear board, an edit by hand.\n');
+var dhNow=lib.sha256(fs.readFileSync(path.join(dh,'draft.md')));
+var dhS=lib.runState(dh).drafts[0];
+check(dhS.sha256===dhNow&&dhS.stored_sha256===dhWas&&dhS.changed===true,'draft hash: the state hashes the file and says it changed since it was stored; got '+JSON.stringify({sha:dhS.sha256&&dhS.sha256.slice(0,12),stored:dhS.stored_sha256&&dhS.stored_sha256.slice(0,12),changed:dhS.changed,now:dhNow.slice(0,12)}));
 fs.rmSync(proj,{recursive:true,force:true});
 if(failures.length){ failures.forEach(function(f){ console.log('FAIL: '+f); }); console.log('state_check: '+failures.length+' failed, '+passes+' passed'); process.exit(1); }
 console.log('state_check: all passed, '+passes+' checks');

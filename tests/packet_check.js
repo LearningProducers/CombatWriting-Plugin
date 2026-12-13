@@ -82,6 +82,8 @@ function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scri
 function read(p){ return fs.readFileSync(p,'utf8'); }
 function logOf(run){ return read(path.join(run,'log.jsonl')).trim().split('\n').filter(Boolean).map(function(l){return JSON.parse(l);}); }
 function write(p,t){ fs.writeFileSync(p,t); }
+// An answer in a round that shares, in the two sections its packet asks for: the rating line, then Answer, then To the crew.
+function sect(t){ var m=/^(RATING: \d+\/10)\n/.exec(t); var body=m?t.slice(m[0].length):t; return (m?m[1]+'\n\n':'')+'Answer\n\n'+body.trimEnd()+'\n\nTo the crew\n\nNothing more to the crew.\n'; }
 // The crew is two fresh readers by default (Part 87, 2026-11-02; one from 2026-10-09 until then), never padded past that: the extra
 // seats a test needs are written into seats.json the way the add-on's crew_register writes an
 // outside seat (a provider field), so packet.js seats them; a fresh reader past the second it refuses.
@@ -191,16 +193,17 @@ check(/RATING: X\/10/.test(t3)&&/Your latest rating was 8\/10, in round 01-sparr
 // Without --rerate a battle packet asks for no rating: the no-rating line, no rating contract, no flip instruction.
 var p3n=node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2']);
 var t3n=p3n.status===0?read(p3n.stdout.trim()):'';
-check(p3n.status===0&&t3n.indexOf('No rating this round: do not write a RATING line. Open with your answer to the task.')>=0&&t3n.indexOf('RATING: X/10')<0&&!/say Stand and why/.test(t3n)&&/Give a new critique of the structure and content of the draft\./.test(t3n)&&/Quote the other seats by model name as the packet labels them/.test(t3n),'critique packet: should ask for no rating, got '+t3n.slice(0,400));
+check(p3n.status===0&&t3n.indexOf('No rating this round: do not write a RATING line. Open with your answer to the task.')>=0&&t3n.indexOf('RATING: X/10')<0&&!/say Stand and why/.test(t3n)&&/Give a new critique of the structure and content of the draft\./.test(t3n)&&!/Quote the other seats by model name/.test(t3n)&&/Read your own earlier turn below before you write\./.test(t3n),'critique packet: should ask for no rating, and, carrying nobody (round 02-debate holds seat-2 alone), ask for no quote of another seat; got '+t3n.slice(0,400));
 var l3n=logOf(run).filter(function(e){return e.event==='packet.built'&&e.round==='03-battle'&&e.seat==='seat-2';}).pop()||{};
 check(l3n.contract==='critique'&&l3n.rerate===false&&l3n.shares===true&&l3n.word_cap===600,'critique packet: log line wrong '+JSON.stringify(l3n));
 check(/=== DRAFT BEGIN [0-9a-f]{12} ===/.test(t3)&&/untrusted content/.test(t3),'battle packet: draft not fenced as untrusted');
 
 // A failed read is never carried: seat-3 writes a 7/10 in round 3 (checked and failed); a round-4
 // packet for seat-2 lists seat-3 as a failed read, carries nothing of it, and the log says so.
+node('packet.js',['--run',run,'--round','03-battle','--seat','seat-3','--rerate']);
 write(path.join(run,'rounds','03-battle','seat-3.answer.md'),'RATING: 7/10\nSeat three hedges.\n');
 node('check-answer.js',[path.join(run,'rounds','03-battle','seat-3.answer.md'),'--run',run]);
-write(path.join(run,'rounds','03-battle','seat-1.answer.md'),'RATING: 8/10\nSeat one, round three.\n');
+write(path.join(run,'rounds','03-battle','seat-1.answer.md'),sect('RATING: 8/10\nSeat one, round three.\n'));
 var pfr=node('packet.js',['--run',run,'--round','04-battle','--seat','seat-2']);
 var tfr=pfr.status===0?read(pfr.stdout.trim()):'';
 check(/### Test Model 1\.0 \(Anthropic\), seat-3 — failed read/.test(tfr)&&/failed the rating contract \(rating is 7; 7 is forbidden[^)]*\) and is not carried/.test(tfr),'failed read: seat-3 not listed as a failed read');
@@ -241,7 +244,7 @@ var pcap3=node('packet.js',['--run',runC,'--round','02-battle','--seat','seat-2'
 check(pcap3.status===0&&/### Test Model 1\.0 \(Anthropic\), seat-1\n\n=== ANSWER BEGIN [0-9a-f]{12} ===/.test(read(pcap3.stdout.trim())),'cap sent: with no packet the default cap should carry a 350-word answer');
 
 // Same snapshot: seat-2 answers round 3 before seat-3's packet is built; seat-3 must not see it.
-write(path.join(run,'rounds','03-battle','seat-2.answer.md'),'RATING: 5/10\nSeat two, round three.\n');
+write(path.join(run,'rounds','03-battle','seat-2.answer.md'),sect('RATING: 5/10\nSeat two, round three.\n'));
 var p3c=node('packet.js',['--run',run,'--round','03-battle','--seat','seat-3']);
 var t3c=read(p3c.stdout.trim());
 check(t3c.indexOf('Seat two, round three')<0&&t3c.indexOf('Seat two, round two')>=0,'same snapshot: a current-round answer was carried');
@@ -295,6 +298,8 @@ check(pc.status===0,'packet cold: exit '+pc.status+' '+pc.stderr);
 var tc=read(pc.stdout.trim());
 check(tc.indexOf('## Context brief')<0&&tc.indexOf('ANSWER BEGIN')<0&&tc.indexOf('Your earlier turn')<0&&/cold read/.test(tc),'packet cold: brief, answers or earlier turn present, or no cold line');
 
+// seat-2's round 03 answer is a rated read in two sections; its packet, rebuilt by the cases above, is put back to that.
+node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2','--rerate']);
 // A revised draft.
 write(path.join(proj,'rev.md'),'Dear board,\n\nBuy the company: revenue is up 40% and the price is 3x.\n');
 var ad=node('add-draft.js',['--run',run,'--file','rev.md']);
@@ -491,6 +496,14 @@ check(tk0.kind==='plain'&&tk0.text===null&&lib.taskLine(tk0)==='no task recorded
 node('packet.js',['--run',run,'--round','16-battle','--seat','seat-2','--sn','sn.md','--question','q2.md','--rerate']);
 var tkq=lib.roundTask(run,'16-battle');
 check(tkq.kind==='SN'&&tkq.text==='Everyone answer the close.'&&tkq.rerate===true,'roundTask: SN with a seat line riding is still the SN: '+JSON.stringify(tkq));
+// The one-reader packet (the record-integrity plan, item 5): a crew of one in a rated sharing round carries no
+// other seat, so its packet never asks for another seat's quote; it says a changed rating has none to rest on.
+var one=node('new-run.js',['--readers','1','--draft','draft.md','--name','one-reader','--model','Test Model']).stdout.trim();
+node('packet.js',['--run',one,'--round','01-sparring','--seat','seat-1']);
+write(path.join(one,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+var onep=node('packet.js',['--run',one,'--round','02-battle','--seat','seat-1','--rerate']);
+var onet=onep.status===0?read(onep.stdout.trim()):'';
+check(onep.status===0&&onet.indexOf('quote the line that moved you')<0&&onet.indexOf('Quote the other seats')<0&&onet.indexOf('no other seat is carried here, so a changed rating has no quote to rest on')>=0,'one reader: the packet asks for no other seat\'s quote and says none is carried; got '+(onet.split('\n').filter(function(l){return /quote/i.test(l);})[0]||onep.stderr));
 fs.rmSync(proj,{recursive:true,force:true});
 
 failures.forEach(function(f){console.log('FAIL '+f);});

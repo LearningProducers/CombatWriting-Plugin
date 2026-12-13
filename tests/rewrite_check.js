@@ -184,6 +184,24 @@ var f5=/<figure class="frame[^"]*" data-seat="seat-2">([^]*?)<\/figure>/.exec(ht
 check(!!f5&&/<span class="badge critique">Rewrite · a copy of Test Model's<\/span>/.test(f5[1]),'board: the copy is named on the badge; got '+(f5?(/<span class="badge[^]*?<\/span>/.exec(f5[1])||[''])[0]:'no frame'));
 check(/\| 05-battle \|/.test(read(path.join(run,'record.md')))===false||/critique · copy of Test Model/.test(read(path.join(run,'record.md'))),'record: the scoreboard cell names the copy');
 check(/critique · copy of Test Model/.test(read(path.join(run,'record.md'))),'record: the scoreboard carries "copy of Test Model"');
+// A copy mark is checked again on the answer as it stands (the record-integrity plan, item 2): seat-2's copy
+// replaced by an original rewrite loses "copy of" on the state, the board and the record, with no new check run;
+// and the copy is measured against what the packet carried, so seat-1's round 03 file changed after the packet
+// was built leaves the copy a copy.
+var a5bCopy=read(a5b);
+write(a5b,'Answer\n=== REWRITE BEGIN ===\nDana,\n\nMonday the board meets; bring one number and the signed term sheet, nothing else.\n=== REWRITE END ===\nA new frame: the meeting leads.\n\nTo the crew\n\nTest Model wrote "The rest holds"; I disagree.\n');
+var cr5=lib.runState(run).rounds.filter(function(r){return r.round==='05-battle';})[0].cells['seat-2'];
+node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
+var f5r=/<figure class="frame[^"]*" data-seat="seat-2">([^]*?)<\/figure>/.exec(read(path.join(run,'board.html')));
+check(cr5&&!cr5.copy&&String(cr5.mark).indexOf('copy of')<0,'replaced answer: the state drops the copy mark; got '+JSON.stringify(cr5&&{copy:cr5.copy,mark:cr5.mark}));
+check(!!f5r&&f5r[1].indexOf('a copy of')<0,'replaced answer: the board drops the copy badge');
+check(!/critique · copy of Test Model/.test(read(path.join(run,'record.md'))),'replaced answer: the record drops "copy of Test Model"');
+write(a5b,a5bCopy);
+var a3Was=read(a3);
+write(a3,a3Was.replace(/=== REWRITE BEGIN ===[^]*?=== REWRITE END ===/,'=== REWRITE BEGIN ===\nSomething else entirely, written later.\n=== REWRITE END ==='));
+var cs5=lib.runState(run).rounds.filter(function(r){return r.round==='05-battle';})[0].cells['seat-2'];
+check(cs5&&cs5.copy&&cs5.copy.seat==='seat-1','source changed: the copy is measured against the packet, which carried the round 03 rewrite; got '+JSON.stringify(cs5&&cs5.copy));
+write(a3,a3Was);
 check(lib.rewriteCopy(run,'05-battle','seat-9','=== REWRITE BEGIN ===\nx y z\n=== REWRITE END ===\n',[],null)===null,'rewriteCopy: no packet line, no copy');
 
 // 8c. The seat's own earlier turn is never a copy (issue 229, item 3): seat-1 hands back, word for
@@ -270,6 +288,21 @@ var hE=read(path.join(runE,'board.html'));
 check(/<td class="num critique"><span class="critique"[^>]*>critique<\/span><br><span class="mark">no rewrite<\/span><\/td>/.test(hE)&&/<span class="badge critique">Critique<span class="mark">no rewrite<\/span><\/span>/.test(hE),'board: an empty fence shows Critique, marked no rewrite, on the card and the scoreboard');
 check(/\| critique · no rewrite \|/.test(read(path.join(runE,'record.md'))),'record: an empty fence is marked no rewrite');
 
+// The second check names the defect by its kind (the record-integrity plan, item 6): an answer that carries its
+// two sections but no rewrite fence fails its first check; on the second it is accepted, and the line names the
+// rewrite, never the two sections.
+var nk=node('new-run.js',['--readers','1','--draft','draft.md','--name','note-kind','--model','Test Model']).stdout.trim();
+node('packet.js',['--run',nk,'--round','01-battle','--seat','seat-1','--n','rw.md']);
+write(path.join(nk,'rounds','01-battle','seat-1.answer.md'),'Not ready: the ask is buried.\n');
+node('check-answer.js',[path.join(nk,'rounds','01-battle','seat-1.answer.md'),'--run',nk]);
+node('packet.js',['--run',nk,'--round','02-battle','--seat','seat-1','--sn','rw.md']);
+var nkA=path.join(nk,'rounds','02-battle','seat-1.answer.md');
+write(nkA,'Answer\n\nNot ready: the ask is still buried.\n\nTo the crew\n\nNothing more.\n');
+var nk1=node('check-answer.js',[nkA,'--run',nk]);
+check(nk1.status===1&&/rewrite/i.test(nk1.stdout.split('\n')[0]),'note kind, the ground: no fence fails the first check on the rewrite; got '+nk1.stdout.split('\n')[0]);
+var nk2=node('check-answer.js',[nkA,'--run',nk]);
+var nkLine=nk2.stdout.split('\n')[0];
+check(nk2.status===0&&nkLine.indexOf('without its two sections')<0&&/accepted without its rewrite on the second check/.test(nkLine),'note kind: the second check names the missing rewrite, never the two sections; got '+nkLine);
 fs.rmSync(proj,{recursive:true,force:true});
 if(failures.length){ console.log('rewrite_check: '+failures.length+' failure(s), '+(passes+failures.length)+' checks'); failures.forEach(function(f){console.log('FAIL '+f);}); process.exit(1); }
 console.log('rewrite_check: all passed, '+passes+' checks');

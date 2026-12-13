@@ -163,7 +163,19 @@ fs.mkdirSync(path.join(runDir,'rounds'));
 var ignore=lib.writeGitignore(root);
 
 var draft=null;
-if(hasDraft){draft=fs.readFileSync(args.draft);fs.writeFileSync(path.join(runDir,'draft.md'),draft);}
+// The draft is published whole or not at all (lib.publishNew): a write stopped part way leaves no draft.md.
+// A write the system stops part way (a full disk, the file-size limit) is one line, and the run folder this
+// call made, still empty but for its rounds folder, is taken back (rmdir removes only an empty folder).
+if(hasDraft){
+  draft=fs.readFileSync(args.draft);
+  var published;
+  try{ published=lib.publishNew(runDir,'draft.md',draft); }
+  catch(e){
+    try{ fs.rmdirSync(path.join(runDir,'rounds')); fs.rmdirSync(runDir); }catch(e2){}
+    lib.die('the draft could not be written ('+String(e.message).split('\n')[0]+'); no run was made');
+  }
+  if(!published)lib.die('draft.md is already in '+runDir+'; nothing was written over it');
+}
 // The brief: the file given, else the project's when it exists and --no-brief was not said.
 var briefFile=hasBrief?path.resolve(args.brief):null;
 if(!briefFile&&briefName)briefFile=lib.briefNamePath(root,briefName);

@@ -213,12 +213,14 @@ else{
   else if(synthesisTerm){out.push('Answer the '+(sn?'synthesis navigation':'synthesis focus question')+' above on the draft below'+(rated?', then rate the draft.':'.'));}
   else if(synthesis){out.push(rated?lib.DEFAULT_SYNTHESIS_RERATE_PROMPT:lib.DEFAULT_SYNTHESIS_PROMPT);}
   else out.push(rated?lib.DEFAULT_READ_PROMPT:lib.DEFAULT_FIRST_CRITIQUE_PROMPT);
-  if(synthesis){
+  // A sharing round that carries nobody (a crew of one, or every other seat missing or failed) asks for no
+  // other seat's quote: the line below for a round with nothing carried says so.
+  if(synthesis&&carried.length){
     out.push('');
     out.push('Read your own earlier turn and the other seats\' answers below before you write. Quote the other seats by model name as the packet labels them (never by seat number alone), in double quotes, word for word, where you agree or disagree.'
       +(rated?' If your new rating differs from your latest one, quote the line that moved you in double quotes, word for word, on one line, at least three words and eight characters, and name the seat it came from, and no other seat, outside the quotes in the same sentence, or in the sentence just before when the quote stands alone; then say why. If you hold your rating, say Stand and why.':''));
     if(prevDraft&&prevDraft!==draftName)out.push('The draft below is '+draftName+'. The answers below were written about '+prevDraft+'. '+(rated?'Rate':'Read')+' the draft below.');
-  }else if((nav||fq||seatAlone||!shares)&&own){
+  }else if((nav||fq||seatAlone||!shares||!carried.length)&&own){
     out.push('');
     out.push('Read your own earlier turn below before you write.'+(rated?' If your new rating differs from your latest one, say why; no other seat is carried here, so a changed rating has no quote to rest on and is recorded as a flip without one. If you hold your rating, say Stand and why.':''));
   }
@@ -330,14 +332,30 @@ if(shares){
 }
 out.push('');
 var packetPath=path.join(roundDir,seat.id+(finalMode?'.'+finalMode:crewPass?'.crew':'')+'.packet.md');
-fs.writeFileSync(packetPath,out.join('\n'));
+// A packet rebuilt keeps the version it replaces beside it, named by the first 12 characters of its sha256:
+// an answer checked against that version is still held to what it was sent (lib.packetFor). An answer already
+// on disk when the packet is rebuilt was written to that version, checked or not: the log line binds it there,
+// by the answer's own hash, so a rewrite after the rebuild is a new answer and the binding no longer holds it.
+var packetText=out.join('\n'), kept=null, answerBinding=null;
+if(fs.existsSync(packetPath)){
+  var oldText=fs.readFileSync(packetPath);
+  if(!oldText.equals(Buffer.from(packetText,'utf8'))){
+    var keptPath=packetPath.replace(/\.packet\.md$/,'.packet.'+lib.sha256(oldText).slice(0,12)+'.md');
+    if(!fs.existsSync(keptPath))fs.writeFileSync(keptPath,oldText,{flag:'wx'});
+    kept=path.relative(runDir,keptPath);
+    var answerThere=packetPath.replace(/\.packet\.md$/,'.answer.md');
+    if(fs.existsSync(answerThere)&&fs.statSync(answerThere).isFile())answerBinding={answer:path.relative(runDir,answerThere),answer_sha256:lib.sha256(fs.readFileSync(answerThere)),answer_packet_sha256:lib.sha256(oldText)};
+  }
+}
+fs.writeFileSync(packetPath,packetText);
 // The packet's size by part (issue 95): characters and estimated tokens, so the budget line can say what
 // the round costs before any seat starts.
 var size=lib.packetSize(out,marks);
 lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:seat.model,company:seat.company,
   mode:finalMode?'final-'+finalMode:crewPass?'crew':cold?'cold':nav?'navigation':fq?'focus':seatAlone?'seat':(synthesis||synthesisTerm)?'synthesis':'read',
   contract:contract,rerate:rerate,shares:shares,sections:sections,prompted:prompted,rewrite:rewrite,first_round:firstRound,pass:crewPass?'crew':null,links_unread:linked,
-  file:path.relative(runDir,packetPath),draft:draftName,draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
+  file:path.relative(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),kept:kept,
+  answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,draft:draftName,draft_sha256:lib.sha256(fs.readFileSync(path.join(runDir,draftName))),draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
   question:question?path.basename(question.file):null,sfq:sfq?path.basename(sfq.file):null,sn:sn?path.basename(sn.file):null,n:nav?path.basename(nav.file):null,fq:fq?path.basename(fq.file):null,
   reads_round:shares?prev:null,own_previous:own?own.round:null,own_rating:ownRated?ownRated.round:null,
   carried:carried.map(function(o){return {seat:o.seat.id,round:o.round};}),

@@ -57,54 +57,32 @@ var created=log.filter(function(e){return e.event==='run.created';})[0]||{};
 function bar(n){ return n===null?'          ':new Array(n+1).join('█')+new Array(11-n).join('░'); }
 function lastLog(pred){ for(var i=log.length-1;i>=0;i--){ if(pred(log[i]))return log[i]; } return null; }
 
-// A cut read: the add-on's cut of an outside seat's read (the crew.answered
-// line) or the checker's cut of a fresh reader's (the answer.checked line),
-// whichever is last for that seat, round and read.
-function truncationOf(seat,round,read){
-  var e=lastLog(function(x){return (x.event==='crew.answered'&&x.round===round&&x.seat===seat.id&&(x.read||'rating')===read)
-    ||(x.event==='answer.checked'&&x.round===round&&x.seat===seat.id&&x.truncated&&(x.contract==='sn'||x.contract==='redflag'?x.contract:'rating')===read);});
-  if(!e||!e.truncated)return null;
-  return Object.assign({by:e.event==='answer.checked'?'checker':'add-on'},e.truncated);
-}
+// A cut read: lib.truncationOf, the add-on's cut or the checker's, held to the answer as it stands.
 function truncMark(t){ return t?' · truncated at '+t.at+' words':''; }
 // A reply the provider stopped (lib.stoppedOf): the mark beside the truncated mark, never in its place.
 function stopMark(s){ return s?' · '+lib.stoppedMark(s):''; }
 
-// One seat in one round: the facts from the files, with the log's verdicts where it has them.
+// One seat in one round: the state's own cell (lib.roundCell, lib.finalCell), the one place a cell's word
+// and marks are decided, written here in the record's text form.
 function cell(seat,round){
   if(lib.isFinalRound(round)){
-    var parts=['sn','redflag'].map(function(c){
-      var p=path.join(runDir,'rounds',round,seat.id+'.'+c+'.answer.md');
-      if(!fs.existsSync(p))return {c:c,missing:true};
-      var logged=lastLog(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&e.contract===c;});
-      var r=lib.checkAnswer(lib.readText(p),lib.capInForce(runDir,round,p,logged,log),c);
-      return {c:c,ok:r.ok,value:r.value,reasons:r.reasons,truncated:truncationOf(seat,round,c),stopped:lib.stoppedOf(log,seat.id,round,c)};
-    });
-    var snP=parts[0], rfP=parts[1];
+    var f=lib.finalCell(runDir,seat,round,log), snP=f.sn, rfP=f.redflag;
     var snText=(snP.missing?'S/N missing':snP.ok?'S/N '+snP.value+'%':'S/N failed read')+(snP.truncated?' (truncated at '+snP.truncated.at+' words)':'')+(snP.stopped?' ('+lib.stoppedMark(snP.stopped)+')':'');
     var rfText=(rfP.missing?'red flags missing':rfP.ok?(rfP.value===0?'no red flags':rfP.value+' red flag'+(rfP.value===1?'':'s')):'red-flag read failed')+(rfP.truncated?' (truncated at '+rfP.truncated.at+' words)':'')+(rfP.stopped?' ('+lib.stoppedMark(rfP.stopped)+')':'');
-    return {text:snText+' · '+rfText,rating:null,final:true,sn:snP,redflag:rfP};
+    return {text:snText+' · '+rfText+lib.earlierDraftMark(f),rating:null,final:true,sn:snP,redflag:rfP};
   }
-  var p=path.join(runDir,'rounds',round,seat.id+'.answer.md');
-  if(!fs.existsSync(p))return lib.wasAsked(runDir,round,seat.id,log)?{text:'missing',rating:null,missing:true}:{text:'not asked',rating:null,missing:true,notAsked:true};
-  var text=lib.readText(p);
-  var contract=lib.contractSent(runDir,round,p,log);
-  var logged=lastLog(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&(!e.contract||e.contract===contract);});
-  var check=lib.checkAnswer(text,lib.capInForce(runDir,round,p,logged,log),contract);
-  var trunc=truncationOf(seat,round,'rating');
-  var stop=lib.stoppedOf(log,seat.id,round,'rating');
-  if(!check.ok)return {text:'failed read ('+check.reasons[0]+')'+(check.rating!==null?' · wrote '+check.rating+'/10':'')+truncMark(trunc)+stopMark(stop),rating:null,failed:true,reasons:check.reasons,truncated:trunc};
-  var copy=lib.copyOf(logged,seats);
-  // A rewrite asked and not given: marked, so it shows as missing.
-  var noRw=!lib.hasRewrite(text)&&lib.rewriteSent(runDir,round,p,log);
-  if(contract==='critique')return {text:'critique'+(copy?' · copy of '+copy.model:'')+(noRw?' · no rewrite':'')+truncMark(trunc)+stopMark(stop),rating:null,critique:true,truncated:trunc,copy:copy};
-  // Checked again on the files as they stand, never read from a logged line (lib.js roundCell says why).
-  var inputs=lib.flipInputs(runDir,seat,round,seats), flip=lib.checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers,inputs.roster);
-  var r=check.rating+'/10';
+  var c=lib.roundCell(runDir,seat,round,seats,log);
+  if(c.kind==='missing')return {text:'missing',rating:null,missing:true};
+  if(c.kind==='not-asked')return {text:'not asked',rating:null,missing:true,notAsked:true};
+  var tail=(c.copy?' · copy of '+c.copy.model:'')+(c.rewrite_missing?' · no rewrite':'')+truncMark(c.truncated)+stopMark(c.stopped);
+  if(c.kind==='failed')return {text:'failed read ('+c.reasons[0]+')'+(c.wrote!==null&&c.wrote!==undefined?' · wrote '+c.wrote+'/10':'')+truncMark(c.truncated)+stopMark(c.stopped),rating:null,failed:true,reasons:c.reasons,truncated:c.truncated};
+  if(c.kind==='critique')return {text:'critique'+tail,rating:null,critique:true,truncated:c.truncated,copy:c.copy};
+  // The sentence a quote was cut from rides in the full record only: the short form on the terminal holds no answer text.
+  // In the table cell its backslashes are escaped first and its pipes after, so a backslash in it never unescapes a pipe.
   var mark={first:'',stand:' · Stand','held':' · held, no Stand',
-    'flip-valid':' · flip from '+flip.from+', valid (quoted '+flip.cited+')',
-    'flip-invalid':' · flip from '+flip.from+', INVALID ('+(flip.reason||'quote not found')+')',unrated:''}[flip.status]||'';
-  return {text:r+mark+(copy?' · copy of '+copy.model:'')+(noRw?' · no rewrite':'')+truncMark(trunc)+stopMark(stop),rating:check.rating,flip:flip,truncated:trunc,copy:copy};
+    'flip-valid':' · flip from '+c.from+', valid (quoted '+c.cited+(c.flip_source&&args.short!==true?' from “'+c.flip_source.replace(/\\/g,'\\\\').replace(/\|/g,'\\|')+'”':'')+(c.flip_evidence==='files'?'; '+(c.flip_evidence_note||lib.EVIDENCE_FILES):'')+')',
+    'flip-invalid':' · flip from '+c.from+', INVALID ('+(c.flip_reason||'quote not found')+')'}[c.kind]||'';
+  return {text:c.rating+'/10'+mark+tail,rating:c.rating,flip:c.flip,truncated:c.truncated,copy:c.copy};
 }
 
 var grid={}; seats.forEach(function(s){grid[s.id]={};rounds.forEach(function(r){grid[s.id][r]=cell(s,r);});});
@@ -124,7 +102,8 @@ if(damageLine){ out.push('**Log:** '+damageLine); out.push(''); }
 out.push('**Seat key:** '+lib.seatKey(seats));
 out.push('');
 // Each draft with its hash and its counts: words, paragraphs, lines, measured from the file.
-function draftLabel(d){var e=lastLog(function(x){return (x.event==='draft.added'&&x.file===d)||(x.event==='run.created'&&d==='draft.md');});var sha=e?(e.sha256||(e.draft&&e.draft.sha256)):null;var f=lib.draftFacts(lib.readText(path.join(runDir,d)));return d+' ('+(sha?'sha256 '+sha.slice(0,12)+'…; ':'')+lib.draftFactsLine(f)+')';}
+// The hash of the draft as it stands (item 4), never the stored one alone: a hand edit says so beside it.
+function draftLabel(d){var e=lastLog(function(x){return (x.event==='draft.added'&&x.file===d)||(x.event==='run.created'&&d==='draft.md');});var stored=e?(e.sha256||(e.draft&&e.draft.sha256)):null;var buf=fs.readFileSync(path.join(runDir,d)),sha=lib.sha256(buf);var f=lib.draftFacts(buf.toString('utf8'));return d+' (sha256 '+sha.slice(0,12)+'…'+(stored&&stored!==sha?', changed since it was stored, which was '+stored.slice(0,12)+'…':'')+'; '+lib.draftFactsLine(f)+')';}
 out.push('**Drafts:** '+(drafts.length?drafts.map(draftLabel).join(', ')+'.':'none yet; the brief is stored and the draft joins the run when sparring or battle brings it.'));
 var newestText=drafts.length?lib.readText(path.join(runDir,drafts[drafts.length-1])):null;
 var newestFacts=newestText!==null?lib.draftFacts(newestText):null;
@@ -192,7 +171,8 @@ rounds.forEach(function(r){
   if(pb)out.push('');
   // The round's task in words, from the packet through lib.roundTask, never the inbox file name.
   var task=lib.roundTask(runDir,r,log);
-  if(pb)out.push('Draft read: '+pb.draft+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
+  var newestDraft=lib.latestDraft(runDir);
+  if(pb)out.push('Draft read: '+pb.draft+(lib.isFinalRound(r)&&newestDraft&&pb.draft!==newestDraft?', an earlier draft (the newest is '+newestDraft+')':'')+(lib.draftChangedSince(runDir,pb)?', changed since this round read it':'')+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
   var askedHere=lib.askedIn(runDir,r,log);
   var notAskedHere=askedHere?seats.filter(function(s){return !askedHere[s.id];}).map(function(s){return s.id;}):[];
   if(notAskedHere.length)out.push('');
@@ -212,9 +192,9 @@ rounds.forEach(function(r){
       }
       var q=path.join(runDir,'rounds',r,s.id+'.question.md');
       if(fs.existsSync(q)&&f===s.id+'.answer.md'){out.push('*Question to this seat:* '+lib.readText(q).trim());out.push('');}
-      var t=truncationOf(s,r,readName);
+      var t=lib.truncationOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));
       if(t){out.push('*'+lib.truncationLine(t)+'*');out.push('');}
-      var st=lib.stoppedOf(log,s.id,r,readName);
+      var st=lib.stoppedOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));
       if(st){out.push('*'+lib.stoppedLine(st)+'*');out.push('');}
       out.push(lib.readText(p).trimEnd());
       // The second pass of a first round (issue 88), under the answer it belongs to.
