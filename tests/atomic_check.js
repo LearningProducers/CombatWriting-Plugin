@@ -18,6 +18,12 @@
 //     by a preload that hides the canon files from the listing): the other call's canon.md keeps
 //     its bytes, this call's canon is canon-2.md, and its champion.shipped line names canon-2.md.
 //     The name was chosen by listing and then written, so it could overwrite another's canon.
+//   - a draft or a canon is never seen half written (Astra's recheck of 0f0d0dc, P1 1). A name taken
+//     by an exclusive open shows the file before its bytes: a write stopped by the file-size limit
+//     (EFBIG, under `ulimit -f 8`) left a partial file under the final name, and a writer paused
+//     just after its open (a preload) left a 0-byte one another call could read. new-run.js's
+//     draft.md, add-draft.js's revision and champion.js's canon: under the limit no partial file
+//     stands under a draft or canon name, and during the pause the final name is absent or whole.
 //
 // Run from the repo root:   node tests/atomic_check.js
 // Exit 0 on pass; exit 1 on any failure, one printed line per failure.
@@ -106,7 +112,62 @@ async function main(){
   check(fs.existsSync(path.join(run,'canon-2.md'))&&read(path.join(run,'canon-2.md'))===read(path.join(run,'draft.md'))&&shipped.canon==='canon-2.md'&&shipped.canon_new===true,'champion.js shipped after another call wrote canon.md: this call\'s canon is canon-2.md, logged so; got '+JSON.stringify({canon:shipped.canon,isnew:shipped.canon_new}));
 }
 
-main().catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+// A writer stopped part way, and one paused after its open: no draft or canon name ever holds part of its bytes.
+async function partial(){
+  var big=''; for(var i=0;big.length<20000;i++)big+='Paragraph '+i+' of a long letter to the board, with the ask and the date in it.\n\n';
+  fs.writeFileSync(path.join(proj,'big.md'),big);
+  var bigLen=Buffer.byteLength(big);
+  function limited(script,args){ return cp.spawnSync('/bin/sh',['-c','ulimit -f 8; exec "$0" "$@"',process.execPath,path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+  function partials(dir){ return fs.readdirSync(dir).filter(function(f){ return /^(draft|canon)(-\d+)?\.md$/.test(f)&&fs.statSync(path.join(dir,f)).size!==bigLen&&fs.statSync(path.join(dir,f)).size<bigLen&&read(path.join(dir,f))!==read(path.join(proj,'first.md')); }); }
+  var runsDir=path.join(proj,'combat-writing','runs');
+  // new-run.js under the limit: no run folder holds a partial draft.md.
+  var nr=limited('new-run.js',['--draft','big.md','--name','atomic-efbig']);
+  var efRuns=fs.readdirSync(runsDir).filter(function(d){ return /atomic-efbig/.test(d); });
+  var nrPartial=efRuns.filter(function(d){ var f=path.join(runsDir,d,'draft.md'); return fs.existsSync(f)&&fs.statSync(f).size<bigLen; });
+  check(nr.status!==0&&nrPartial.length===0,'new-run.js stopped by the file-size limit: no draft.md may hold part of the draft; got exit '+nr.status+', partial in '+nrPartial.join(' '));
+  // add-draft.js under the limit: no revision holds part of the draft.
+  var run=node('new-run.js',['--draft','first.md','--name','atomic-partial']).stdout.trim();
+  check(!!run&&fs.existsSync(path.join(run,'log.jsonl')),'partial writes, the ground: new-run.js should make the run');
+  if(!run||!fs.existsSync(path.join(run,'log.jsonl')))return;
+  var ad=limited('add-draft.js',['--run',run,'--file','big.md']);
+  check(ad.status!==0&&partials(run).length===0,'add-draft.js stopped by the file-size limit: no revision may hold part of the draft; got exit '+ad.status+', partial '+partials(run).join(' '));
+  // champion.js under the limit, on a run whose newest draft is the long one: no canon holds part of it.
+  check(node('add-draft.js',['--run',run,'--file','big.md']).status===0,'partial writes, the ground: the long revision is added with no limit');
+  fs.writeFileSync(path.join(proj,'ship2.md'),'email to the board\n');
+  var ch=limited('champion.js',['--run',run,'--kind','shipped','--file','ship2.md']);
+  var canonPartial=fs.readdirSync(run).filter(function(f){ return /^canon(-\d+)?\.md$/.test(f)&&fs.statSync(path.join(run,f)).size<bigLen; });
+  check(ch.status!==0&&canonPartial.length===0,'champion.js stopped by the file-size limit: no canon may hold part of the draft; got exit '+ch.status+', partial '+canonPartial.join(' '));
+  // A writer paused just after it opens a draft or canon file: while it sleeps, the final name is absent or whole.
+  var pause=path.join(tmp,'pause-after-open.js');
+  fs.writeFileSync(pause,"var fs=require('fs'),o=fs.openSync,dir=process.env.CW_PAUSE_IN&&fs.realpathSync(process.env.CW_PAUSE_IN);fs.openSync=function(p,f){var fd=o.apply(fs,arguments);if(dir&&String(p).indexOf(dir)===0&&/[wa]/.test(String(f))&&/^\\.?(draft|canon)(-\\d+)?\\.md/.test(require('path').basename(String(p)))){fs.appendFileSync(process.env.CW_PAUSE_LOG,String(p)+'\\n');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1500);}return fd;};\n");
+  var pauseLog=path.join(tmp,'pauses.log'); fs.writeFileSync(pauseLog,'');
+  function pausedOn(){ return read(pauseLog).split('\n').filter(Boolean).length; }
+  function paused(script,args,dir){
+    return new Promise(function(resolve){
+      var c=cp.spawn(process.execPath,['-r',pause,path.join(scripts,script)].concat(args),{cwd:proj,env:Object.assign({},process.env,{CW_PAUSE_IN:dir,CW_PAUSE_LOG:pauseLog})});
+      var out=''; c.stdout.on('data',function(d){out+=d;}); c.on('close',function(code){ resolve({status:code,stdout:out}); });
+    });
+  }
+  function seen(dir,re,want){ return fs.readdirSync(dir).filter(function(f){ return re.test(f)&&fs.statSync(path.join(dir,f)).size!==want; }); }
+  var wait=function(ms){ return new Promise(function(r){ setTimeout(r,ms); }); };
+  var run2=node('new-run.js',['--draft','first.md','--name','atomic-pause']).stdout.trim();
+  var firstLen=fs.statSync(path.join(proj,'first.md')).size;
+  var pa=paused('add-draft.js',['--run',run2,'--file','big.md'],run2); await wait(700);
+  var midAdd=seen(run2,/^draft-\d+\.md$/,bigLen); var ra=await pa;
+  var na=pausedOn(); check(na>0,'add-draft.js paused after its open: the stub should have paused it'); check(ra.status===0&&midAdd.length===0,'add-draft.js paused after its open: no revision may be seen with part of its bytes; seen '+midAdd.join(' '));
+  var pc=paused('champion.js',['--run',run2,'--kind','shipped','--file','ship2.md'],run2); await wait(700);
+  var midCanon=seen(run2,/^canon(-\d+)?\.md$/,bigLen); var rc=await pc;
+  var nc=pausedOn(); check(nc>na,'champion.js paused after its open: the stub should have paused it'); check(rc.status===0&&midCanon.length===0&&fs.existsSync(path.join(run2,'canon.md'))&&fs.statSync(path.join(run2,'canon.md')).size===bigLen,'champion.js paused after its open: no canon may be seen with part of its bytes; seen '+midCanon.join(' '));
+  var before=fs.readdirSync(runsDir);
+  var pn=paused('new-run.js',['--draft','first.md','--name','atomic-pause-run'],runsDir); await wait(700);
+  var midRun=fs.readdirSync(runsDir).filter(function(d){ return before.indexOf(d)<0; }).filter(function(d){ var f=path.join(runsDir,d,'draft.md'); return fs.existsSync(f)&&fs.statSync(f).size!==firstLen; });
+  var rn=await pn;
+  var nn=pausedOn(); check(nn>nc,'new-run.js paused after its open: the stub should have paused it'); check(rn.status===0&&midRun.length===0,'new-run.js paused after its open: no draft.md may be seen with part of its bytes; seen in '+midRun.join(' '));
+  var leftovers=[run2].concat(fs.readdirSync(runsDir).map(function(d){return path.join(runsDir,d);})).filter(function(d){ return fs.statSync(d).isDirectory()&&fs.readdirSync(d).some(function(f){ return /\.tmp$/.test(f); }); });
+  check(leftovers.length===0,'no private file is left in a run folder: '+leftovers.join(' '));
+}
+
+main().then(partial).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
   try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
   failures.forEach(function(f){ console.log('FAIL '+f); });
   if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }
