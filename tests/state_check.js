@@ -221,6 +221,14 @@ node('render-record.js',['--run',cp9]); node('render-board.js',['--run',cp9]);
 check(/6\/10[^|]* · copy of Copy Source/.test(fs.readFileSync(path.join(cp9,'record.md'),'utf8')),'one cell (a rated copy): the record names the copy');
 check(/copy of Copy Source/.test(fs.readFileSync(path.join(cp9,'board.html'),'utf8')),'one cell (a rated copy): the board names the copy');
 
+// A draft's hash recomputed (the record-integrity plan, item 4): draft.md edited by hand after it was stored shows
+// the hash of the file as it stands, and says it changed since it was stored.
+var dh=node('new-run.js',['--readers','1','--draft','draft.md','--name','draft-hash','--model','Test Model']).stdout.trim();
+var dhWas=lib.sha256(fs.readFileSync(path.join(dh,'draft.md')));
+fs.writeFileSync(path.join(dh,'draft.md'),'Dear board, an edit by hand.\n');
+var dhNow=lib.sha256(fs.readFileSync(path.join(dh,'draft.md')));
+var dhS=lib.runState(dh).drafts[0];
+check(dhS.sha256===dhNow&&dhS.stored_sha256===dhWas&&dhS.changed===true,'draft hash: the state hashes the file and says it changed since it was stored; got '+JSON.stringify({sha:dhS.sha256&&dhS.sha256.slice(0,12),stored:dhS.stored_sha256&&dhS.stored_sha256.slice(0,12),changed:dhS.changed,now:dhNow.slice(0,12)}));
 fs.rmSync(proj,{recursive:true,force:true});
 if(failures.length){ failures.forEach(function(f){ console.log('FAIL: '+f); }); console.log('state_check: '+failures.length+' failed, '+passes+' passed'); process.exit(1); }
 console.log('state_check: all passed, '+passes+' checks');

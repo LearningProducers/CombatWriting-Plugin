@@ -231,6 +231,14 @@ check(/### Round 01-final\n\nDraft read: draft\.md, an earlier draft \(the newes
 var fdCell=(JSON.parse(node('render-state.js',['--run',fd]).stdout).rounds.filter(function(r){return r.round==='01-final';})[0]||{}).cells;
 fdCell=fdCell&&fdCell['seat-1'];
 check(!!fdCell&&fdCell.draft==='draft.md'&&fdCell.earlier===true,'final draft: the state names the draft and marks it earlier; got '+JSON.stringify(fdCell&&{draft:fdCell.draft,earlier:fdCell.earlier,text:fdCell.text}));
+// A draft's hash recomputed (item 4): the record prints the hash of draft.md as it stands and says it changed.
+var dh=node('new-run.js',['--readers','1','--draft','draft.md','--name','draft-hash','--model','Test Model']).stdout.trim();
+var dhWas=require('crypto').createHash('sha256').update(fs.readFileSync(path.join(dh,'draft.md'))).digest('hex');
+fs.writeFileSync(path.join(dh,'draft.md'),'Dear board, an edit by hand.\n');
+var dhNow=require('crypto').createHash('sha256').update(fs.readFileSync(path.join(dh,'draft.md'))).digest('hex');
+node('render-record.js',['--run',dh]);
+var dhRec=fs.readFileSync(path.join(dh,'record.md'),'utf8');
+check(dhRec.indexOf('draft.md (sha256 '+dhNow.slice(0,12)+'…, changed since it was stored, which was '+dhWas.slice(0,12)+'…; ')>=0,'draft hash: the record prints the file\'s hash and says it changed; got '+(dhRec.split('\n').filter(function(l){return l.indexOf('**Drafts:**')===0;})[0]||''));
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'record_check: '+failures.length+' failure(s), ':'record_check: all passed, ')+passes+' checks');
