@@ -194,6 +194,21 @@ var libp=require(path.join(scripts,'lib.js'));
 var broken=libp.pageText('<html><body><p>a</p><scr<script>x</script>ipt>alert(1)</script><<i>i>b</body></html>').text;
 check(!/<[a-z\/!]/i.test(broken),'pageText: a tag cut by another tag leaves no tag behind; got '+JSON.stringify(broken));
 check(libp.pageText('<p>&lt;b&gt; stays text</p>').text.indexOf('<b> stays text')===0,'pageText: an entity decoded after the markup is gone stays page text');
+// CodeQL on d1ee505 and the cross-read of it (lpi-ops-97): a script or style end tag may carry spaces
+// ("</script >"), a comment may end "--!>", and a self-closing cell ("<td/>") is still a cell; none of them
+// lets markup or a script's body into the page text, and two cells never fuse. A bare "<" in the text
+// ("2 < 3") stays text, an unclosed tag at the end goes, and entities still decode last.
+var libq=require(path.join(scripts,'lib.js'));
+var leak=libq.pageText('<html><body><p>Hi</p><script>var x=1</script >after<style>p{color:red}</style\n>end<!-- hidden --!>shown</body></html>').text;
+check(leak.indexOf('var x')<0&&leak.indexOf('color')<0&&leak.indexOf('hidden')<0,'pageText: an end tag with spaces and a "--!>" comment end keep script, style and comment out of the text; got '+JSON.stringify(leak));
+check(/after/.test(leak)&&/end/.test(leak)&&/shown/.test(leak),'pageText: the text after a spaced end tag and a "--!>" comment stays; got '+JSON.stringify(leak));
+check(libq.canonMatch('The price is 23 per seat.',libq.pageText('<html><body><table><tr><td>The price is 2<td/>3 per seat</tr></table></body></html>').text).status==='not-found','pageText: a self-closing cell is a cell boundary too');
+check(!/<[A-Za-z\/!?]/.test(libq.pageText('<html><body><p>a</p><<i>i>b <scr<b>ipt>c <p>tail <b').text),'pageText: no tag opening is left in the text, an unclosed tag at the end included');
+var up=libq.pageText('<HTML><BODY><P>One</P><SCRIPT type="x">var y=2</SCRIPT >two<STYLE>b{}</STYLE  >three<!-- a -->four</BODY></HTML>').text;
+check(up.indexOf('var y')<0&&up.indexOf('b{}')<0&&up.indexOf(' a ')<0&&/two/.test(up)&&/three/.test(up)&&/four/.test(up),'pageText: upper-case script and style end tags with spaces and a plain comment go, the text between stays; got '+JSON.stringify(up));
+check(/^Hello world\s*$/.test(libq.pageText('<html><body><p>Hello world</p><b').text),'pageText: an unclosed tag at the end of the page leaves nothing');
+check(libq.pageText('<html><body><p>2 < 3 and 4 <= 5, 6 > 1</p></body></html>').text.indexOf('2 < 3 and 4 <= 5, 6 > 1')===0,'pageText: a bare "<" or ">" in the text stays text');
+check(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text.indexOf('<b> & <i>  x')===0,'pageText: entities decode after the markup is gone; got '+JSON.stringify(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text));
 // A digest the tool returned (issue 40): recorded as one, never measured, never "not found".
 var pageDigest=inboxFile('digest.page.md','The page says Dana asked the board to buy the company and that the numbers are in an appendix.\n');
 var sDigest=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageDigest,'--digest']);
