@@ -93,6 +93,8 @@ async function main(){
 
   // ---- champion.js shipped, a canon written by another call after the listing -------------------
   run=node('new-run.js',['--draft','first.md','--name','atomic-canon']).stdout.trim();
+  check(!!run&&fs.existsSync(path.join(run,'log.jsonl')),'champion race, the ground: new-run.js should make the run; got '+JSON.stringify(run));
+  if(!run||!fs.existsSync(path.join(run,'log.jsonl')))return;
   var other='Another call froze these bytes first.\n';
   fs.writeFileSync(path.join(run,'canon.md'),other);
   var hide=path.join(tmp,'hide-canons.js');
