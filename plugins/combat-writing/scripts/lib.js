@@ -1975,12 +1975,15 @@ function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt
 // image, no raw HTML, nothing else. The draft itself is not run through this: it is the
 // author's text as pasted.
 function renderLite(text){
+  // A code span is literal: it stands aside while bold and italic are read, so nothing inside it is formatted.
+  // Bold takes the quote match's formatting place (dropEmphasis): a literal power such as 2**10 is no bold.
   function inline(l){
-    var e=escapeHtml(l);
-    e=e.replace(/`([^`\n]+)`/g,'<code>$1</code>');
-    e=e.replace(/\*\*([^\n]+?)\*\*/g,'<strong>$1</strong>').replace(/__([^\n]+?)__/g,'<strong>$1</strong>');
+    var e=escapeHtml(l), held=[];
+    if(e.indexOf(CODE_HOLD)<0)e=e.replace(/`([^`\n]+)`/g,function(m,c){ held.push('<code>'+c+'</code>'); return CODE_HOLD; });
+    e=e.replace(/(^|[^\p{L}\p{M}\p{N}_*)\]}])(\*\*|__)(?![\s*_])([^\n]*?[^\s*_\\])\2(?![\p{L}\p{M}\p{N}_*(\[{])/gu,'$1<strong>$3</strong>');
     e=e.replace(/(^|[^*\w])\*(\S(?:[^*\n]*?\S)?)\*(?![\w*])/g,'$1<em>$2</em>');
-    return e;
+    var k=0;
+    return held.length?e.replace(/\uE000/g,function(){ return held[k++]; }):e;
   }
   var src=String(text||'').replace(/\r\n/g,'\n').replace(/^﻿/,'').trim();
   if(!src)return '';
