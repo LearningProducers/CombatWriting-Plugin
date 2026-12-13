@@ -252,6 +252,22 @@ function canonMatch(canon,page){
 // no closing tag, so "2" and "3" in two cells never read as "23"), every other tag goes, a bare "<"
 // in the text stays, the common entities are decoded. A page
 // with no markup is measured as it is. Returns {kind: 'html' | 'text', text}.
+// A walk over the characters that drops every tag: a "<", at least one character that is not ">",
+// then the first ">" after it. A "<" with ">" right after it, or with no ">" anywhere after it, is
+// kept, unless atEnd, where the first "<" with no ">" after it drops the rest of the text (an
+// unclosed tag at the end of the page).
+function dropTags(s,atEnd){
+  var out='',i=0;
+  while(i<s.length){
+    if(s.charAt(i)==='<'){
+      var j=s.indexOf('>',i+1);
+      if(j>i+1){i=j+1;continue;}
+      if(j<0&&atEnd)break;
+    }
+    out+=s.charAt(i);i++;
+  }
+  return out;
+}
 function pageText(raw){
   var s=String(raw||'').replace(/^﻿/,'');
   if(!/<(?:html|head|body|p|div|article|section|br|h[1-6]|li|span)[\s>\/]/i.test(s))return {kind:'text',text:s};
@@ -260,8 +276,7 @@ function pageText(raw){
   // removes nothing. A script or style block ends at its end tag in any case and with spaces before its
   // ">", a comment at "-->" or "--!>", a cell's tag (self-closing too) is a space. An unclosed tag at the
   // end goes, and any "<" left after that is markup and goes too, so no tag opening reaches the text.
-  // A removed tag leaves a NUL mark, not nothing, until every "<" is gone: two pieces around a tag
-  // never join into a new tag, and the marks go last, so "un<b>bold</b>" still reads "unbold".
+  // The tags themselves go by a walk over the characters (dropTags), never by a regex replace.
   // The text only feeds canonMatch; it is never written into a page.
   s=s.replace(/<(?=[\s\d=]|$)/g,'&lt;');
   var before;
@@ -269,11 +284,10 @@ function pageText(raw){
     before=s;
     s=s.replace(/<script\b[\s\S]*?<\/script[^>]*>/gi,' ').replace(/<style\b[\s\S]*?<\/style[^>]*>/gi,' ').replace(/<!--[\s\S]*?--!?>/g,' ');
     s=s.replace(/<\/(?:p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre)>/gi,'\n\n').replace(/<br\s*\/?>/gi,'\n').replace(/<\/?t[dh](?:[\s\/][^>]*)?>/gi,' ');
-    s=s.replace(/<[^>]+>/g,'\u0000');
+    s=dropTags(s,false);
   }while(s!==before);
-  s=s.replace(/<[^>]*$/,'\u0000');
+  s=dropTags(s,true);
   s=s.replace(/</g,' ');
-  s=s.replace(/\u0000/g,'');
   s=s.replace(/&nbsp;/g,' ').replace(/&#(\d+);/g,function(_,n){return codeChar(parseInt(n,10));}).replace(/&#x([0-9a-f]+);/gi,function(_,h){return codeChar(parseInt(h,16));})
     .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
   return {kind:'html',text:s};
