@@ -322,7 +322,40 @@ async function updates(){
   check(fs.readdirSync(path.join(up,'combat-writing')).filter(function(f){ return /\.lock$|\.tmp$/.test(f); }).length===0,'updates: no lock or temp file is left after the twelve');
 }
 
-main().then(partial).then(readers).then(briefs).then(entries).then(updates).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+// A stale lock is taken over by one call alone (the cross-read of 1866080): a call that judged the lock stale and
+// was paused before it took it over must never take the lock a faster call made in between. A preload, written
+// here, pauses the slow call once on its first look at a lock (and writes a marker), and the fast call once on its
+// first replace of a brief, so it still holds the lock when the slow call wakes. Both lines must stand.
+async function takeover(){
+  var up=fs.mkdtempSync(path.join(tmp,'takeover-')), pre=path.join(up,'pause.js');
+  fs.writeFileSync(pre,[
+    "var fs=require('fs'), path=require('path');",
+    "function sleep(ms){ Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms); }",
+    "var statMs=+process.env.PAUSE_LOCK_STAT||0, renameMs=+process.env.PAUSE_BRIEF_RENAME||0, mark=process.env.PAUSE_MARK;",
+    "var st=fs.statSync, rn=fs.renameSync;",
+    "fs.statSync=function(p){ var r=st.apply(fs,arguments); if(statMs&&/\\.lock$/.test(String(p))){ var ms=statMs; statMs=0; if(mark)fs.writeFileSync(mark,'paused'); sleep(ms); } return r; };",
+    "fs.renameSync=function(a,b){ if(renameMs&&path.basename(String(b))==='brief.md'){ var ms=renameMs; renameMs=0; sleep(ms); } return rn.apply(fs,arguments); };"
+  ].join('\n')+'\n');
+  fs.writeFileSync(path.join(up,'d.md'),'Dear board, buy the company before Friday.\n');
+  fs.writeFileSync(path.join(up,'b.md'),'The board reads on a phone.\n');
+  var made=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','d.md','--brief','b.md','--name','takeover','--model','Test Model'],{cwd:up,encoding:'utf8'});
+  check(made.status===0,'takeover, the ground: new-run.js should make the run');
+  if(made.status!==0)return;
+  var cw=path.join(up,'combat-writing'), lock=path.join(cw,'.brief.md.lock'), mark=path.join(up,'paused');
+  fs.writeFileSync(lock,''); var old=(Date.now()-60000)/1000; fs.utimesSync(lock,old,old);
+  fs.writeFileSync(path.join(up,'slow.md'),'The slow update line.\n'); fs.writeFileSync(path.join(up,'fast.md'),'The fast update line.\n');
+  function run(file,env){ return new Promise(function(resolve){ var c=cp.spawn(process.execPath,['-r',pre,path.join(scripts,'brief.js'),'--update',file],{cwd:up,env:Object.assign({},process.env,env)}); var err=''; c.stderr.on('data',function(d){err+=d;}); c.on('close',function(code){ resolve({status:code,stderr:err}); }); }); }
+  var slow=run('slow.md',{PAUSE_LOCK_STAT:'1000',PAUSE_MARK:mark});
+  var t=Date.now(); while(!fs.existsSync(mark)&&Date.now()-t<10000)await new Promise(function(r){ setTimeout(r,10); });
+  check(fs.existsSync(mark),'takeover, the ground: the slow call should reach its pause');
+  var fast=run('fast.md',{PAUSE_BRIEF_RENAME:'2500'});
+  var res=await Promise.all([slow,fast]), brief=read(path.join(cw,'brief.md'));
+  var kept=['The slow update line.','The fast update line.'].filter(function(l){ return brief.indexOf(l)>=0; });
+  check(res.every(function(r){ return r.status===0; })&&kept.length===2,'takeover: a call paused between its look at a stale lock and its takeover must not take the lock a faster call made; '+kept.length+' of 2 lines stand; exits '+res.map(function(r){ return r.status; }).join(',')+(res[0].stderr?'; '+res[0].stderr.trim():''));
+  check(fs.readdirSync(cw).filter(function(f){ return /\.lock/.test(f); }).length===0,'takeover: no lock file, and no lock taken over, is left after both: '+fs.readdirSync(cw).join(', '));
+}
+
+main().then(partial).then(readers).then(briefs).then(entries).then(updates).then(takeover).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
   try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
   failures.forEach(function(f){ console.log('FAIL '+f); });
   if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }
