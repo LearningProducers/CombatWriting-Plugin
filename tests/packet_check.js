@@ -494,6 +494,14 @@ check(tk0.kind==='plain'&&tk0.text===null&&lib.taskLine(tk0)==='no task recorded
 node('packet.js',['--run',run,'--round','16-battle','--seat','seat-2','--sn','sn.md','--question','q2.md','--rerate']);
 var tkq=lib.roundTask(run,'16-battle');
 check(tkq.kind==='SN'&&tkq.text==='Everyone answer the close.'&&tkq.rerate===true,'roundTask: SN with a seat line riding is still the SN: '+JSON.stringify(tkq));
+// The one-reader packet (the record-integrity plan, item 5): a crew of one in a rated sharing round carries no
+// other seat, so its packet never asks for another seat's quote; it says a changed rating has none to rest on.
+var one=node('new-run.js',['--readers','1','--draft','draft.md','--name','one-reader','--model','Test Model']).stdout.trim();
+node('packet.js',['--run',one,'--round','01-sparring','--seat','seat-1']);
+write(path.join(one,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+var onep=node('packet.js',['--run',one,'--round','02-battle','--seat','seat-1','--rerate']);
+var onet=onep.status===0?read(onep.stdout.trim()):'';
+check(onep.status===0&&onet.indexOf('quote the line that moved you')<0&&onet.indexOf('Quote the other seats')<0&&onet.indexOf('no other seat is carried here, so a changed rating has no quote to rest on')>=0,'one reader: the packet asks for no other seat\'s quote and says none is carried; got '+(onet.split('\n').filter(function(l){return /quote/i.test(l);})[0]||onep.stderr));
 fs.rmSync(proj,{recursive:true,force:true});
 
 failures.forEach(function(f){console.log('FAIL '+f);});
