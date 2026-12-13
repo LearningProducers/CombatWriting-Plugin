@@ -879,3 +879,29 @@ Still found, not built, for the part after: Astra's items 6 to 12 and 15 to 17, 
 Delivers: the listed plugin's `scripts/lib.js`, `champion.js`, `skills/champion/SKILL.md`, `skills/combat-writing/SKILL.md` and its version in two places; `tests/flip_check.js`, `tests/champion_check.js`.
 
 Status: in progress — 2026-12-13 — draft pull request open on main, stacked on Part 169's.
+
+## Part 171 — the rest of Astra's recheck (cw 0.9.42)
+
+Card 625, the desk's order of 2026-12-13: Astra's items 6 to 12 and 15 to 17 of the recheck of `0f0d0dc` (lpi-ops #625, issuecomment-7678685725), titles only (the attached report could not be read), each reproduced from the code first, red, then cure; and the note on Part 170's cross-read. Built on Part 170's branch.
+
+What is built.
+
+1. A reader update logs its own reader (item 6). `add-draft.js` stages the reader whole (`lib.stageWhole`, then a rename, `lib.replaceStaged`) and logs the hash of the bytes it staged; two updates at once logged each other's hash.
+2. A failed reader adds no revision (item 7). The reader is staged before the draft takes a name: a reader the system stops is one line and adds nothing, and a draft that fails removes the staged reader.
+3. A brief replaced while a run starts is whole (item 8). `new-run.js` replaces the project's brief and a named brief, and `brief.js` its update and the run's copy, by a staged file and a rename; a run started between the truncate and the write of `writeFileSync` inherited an empty brief. Two updates at once can still lose one (each reads, then replaces): a lost update, not an empty brief, open.
+4. The bytes checked are the bytes saved (item 9). `new-run.js` and `add-draft.js` read the draft once, check that buffer for words and save it.
+5. A brief that cannot be read makes no run (item 10). `new-run.js` reads the brief (given, named or the project's) before it makes the run folder: a folder or an unreadable file is one line and no run.
+6. The page text holds what a reader sees (item 11). `lib.pageText`: a script or style ends only at its own end tag ("</scripture>" ends nothing, the regression of #283); a tag ends at the first ">" outside a quoted attribute value (`tagEnd`); a block's tag, opening or closing, is a paragraph break, the list one string (`PAGE_BLOCK_TAGS`).
+7. Expressions and code keep their marks (item 12). `lib.dropEmphasis`: a run after a closing bracket or before an opening one is the expression's ("(2)*3*(4)"), and a code span stands aside whole ("`__init__`"). `lib.plainSpoken`, the voice's text, drops emphasis by that rule, so "2**10" is no longer spoken "210". The cost: "**bold**(note)" keeps its stars, on both sides of a match alike.
+8. A compound id names no shorter seat (item 15). `lib.seatIdPattern` refuses a dash, point, slash, colon or at sign joined to an identifier character on either side, as a model's name is read: "seat-2.1" and "crew.seat-2" name nobody.
+9. Every path of the wrong kind is refused (item 16). `lib.refuseFolder` and `lib.refuseFileRoot`: a folder where a file belongs and a file given as `--root` is one line, exit 2, nothing written, in `brief.js`, `new-run.js`, `picker.js`, `seats.js`, `briefs.js`, `runs.js`, `speak.js`, `champion.js` and `check-answer.js`. A probe over all 26 path arguments finds each refused in one line.
+10. A fragment is read as a page (item 17). `lib.pageText` reads a page as HTML when it holds a page, block or cell tag or a span (`PAGE_MARKUP`): a table alone is read as it is inside a page.
+11. An older shipped line reads its status (the note on Part 170's cross-read). `lib.liveMark` re-derives the live mark from a stored status through `lib.statusLive`: a line logged live, or as a digest, with 204 or 205 reads not live. `lib.shippedLine` and `lib.runState`'s shipped entry read it, so the state never contradicts the line.
+
+Red first: atomic_check 1 failure, 38 passing (1); 2 failures, 39 passing (2); 3, 42 (3); 2, 45 (4); 11, 47 (9); brief_check 8, 76 (5); champion_check 6, 131 (6), 4, 138 (10), 3, 144 and 1, 147 (11); flip_check 8, 279 (7), 6, 289 (8); speak_check 3 failures of 55 (7, the voice).
+
+Not reproduced: none. Every item of the eleven reproduced on the code before its cure.
+
+Delivers: the listed plugin's `scripts/lib.js`, `add-draft.js`, `new-run.js`, `brief.js`, `briefs.js`, `runs.js`, `picker.js`, `seats.js`, `speak.js`, `champion.js`, `check-answer.js` and its version in two places; `tests/atomic_check.js`, `tests/brief_check.js`, `tests/champion_check.js`, `tests/flip_check.js`, `tests/speak_check.js`.
+
+Status: in progress — 2026-12-13 — built on a local branch, held by the push gate until Part 169 merges.
