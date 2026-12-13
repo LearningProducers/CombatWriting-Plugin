@@ -1223,8 +1223,10 @@ function capSent(runDir,round,answerFile,log){
 // else the cap its packet sent (capSent), else null, which checkAnswer reads as the contract's default. The
 // record, the board, the state, roundAnswers and check-flip.js all read it here, so no two of them hold one
 // answer to two caps when its check was never logged.
+// The cap a check logged holds only the bytes it checked (holdsAnswer); a later answer is held to the cap sent.
 function capInForce(runDir,round,answerFile,logged,log){
-  return logged&&typeof logged.word_cap==='number'?logged.word_cap:capSent(runDir,round,answerFile,log);
+  var bytes=logged&&typeof logged.answer_sha256==='string'&&answerFile&&fs.existsSync(answerFile)?sha256(fs.readFileSync(answerFile)):null;
+  return logged&&typeof logged.word_cap==='number'&&holdsAnswer(logged,bytes)?logged.word_cap:capSent(runDir,round,answerFile,log);
 }
 
 // The first-line contract a seat was sent for one answer file (a battle
@@ -1456,23 +1458,29 @@ function roundAnswers(runDir,round,seats){
 // the scoreboard shows are one verdict.
 function liveCheck(runDir,round,seatId,p,text,cap,contract,log){
   var check=checkAnswer(text,cap,contract,{sections:sectionsSent(runDir,round,p,log),rewrite:rewriteSent(runDir,round,p,log)});
-  if(check.section_reasons&&check.section_reasons.length&&secondCheckRan(round,seatId,'rounds/'+round+'/'+seatId+'.answer.md',log)){
+  if(check.section_reasons&&check.section_reasons.length&&secondCheckRan(round,seatId,'rounds/'+round+'/'+seatId+'.answer.md',log,sha256(Buffer.from(text,'utf8')))){
     check.reasons=check.reasons.filter(function(r){return check.section_reasons.indexOf(r)<0;}); check.ok=check.reasons.length===0;
   }
   return check;
 }
 // Whether an answer's second check has run: a check logged after a failed one, or an answer the add-on cut
 // on its second overrun (crew.answered with truncated), which is a second answer by definition.
-function secondCheckRan(round,seatId,rel,log){
+// The check that accepts it must have read these bytes (lib.holdsAnswer): a later answer in the file is not
+// covered by an earlier check. The failed first check is the seat's being sent back, whatever it read.
+function secondCheckRan(round,seatId,rel,log,answerSha){
   var failed=false;
   for(var i=0;i<log.length;i++){
     var e=log[i];
     if(e.round!==round||e.seat!==seatId||e.file!==rel)continue;
-    if(e.event==='crew.answered'&&e.truncated)return true;
-    if(e.event==='answer.checked'){ if(failed)return true; if(e.ok===false)failed=true; }
+    if(e.event==='crew.answered'&&e.truncated&&holdsAnswer(e,answerSha))return true;
+    if(e.event==='answer.checked'){ if(failed&&holdsAnswer(e,answerSha))return true; if(e.ok===false)failed=true; }
   }
   return false;
 }
+// Whether a log line about an answer file holds the answer as it stands: a line that logged the answer's hash
+// holds only those bytes; a line from before the hash was logged holds the file by its name, as it always did;
+// with no answer to compare (null), every line holds.
+function holdsAnswer(e,answerSha){ return !answerSha||typeof e.answer_sha256!=='string'||e.answer_sha256===answerSha; }
 // A seat's second pass in a round (issue 88): {text, words} when <seat>.crew.answer.md is there and sound, else null.
 function crewPassOf(runDir,round,seatId,log){
   var p=path.join(runDir,'rounds',round,seatId+'.crew.answer.md');
@@ -2310,10 +2318,11 @@ function noRoundsLine(hasDraft,hasBrief){
 }
 // A cut read: the add-on's cut (crew.answered) or the checker's (answer.checked), whichever is
 // last for that seat, round and read.
-function truncationOf(log,seatId,round,read){
+// The line must hold the answer as it stands (holdsAnswer), so a cut never marks an answer written over it.
+function truncationOf(log,seatId,round,read,answerSha){
   var e=lastLogWhere(log,function(x){return (x.event==='crew.answered'&&x.round===round&&x.seat===seatId&&(x.read||'rating')===read)
     ||(x.event==='answer.checked'&&x.round===round&&x.seat===seatId&&x.truncated&&(x.contract==='sn'||x.contract==='redflag'?x.contract:'rating')===read);});
-  if(!e||!e.truncated)return null;
+  if(!e||!e.truncated||!holdsAnswer(e,answerSha))return null;
   return Object.assign({by:e.event==='answer.checked'?'checker':'add-on'},e.truncated);
 }
 function withNoRewrite(mark,missing){ return missing?(mark?mark+' · ':'')+'no rewrite':mark; }
@@ -2370,7 +2379,7 @@ function roundCell(runDir,seat,round,seats,log){
   var logged=lastLogWhere(log,function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&(!e.contract||e.contract===contract);});
   var cap=capInForce(runDir,round,p,logged,log);
   var check=liveCheck(runDir,round,seat.id,p,text,cap,contract,log);
-  var trunc=truncationOf(log,seat.id,round,'rating');
+  var trunc=truncationOf(log,seat.id,round,'rating',sha256(Buffer.from(text,'utf8')));
   var stop=stoppedOf(log,seat.id,round,'rating');
   var rw=hasRewrite(text)?rewriteOf(text):null;
   // The copy is measured again on this answer as it stands (item 2), never read from a line logged when the
@@ -2399,7 +2408,7 @@ function finalCell(runDir,seat,round,log){
     var logged=lastLogWhere(log,function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&e.contract===c;});
     var text=readText(p);
     var r=checkAnswer(text,capInForce(runDir,round,p,logged,log),c);
-    out[c]={missing:false,ok:r.ok,value:r.ok?r.value:null,reasons:r.reasons||[],truncated:truncationOf(log,seat.id,round,c),stopped:stoppedOf(log,seat.id,round,c),file:rel,words:wordCount(text),answer:text};
+    out[c]={missing:false,ok:r.ok,value:r.ok?r.value:null,reasons:r.reasons||[],truncated:truncationOf(log,seat.id,round,c,sha256(fs.readFileSync(p))),stopped:stoppedOf(log,seat.id,round,c),file:rel,words:wordCount(text),answer:text};
   });
   // The draft the final reads read (the record-integrity plan, item 3), from the seat's final packet lines: a
   // final round run before a revision read an earlier draft, and every surface says so.

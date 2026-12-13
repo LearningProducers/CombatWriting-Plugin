@@ -57,15 +57,7 @@ var created=log.filter(function(e){return e.event==='run.created';})[0]||{};
 function bar(n){ return n===null?'          ':new Array(n+1).join('█')+new Array(11-n).join('░'); }
 function lastLog(pred){ for(var i=log.length-1;i>=0;i--){ if(pred(log[i]))return log[i]; } return null; }
 
-// A cut read: the add-on's cut of an outside seat's read (the crew.answered
-// line) or the checker's cut of a fresh reader's (the answer.checked line),
-// whichever is last for that seat, round and read.
-function truncationOf(seat,round,read){
-  var e=lastLog(function(x){return (x.event==='crew.answered'&&x.round===round&&x.seat===seat.id&&(x.read||'rating')===read)
-    ||(x.event==='answer.checked'&&x.round===round&&x.seat===seat.id&&x.truncated&&(x.contract==='sn'||x.contract==='redflag'?x.contract:'rating')===read);});
-  if(!e||!e.truncated)return null;
-  return Object.assign({by:e.event==='answer.checked'?'checker':'add-on'},e.truncated);
-}
+// A cut read: lib.truncationOf, the add-on's cut or the checker's, held to the answer as it stands.
 function truncMark(t){ return t?' · truncated at '+t.at+' words':''; }
 // A reply the provider stopped (lib.stoppedOf): the mark beside the truncated mark, never in its place.
 function stopMark(s){ return s?' · '+lib.stoppedMark(s):''; }
@@ -200,7 +192,7 @@ rounds.forEach(function(r){
       }
       var q=path.join(runDir,'rounds',r,s.id+'.question.md');
       if(fs.existsSync(q)&&f===s.id+'.answer.md'){out.push('*Question to this seat:* '+lib.readText(q).trim());out.push('');}
-      var t=truncationOf(s,r,readName);
+      var t=lib.truncationOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));
       if(t){out.push('*'+lib.truncationLine(t)+'*');out.push('');}
       var st=lib.stoppedOf(log,s.id,r,readName);
       if(st){out.push('*'+lib.stoppedLine(st)+'*');out.push('');}
