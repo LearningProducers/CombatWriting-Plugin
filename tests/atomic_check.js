@@ -146,6 +146,15 @@ async function partial(){
   var canonPartial=fs.readdirSync(run).filter(function(f){ return /^canon(-\d+)?\.md$/.test(f)&&fs.statSync(path.join(run,f)).size<bigLen; });
   check(ch.status!==0&&canonPartial.length===0,'champion.js stopped by the file-size limit: no canon may hold part of the draft; got exit '+ch.status+', partial '+canonPartial.join(' '));
   check(oneLine(ch),'champion.js stopped by the file-size limit: one error line naming EFBIG; got '+JSON.stringify(String(ch.stderr).trim().split('\n').slice(0,2)));
+  // A reader the limit stops, given with a draft (Astra's item 7): the call adds nothing, neither the revision
+  // nor its line nor the reader, and leaves no file of its own behind.
+  var draftsBefore=fs.readdirSync(run).filter(function(f){ return /^draft(-\d+)?\.md$/.test(f); }).length;
+  var linesBefore=logOf(run).length, readerHad=fs.existsSync(path.join(run,'reader.md'));
+  var rl=limited('add-draft.js',['--run',run,'--file','first.md','--reader','big.md']);
+  var draftsAfter=fs.readdirSync(run).filter(function(f){ return /^draft(-\d+)?\.md$/.test(f); }).length;
+  var leftovers=fs.readdirSync(run).filter(function(f){ return /\.tmp$/.test(f); });
+  check(rl.status!==0&&draftsAfter===draftsBefore&&logOf(run).length===linesBefore&&fs.existsSync(path.join(run,'reader.md'))===readerHad&&leftovers.length===0,'add-draft.js with a reader the file-size limit stops: no revision, no log line, no reader and no temp file may be left; got exit '+rl.status+', drafts '+draftsBefore+' to '+draftsAfter+', lines '+linesBefore+' to '+logOf(run).length+', leftovers '+leftovers.join(' '));
+  check(oneLine(rl),'add-draft.js with a reader the file-size limit stops: one error line naming EFBIG; got '+JSON.stringify(String(rl.stderr).trim().split('\n').slice(0,2)));
   // A writer paused just after it opens a draft or canon file: while it sleeps, the final name is absent or whole.
   var pause=path.join(tmp,'pause-after-open.js');
   fs.writeFileSync(pause,"var fs=require('fs'),o=fs.openSync,dir=process.env.CW_PAUSE_IN&&fs.realpathSync(process.env.CW_PAUSE_IN);fs.openSync=function(p,f){var fd=o.apply(fs,arguments);if(dir&&String(p).indexOf(dir)===0&&/[wa]/.test(String(f))&&/^\\.?(draft|canon)(-\\d+)?\\.md/.test(require('path').basename(String(p)))){fs.appendFileSync(process.env.CW_PAUSE_LOG,String(p)+'\\n');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1500);}return fd;};\n");
