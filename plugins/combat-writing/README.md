@@ -25,9 +25,9 @@ Node must be on your PATH, and on Windows Git for Windows. The checks were run o
 
 ## Your first run
 
-Real output, 2026-12-12, Claude Code 2.1.346, no add-on, an invented draft. The scripts were run by hand, as each skill says. Paths shortened; the Seats line, the legend and the brief note are cut.
+Real output of a 2026-12-12 run, re-rendered by this version; Claude Code 2.1.346, no add-on, an invented draft. Scripts run by hand, as each skill says. Paths shortened; the Seats line, the legend and the brief note are cut.
 
-Store the draft and brief:
+Store draft and brief:
 
 ```
 /cw:strategy Dear Ms. Rivera,
@@ -56,7 +56,7 @@ Brief: stored, pasted with the draft.
 Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 ```
 
-Then spar, no second paste:
+Spar, no second paste:
 
 ```
 /cw:sparring
@@ -100,7 +100,7 @@ Board: <project>/combat-writing/runs/2026-12-12-2319-dear-ms-rivera/board.html
 Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 ```
 
-Keep what you learned:
+Keep a lesson:
 
 ```
 /cw:champion insight: a cold ask to a library says what it costs before anything else
@@ -152,7 +152,7 @@ Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and
 ## What it runs, sends and fetches
 
 - **Runs** skills (the seven commands are skills), one agent, Node scripts and three hooks, inside your Claude Code session; an agent of your own named `seat` is yours, never judged.
-- **The hooks** run at session start (the first runs `claude plugin list` and, on a Mac, `say -v ?`, and prints nothing to the person but one line when Node is missing), before every Read, Write and start of an agent (the fence), and after every shell command and start of an agent (the result hook). Each tool hook takes its call, filters it through `sed` and keeps nothing of a call that is not the plugin's own.
+- **The hooks** run at session start (the first runs `claude plugin list` and, on a Mac, `say -v ?`, and prints nothing to the person but one line when Node is missing), before every Read, Write and start of an agent (the fence), and after every shell command and start of an agent (the result hook). Each tool hook takes its call, filters it through `sed` and keeps nothing of any call but the plugin's own.
 - **Starts,** besides Node, your system's file opener, for the board, and on a Mac `say`, to record each answer read aloud. Claude Code's sandbox blocks both, so the result hook runs them outside it, for a real run folder the command names.
 - **Sends** nothing outside your session, and holds no keys.
 - **Fetches** nothing but the one link you give `/cw:champion shipped`, opened once by the host, by whichever route of its own returns the page as it is.
