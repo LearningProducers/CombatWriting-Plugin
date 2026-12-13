@@ -286,6 +286,15 @@ function oldShip(o){ return libr.shippedLine(Object.assign({url:'https://example
  [{live:true,status:200},/· live \(HTTP 200\): matches canon$/],[{live:true},/· live: matches canon$/]].forEach(function(c){
   check(c[1].test(oldShip(c[0])),'shippedLine (an older line '+JSON.stringify(c[0])+'): got '+JSON.stringify(oldShip(c[0])));
 });
+// The run's state says the same as the line: its shipped entry's live field is the re-derived mark.
+(function(){
+  var sp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-old-ship-'));
+  fs.writeFileSync(path.join(sp,'d.md'),'Dear board, buy the company before Friday.\n');
+  var sr=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','d.md','--name','old-ship','--model','Test Model'],{cwd:sp,encoding:'utf8'}).stdout.trim().split('\n')[0];
+  fs.appendFileSync(path.join(sr,'log.jsonl'),JSON.stringify({ts:'2026-12-01T10:00:00Z',event:'champion.shipped',at:'2026-12-01T10:00:00Z',url:'https://example.com/letter',host:'example.com',canon:'canon.md',canon_new:true,draft:'draft.md',live:true,status:204,match:{status:'matches'}})+'\n');
+  var sh=libr.runState(sr).champion.shipped[0]||{};
+  check(sh.live===false&&/not live: HTTP 204/.test(sh.line||''),'runState (an older shipped line, status 204): live should be false beside its line; got '+JSON.stringify([sh.live,sh.line]));
+})();
 // A digest the tool returned (issue 40): recorded as one, never measured, never "not found".
 var pageDigest=inboxFile('digest.page.md','The page says Dana asked the board to buy the company and that the numbers are in an appendix.\n');
 var sDigest=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageDigest,'--digest']);
