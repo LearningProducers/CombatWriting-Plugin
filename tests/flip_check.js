@@ -190,6 +190,23 @@ var padded=lib.attributedQuotes('seat-2 wrote "I am ok   " and that moved me.',s
 check(padded.length===0,'minimums: a quote of three words that is under eight characters once normalized counts for nothing, got '+JSON.stringify(padded));
 var full=lib.attributedQuotes('seat-2 wrote "I am ok now" and that moved me.',seats[0],[seats[1]]);
 check(full.length===1,'minimums: three words of eight characters count, got '+JSON.stringify(full));
+// The writer is one of the seats a sentence names (Astra's recheck of 0f0d0dc, P1 2). A sentence naming the
+// writer and one other seat names two, so its quote is credited to neither: "seat-2 disagrees but seat-1 wrote"
+// from seat-1 is seat-1's own line, never seat-2's. The writer is named by its seat id, and by its model when no
+// other seat shares that model; a model the writer shares names the other seat, as a model name always has.
+var selfAndOther=lib.attributedQuotes('seat-2 disagrees but seat-1 wrote "the close is weak here" today.',seats[0],[seats[1]]);
+check(selfAndOther.length===0,'self-attribution: a sentence naming the writer (seat-1) and seat-2 credits the quote to neither, got '+JSON.stringify(selfAndOther.map(function(q){return q.seat.id;})));
+var atlas={id:'seat-1',model:'Atlas',company:'Company A'}, beaconB={id:'seat-2',model:'Beacon',company:'Company B'};
+var selfByModel=lib.attributedQuotes('Beacon disagrees but Atlas wrote "the close is weak here" today.',atlas,[atlas,beaconB]);
+check(selfByModel.length===0,'self-attribution: the writer named by its own model (Atlas) and seat-2 by its model credits neither, got '+JSON.stringify(selfByModel.map(function(q){return q.seat.id;})));
+var twinA={id:'seat-1',model:'Twin Model',company:'Company A'}, twinB={id:'seat-2',model:'Twin Model',company:'Company A'};
+var sharedModel=lib.attributedQuotes('Twin Model, seat-2, wrote "the close is weak here" today.',twinA,[twinA,twinB]).map(function(q){return q.seat.id;});
+check(sharedModel.join(',')==='seat-2','self-attribution: a model the writer shares names the other seat, so "Twin Model, seat-2" credits seat-2, got '+sharedModel.join(','));
+var sharedAlone=lib.attributedQuotes('Twin Model wrote "the close is weak here" today.',twinA,[twinA,twinB]).map(function(q){return q.seat.id;});
+check(sharedAlone.join(',')==='seat-2','self-attribution: a shared model name alone still names the one other seat that holds it, got '+sharedAlone.join(','));
+var selfFlip=lib.checkFlip('RATING: 6/10\nseat-2 disagrees but seat-1 wrote "the close is weak here" and I hold to it.\n',seats[0],ownPrev,[{seat:seats[0],text:ownPrev},{seat:seats[1],text:'RATING: 4/10\nI agree the close is weak here.\n'}]);
+check(selfFlip.status==='flip-invalid','self-attribution: a changed rating whose only quote is credited to the writer itself is INVALID, even when the words stand in seat-2\'s answer; got '+selfFlip.status);
+
 // A model name attributes only as a whole name (card 625): Beacon is not credited for BeaconPlus.
 var beacon={id:'seat-2',model:'Beacon',company:'Company B'}, beaconPlus={id:'seat-3',model:'BeaconPlus',company:'Company C'};
 var byPlus=lib.attributedQuotes('BeaconPlus wrote "the close is weak here" today.',seats[0],[beacon,beaconPlus]).map(function(q){return q.seat.id;});

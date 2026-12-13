@@ -191,6 +191,24 @@ var sHtml=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--p
 check(sHtml.status===0&&/· live: matches canon$/.test(sHtml.stdout.trim()),'shipped (HTML page): must match by the page\'s text; got '+JSON.stringify(sHtml.stdout.trim())+' '+sHtml.stderr);
 var eHtml=champLines(run).pop();
 check(eHtml.page_kind==='html'&&eHtml.digest===false&&eHtml.match&&eHtml.match.status==='matches','shipped (HTML page): log line wrong: '+JSON.stringify(eHtml));
+// The statuses a page is live for (Astra's recheck of 0f0d0dc, items 4, 13, 14): live means a final status with
+// content, 200 to 299 but 204 and 205. A 1xx, a 204 or a 205 is no page; a 206 is part of a page, live and not
+// measured; a 304 is no page and no redirect. Each with the page that matches the canon, so a measure would show.
+[['100','not live: HTTP 100, the address gave no page'],['204','not live: HTTP 204, the address gave no page'],['205','not live: HTTP 205, the address gave no page'],
+ ['206','live (HTTP 206): part of the page came back; not measured'],['304','not live: HTTP 304, the address said not modified and gave no page']].forEach(function(c){
+  var sc=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageHtml,'--status',c[0]]);
+  var ec=champLines(run).pop();
+  check(sc.status===0&&sc.stdout.trim().slice(-c[1].length-3)===' · '+c[1]&&ec.status===Number(c[0])&&ec.live===(c[0]==='206')&&ec.match===null,'shipped (HTTP '+c[0]+'): the line must end "'+c[1]+'", live '+(c[0]==='206')+', nothing measured; got '+JSON.stringify(sc.stdout.trim())+' '+JSON.stringify({live:ec.live,match:ec.match,status:ec.status})+' '+sc.stderr.trim());
+});
+var sl=require(path.join(scripts,'lib.js')).statusLive;
+check(typeof sl==='function'&&sl(200)&&sl(299)&&sl(206)&&!sl(204)&&!sl(205)&&!sl(101)&&!sl(304)&&!sl(404)&&sl(null),'lib.statusLive: 200 to 299 but 204 and 205 are live, no status is taken as live, the rest are not');
+// The equals form is refused (item 5): --status=404 was read as a flag named "status=404" and the status dropped.
+var nBefore=champLines(run).length;
+var sEq=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--live','no','--status=404']);
+check(sEq.status!==0&&/--status 404/.test(sEq.stderr)&&champLines(run).length===nBefore,'shipped (--status=404): refused, naming the form "--status 404", nothing logged; got exit '+sEq.status+' '+sEq.stderr.trim());
+// curl prints 000 when no response came at all (item 3): the refusal names the route, --live no with no status.
+var s000=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--live','no','--status','000']);
+check(s000.status!==0&&/000/.test(s000.stderr)&&/--live no/.test(s000.stderr)&&/no --status|without --status/.test(s000.stderr)&&champLines(run).length===nBefore,'shipped (--status 000): refused, naming --live no without --status; got '+s000.stderr.trim());
 check(champLines(run).filter(function(e){return e.page==='site.page.md';}).pop().page_kind==='text','shipped (text page): page_kind must be text');
 // Table cells stay apart (Astra's read of 0228f96, finding 15, card 625): a page whose two cells hold "The price
 // is 2" and "3 per seat" does not hold the canon "The price is 23 per seat".
@@ -308,7 +326,7 @@ check(/Three lines on screen after a `shipped`: the Shipped line, the opener's l
 check(/\.paste\.md/.test(skill)&&/Parse only after that file exists/.test(skill)&&/<slug>\.shipped\.md/.test(skill)&&/<slug>\.result\.md/.test(skill)&&/<slug>\.insight\.md/.test(skill)&&/<slug>\.page\.md/.test(skill),'champion skill: the inbox cut');
 check(/One fetch: never a second, never any other address, never a fetch for `result` or `insight`, never by a script\./.test(skill),'champion skill: one fetch, by the host, for shipped alone');
 // The route (issue 40): a shell fetch when there is a shell, the web tool when there is none, --digest for a digest.
-check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --fail --globoff --proto =http,https --proto-redir =http,https --max-time 30 -w '%{http_code}' -o combat-writing/inbox/<slug>.page.md -- '<address>'`")>=0&&/add `--digest`/.test(skill)&&/pass them as `--status <code>` beside `--page` or `--live no`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
+check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --fail --globoff --proto =http,https --proto-redir =http,https --max-time 30 -w '%{http_code}' -o combat-writing/inbox/<slug>.page.md -- '<address>'`")>=0&&/add `--digest`/.test(skill)&&/pass them as `--status <code>` beside `--page` or `--live no`/.test(skill)&&/`000`[^.]*no response[^.]*pass `--live no` and no `--status`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
 // An error status is no page (card 625): --fail makes curl exit with an error on a 404 or a 500 and keep the
 // error page out of the file, and the skill names that exit among the cases for --live no.
 check(/an HTTP error status, which `--fail` turns into an error exit/.test(skill),'champion skill: must say an HTTP error status is a fetch that exits with an error, so --live no');

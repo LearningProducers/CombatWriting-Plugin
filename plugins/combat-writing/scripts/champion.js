@@ -46,6 +46,12 @@
 
 var fs=require('fs'), path=require('path');
 var lib=require('./lib.js');
+// A flag and its value are two words: "--status=404" would be read as a flag named "status=404" and its
+// value dropped, so the equals form is refused before anything is read or written.
+process.argv.slice(2).forEach(function(a){
+  var m=/^--([^=\s]+)=(.*)$/.exec(a);
+  if(m)lib.die('write the flag and its value apart, --'+m[1]+' '+m[2]+', not '+a+'; nothing was recorded');
+});
 var args=lib.parseArgs(process.argv.slice(2));
 if(args.next!==undefined){
   if(args.next!==true||args._.length||Object.keys(args).some(function(k){ return k!=='_'&&k!=='next'&&k!=='run'; }))lib.die('--next rides alone: it prints the Next line for the run and records nothing; give it --run and no other flag');
@@ -80,10 +86,12 @@ if(kind!=='shipped'){
   if(args.status!==undefined)lib.die('--status belongs to shipped; '+kind+' checks no page');
 }
 // The HTTP status the host's fetch ended on, when its route reports one: three digits, 100 to 599,
-// with --page or --live no. It rides on the log line and the shipped line; a page that ended on a
-// status of 300 or more is not live and is not measured.
+// with --page or --live no. It rides on the log line and the shipped line; a page is live only for a
+// status with content (lib.statusLive: 200 to 299 but 204 and 205), and a 206 is live and not measured.
 var status=null;
 if(args.status!==undefined){
+  // curl prints 000 when no response came at all: that is no status, and no page.
+  if(String(args.status).trim()==='000')lib.die('--status 000 is the fetch\'s code for no response at all: pass --live no without --status; nothing was recorded');
   if(!/^[1-5][0-9][0-9]$/.test(String(args.status).trim()))lib.die('--status takes the HTTP status the fetch ended on, three digits from 100 to 599; got '+args.status);
   status=parseInt(String(args.status).trim(),10);
   if(args.page===undefined&&args.live===undefined)lib.die('--status goes with --page or --live no: it is the status of the fetch that gave the page, or gave none');
@@ -133,12 +141,12 @@ if(kind==='shipped'){
     while((got=claim(canon))==='taken')canon='canon-'+(++n)+'.md';
     canonNew=got==='new';
   }
-  var live=page?(status===null||status<300):args.live!==undefined?false:null;
+  var live=page?lib.statusLive(status):args.live!==undefined?false:null;
   var digest=args.digest===true;
   // An HTML page is measured by its text (issue 40); a digest is recorded, never measured, and so is a
   // page the fetch ended on a redirect or an error for.
   var reduced=page&&!digest?lib.pageText(pageText):null;
-  var match=reduced&&live?lib.canonMatch(draftBuf.toString('utf8'),reduced.text):null;
+  var match=reduced&&live&&status!==206?lib.canonMatch(draftBuf.toString('utf8'),reduced.text):null;
   var e={event:'champion.shipped',at:at,canon:canon,canon_new:canonNew,draft:draft,sha256:sha,url:url,host:host,channel:channel,page:page,page_kind:page?(digest?'digest':reduced.kind):null,digest:page?digest:null,live:live,status:status,match:match,source:source};
   lib.appendLog(runDir,e);
   process.stdout.write(lib.shippedLine(e)+'\n');

@@ -314,13 +314,17 @@ function dateUtc(iso){ var d=timeOf(iso); return d?d.toISOString().slice(0,10):N
 // champion.shipped log line: the time, the channel (the host of the address with the channel
 // words in parentheses, or the words alone, or the host alone), which canon froze which draft
 // (or that an existing canon shipped again), and the live mark.
+// The statuses a fetched page is live for: a final status with content, 200 to 299 but 204 and 205 (no
+// content). No status reported is taken as live, the page being there. A 1xx, a 3xx, a 4xx and a 5xx are not.
+function statusLive(st){ return st===null||st===undefined||(st>=200&&st<300&&st!==204&&st!==205); }
 function shippedLine(e){
   var channel=e.host?e.host+(e.channel?' ('+e.channel+')':''):(e.channel||'');
   var canon=e.canon_new?e.canon+' froze '+e.draft:e.canon+' again ('+e.draft+')';
-  // A page the fetch ended on 300 or more for is not live, a digest included: the live mark is read first.
+  // A page the fetch ended on a status with no content for (lib.statusLive) is not live, a digest included: the
+  // live mark is read first. A 206 is part of a page: live, and not measured.
   var st=typeof e.status==='number'?e.status:null;
-  var gone=st!==null&&st>=300&&st<400?'the address gave a redirect, not the page':'the address gave no page';
-  var live=!e.url?'no page to check':e.digest&&e.live!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':e.live===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):e.live===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
+  var gone=st===304?'the address said not modified and gave no page':st!==null&&st>=300&&st<400?'the address gave a redirect, not the page':'the address gave no page';
+  var live=!e.url?'no page to check':e.digest&&e.live!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':e.live===true&&st===206?'live (HTTP 206): part of the page came back; not measured':e.live===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):e.live===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
   return 'Shipped '+whenUtc(e.at)+' · '+channel+' · '+canon+' · '+live;
 }
 function championEvents(log){ return log.filter(function(e){return /^champion\./.test(e.event||'');}); }
@@ -2218,7 +2222,10 @@ function attributedQuotes(text,self,others){
     everyone.forEach(function(s){
       var re=seatIdPattern(s.id), m; re.lastIndex=0;
       while((m=re.exec(span))){hits.push({seat:s,at:m.index,end:m.index+m[0].length});}
+      // Another seat's model names it when it is the only other seat with that model; the writer's own model
+      // names the writer only when no other seat shares it (a model it shares names the other seat).
       if(s.id!==self.id&&s.model&&s.model!==MODEL_UNREPORTED&&modelCount[s.model]!==1)return;
+      if(s.id===self.id&&modelCount[s.model])return;
       if(s.model&&s.model!==MODEL_UNREPORTED)modelSpans(span,s.model).forEach(function(h){
         // A possessive is part of the name ("qwen3-max's line").
         hits.push({seat:s,at:h.at,end:h.end,model:true});
@@ -2244,8 +2251,10 @@ function attributedQuotes(text,self,others){
         if(si>0)scope=p.outside.slice(p.sentences[si-1].from,p.sentences[si-1].to);
         else if(i>0&&!hasWords(p.outside.slice(0,span.open))){ var pl=parsed[i-1], ls=pl.sentences[pl.sentences.length-1]; scope=ls?pl.outside.slice(ls.from,ls.to):''; }
       }
-      var named=namedIn(scope).filter(function(s){return s.id!==self.id;});
-      if(named.length===1)out.push({quote:q,seat:named[0],line:i+1});
+      // The writer counts among the seats named: a sentence that names it and one other seat names two, and
+      // its quote is credited to neither.
+      var named=namedIn(scope);
+      if(named.length===1&&named[0].id!==self.id)out.push({quote:q,seat:named[0],line:i+1});
     });
   });
   return out;
@@ -2506,6 +2515,7 @@ function runState(runDir){
 }
 
 module.exports={
+  statusLive:statusLive,
   draftChangedSince:draftChangedSince,
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
   DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
