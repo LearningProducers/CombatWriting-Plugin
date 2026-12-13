@@ -205,13 +205,13 @@ if(briefFile){
     var nb=lib.briefNamePath(root,briefName);
     var beforeN=fs.existsSync(nb)?lib.sha256(fs.readFileSync(nb)):null;
     fs.mkdirSync(path.dirname(nb),{recursive:true});
-    lib.replaceStaged(lib.stageWhole(path.dirname(nb),path.basename(nb),brief));
+    lib.withLock(nb,function(){ lib.replaceStaged(lib.stageWhole(path.dirname(nb),path.basename(nb),brief)); });
     if(beforeN!==briefHash)kept={file:lib.BRIEFS_DIR_REL.split(path.sep).join('/')+'/'+briefName+'.md',name:briefName,sha256:briefHash,replaced:beforeN};
   }else if(!briefName&&briefSource.source!=='project'){
     var pb=lib.projectBriefPath(root);
     var before=fs.existsSync(pb)?lib.sha256(fs.readFileSync(pb)):null;
     fs.mkdirSync(path.dirname(pb),{recursive:true});
-    lib.replaceStaged(lib.stageWhole(path.dirname(pb),path.basename(pb),brief));
+    lib.withLock(pb,function(){ lib.replaceStaged(lib.stageWhole(path.dirname(pb),path.basename(pb),brief)); });
     if(before!==briefHash)kept={file:lib.PROJECT_BRIEF_REL.split(path.sep).join('/'),sha256:briefHash,replaced:before};
   }
 }

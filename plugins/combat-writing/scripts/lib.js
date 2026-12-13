@@ -1231,6 +1231,26 @@ function stageWhole(dir,name,buf){
   return {tmp:tmp,path:path.join(dir,name),sha256:sha256(buf)};
 }
 function replaceStaged(st){ fs.renameSync(st.tmp,st.path); }
+// One writer at a time for a file that is read, changed and replaced (a brief): a lock file beside it, made by an
+// exclusive open, held from the read to the rename. A held lock is waited on, LOCK_WAIT_MS at most, then refused
+// in one line; a lock older than LOCK_STALE_MS was left by a call that died, and is taken over.
+var LOCK_WAIT_MS=10000, LOCK_STALE_MS=30000;
+function withLock(file,fn){
+  var lock=path.join(path.dirname(file),'.'+path.basename(file)+'.lock'), fd=null, waited=0;
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  while(fd===null){
+    try{ fd=fs.openSync(lock,'wx'); }
+    catch(e){
+      if(e.code!=='EEXIST')throw e;
+      var age=null; try{ age=Date.now()-fs.statSync(lock).mtimeMs; }catch(e2){}
+      if(age!==null&&age>LOCK_STALE_MS){ try{ fs.unlinkSync(lock); }catch(e3){} continue; }
+      if(waited>=LOCK_WAIT_MS)die(path.basename(file)+' is being changed by another call (its lock, '+lock+', is held); nothing was written, try again');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10); waited+=10;
+    }
+  }
+  try{ return fn(); }
+  finally{ fs.closeSync(fd); try{ fs.unlinkSync(lock); }catch(e4){} }
+}
 function publishNew(dir,name,buf){
   var finalPath=path.join(dir,name);
   var tmp=path.join(dir,'.'+name+'.'+process.pid+'.'+crypto.randomBytes(6).toString('hex')+'.tmp');
@@ -2661,6 +2681,7 @@ function runState(runDir){
 }
 
 module.exports={
+  withLock:withLock,
   refuseFolder:refuseFolder,refuseFileRoot:refuseFileRoot,
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,

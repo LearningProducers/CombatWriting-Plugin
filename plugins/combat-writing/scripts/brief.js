@@ -73,12 +73,14 @@ function replaceWhole(file,buf){
   lib.replaceStaged(st);
   return st.sha256;
 }
-function appendTo(file){
+// The read and the replace hold the file's lock (lib.withLock), so updates at once each keep their line.
+function appendHeld(file){
   var had=fs.existsSync(file)?lib.readText(file):'';
   var out=had.trimEnd();
   out=(out?out+'\n\n':'')+paragraph+'\n';
   return {created:!had.trim(),sha256:replaceWhole(file,Buffer.from(out,'utf8'))};
 }
+function appendTo(file){ return lib.withLock(file,function(){ return appendHeld(file); }); }
 
 var pb=name?lib.briefNamePath(root,name):lib.projectBriefPath(root);
 var pbRel=name?lib.BRIEFS_DIR_REL.split(path.sep).join('/')+'/'+name+'.md':lib.PROJECT_BRIEF_REL.split(path.sep).join('/');
@@ -86,8 +88,8 @@ var project=appendTo(pb);
 var run=null;
 if(runDir){
   var rb=path.join(runDir,'brief.md');
-  if(fs.existsSync(rb))run=appendTo(rb);
-  else run={created:true,sha256:replaceWhole(rb,fs.readFileSync(pb))};
+  // The run's brief takes the update, or the project's brief whole when the run has none; under its own lock.
+  run=lib.withLock(rb,function(){ return fs.existsSync(rb)?appendHeld(rb):{created:true,sha256:replaceWhole(rb,fs.readFileSync(pb))}; });
   lib.appendLog(runDir,{event:'brief.updated',date:date,words:lib.wordCount(text),name:name,
     project:{file:pbRel,sha256:project.sha256,created:project.created},
     run:{file:'brief.md',sha256:run.sha256,created:run.created}});
