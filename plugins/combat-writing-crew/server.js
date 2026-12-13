@@ -66,7 +66,7 @@
 // add-on holds is replaced there too, every time it appears, and the answer's other words are
 // left as written.
 
-var fs=require('fs'), path=require('path');
+var fs=require('fs'), path=require('path'), crypto=require('crypto');
 var lib=require('./crew-lib.js');
 
 var SERVER_INFO={name:'combat-writing-crew',version:lib.manifestVersion()}; // the version is the manifest's, read at start (issue 49)
@@ -387,7 +387,7 @@ function answer(args){
       }
       lib.appendLog(runDir,{event:'crew.answered',round:round,seat:seatId,provider:provider.id,served_by:provider.name,company:seat.company,
         model_requested:requested,model_returned:returned,model_changed:!!(returned&&returned!==requested),model_refused:modelRefused,model_source:'API response model field',
-        file:path.relative(runDir,answerPath),packet:path.relative(runDir,packetPath),read:read,retry_note:note||null,
+        file:path.relative(runDir,answerPath),answer_sha256:crypto.createHash('sha256').update(fs.readFileSync(answerPath)).digest('hex'),packet:path.relative(runDir,packetPath),read:read,retry_note:note||null,
         word_cap:rules.cap,contract:read==='rating'?rules.contract:read,truncated:truncated,finish_reason:finish,stopped:stopped,
         input_tokens_estimated:budget.input,reservation:budget.reservation,max_tokens_lowered:out.max_tokens_lowered||null,
         usage:usage,

@@ -194,7 +194,7 @@ rounds.forEach(function(r){
       if(fs.existsSync(q)&&f===s.id+'.answer.md'){out.push('*Question to this seat:* '+lib.readText(q).trim());out.push('');}
       var t=lib.truncationOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));
       if(t){out.push('*'+lib.truncationLine(t)+'*');out.push('');}
-      var st=lib.stoppedOf(log,s.id,r,readName);
+      var st=lib.stoppedOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));
       if(st){out.push('*'+lib.stoppedLine(st)+'*');out.push('');}
       out.push(lib.readText(p).trimEnd());
       // The second pass of a first round (issue 88), under the answer it belongs to.

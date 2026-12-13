@@ -2334,9 +2334,10 @@ function withTrunc(mark,t){ return t?(mark?mark+' · ':'')+'truncated at '+t.at+
 // ended on its own clears it. The mark stands beside the truncated mark, never in its place; the
 // record, the board and the state read these, one rule. Numbers only: a line whose `at` is no
 // number marks nothing.
-function stoppedOf(log,seatId,round,read){
+function stoppedOf(log,seatId,round,read,answerSha){
   var e=lastLogWhere(log,function(x){return x.event==='crew.answered'&&x.round===round&&x.seat===seatId&&(x.read||'rating')===read;});
-  var s=e&&e.stopped;
+  // The line must hold the answer as it stands (holdsAnswer): a stop never marks an answer written over it.
+  var s=e&&holdsAnswer(e,answerSha)&&e.stopped;
   function num(v){ return typeof v==='number'&&isFinite(v)?v:null; }
   if(!s||num(s.at)===null)return null;
   var from=num(s.lowered_from), limit=num(s.limit);
@@ -2380,7 +2381,7 @@ function roundCell(runDir,seat,round,seats,log){
   var cap=capInForce(runDir,round,p,logged,log);
   var check=liveCheck(runDir,round,seat.id,p,text,cap,contract,log);
   var trunc=truncationOf(log,seat.id,round,'rating',sha256(Buffer.from(text,'utf8')));
-  var stop=stoppedOf(log,seat.id,round,'rating');
+  var stop=stoppedOf(log,seat.id,round,'rating',sha256(Buffer.from(text,'utf8')));
   var rw=hasRewrite(text)?rewriteOf(text):null;
   // The copy is measured again on this answer as it stands (item 2), never read from a line logged when the
   // answer held other words.
@@ -2408,7 +2409,7 @@ function finalCell(runDir,seat,round,log){
     var logged=lastLogWhere(log,function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&e.contract===c;});
     var text=readText(p);
     var r=checkAnswer(text,capInForce(runDir,round,p,logged,log),c);
-    out[c]={missing:false,ok:r.ok,value:r.ok?r.value:null,reasons:r.reasons||[],truncated:truncationOf(log,seat.id,round,c,sha256(fs.readFileSync(p))),stopped:stoppedOf(log,seat.id,round,c),file:rel,words:wordCount(text),answer:text};
+    out[c]={missing:false,ok:r.ok,value:r.ok?r.value:null,reasons:r.reasons||[],truncated:truncationOf(log,seat.id,round,c,sha256(fs.readFileSync(p))),stopped:stoppedOf(log,seat.id,round,c,sha256(fs.readFileSync(p))),file:rel,words:wordCount(text),answer:text};
   });
   // The draft the final reads read (the record-integrity plan, item 3), from the seat's final packet lines: a
   // final round run before a revision read an earlier draft, and every surface says so.
