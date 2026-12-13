@@ -184,6 +184,24 @@ var f5=/<figure class="frame[^"]*" data-seat="seat-2">([^]*?)<\/figure>/.exec(ht
 check(!!f5&&/<span class="badge critique">Rewrite · a copy of Test Model's<\/span>/.test(f5[1]),'board: the copy is named on the badge; got '+(f5?(/<span class="badge[^]*?<\/span>/.exec(f5[1])||[''])[0]:'no frame'));
 check(/\| 05-battle \|/.test(read(path.join(run,'record.md')))===false||/critique · copy of Test Model/.test(read(path.join(run,'record.md'))),'record: the scoreboard cell names the copy');
 check(/critique · copy of Test Model/.test(read(path.join(run,'record.md'))),'record: the scoreboard carries "copy of Test Model"');
+// A copy mark is checked again on the answer as it stands (the record-integrity plan, item 2): seat-2's copy
+// replaced by an original rewrite loses "copy of" on the state, the board and the record, with no new check run;
+// and the copy is measured against what the packet carried, so seat-1's round 03 file changed after the packet
+// was built leaves the copy a copy.
+var a5bCopy=read(a5b);
+write(a5b,'Answer\n=== REWRITE BEGIN ===\nDana,\n\nMonday the board meets; bring one number and the signed term sheet, nothing else.\n=== REWRITE END ===\nA new frame: the meeting leads.\n\nTo the crew\n\nTest Model wrote "The rest holds"; I disagree.\n');
+var cr5=lib.runState(run).rounds.filter(function(r){return r.round==='05-battle';})[0].cells['seat-2'];
+node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
+var f5r=/<figure class="frame[^"]*" data-seat="seat-2">([^]*?)<\/figure>/.exec(read(path.join(run,'board.html')));
+check(cr5&&!cr5.copy&&String(cr5.mark).indexOf('copy of')<0,'replaced answer: the state drops the copy mark; got '+JSON.stringify(cr5&&{copy:cr5.copy,mark:cr5.mark}));
+check(!!f5r&&f5r[1].indexOf('a copy of')<0,'replaced answer: the board drops the copy badge');
+check(!/critique · copy of Test Model/.test(read(path.join(run,'record.md'))),'replaced answer: the record drops "copy of Test Model"');
+write(a5b,a5bCopy);
+var a3Was=read(a3);
+write(a3,a3Was.replace(/=== REWRITE BEGIN ===[^]*?=== REWRITE END ===/,'=== REWRITE BEGIN ===\nSomething else entirely, written later.\n=== REWRITE END ==='));
+var cs5=lib.runState(run).rounds.filter(function(r){return r.round==='05-battle';})[0].cells['seat-2'];
+check(cs5&&cs5.copy&&cs5.copy.seat==='seat-1','source changed: the copy is measured against the packet, which carried the round 03 rewrite; got '+JSON.stringify(cs5&&cs5.copy));
+write(a3,a3Was);
 check(lib.rewriteCopy(run,'05-battle','seat-9','=== REWRITE BEGIN ===\nx y z\n=== REWRITE END ===\n',[],null)===null,'rewriteCopy: no packet line, no copy');
 
 // 8c. The seat's own earlier turn is never a copy (issue 229, item 3): seat-1 hands back, word for
