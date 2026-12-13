@@ -1755,9 +1755,18 @@ function voiceRank(name){ var i=VOICE_ORDER.indexOf(voiceBase(name)); return i<0
 // code, headings, list bullets, quote marks); the second pass appended under its heading.
 function isFenceLine(l){ var s=String(l).trim().replace(/^[`*_]+|[`*_]+$/g,'').trim(); return s===REWRITE_BEGIN||s===REWRITE_END; }
 function plainSpoken(text){
-  return String(text||'').replace(/\r\n/g,'\n').replace(/^﻿/,'').split('\n').map(function(l){
+  var out=String(text||'').replace(/\r\n/g,'\n').replace(/^﻿/,'').split('\n').map(function(l){
     return l.replace(/^\s*#{1,6}\s+/,'').replace(/^\s*>\s?/,'').replace(/^\s*(?:[*\-•]|\d+[.)])\s+/,'');
-  }).join('\n').replace(/\*\*|__|`/g,'').replace(/(^|[^*\w])\*(\S(?:[^*\n]*?\S)?)\*(?![\w*])/g,'$1$2').replace(/\n{3,}/g,'\n\n').trim();
+  }).join('\n');
+  // Emphasis goes by the quote match's one rule (dropEmphasis: a balanced pair in a formatting place), so a
+  // literal run such as "2**10" or "seat__total" is read as written; a code span is read whole, its backticks
+  // dropped and its marks kept. A backtick left over is dropped.
+  var held=[];
+  if(out.indexOf(CODE_HOLD)<0)out=out.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g,function(m,ticks,body){ held.push(body); return CODE_HOLD; });
+  out=dropEmphasis(out).replace(/`/g,'');
+  var k=0;
+  if(held.length)out=out.replace(/\uE000/g,function(){ return held[k++]; });
+  return out.replace(/\n{3,}/g,'\n\n').trim();
 }
 function spokenPlain(answer,crewText){
   var seen=false;
@@ -2175,10 +2184,17 @@ function holdsWords(hay,needle){
 // balanced pair in a formatting place, the opening run after no word character and before no space,
 // the closing run the same run, after no space and before no word character. Anything else is
 // literal and stays: a name such as seat_total or _total, a product such as 2*3 or 2 * 3, seat_*total.
+// A run after a closing bracket or before an opening one belongs to an expression ("(2)*3*(4)"), and
+// nothing inside a code span (backticks) is emphasis ("`__init__`"): the spans stand aside, whole, while
+// the pairs outside them go, so a pair around a code span still goes.
+var CODE_HOLD='\uE000';
 function dropEmphasis(s){
+  var held=[];
+  if(s.indexOf(CODE_HOLD)<0)s=s.replace(/(`+)[\s\S]*?[^`]\1(?!`)/g,function(m){ held.push(m); return CODE_HOLD; });
   var prev;
-  do{ prev=s; s=s.replace(/(^|[^\p{L}\p{M}\p{N}_*])(\*{1,3}|_{1,3})(?![\s*_])([\s\S]*?[^\s*_\\])\2(?![\p{L}\p{M}\p{N}_*])/gu,'$1$3'); }while(s!==prev);
-  return s;
+  do{ prev=s; s=s.replace(/(^|[^\p{L}\p{M}\p{N}_*)\]}])(\*{1,3}|_{1,3})(?![\s*_])([\s\S]*?[^\s*_\\])\2(?![\p{L}\p{M}\p{N}_*(\[{])/gu,'$1$3'); }while(s!==prev);
+  var k=0;
+  return held.length?s.replace(/\uE000/g,function(){ return held[k++]; }):s;
 }
 
 // Quotes in an answer, each with the one other seat it is attributed to. A quote is a span in
