@@ -88,7 +88,9 @@ if(args.brief===true)lib.die('--brief takes a file path');
 if(hasDraft&&!fs.existsSync(args.draft))lib.die('draft not found: '+args.draft);
 // A folder where a file belongs is refused before anything is read or written.
 if(hasDraft&&fs.statSync(args.draft).isDirectory())lib.die('--draft is a folder, not a file: '+args.draft+'; no run was made');
-if(hasDraft&&!lib.wordCount(lib.readText(args.draft)))lib.die(lib.NO_WORDS+args.draft+'; no run was made');
+// The draft is read once: the bytes checked for words are the bytes saved.
+var draftBuf=hasDraft?fs.readFileSync(args.draft):null;
+if(hasDraft&&!lib.wordCount(draftBuf.toString('utf8')))lib.die(lib.NO_WORDS+args.draft+'; no run was made');
 if(hasBrief&&!fs.existsSync(args.brief))lib.die('brief not found: '+args.brief);
 if(hasBrief&&fs.statSync(args.brief).isDirectory())lib.die('--brief is a folder, not a file: '+args.brief+'; no run was made');
 var hasReader=args.reader!==undefined;
@@ -167,7 +169,7 @@ var draft=null;
 // A write the system stops part way (a full disk, the file-size limit) is one line, and the run folder this
 // call made, still empty but for its rounds folder, is taken back (rmdir removes only an empty folder).
 if(hasDraft){
-  draft=fs.readFileSync(args.draft);
+  draft=draftBuf;
   var published;
   try{ published=lib.publishNew(runDir,'draft.md',draft); }
   catch(e){
