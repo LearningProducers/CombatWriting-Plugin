@@ -429,6 +429,17 @@ var seat1Frame=/<figure class="frame [^"]*" data-seat="seat-1" data-audio="([^"]
 var renders1=null; try{ renders1=JSON.parse(seat1Frame[3].replace(/&quot;/g,'"').replace(/&amp;/g,'&')); }catch(e){}
 check(!!seat1Frame&&seat1Frame[1]==='rounds/'+rnd+'/seat-1.m4a'&&seat1Frame[2]==='Ava (Premium)'&&!!renders1&&JSON.stringify(renders1)===JSON.stringify({'Ava (Premium)':{src:'rounds/'+rnd+'/seat-1.m4a',seconds:38.2},'Nathan (Enhanced)':{src:'rounds/'+rnd+'/seat-1.nathan-enhanced.m4a',seconds:40.1}}),'board (files): seat-1 carries its file, its voice and the rendered voices on disk, its own first, a listed render missing on disk left out: '+(seat1Frame?seat1Frame.slice(1).join(' | '):'none'));
 check((h1.match(/data-audio=/g)||[]).length===1,'board (files): a seat whose file is listed but missing on disk carries none');
+// A recording of an answer written over since plays nothing (the sweep after the cross-read of 71841b4): the
+// voices.json hash of the answer it spoke must be the answer as it stands; a record with no hash plays as before.
+var vjPath=path.join(roundsDir,rnd,'voices.json'), vjNow=JSON.parse(fs.readFileSync(vjPath,'utf8'));
+var a1Sha=require('crypto').createHash('sha256').update(fs.readFileSync(path.join(roundsDir,rnd,'seat-1.answer.md'))).digest('hex');
+vjNow.spoken={'seat-1':{answer_sha256:a1Sha,crew_sha256:null}}; fs.writeFileSync(vjPath,JSON.stringify(vjNow));
+node('render-board.js',['--run',run]);
+check(/data-seat="seat-1" data-audio=/.test(fs.readFileSync(path.join(run,'board.html'),'utf8')),'board (files): a recording of the answer as it stands plays');
+vjNow.spoken={'seat-1':{answer_sha256:'0'.repeat(64),crew_sha256:null}}; fs.writeFileSync(vjPath,JSON.stringify(vjNow));
+node('render-board.js',['--run',run]);
+check(!/data-seat="seat-1" data-audio=/.test(fs.readFileSync(path.join(run,'board.html'),'utf8')),'board (files): a recording of an answer written over since must play nothing');
+delete vjNow.spoken; fs.writeFileSync(vjPath,JSON.stringify(vjNow)); node('render-board.js',['--run',run]);
 
 // The draft's own text is text (issue 235): a draft holding a script tag, an image with a handler,
 // bold markup and an ampersand lands in the draft panel escaped, paragraph by paragraph, and

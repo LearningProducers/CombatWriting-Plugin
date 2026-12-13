@@ -148,6 +148,11 @@ check(/To the crew \(second pass\)\.\n\nI agree with maker\/model-a on the opene
 var lr=logOf(run).filter(function(e){return e.event==='voices.rendered';});
 check(lr.length===1&&lr[0].round==='01-battle'&&lr[0].assigned['seat-1']==='Ava (Premium)'&&lr[0].files['seat-2']==='seat-2.m4a'&&typeof lr[0].ms==='number','render: the log line carries the round, the assignment and the files: '+J(lr));
 // Part 82: every quality voice for every answered seat, the seat's own first, as <seat>.<slug>.m4a.
+// The recording holds the answer it spoke (the sweep after the cross-read of 71841b4): voices.json keeps the
+// sha256 of each seat's answer file, and of its second pass when there is one, so the board can tell a
+// recording of an answer written over since.
+var shaOf=function(f){ return require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex'); };
+check(vj.spoken&&vj.spoken['seat-1']&&vj.spoken['seat-1'].answer_sha256===shaOf(path.join(rd,'seat-1.answer.md'))&&vj.spoken['seat-1'].crew_sha256===null,'render: voices.json should keep the sha256 of the answer each recording spoke; got '+J(vj.spoken));
 var r1a=vj.renders&&vj.renders['seat-1']||{}, r1b=vj.renders&&vj.renders['seat-2']||{};
 check(J(Object.keys(r1a))===J(['Ava (Premium)','Zoe (Premium)','Nathan (Enhanced)','Allison (Enhanced)'])&&r1a['Ava (Premium)'].file==='seat-1.m4a'&&r1a['Zoe (Premium)'].file==='seat-1.zoe-premium.m4a'&&r1a['Nathan (Enhanced)'].file==='seat-1.nathan-enhanced.m4a'&&r1a['Allison (Enhanced)'].file==='seat-1.allison-enhanced.m4a','renders: seat-1 has every quality voice, its own first, the files named by slug: '+J(r1a));
 check(J(Object.keys(r1b))===J(['Zoe (Premium)','Ava (Premium)','Nathan (Enhanced)','Allison (Enhanced)'])&&r1b['Zoe (Premium)'].file==='seat-2.m4a'&&r1b['Ava (Premium)'].file==='seat-2.ava-premium.m4a'&&!vj.renders['seat-3'],'renders: seat-2 has its own voice first and the rest in rank order; the unanswered seat none: '+J(r1b));
