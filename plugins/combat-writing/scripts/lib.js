@@ -2224,7 +2224,9 @@ function normalizeQuote(s){
 var ID_EDGE='[\\p{L}\\p{M}\\p{N}_]';
 function seatIdPattern(id){
   var m=/^seat-(\d+)$/.exec(id);
-  return new RegExp('(?<!'+ID_EDGE+')'+(m?'seat[-\\s]?'+m[1]:id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))+'(?!'+ID_EDGE+'|-'+ID_EDGE+')','giu');
+  // No identifier character, and no dash, point, slash, colon or at sign joined to one, on either side: a
+  // compound such as "seat-2.1" or "crew.seat-2" is another name, as a model's name is read (modelSpans).
+  return new RegExp('(?<!'+ID_EDGE+'|'+ID_EDGE+'[-./:@])'+(m?'seat[-\\s]?'+m[1]:id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))+'(?!'+ID_EDGE+'|[-./:@]'+ID_EDGE+')','giu');
 }
 // Where a model name stands in a line: the name whole, with no identifier character, and no dash,
 // point, slash, colon or at sign joined to one, on either side ("Beacon-Pro" holds no "Beacon").
