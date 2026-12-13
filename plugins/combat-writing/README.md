@@ -100,7 +100,7 @@ Board: <project>/combat-writing/runs/2026-12-12-2319-dear-ms-rivera/board.html
 Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 ```
 
-Keep a lesson:
+Keep an insight:
 
 ```
 /cw:champion insight: a cold ask to a library says what it costs before anything else
