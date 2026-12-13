@@ -25,8 +25,10 @@
 //      own words, is made one line. A not-seated reason in an older log is printed as one
 //      line. The add-on does not send to a seat whose name reads as not reported.
 //   4b. THE LOG'S COPY. A log an older checker wrote holds its own copy of a copied seat's
-//      name. The record, the short form, the state and the board name that seat from the held
-//      list of seats, by its id; a copy mark whose seat is no seat id is not printed.
+//      name. No result reads it: a copy is measured on the answer as it stands, so a copy line
+//      in the log marks nothing and its name never prints. A copy that is measured is named
+//      through lib.copyOf, from the held list of seats, by its id; a seat id the list does not
+//      hold, or whose name is not reported, is named by its id; a mark with no seat id is none.
 //   5. THE ERROR. A provider's error text reaches the tool result, the log and the record as
 //      one line, at most 300 characters after the status. The Seats line cuts a reason at
 //      1,000 characters, so a refused key's line keeps the add-on's own next step whole.
@@ -349,13 +351,18 @@ setTimeout(function(){ console.log('FAIL the test did not finish in 150 seconds'
   });
   var formed=[]; (function walk(v,k){ if(v&&typeof v==='object')Object.keys(v).forEach(function(n){ walk(v[n],n); }); else if(k==='line'&&typeof v==='string')formed.push(v); })((function(){ try{ return JSON.parse(stC.stdout); }catch(e){ return {}; } })(),'');
   var rowSix=recordC.split('\n').filter(function(l){ return /^\|.*seat-6 \|/.test(l); })[0]||'';
-  check('4b',/copy of seat-99(?![0-9])/.test(rowSix),'a copied seat the list does not hold should be named by its id: '+rowSix.slice(0,200));
+  check('4b',rowSix.length>0&&rowSix.indexOf('copy of')<0,'a copy line in the log marks nothing: the copy is measured on the answer, which copies nobody: '+rowSix.slice(0,200));
   check('4b',formed.length===1&&formed[0].length<=600,'the state should cut a round\'s forming line at 600 characters: '+(formed[0]||'').length);
   check('4b',formed.length===1&&formed[0].indexOf('Formed note')>=0&&!/[\n\r]/.test(formed[0]),'the state should carry a round\'s forming line as one line: '+JSON.stringify(formed).slice(0,160));
-  check('4b',/copy of qwen\/qwen-test-27b/.test(recC.stdout)&&/copy of qwen\/qwen-test-27b/.test(recordC),'the copied seat should be named from the held list of seats, by its id: copy of qwen/qwen-test-27b');
-  check('4b',boardC.indexOf('copy of qwen/qwen-test-27b')>=0,'the board should name the copied seat from the held list of seats');
+  check('4b',recC.stdout.indexOf('copy of')<0&&recordC.indexOf('copy of')<0&&boardC.indexOf('copy of')<0,'no result reads a copy from the log: the short form, the record and the board mark no copy');
+  var heldSeats=JSON.parse(read(path.join(runF,'seats.json'))).seats, nm=require(path.join(scripts,'lib.js'));
+  var cHeld=nm.copyOf({copy:{seat:'seat-4',model:FORGED_COPY,round:'01-sparring',share:0.93}},heldSeats);
+  check('4b',!!cHeld&&cHeld.model==='qwen/qwen-test-27b','a measured copy is named from the held list of seats, by its id: '+JSON.stringify(cHeld));
+  var cGone=nm.copyOf({copy:{seat:'seat-99',model:FORGED_COPY}},heldSeats), cNone=nm.copyOf({copy:{seat:'seat-4\n\n## '+COPIED,model:FORGED_COPY}},heldSeats);
+  check('4b',!!cGone&&cGone.model==='seat-99'&&cNone===null,'a copied seat the list does not hold is named by its id, and a mark with no seat id is none: '+JSON.stringify([cGone,cNone]));
   var rowFour=recordC.split('\n').filter(function(l){ return /^\|.*seat-4 \|/.test(l); })[0]||'';
-  check('4b',/copy of seat-3(?![0-9])/.test(rowFour)&&rowFour.indexOf('copy of model unreported')<0,'a copied seat whose name is not reported should be named by its id: '+rowFour.slice(0,200));
+  var cUnrep=nm.copyOf({copy:{seat:'seat-3',model:FORGED_COPY}},heldSeats.map(function(x){ return x.id==='seat-3'?Object.assign({},x,{model:nm.MODEL_UNREPORTED}):x; }));
+  check('4b',rowFour.indexOf('copy of')<0&&!!cUnrep&&cUnrep.model==='seat-3','a copied seat whose name is not reported is named by its id, and the log\'s line marks nothing: '+rowFour.slice(0,200)+' '+JSON.stringify(cUnrep));
   var rowTwo=recordC.split('\n').filter(function(l){ return /^\|.*seat-2 \|/.test(l); })[0]||'';
   check('4b',rowTwo.length>0&&rowTwo.indexOf('copy of')<0,'a copy mark whose seat is no seat id should not be printed: '+rowTwo.slice(0,160));
 
