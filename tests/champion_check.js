@@ -206,6 +206,12 @@ check(libq.canonMatch('The price is 23 per seat.',libq.pageText('<html><body><ta
 check(!/<[A-Za-z\/!?]/.test(libq.pageText('<html><body><p>a</p><<i>i>b <scr<b>ipt>c <p>tail <b').text),'pageText: no tag opening is left in the text, an unclosed tag at the end included');
 var up=libq.pageText('<HTML><BODY><P>One</P><SCRIPT type="x">var y=2</SCRIPT >two<STYLE>b{}</STYLE  >three<!-- a -->four</BODY></HTML>').text;
 check(up.indexOf('var y')<0&&up.indexOf('b{}')<0&&up.indexOf(' a ')<0&&/two/.test(up)&&/three/.test(up)&&/four/.test(up),'pageText: upper-case script and style end tags with spaces and a plain comment go, the text between stays; got '+JSON.stringify(up));
+// No markup leaves pageText by a regex replace that deletes it (the desk, after three CodeQL rounds on
+// one delete-by-regex): every replace of a pattern opening on "<" puts something in its place, and the
+// tags themselves go by the walk, dropTags.
+var ptSrc=fs.readFileSync(path.join(scripts,'lib.js'),'utf8');
+ptSrc=ptSrc.slice(ptSrc.indexOf('function pageText('),ptSrc.indexOf('\n}\n',ptSrc.indexOf('function pageText('))+2);
+check(ptSrc.length>200&&!/replace\(\/<[^\n]*?\/[gimsuy]*\s*,\s*''\)/.test(ptSrc)&&/dropTags\(s,false\)/.test(ptSrc),'pageText: no regex replace deletes markup; the tags go by dropTags');
 check(libq.pageText('<html><body><p>un<b>bold</b> and in<i>line</i></p></body></html>').text.indexOf('unbold and inline')===0,'pageText: a tag inside a word leaves the word whole');
 check(/^Hello world\s*$/.test(libq.pageText('<html><body><p>Hello world</p><b').text),'pageText: an unclosed tag at the end of the page leaves nothing');
 check(libq.pageText('<html><body><p>2 < 3 and 4 <= 5, 6 > 1</p></body></html>').text.indexOf('2 < 3 and 4 <= 5, 6 > 1')===0,'pageText: a bare "<" or ">" in the text stays text');

@@ -764,7 +764,9 @@ What Astra's read of `0228f96` added. Astra's review of `0228f96` held the merge
 
 37. CodeQL on `7c4e475` cleared the bad HTML filter and still flagged the incomplete multi-character sanitization, one alert rated high, at the tag strip `<[^>]+>` replaced with nothing. The red is that scan: no text check can fail, because the output does not change. A removed tag now leaves a NUL mark, not nothing. Every `<` left goes, and the marks go last, so two pieces around a tag never join into a new tag and "un<b>bold</b>" still reads "unbold". `tests/champion_check.js` 113 of 113 on both trees, the inline tag pinned. 20,004 pages, 4 written and 20,000 random, give the same text as on `7c4e475`. Whether CodeQL closes the alert is measured only by its scan of the pushed head.
 
-Red first for 22 to 31: `tests/flip_check.js` 56 of 168 on `0228f96`, `tests/champion_check.js` 2 of 97; for 33, 4 of 226 on `602ffd8`. 230 of 230 and 113 of 113 now.
+38. The desk, after the cross-read of `7c4e475` (lpi-ops-97), ruled after three CodeQL rounds on one delete-by-regex: no regex replace deletes markup in `pageText`. Item 37's NUL mark, committed and never pushed, is replaced: the tags go by `dropTags`, a walk over the characters with the same reach as `<[^>]+>`, and the unclosed tag at the end goes by the same walk. Red first: `tests/champion_check.js` pins the rule on `pageText`'s own source, 1 of 114 on `ac24317`; 114 of 114 on the cure. A recorded run (`fuzz-pagetext.js` in the session's scratchpad): 20,004 pages, 4 written and 20,000 seeded random, give the same text as on `7c4e475`. Not dismissed in code scanning. Whether CodeQL closes the alert is measured only by its scan of the pushed head.
+
+Red first for 22 to 31: `tests/flip_check.js` 56 of 168 on `0228f96`, `tests/champion_check.js` 2 of 97; for 33, 4 of 226 on `602ffd8`. 230 of 230 and 114 of 114 now.
 
 Found by the watchman's read of `602ffd8`, not built (older than this round, or needing planted text): a quote on its own line after a blank line credits nobody, as at `0228f96`; `dropEmphasis` pairs a lone opening underscore with a later closing one ("Use _total for taxes and snake_"), as Markdown does.
 
@@ -786,4 +788,4 @@ Found, not built, for the next two parts on the desk's order: flip evidence read
 
 Delivers: the listed plugin's `scripts/lib.js`, `check-flip.js`, `new-run.js`, `add-draft.js`, `packet.js`, `render-board.js`, `render-record.js`, `skills/champion/SKILL.md`, `skills/battle/SKILL.md`, `skills/combat-writing/SKILL.md`, `README.md` and its version in two places; the add-on's `crew-lib.js` and its version in two places; `tests/flip_check.js`, `tests/champion_check.js`, `tests/reader_check.js`, `tests/rewrite_check.js`, `tests/crew_paths_check.js`, `tests/readme_check.js`; `docs/plugin-map.md`; this part, and the status line of Part 166.
 
-Status: in progress — 2026-12-13 — draft pull request 283 open on main; Astra's read of `0228f96` cured on the branch (items 22 to 37); a cross-read from `0228f96` to the new head is owed before it is marked ready.
+Status: in progress — 2026-12-13 — draft pull request 283 open on main; Astra's read of `0228f96` cured on the branch (items 22 to 38); a cross-read from `0228f96` to the new head is owed before it is marked ready.
