@@ -845,3 +845,24 @@ For the founder (CLAUDE.md, his typed line; a peer-ordered build does not edit i
 Delivers: the listed plugin's `scripts/lib.js`, `packet.js`, `check-answer.js`, `check-flip.js`, `champion.js`, `render-record.js`, `render-board.js`, `skills/combat-writing/SKILL.md`, `skills/help/SKILL.md` and its version in two places; `tests/flip_check.js`, `state_check.js`, `record_check.js`, `board_check.js`, `packet_check.js`, `rewrite_check.js`, `seat_name_check.js`, `atomic_check.js`. Item 11 adds `add-draft.js` and `new-run.js`.
 
 Status: in progress — 2026-12-13 — draft pull request open on main.
+
+## Part 170 — the writer's own words and the shipped status (cw 0.9.41)
+
+Card 625, the desk's order of 2026-12-13: Astra's recheck of `0f0d0dc` (lpi-ops #625, issuecomment-7678685725), P1 2 with the HTTP items 3, 4, 5, 13 and 14, built stacked on Part 169's branch, each red first.
+
+What is built.
+
+1. The writer counts among the seats named (P1 2). `lib.attributedQuotes` dropped the writer before it asked whether a sentence named one seat, so "seat-2 disagrees but seat-1 wrote ..." from seat-1 credited seat-1's own words to seat-2. The writer now stays among the candidates: a sentence naming it and one other seat names two, and its quote is credited to neither. The writer is named by its seat id, and by its model only when no other seat shares that model, so a shared model name still names the other seat.
+2. A page is live only for a status with content (items 4, 13, 14). `lib.statusLive`: 200 to 299 but 204 and 205; no status reported is taken as live. A 1xx, a 204 or a 205 reads "not live: HTTP n, the address gave no page". A 206 is live and not measured: "part of the page came back". A 304 reads "the address said not modified and gave no page", never "a redirect".
+3. The equals form is refused (item 5). `champion.js` refuses any `--flag=value` before it reads or writes anything, naming the two-word form; `--status=404` had been read as a flag named "status=404", the status dropped.
+4. `000` is no status (item 3). curl prints `000` when no response came at all. The champion skill tells the host to pass `--live no` and no `--status` then, and `champion.js` refuses `--status 000` naming that route.
+
+Red first: flip_check 3 failures of 261 (1; two shared-model guards pass both ways); champion_check 9 of 131 (2 to 4).
+
+For the founder (CLAUDE.md, his typed line; a peer-ordered build does not edit it). In Part 169's owed flip check paragraph, after "a model name that belongs to exactly one other seat of the roster the packet named": "; a sentence that names the writer and another seat names two, and its quote is credited to neither". The Champion bullet's fetch sentence, Part 168's owed text, reads in place of "(a page that ended on 300 or more is not live and not measured)": "(a page is live only for a status with content, 200 to 299 but 204 and 205, a 206 live and not measured; curl's `000` is no status, passed as `--live no` alone)".
+
+Still found, not built, for the part after: Astra's items 6 to 12 and 15 to 17, each reproduced from the code first.
+
+Delivers: the listed plugin's `scripts/lib.js`, `champion.js`, `skills/champion/SKILL.md`, `skills/combat-writing/SKILL.md` and its version in two places; `tests/flip_check.js`, `tests/champion_check.js`.
+
+Status: in progress — 2026-12-13 — draft pull request open on main, stacked on Part 169's.
