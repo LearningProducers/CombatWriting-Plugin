@@ -214,6 +214,23 @@ check(node('render-record.js',['--run',bad]).status===2,'render: a folder with n
 
 var creditHits=creditFree(path.join(proj,'combat-writing'));
 check(creditHits.length===0,'credit line found in run files: '+creditHits.join(', '));
+// Final reads bound to their draft (the record-integrity plan, item 3): a final round read draft.md, then a
+// revision arrived; the record, the board and the state name draft.md and mark it an earlier draft, and nothing
+// says the reads are of the newest draft.
+var fd=node('new-run.js',['--readers','1','--draft','draft.md','--name','final-draft','--model','Test Model']).stdout.trim();
+node('packet.js',['--run',fd,'--round','01-final','--seat','seat-1','--final','sn']); node('packet.js',['--run',fd,'--round','01-final','--seat','seat-1','--final','redflag']);
+write(path.join(fd,'rounds','01-final','seat-1.sn.answer.md'),'S/N RATIO: 70%\nSignal: the number.\n');
+write(path.join(fd,'rounds','01-final','seat-1.redflag.answer.md'),'NO RED FLAGS\nNone.\n');
+['sn','redflag'].forEach(function(k){ node('check-answer.js',[path.join(fd,'rounds','01-final','seat-1.'+k+'.answer.md'),'--run',fd]); });
+fs.writeFileSync(path.join(proj,'fd-rev.md'),'Dear board, a revision.\n');
+node('add-draft.js',['--run',fd,'--file','fd-rev.md']);
+node('render-record.js',['--run',fd]);
+var fdRec=fs.readFileSync(path.join(fd,'record.md'),'utf8');
+check(/\| S\/N 70% · no red flags · an earlier draft \(draft\.md\) \|/.test(fdRec),'final draft: the scoreboard cell marks the earlier draft; got '+(fdRec.split('\n').filter(function(l){return /^\| .*seat-1/.test(l);})[0]||''));
+check(/### Round 01-final\n\nDraft read: draft\.md, an earlier draft \(the newest is draft-2\.md\)\./.test(fdRec),'final draft: the round names the draft it read and marks it earlier');
+var fdCell=(JSON.parse(node('render-state.js',['--run',fd]).stdout).rounds.filter(function(r){return r.round==='01-final';})[0]||{}).cells;
+fdCell=fdCell&&fdCell['seat-1'];
+check(!!fdCell&&fdCell.draft==='draft.md'&&fdCell.earlier===true,'final draft: the state names the draft and marks it earlier; got '+JSON.stringify(fdCell&&{draft:fdCell.draft,earlier:fdCell.earlier,text:fdCell.text}));
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'record_check: '+failures.length+' failure(s), ':'record_check: all passed, ')+passes+' checks');
