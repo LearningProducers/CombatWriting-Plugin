@@ -1396,12 +1396,35 @@ function roundAnswers(runDir,round,seats){
     var logged=null;
     for(var i=log.length-1;i>=0;i--){var e=log[i];if(e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&(!e.contract||e.contract===contract)){logged=e;break;}}
     var cap=capInForce(runDir,round,p,logged,log);
-    var check=checkAnswer(text,cap,contract);
+    var check=liveCheck(runDir,round,seat.id,p,text,cap,contract,log);
     if(!check.ok)return {seat:seat,round:round,file:p,missing:true,failed:true,reasons:check.reasons,contract:contract};
     // The second pass rides with the answer it belongs to (issue 88), so a later packet carries it and a quote from it counts.
     var crew=crewPassOf(runDir,round,seat.id,log);
     return {seat:seat,round:round,file:p,text:crew?text.trimEnd()+'\n\n'+CREW_PASS_HEADING+'\n\n'+crew.text:text,answer_text:text,crew_pass:crew?crew.text:null,contract:contract,rating:check.rating};
   });
+}
+// A first-pass answer checked as check-answer.js checks it, from the files and the log: the cap, the sections
+// and the rewrite its packet asked for. A section fault fails the read until its second check has run, and only
+// then is it a note (secondCheckRan). roundAnswers and roundCell both read it, so what a packet carries and what
+// the scoreboard shows are one verdict.
+function liveCheck(runDir,round,seatId,p,text,cap,contract,log){
+  var check=checkAnswer(text,cap,contract,{sections:sectionsSent(runDir,round,p,log),rewrite:rewriteSent(runDir,round,p,log)});
+  if(check.section_reasons&&check.section_reasons.length&&secondCheckRan(round,seatId,'rounds/'+round+'/'+seatId+'.answer.md',log)){
+    check.reasons=check.reasons.filter(function(r){return check.section_reasons.indexOf(r)<0;}); check.ok=check.reasons.length===0;
+  }
+  return check;
+}
+// Whether an answer's second check has run: a check logged after a failed one, or an answer the add-on cut
+// on its second overrun (crew.answered with truncated), which is a second answer by definition.
+function secondCheckRan(round,seatId,rel,log){
+  var failed=false;
+  for(var i=0;i<log.length;i++){
+    var e=log[i];
+    if(e.round!==round||e.seat!==seatId||e.file!==rel)continue;
+    if(e.event==='crew.answered'&&e.truncated)return true;
+    if(e.event==='answer.checked'){ if(failed)return true; if(e.ok===false)failed=true; }
+  }
+  return false;
 }
 // A seat's second pass in a round (issue 88): {text, words} when <seat>.crew.answer.md is there and sound, else null.
 function crewPassOf(runDir,round,seatId,log){
@@ -2267,7 +2290,7 @@ function roundCell(runDir,seat,round,seats,log){
   var contract=contractSent(runDir,round,p,log);
   var logged=lastLogWhere(log,function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&(!e.contract||e.contract===contract);});
   var cap=capInForce(runDir,round,p,logged,log);
-  var check=checkAnswer(text,cap,contract);
+  var check=liveCheck(runDir,round,seat.id,p,text,cap,contract,log);
   var trunc=truncationOf(log,seat.id,round,'rating');
   var stop=stoppedOf(log,seat.id,round,'rating');
   var rw=hasRewrite(text)?rewriteOf(text):null;
@@ -2278,8 +2301,8 @@ function roundCell(runDir,seat,round,seats,log){
   var base={file:rel,words:wordCount(text),word_cap:cap,contract:contract,answer:text,truncated:trunc,stopped:stop,note:note,verdict_line:verdictLine(text,contract),rewrite:rw?rw.text:null,rewrite_missing:noRw,copy:copy,from:null,cited:null,flip:null};
   if(!check.ok)return Object.assign(base,{kind:'failed',text:'failed read',title:check.reasons.join('; '),rating:null,wrote:check.rating,mark:withStopped(withTrunc('',trunc),stop),reasons:check.reasons});
   if(contract==='critique')return Object.assign(base,{kind:'critique',text:'critique',title:copy?'the rewrite is a copy of '+copy.model+'\'s':noRw?'the task asked for a rewrite and the answer holds none':'this round asked for no rating',rating:null,mark:withStopped(withTrunc(withNoRewrite(copyMark(copy),noRw),trunc),stop),reasons:[]});
-  // Checked again on the files as they stand: the verdict follows every input (this answer, the earlier rating,
-  // the cited answers), never a line logged when one of them was different.
+  // Checked again on this answer as it stands, against the packet the seat was sent (flipOf): the answers it
+  // carried and the earlier rating it stated, never a line logged when one of them was different.
   var flip=flipOf(runDir,seat,round,seats,text).flip;
   var kind={first:'first',stand:'stand',held:'held','flip-valid':'flip-valid','flip-invalid':'flip-invalid',unrated:'first'}[flip.status]||'first';
   var mark={first:'',stand:'Stand',held:'held, no Stand','flip-valid':'flip from '+flip.from+', valid','flip-invalid':'flip from '+flip.from+', INVALID'}[kind]||'';

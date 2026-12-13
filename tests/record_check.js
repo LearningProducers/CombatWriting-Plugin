@@ -44,6 +44,8 @@ var failures=[], passes=0;
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
 function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
 function write(p,t){ fs.writeFileSync(p,t); }
+// An answer in a round that shares, in the two sections its packet asks for: the rating line, then Answer, then To the crew.
+function sect(t){ var m=/^(RATING: \d+\/10)\n/.exec(t); var body=m?t.slice(m[0].length):t; return (m?m[1]+'\n\n':'')+'Answer\n\n'+body.trimEnd()+'\n\nTo the crew\n\nNothing more to the crew.\n'; }
 // The crew is two fresh readers by default (Part 87, 2026-11-02; one from 2026-10-09 until then), never padded past that: the extra
 // seats a test needs are written into seats.json the way the add-on's crew_register writes an
 // outside seat (a provider field), so packet.js seats them; a fresh reader past the second it refuses.
@@ -63,15 +65,15 @@ write(path.join(r1,'seat-2.answer.md'),'RATING: 4/10\n'+S2LINE+'\n');
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r1,s+'.answer.md'),'--run',run]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
 var r2=path.join(run,'rounds','02-battle');
-write(path.join(r2,'seat-1.answer.md'),'RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n');
-write(path.join(r2,'seat-2.answer.md'),'RATING: 4/10\nStand. Nothing new.\n');
-write(path.join(r2,'seat-3.answer.md'),'RATING: 9/10\nseat-2 wrote "the numbers are all there" so I moved up.\n');
+write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n'));
+write(path.join(r2,'seat-2.answer.md'),sect('RATING: 4/10\nStand. Nothing new.\n'));
+write(path.join(r2,'seat-3.answer.md'),sect('RATING: 9/10\nseat-2 wrote "the numbers are all there" so I moved up.\n'));
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(r2,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','02-battle','--seat',s]); });
 // 03-battle without --rerate: a critique round. seat-1 critiques; seat-2 writes a RATING line anyway (a failed read); seat-3 never answers.
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','03-battle','--seat',s]); });
 var rc=path.join(run,'rounds','03-battle');
-write(path.join(rc,'seat-1.answer.md'),'The close still reads like an apology. seat-2 wrote "Stand. Nothing new." and I agree.\n');
-write(path.join(rc,'seat-2.answer.md'),'RATING: 4/10\nStand again.\n');
+write(path.join(rc,'seat-1.answer.md'),sect('The close still reads like an apology. seat-2 wrote "Stand. Nothing new." and I agree.\n'));
+write(path.join(rc,'seat-2.answer.md'),sect('RATING: 4/10\nStand again.\n'));
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(rc,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','03-battle','--seat',s]); });
 fs.writeFileSync(path.join(proj,'rev.md'),'Dear board, buy the company: revenue up 40%.\n');
 var added=node('add-draft.js',['--run',run,'--file','rev.md']).stdout.trim();

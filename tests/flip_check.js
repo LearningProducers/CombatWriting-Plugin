@@ -66,6 +66,8 @@ fs.writeFileSync(path.join(proj,'draft.md'),'Dear board, buy the company.\n');
 // The crew is two fresh readers by default (Part 87, 2026-11-02; one from 2026-10-09 until then), never padded past that: the extra
 // seats a test needs are written into seats.json the way the add-on's crew_register writes an
 // outside seat (a provider field), so packet.js seats them; a fresh reader past the second it refuses.
+// An answer in a round that shares, in the two sections its packet asks for: the rating line, then Answer, then To the crew.
+function sect(t){ var m=/^(RATING: \d+\/10)\n/.exec(t); var body=m?t.slice(m[0].length):t; return (m?m[1]+'\n\n':'')+'Answer\n\n'+body.trimEnd()+'\n\nTo the crew\n\nNothing more to the crew.\n'; }
 function seatMore(run,n,model,company){ var f=path.join(run,'seats.json'); var sj=JSON.parse(fs.readFileSync(f,'utf8')); for(var i=sj.seats.length+1;i<=n;i++)sj.seats.push({id:'seat-'+i,model:model,company:company||'Anthropic',provider:'test-fixture',source:'test fixture: an outside seat as the add-on would register it'}); fs.writeFileSync(f,JSON.stringify(sj,null,2)+'\n'); return run; }
 var run=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','flip','--model','Test Model']).stdout.trim(),3,'Test Model');
 var seats=JSON.parse(fs.readFileSync(path.join(run,'seats.json'),'utf8')).seats;
@@ -254,22 +256,22 @@ fs.writeFileSync(path.join(run4,'rounds','01-sparring','seat-1.answer.md'),'RATI
 fs.writeFileSync(path.join(run4,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nThin.\n');
 ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run4,'--round','02-battle','--seat',s]); });
 var C2LINE='The numbers you cite are not in the letter.';
-fs.writeFileSync(path.join(run4,'rounds','02-battle','seat-1.answer.md'),'seat-2 wrote "Thin." and I half agree.\n');
-fs.writeFileSync(path.join(run4,'rounds','02-battle','seat-2.answer.md'),C2LINE+' Stand.\n');
+fs.writeFileSync(path.join(run4,'rounds','02-battle','seat-1.answer.md'),sect('seat-2 wrote "Thin." and I half agree.\n'));
+fs.writeFileSync(path.join(run4,'rounds','02-battle','seat-2.answer.md'),sect(C2LINE+' Stand.\n'));
 var nr=node('check-flip.js',['--run',run4,'--round','02-battle','--seat','seat-1']);
 check(nr.status===0&&/"status":"no-rating"/.test(nr.stdout),'critique round: check-flip should say no-rating and exit 0, got '+nr.status+' '+nr.stdout.split('\n')[0]);
 ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run4,'--round','03-battle','--seat',s,'--rerate']); });
-fs.writeFileSync(path.join(run4,'rounds','03-battle','seat-1.answer.md'),'RATING: 6/10\nseat-2 wrote "'+C2LINE+'" and that moved me.\n');
+fs.writeFileSync(path.join(run4,'rounds','03-battle','seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+C2LINE+'" and that moved me.\n'));
 var ar=node('check-flip.js',['--run',run4,'--round','03-battle','--seat','seat-1']);
 var arSum=null; try{arSum=JSON.parse(ar.stdout.trim().split('\n').pop());}catch(e){}
 check(ar.status===0&&arSum&&arSum.status==='flip-valid'&&arSum.from===8&&arSum.to===6&&arSum.cited==='seat-2'&&arSum.own_rating==='01-sparring'&&arSum.own_previous==='02-battle'&&arSum.reads_round==='02-battle','across a critique round: expected flip-valid from 8 to 6 citing seat-2, got '+JSON.stringify(arSum));
-fs.writeFileSync(path.join(run4,'rounds','03-battle','seat-1.answer.md'),'RATING: 8/10\nStand. seat-2 wrote "'+C2LINE+'" but the letter does not need them.\n');
+fs.writeFileSync(path.join(run4,'rounds','03-battle','seat-1.answer.md'),sect('RATING: 8/10\nStand. seat-2 wrote "'+C2LINE+'" but the letter does not need them.\n'));
 var st=node('check-flip.js',['--run',run4,'--round','03-battle','--seat','seat-1']);
 check(st.status===0&&/"status":"stand"/.test(st.stdout)&&/"from":8/.test(st.stdout),'across a critique round: holding the latest rating should be stand, got '+st.stdout.split('\n')[0]);
 // An N round with --rerate carries no other seat: a changed rating has no quote to rest on.
 fs.writeFileSync(path.join(proj,'n.md'),'Answer the close.\n');
 ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run4,'--round','04-battle','--seat',s,'--n','n.md','--rerate']); });
-fs.writeFileSync(path.join(run4,'rounds','04-battle','seat-1.answer.md'),'RATING: 4/10\nseat-2 wrote "'+C2LINE+'" and on the close I now agree.\n');
+fs.writeFileSync(path.join(run4,'rounds','04-battle','seat-1.answer.md'),sect('RATING: 4/10\nseat-2 wrote "'+C2LINE+'" and on the close I now agree.\n'));
 var nn=node('check-flip.js',['--run',run4,'--round','04-battle','--seat','seat-1']);
 check(nn.status===1&&/"status":"flip-invalid"/.test(nn.stdout)&&/"from":8/.test(nn.stdout)&&/no quote attributed/.test(nn.stdout),'N with rerate: a changed rating should be a flip with no quote to rest on, got '+nn.stdout.split('\n')[0]);
 
@@ -282,11 +284,11 @@ check(flips.every(function(e){return e.round==='02-battle'&&typeof e.status==='s
 // the state never reuse a flip.checked line, they check the flip again on the files as they stand, so a
 // changed answer reads as the text it holds now.
 var f3=path.join(r2,'seat-3.answer.md');
-fs.writeFileSync(f3,'RATING: 4/10\nseat-2 is right: "'+S2LINE+'" I was grading the prose, not the case.\n');
+fs.writeFileSync(f3,sect('RATING: 4/10\nseat-2 is right: "'+S2LINE+'" I was grading the prose, not the case.\n'));
 node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-3']);
 var logged3=logOf(run).filter(function(e){return e.event==='flip.checked'&&e.seat==='seat-3';}).pop();
 check(logged3&&logged3.status==='flip-valid'&&logged3.sha256===lib.sha256(fs.readFileSync(f3)),'check-flip logs the sha256 of the answer it read; got '+JSON.stringify(logged3&&{s:logged3.status,h:logged3.sha256}));
-fs.writeFileSync(f3,'RATING: 4/10\nI changed my mind on my own.\n');
+fs.writeFileSync(f3,sect('RATING: 4/10\nI changed my mind on my own.\n'));
 var cell3=lib.runState(run).rounds.filter(function(r){return r.round==='02-battle';})[0].cells['seat-3'];
 check(cell3&&cell3.kind==='flip-invalid','state: a changed answer is checked again, not read from the old line; got '+(cell3&&cell3.kind));
 node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
@@ -299,7 +301,7 @@ check(/\| 4\/10 · flip from 6, INVALID \(/.test(rec3)&&!/4\/10 · flip from 6, 
 // would; the logged hash must still be the first text's.
 var swapStub=path.join(proj,'swap-stub.js');
 fs.writeFileSync(swapStub,"var fs=require('fs'),real=fs.readFileSync,n=0;fs.readFileSync=function(p,o){if(String(p)===process.env.CW_SWAP_PATH){n++;if(n>1){var t=process.env.CW_SWAP_TEXT;return (o==='utf8'||(o&&o.encoding))?t:Buffer.from(t,'utf8');}}return real.apply(fs,arguments);};\n");
-var validText='RATING: 4/10\nseat-2 is right: "'+S2LINE+'" I was grading the prose, not the case.\n';
+var validText=sect('RATING: 4/10\nseat-2 is right: "'+S2LINE+'" I was grading the prose, not the case.\n');
 fs.writeFileSync(f3,validText);
 var swapped=cp.spawnSync(process.execPath,['-r',swapStub,path.join(scripts,'check-flip.js'),'--run',run,'--round','02-battle','--seat','seat-3'],{cwd:proj,encoding:'utf8',env:Object.assign({},process.env,{CW_SWAP_PATH:f3,CW_SWAP_TEXT:'RATING: 4/10\nI changed my mind on my own.\n'})});
 var swappedLine=logOf(run).filter(function(e){return e.event==='flip.checked'&&e.seat==='seat-3';}).pop();
@@ -331,7 +333,7 @@ fs.writeFileSync(s3File,s3Before);
   fs.writeFileSync(path.join(rb,'rounds','01-sparring','seat-1.answer.md'),bad[0]+'\nThe ask lands.\n');
   fs.writeFileSync(path.join(rb,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nThe budget needs evidence.\n');
   ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',rb,'--round','02-battle','--seat',s,'--rerate']); });
-  fs.writeFileSync(path.join(rb,'rounds','02-battle','seat-1.answer.md'),'RATING: 6/10\nBeacon wrote "The budget needs evidence" and that moved me.\n');
+  fs.writeFileSync(path.join(rb,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 6/10\nBeacon wrote "The budget needs evidence" and that moved me.\n'));
   check(lib.runState(rb).rounds.filter(function(r){return r.round==='02-battle';})[0].cells['seat-1'].kind==='first','baseline, the ground: with no sound earlier rating the 6 is a first rating');
   var c=lib.runState(rb).rounds.filter(function(r){return r.round==='02-battle';})[0].cells['seat-1'];
   check(c.kind!=='flip-valid'&&c.kind!=='flip-invalid'&&c.from!==Number(bad[1]),'baseline: an earlier '+bad[0]+' is no flip baseline, got '+c.kind+' from '+c.from);
@@ -422,8 +424,8 @@ var run5=astraRun('astra-fallback',['Atlas','Beacon']);
 fs.writeFileSync(path.join(run5,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
 fs.writeFileSync(path.join(run5,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\n'+BUDGET+'.\n');
 ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run5,'--round','02-battle','--seat',s,'--rerate']); });
-fs.writeFileSync(path.join(run5,'rounds','02-battle','seat-1.answer.md'),'RATING: 6/10\nCedar wrote "'+BUDGET+'" and that moved me.\n');
-fs.writeFileSync(path.join(run5,'rounds','02-battle','seat-2.answer.md'),'RATING: 4/10\nStand. Nothing new.\n');
+fs.writeFileSync(path.join(run5,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 6/10\nCedar wrote "'+BUDGET+'" and that moved me.\n'));
+fs.writeFileSync(path.join(run5,'rounds','02-battle','seat-2.answer.md'),sect('RATING: 4/10\nStand. Nothing new.\n'));
 var f5a=flipOf(run5,'02-battle','seat-1');
 check(f5a.sum&&f5a.sum.status==='flip-invalid','astra 3, the ground: Cedar names no seat of round 02, got '+f5a.line);
 ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run5,'--round','03-battle','--seat',s,'--rerate']); });
@@ -438,7 +440,7 @@ var run6=astraRun('astra-dupe',['Atlas','Beacon','Beacon'],3);
 fs.writeFileSync(path.join(run6,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
 fs.writeFileSync(path.join(run6,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\n'+BUDGET+'.\n');
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run6,'--round','02-battle','--seat',s,'--rerate']); });
-fs.writeFileSync(path.join(run6,'rounds','02-battle','seat-1.answer.md'),'RATING: 6/10\nBeacon wrote "'+BUDGET+'" and that moved me.\n');
+fs.writeFileSync(path.join(run6,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 6/10\nBeacon wrote "'+BUDGET+'" and that moved me.\n'));
 var f6=flipOf(run6,'02-battle','seat-1');
 check(f6.sum&&f6.sum.status==='flip-invalid','astra 8: Beacon, the name of seat-2 and seat-3, names neither when seat-3 did not answer, got '+f6.line);
 check(stateCell(run6,'02-battle','seat-1').kind==='flip-invalid','astra 8: the state agrees, got '+stateCell(run6,'02-battle','seat-1').kind);
@@ -453,7 +455,7 @@ fs.writeFileSync(path.join(run7,'rounds','01-battle','seat-1.crew.answer.md'),'B
 fs.writeFileSync(path.join(run7,'rounds','01-battle','seat-2.crew.answer.md'),'The figures need work.\n');
 ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run7,'--round','02-battle','--seat',s,'--rerate']); });
 function heading(q,want,why){
-  fs.writeFileSync(path.join(run7,'rounds','02-battle','seat-1.answer.md'),'RATING: 6/10\nseat-2 wrote "'+q+'" and that moved me.\n');
+  fs.writeFileSync(path.join(run7,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+q+'" and that moved me.\n'));
   var f=flipOf(run7,'02-battle','seat-1');
   check(f.sum&&f.sum.status===want,'astra 5, '+why+': expected '+want+', got '+f.line);
   check(stateCell(run7,'02-battle','seat-1').kind===want,'astra 5, '+why+': the state says '+stateCell(run7,'02-battle','seat-1').kind+', expected '+want);
@@ -479,14 +481,14 @@ var over='RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me. '+new Array
   var logged=logOf(run).filter(function(e){return e.event==='flip.checked'&&e.seat==='seat-1';}).pop();
   check(logged&&logged.status!=='flip-valid','astra 7: the log records no valid flip on '+c[1]+', got '+(logged&&logged.status));
 });
-fs.writeFileSync(r2a,'RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n');
+fs.writeFileSync(r2a,sect('RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n'));
 // 13. Every view holds an answer to the cap its packet sent when no check of it is logged.
 var run8=astraRun('astra-cap',['Atlas','Beacon']);
 ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run8,'--round','01-sparring','--seat',s,'--word-cap','600']); });
 fs.writeFileSync(path.join(run8,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands. '+new Array(508).join('word ')+'\n');
 fs.writeFileSync(path.join(run8,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\n'+BUDGET+'.\n');
 ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run8,'--round','02-battle','--seat',s,'--rerate']); });
-fs.writeFileSync(path.join(run8,'rounds','02-battle','seat-1.answer.md'),'RATING: 6/10\nseat-2 wrote "'+BUDGET+'" and that moved me.\n');
+fs.writeFileSync(path.join(run8,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+BUDGET+'" and that moved me.\n'));
 check(lib.wordCount(fs.readFileSync(path.join(run8,'rounds','01-sparring','seat-1.answer.md'),'utf8'))>500,'astra 13, the ground: the answer is over 500 words');
 var c8=stateCell(run8,'01-sparring','seat-1');
 check(c8&&c8.kind!=='failed'&&c8.rating===8,'astra 13: the state holds the answer to the 600 its packet sent, got '+(c8&&c8.kind)+' '+(c8&&c8.title));
@@ -500,7 +502,7 @@ check(/flip from 8, valid/.test(rec8)&&/flip from 8, valid/.test(b8),'astra 13: 
 function riRun(name){ return astraRun('ri-'+name,['Atlas','Beacon']); }
 function ans(r,round,seatId,text,suffix){ fs.writeFileSync(path.join(r,'rounds',round,seatId+(suffix||'')+'.answer.md'),text); }
 function pk(r,round,seatId,extra){ return node('packet.js',['--run',r,'--round',round,'--seat',seatId].concat(extra||[])); }
-var MOVED='RATING: 6/10\nBeacon wrote "'+BUDGET+'" and that moved me.\n';
+var MOVED=sect('RATING: 6/10\nBeacon wrote "'+BUDGET+'" and that moved me.\n');
 // changed: the cited file replaced with the claimed words after the packet was built.
 var ri1=riRun('changed');
 ['seat-1','seat-2'].forEach(function(s){ pk(ri1,'01-sparring',s); });
@@ -606,7 +608,7 @@ var ri12=riRun('section');
 ans(ri12,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri12,'01-sparring','seat-2','RATING: 4/10\nA different point.\n');
 fs.writeFileSync(path.join(proj,'ri-sn2.md'),'Say where the ask should go.\n');
 ['seat-1','seat-2'].forEach(function(s){ pk(ri12,'02-battle',s,['--sn','ri-sn2.md','--rerate']); });
-ans(ri12,'02-battle','seat-1','Answer\nRATING: 8/10\nThe ask lands.\n\nTo the crew\nNothing to add.\n');
+ans(ri12,'02-battle','seat-1',sect('RATING: 8/10\nThe ask lands.\n'));
 ans(ri12,'02-battle','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
 var ri12c=node('check-answer.js',[path.join(ri12,'rounds','02-battle','seat-2.answer.md'),'--run',ri12]);
 check(ri12c.status!==0,'record integrity (section), the ground: an answer missing both sections fails its first check');

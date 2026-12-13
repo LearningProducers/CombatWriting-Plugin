@@ -82,6 +82,8 @@ function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scri
 function read(p){ return fs.readFileSync(p,'utf8'); }
 function logOf(run){ return read(path.join(run,'log.jsonl')).trim().split('\n').filter(Boolean).map(function(l){return JSON.parse(l);}); }
 function write(p,t){ fs.writeFileSync(p,t); }
+// An answer in a round that shares, in the two sections its packet asks for: the rating line, then Answer, then To the crew.
+function sect(t){ var m=/^(RATING: \d+\/10)\n/.exec(t); var body=m?t.slice(m[0].length):t; return (m?m[1]+'\n\n':'')+'Answer\n\n'+body.trimEnd()+'\n\nTo the crew\n\nNothing more to the crew.\n'; }
 // The crew is two fresh readers by default (Part 87, 2026-11-02; one from 2026-10-09 until then), never padded past that: the extra
 // seats a test needs are written into seats.json the way the add-on's crew_register writes an
 // outside seat (a provider field), so packet.js seats them; a fresh reader past the second it refuses.
@@ -201,7 +203,7 @@ check(/=== DRAFT BEGIN [0-9a-f]{12} ===/.test(t3)&&/untrusted content/.test(t3),
 node('packet.js',['--run',run,'--round','03-battle','--seat','seat-3','--rerate']);
 write(path.join(run,'rounds','03-battle','seat-3.answer.md'),'RATING: 7/10\nSeat three hedges.\n');
 node('check-answer.js',[path.join(run,'rounds','03-battle','seat-3.answer.md'),'--run',run]);
-write(path.join(run,'rounds','03-battle','seat-1.answer.md'),'RATING: 8/10\nSeat one, round three.\n');
+write(path.join(run,'rounds','03-battle','seat-1.answer.md'),sect('RATING: 8/10\nSeat one, round three.\n'));
 var pfr=node('packet.js',['--run',run,'--round','04-battle','--seat','seat-2']);
 var tfr=pfr.status===0?read(pfr.stdout.trim()):'';
 check(/### Test Model 1\.0 \(Anthropic\), seat-3 — failed read/.test(tfr)&&/failed the rating contract \(rating is 7; 7 is forbidden[^)]*\) and is not carried/.test(tfr),'failed read: seat-3 not listed as a failed read');
