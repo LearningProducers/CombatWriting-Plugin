@@ -367,6 +367,15 @@ astra('2, a quote given as the draft\'s words','seat-2 is wrong. The draft says 
 astra('2, two seats named for one quote','seat-3 (Beacon) wrote "'+BUDGET+'".',abc(BUDGET+'.'),'flip-invalid');
 astra('2, control: the sentence names seat-2','seat-3 disagrees. But seat-2 wrote "'+BUDGET+'".',abc(BUDGET+'.'),'flip-valid');
 astra('2, control: a quote alone after the sentence naming its seat','Seat 2 put it plainly. "'+BUDGET+'."',abc(BUDGET+'.'),'flip-valid');
+// The watchman's read of 602ffd8: a quote that ends its own sentence stands alone, so the sentence before it
+// names the seat even when the seat's reason follows on the same line; and a double hyphen after a word is an
+// edge, not a grade's sign.
+var abcNamed=[{seat:A1,text:aOwn},{seat:B2,text:'RATING: 4/10\n'+BUDGET+'.\n'},{seat:C3,text:'RATING: 6/10\nThe close is fine as it stands.\n'}];
+astra('watchman 1, a quote alone with the reason after it','Beacon made the point I missed. "'+BUDGET+'." That moved me from 8 to 6.',abcNamed,'flip-valid');
+var wrong=lib.checkFlip('RATING: 6/10\nCedar made the point. "'+BUDGET+'." Beacon disagreed.\n',A1,aOwn,abcNamed);
+check(wrong.status==='flip-invalid'&&wrong.cited==='seat-3','watchman 1: the sentence before the quote names Cedar, never the Beacon after it; got '+wrong.status+' citing '+wrong.cited);
+edgeCase('watchman 2, a double hyphen after a word is an edge','The close is weak--the rest holds.','The close is weak','flip-valid');
+check(lib.canonMatch('The opener works','The opener works--the close does not.').status==='matches','watchman 2, canon: a double hyphen after a word is an edge');
 // 9. A longer model name names its own seat, and a seat id ends where an identifier ends.
 var BP3={id:'seat-3',model:'Beacon-Pro',company:'Company B'};
 astra('9, Beacon-Pro is not Beacon','Beacon-Pro wrote "'+BUDGET+'".',[{seat:A1,text:aOwn},{seat:B2,text:'RATING: 4/10\n'+BUDGET+'.\n'},{seat:BP3,text:'RATING: 6/10\nFine.\n'}],'flip-invalid');
@@ -444,6 +453,7 @@ function heading(q,want,why){
 }
 heading(lib.CREW_PASS_HEADING||'To the crew (second pass)','flip-invalid','the plugin\'s heading');
 heading('feels weak. To the crew','flip-invalid','a quote across the heading');
+heading('feels weak. The figures need work','flip-invalid','a quote across the two passages');
 heading('The figures need work','flip-valid','control: the second pass\'s own words');
 heading('The close feels weak','flip-valid','control: the first pass\'s own words');
 // 7. check-flip.js judges no flip on an answer the answer check refuses: a 7, a rating out of range, a
