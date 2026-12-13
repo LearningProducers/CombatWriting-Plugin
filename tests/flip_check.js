@@ -569,6 +569,20 @@ var ri5w=rebuiltUnchecked('rebuild-then-rewritten');
 ans(ri5w,'02-battle','seat-1',sect('RATING: 6/10\nBeacon wrote "'+BUDGET+'" and that moved me, on the packet as rebuilt.\n'));
 check(flipOf(ri5w,'02-battle','seat-1').sum.status==='flip-valid','record integrity (rebuild-then-rewritten): an answer written after the rebuild is held to the rebuilt packet, which carried seat-2; got '+flipOf(ri5w,'02-battle','seat-1').sum.status);
 
+// checked-then-rewritten (the cross-read of 71841b4): a check binds the bytes it checked, not the file name.
+// v1 is checked against P1, which carried Beacon's line; P1 is rebuilt as P2 without it; v2, written after and
+// never checked, quotes the line again. v2 was written to P2, so the flip is INVALID until anything says otherwise.
+var ri5v=riRun('checked-then-rewritten');
+['seat-1','seat-2'].forEach(function(s){ pk(ri5v,'01-sparring',s); });
+ans(ri5v,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri5v,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+pk(ri5v,'02-battle','seat-1',['--rerate']); ans(ri5v,'02-battle','seat-1',MOVED);
+node('check-answer.js',[path.join(ri5v,'rounds','02-battle','seat-1.answer.md'),'--run',ri5v]);
+check(flipOf(ri5v,'02-battle','seat-1').sum.status==='flip-valid','record integrity (checked-then-rewritten), the ground: v1 quotes what P1 carried');
+ans(ri5v,'01-sparring','seat-2','RATING: 4/10\nThe close is the problem, nothing else.\n');
+pk(ri5v,'02-battle','seat-1',['--rerate']);
+ans(ri5v,'02-battle','seat-1',sect('RATING: 6/10\nBeacon wrote "'+BUDGET+'" and that still moves me, on the packet as rebuilt.\n'));
+check(flipOf(ri5v,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri5v,'02-battle','seat-1').kind==='flip-invalid','record integrity (checked-then-rewritten): a check of an earlier answer must not hold a later one to its packet; got '+flipOf(ri5v,'02-battle','seat-1').sum.status+' / '+stateCell(ri5v,'02-battle','seat-1').kind);
+
 // crew: a second-pass packet built on a later round is no first-pass evidence (item 13).
 var ri6=riRun('crew');
 ['seat-1','seat-2'].forEach(function(s){ pk(ri6,'01-sparring',s); });
