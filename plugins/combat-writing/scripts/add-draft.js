@@ -45,7 +45,11 @@ var name=null;
 // A name is taken by publishing its file whole (lib.publishNew), never by looking first: a file another
 // call made in the meantime is never written over, this call moves on to the next number, and no name
 // ever stands for part of the draft.
-function writeNew(p,buf){ return lib.publishNew(path.dirname(p),path.basename(p),buf); }
+// A write the system stops part way (a full disk, the file-size limit) is one line, and nothing is added.
+function writeNew(p,buf){
+  try{ return lib.publishNew(path.dirname(p),path.basename(p),buf); }
+  catch(e){ lib.die('the draft could not be written ('+String(e.message).split('\n')[0]+'); nothing was added to the run'); }
+}
 if(hasFile){
   var buf=fs.readFileSync(args.file);
   var first=writeNew(path.join(runDir,'draft.md'),buf);

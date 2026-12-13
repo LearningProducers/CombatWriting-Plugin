@@ -333,14 +333,18 @@ if(shares){
 out.push('');
 var packetPath=path.join(roundDir,seat.id+(finalMode?'.'+finalMode:crewPass?'.crew':'')+'.packet.md');
 // A packet rebuilt keeps the version it replaces beside it, named by the first 12 characters of its sha256:
-// an answer checked against that version is still held to what it was sent (lib.packetFor).
-var packetText=out.join('\n'), kept=null;
+// an answer checked against that version is still held to what it was sent (lib.packetFor). An answer already
+// on disk when the packet is rebuilt was written to that version, checked or not: the log line binds it there,
+// by the answer's own hash, so a rewrite after the rebuild is a new answer and the binding no longer holds it.
+var packetText=out.join('\n'), kept=null, answerBinding=null;
 if(fs.existsSync(packetPath)){
   var oldText=fs.readFileSync(packetPath);
   if(!oldText.equals(Buffer.from(packetText,'utf8'))){
     var keptPath=packetPath.replace(/\.packet\.md$/,'.packet.'+lib.sha256(oldText).slice(0,12)+'.md');
     if(!fs.existsSync(keptPath))fs.writeFileSync(keptPath,oldText,{flag:'wx'});
     kept=path.relative(runDir,keptPath);
+    var answerThere=packetPath.replace(/\.packet\.md$/,'.answer.md');
+    if(fs.existsSync(answerThere)&&fs.statSync(answerThere).isFile())answerBinding={answer:path.relative(runDir,answerThere),answer_sha256:lib.sha256(fs.readFileSync(answerThere)),answer_packet_sha256:lib.sha256(oldText)};
   }
 }
 fs.writeFileSync(packetPath,packetText);
@@ -350,7 +354,8 @@ var size=lib.packetSize(out,marks);
 lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:seat.model,company:seat.company,
   mode:finalMode?'final-'+finalMode:crewPass?'crew':cold?'cold':nav?'navigation':fq?'focus':seatAlone?'seat':(synthesis||synthesisTerm)?'synthesis':'read',
   contract:contract,rerate:rerate,shares:shares,sections:sections,prompted:prompted,rewrite:rewrite,first_round:firstRound,pass:crewPass?'crew':null,links_unread:linked,
-  file:path.relative(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),kept:kept,draft:draftName,draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
+  file:path.relative(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),kept:kept,
+  answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,draft:draftName,draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
   question:question?path.basename(question.file):null,sfq:sfq?path.basename(sfq.file):null,sn:sn?path.basename(sn.file):null,n:nav?path.basename(nav.file):null,fq:fq?path.basename(fq.file):null,
   reads_round:shares?prev:null,own_previous:own?own.round:null,own_rating:ownRated?ownRated.round:null,
   carried:carried.map(function(o){return {seat:o.seat.id,round:o.round};}),

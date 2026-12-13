@@ -117,7 +117,9 @@ async function partial(){
   var big=''; for(var i=0;big.length<20000;i++)big+='Paragraph '+i+' of a long letter to the board, with the ask and the date in it.\n\n';
   fs.writeFileSync(path.join(proj,'big.md'),big);
   var bigLen=Buffer.byteLength(big);
-  function limited(script,args){ return cp.spawnSync('/bin/sh',['-c','ulimit -f 8; exec "$0" "$@"',process.execPath,path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+  // The shell sets the file-size limit and runs node on the script. The two paths reach it as environment
+  // values the constant command reads, never as part of the command or its arguments.
+  function limited(script,args){ return cp.spawnSync('/bin/sh',['-c','ulimit -f 8; exec "$CW_NODE" "$CW_SCRIPT" "$@"','sh'].concat(args),{cwd:proj,encoding:'utf8',env:Object.assign({},process.env,{CW_NODE:process.execPath,CW_SCRIPT:path.join(scripts,script)})}); }
   function partials(dir){ return fs.readdirSync(dir).filter(function(f){ return /^(draft|canon)(-\d+)?\.md$/.test(f)&&fs.statSync(path.join(dir,f)).size!==bigLen&&fs.statSync(path.join(dir,f)).size<bigLen&&read(path.join(dir,f))!==read(path.join(proj,'first.md')); }); }
   var runsDir=path.join(proj,'combat-writing','runs');
   // new-run.js under the limit: no run folder holds a partial draft.md.
@@ -125,18 +127,24 @@ async function partial(){
   var efRuns=fs.readdirSync(runsDir).filter(function(d){ return /atomic-efbig/.test(d); });
   var nrPartial=efRuns.filter(function(d){ var f=path.join(runsDir,d,'draft.md'); return fs.existsSync(f)&&fs.statSync(f).size<bigLen; });
   check(nr.status!==0&&nrPartial.length===0,'new-run.js stopped by the file-size limit: no draft.md may hold part of the draft; got exit '+nr.status+', partial in '+nrPartial.join(' '));
+  // The stop is one line, never a stack trace, and new-run.js leaves no run folder it made for nothing (the
+  // cross-read of 30ecf22: a folder holding only rounds/, which the runs list skips).
+  function oneLine(r){ var lines=String(r.stderr).trim().split('\n'); return lines.length===1&&/^error: /.test(lines[0])&&/EFBIG/.test(lines[0]); }
+  check(oneLine(nr)&&efRuns.length===0,'new-run.js stopped by the file-size limit: one error line naming EFBIG, and no run folder left; got '+JSON.stringify(String(nr.stderr).trim().split('\n').slice(0,2))+', folders '+efRuns.join(' '));
   // add-draft.js under the limit: no revision holds part of the draft.
   var run=node('new-run.js',['--draft','first.md','--name','atomic-partial']).stdout.trim();
   check(!!run&&fs.existsSync(path.join(run,'log.jsonl')),'partial writes, the ground: new-run.js should make the run');
   if(!run||!fs.existsSync(path.join(run,'log.jsonl')))return;
   var ad=limited('add-draft.js',['--run',run,'--file','big.md']);
   check(ad.status!==0&&partials(run).length===0,'add-draft.js stopped by the file-size limit: no revision may hold part of the draft; got exit '+ad.status+', partial '+partials(run).join(' '));
+  check(oneLine(ad),'add-draft.js stopped by the file-size limit: one error line naming EFBIG; got '+JSON.stringify(String(ad.stderr).trim().split('\n').slice(0,2)));
   // champion.js under the limit, on a run whose newest draft is the long one: no canon holds part of it.
   check(node('add-draft.js',['--run',run,'--file','big.md']).status===0,'partial writes, the ground: the long revision is added with no limit');
   fs.writeFileSync(path.join(proj,'ship2.md'),'email to the board\n');
   var ch=limited('champion.js',['--run',run,'--kind','shipped','--file','ship2.md']);
   var canonPartial=fs.readdirSync(run).filter(function(f){ return /^canon(-\d+)?\.md$/.test(f)&&fs.statSync(path.join(run,f)).size<bigLen; });
   check(ch.status!==0&&canonPartial.length===0,'champion.js stopped by the file-size limit: no canon may hold part of the draft; got exit '+ch.status+', partial '+canonPartial.join(' '));
+  check(oneLine(ch),'champion.js stopped by the file-size limit: one error line naming EFBIG; got '+JSON.stringify(String(ch.stderr).trim().split('\n').slice(0,2)));
   // A writer paused just after it opens a draft or canon file: while it sleeps, the final name is absent or whole.
   var pause=path.join(tmp,'pause-after-open.js');
   fs.writeFileSync(pause,"var fs=require('fs'),o=fs.openSync,dir=process.env.CW_PAUSE_IN&&fs.realpathSync(process.env.CW_PAUSE_IN);fs.openSync=function(p,f){var fd=o.apply(fs,arguments);if(dir&&String(p).indexOf(dir)===0&&/[wa]/.test(String(f))&&/^\\.?(draft|canon)(-\\d+)?\\.md/.test(require('path').basename(String(p)))){fs.appendFileSync(process.env.CW_PAUSE_LOG,String(p)+'\\n');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1500);}return fd;};\n");
