@@ -180,6 +180,13 @@ var pageCells=inboxFile('cells.page.md','<!doctype html><html><body><table><tr><
 var sCells=node('champion.js',['--run',runCells,'--kind','shipped','--file',shipCells,'--page',pageCells]);
 check(sCells.status===0&&!/matches canon/.test(sCells.stdout)&&/· live: not found$/.test(sCells.stdout.trim()),'shipped (table cells): two cells are not one number; got '+JSON.stringify(sCells.stdout.trim())+' '+sCells.stderr);
 check(require(path.join(scripts,'lib.js')).canonMatch('The price is 2 3 per seat.',require(path.join(scripts,'lib.js')).pageText('<html><body><table><tr><td>The price is 2</td><td>3 per seat</td></tr></table></body></html>').text).status==='matches','pageText: a cell boundary reads as a space between the cells');
+// The markup goes until a pass removes nothing (CodeQL on 89522f2, incomplete multi-character sanitization):
+// a tag cut by another tag leaves no tag, and an entity decoded after the markup is gone stays page text.
+// This pin passed before the loop too: no page was found that one pass leaves a tag in; the loop makes it sure.
+var libp=require(path.join(scripts,'lib.js'));
+var broken=libp.pageText('<html><body><p>a</p><scr<script>x</script>ipt>alert(1)</script><<i>i>b</body></html>').text;
+check(!/<[a-z\/!]/i.test(broken),'pageText: a tag cut by another tag leaves no tag behind; got '+JSON.stringify(broken));
+check(libp.pageText('<p>&lt;b&gt; stays text</p>').text.indexOf('<b> stays text')===0,'pageText: an entity decoded after the markup is gone stays page text');
 // A digest the tool returned (issue 40): recorded as one, never measured, never "not found".
 var pageDigest=inboxFile('digest.page.md','The page says Dana asked the board to buy the company and that the numbers are in an appendix.\n');
 var sDigest=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageDigest,'--digest']);
