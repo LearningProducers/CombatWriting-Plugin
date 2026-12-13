@@ -36,6 +36,10 @@
 //   8. The README's "What it sends where" names the reader, the seat's earlier turn, the draft's
 //      counts and the retry note, and points at the packet file.
 //   9. The table holds no `anthropic` entry and no shipped file reads one.
+//  10. A round folder the add-on cannot look inside is not a round seat-2 never read: with the
+//      rounds folder readable but not searchable (a child's lstat fails EACCES, as an EIO would),
+//      crew_register refuses with the system's error and seats.json keeps the fresh seat-2 who
+//      answered, instead of moving its answer to a new model.
 //
 // Run from the repo root:   node tests/crew_repairs_check.js
 // Exit 0 on pass; exit 1 on any failure, one printed line per failure, each opened by its item.
@@ -429,6 +433,20 @@ async function main(){
   r=await s.call('crew_list');
   await s.stop();
   check(9,(r.data.seats||[]).length===8&&(r.data.seats||[]).every(function(x){return x.slot!=='anthropic'&&!/not built/.test(x.reason||'');}),'crew_list should list the eight seats the table offers and no stub, got '+(r.data.seats||[]).map(function(x){return x.slot;}).join());
+
+  // ---- item 10: a round folder the add-on cannot look inside -------------------------------------
+  run=newRun();
+  node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-2']);
+  fs.writeFileSync(path.join(run,'rounds','01-sparring','seat-2.answer.md'),'RATING: 6/10\nThe ask lands.\n');
+  var seatsBefore=read(path.join(run,'seats.json'));
+  fs.chmodSync(path.join(run,'rounds'),0o400);
+  try{
+    s=await start(main,{groq_api_key:'prompt-groq-key'});
+    r=await s.call('crew_register',{run:run});
+    await s.stop();
+  }finally{ fs.chmodSync(path.join(run,'rounds'),0o700); }
+  check(10,read(path.join(run,'seats.json'))===seatsBefore,'a rounds folder the add-on cannot search: seats.json must stay as it was, the fresh seat-2 who answered kept, got '+JSON.stringify(seatsOf(run).map(function(x){return x.id+' '+x.model;})));
+  check(10,r.isError&&/EACCES|permission denied/i.test(r.raw),'a rounds folder the add-on cannot search: crew_register should refuse with the system\'s error, got '+r.raw.slice(0,240));
 }
 
 main().catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){

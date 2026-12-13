@@ -163,6 +163,18 @@ var pageNone=inboxFile('none.page.md','A page about something else.\n');
 var sNot=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageNone]);
 check(sNot.status===0&&/· live: not found$/.test(sNot.stdout.trim())&&champLines(run).pop().match.status==='not-found','shipped (page with none of the canon): got '+JSON.stringify(sNot.stdout.trim()));
 check(!fs.existsSync(path.join(run,'canon-3.md')),'shipped (5): no canon-3.md: the draft did not change');
+// The HTTP status rides with the page (Astra's second review of 5a75a1c, card 625): a 200 "Page not found" and
+// a final 302 both read "not found" with no status, so the person could not tell a soft 404 or a redirect
+// from a page that lost the canon. --status <code> is the status the host's fetch ended on.
+var pageSoft=inboxFile('soft.page.md','<html><body><h1>Page not found</h1><p>Sorry.</p></body></html>\n');
+var sSoft=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageSoft,'--status','200']);
+check(sSoft.status===0&&/· live \(HTTP 200\): not found$/.test(sSoft.stdout.trim())&&champLines(run).pop().status===200,'shipped (a 200 "Page not found"): the line and the log must keep HTTP 200; got '+JSON.stringify(sSoft.stdout.trim())+' '+sSoft.stderr);
+var page302=inboxFile('moved.page.md','<html><body><p>Moved.</p></body></html>\n');
+var s302=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',page302,'--status','302']);
+var e302=champLines(run).pop();
+check(s302.status===0&&/· not live: HTTP 302, the address gave a redirect, not the page$/.test(s302.stdout.trim())&&e302.status===302&&e302.live===false&&e302.match===null,'shipped (a final 302): not live, with the status, nothing measured; got '+JSON.stringify(s302.stdout.trim())+' '+JSON.stringify(e302)+' '+s302.stderr);
+var s404=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--live','no','--status','404']);
+check(s404.status===0&&/· not live: HTTP 404, the address gave no page$/.test(s404.stdout.trim())&&champLines(run).pop().status===404,'shipped (--live no, HTTP 404): the status must ride; got '+JSON.stringify(s404.stdout.trim())+' '+s404.stderr);
 // An HTML page is measured by its text (issue 40): the canon's paragraphs inside markup, with
 // tags inside a paragraph, entities, a script and a style block, match.
 var pageHtml=inboxFile('post.page.md','<!doctype html><html><head><title>A post</title><style>p{margin:0}</style><script>var x="Dear board";</script></head><body><div class="post"><h1>Dana&#39;s letter</h1><p>Dear <b>board</b>, buy the&nbsp;company.</p>\n<p>The numbers are in the <em>appendix</em>, page&#32;4.</p></div><!-- Dear board, buy the company. --></body></html>\n');
@@ -307,6 +319,9 @@ var before=champLines(run).length, vaultBefore=read(vault);
 function refused(args,why,cwd){ var r=node('champion.js',args,cwd); check(r.status===2&&/^error: /.test(r.stderr),'refusal ('+why+'): expected exit 2 with a reason, got '+r.status+' '+JSON.stringify(r.stderr)+' '+JSON.stringify(r.stdout)); }
 var empty=inboxFile('empty.result.md','\n\n');
 refused(['--run',run,'--kind','bogus','--file',ship1],'unknown kind');
+refused(['--run',run,'--kind','shipped','--file',ship5,'--page',pageSoft,'--status','ok'],'a status that is no HTTP code');
+refused(['--run',run,'--kind','shipped','--file',ship5,'--status','200'],'a status with no page and no --live no');
+refused(['--run',run,'--kind','result','--file',ship5,'--status','200'],'a status on result');
 refused(['--run',run,'--kind','result'],'no --file');
 refused(['--run',run,'--kind','result','--file',empty],'empty file');
 refused(['--run',run,'--kind','shipped','--file',ship2,'--page',page1],'--page with no address');
