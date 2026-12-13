@@ -362,7 +362,32 @@ async function takeover(){
   check(fs.readdirSync(cw).filter(function(f){ return /\.lock/.test(f); }).length===0,'takeover: no lock file, and no lock taken over, is left after both: '+fs.readdirSync(cw).join(', '));
 }
 
-main().then(partial).then(readers).then(briefs).then(entries).then(updates).then(takeover).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+// A volume with no hard links (exFAT, FAT, some network shares; the cross-read of 6e3b26f): every link the plugin
+// makes there fails, and the brief's lock takes another road. A preload, written here, makes each link fail with
+// EPERM, as such a volume does. A brief given to new-run.js, an update through brief.js, and an update that takes
+// over a stale lock each exit 0 with the line in the brief, and no lock is left.
+async function nolinks(){
+  var up=fs.mkdtempSync(path.join(tmp,'nolinks-')), pre=path.join(up,'nolink.js');
+  fs.writeFileSync(pre,"var fs=require('fs'); fs.linkSync=function(a,b){ var e=new Error('EPERM: operation not permitted, link '+a+' -> '+b); e.code='EPERM'; throw e; };\n");
+  function at(script,args){ return cp.spawnSync(process.execPath,['-r',pre,path.join(scripts,script)].concat(args),{cwd:up,encoding:'utf8'}); }
+  fs.writeFileSync(path.join(up,'d.md'),'Dear board, buy the company before Friday.\n');
+  fs.writeFileSync(path.join(up,'b.md'),'The board reads on a phone.\n');
+  var made=at('new-run.js',['--draft','d.md','--brief','b.md','--name','nolinks','--model','Test Model']);
+  var cw=path.join(up,'combat-writing'), bp=path.join(cw,'brief.md');
+  check(made.status===0&&read(bp).indexOf('The board reads on a phone.')>=0,'no links: new-run.js --brief should exit 0 and keep the brief where no link can be made; exit '+made.status+'; '+String(made.stderr).trim().split('\n')[0]);
+  var run=String(made.stdout).trim().split('\n')[0];
+  fs.writeFileSync(path.join(up,'u1.md'),'The first update line.\n');
+  var u1=at('brief.js',run?['--update','u1.md','--run',run]:['--update','u1.md']);
+  check(u1.status===0&&read(bp).indexOf('The first update line.')>=0,'no links: brief.js --update should exit 0 and add its line where no link can be made; exit '+u1.status+'; '+String(u1.stderr).trim().split('\n')[0]);
+  var lock=path.join(cw,'.brief.md.lock'); fs.mkdirSync(cw,{recursive:true}); fs.writeFileSync(lock,''); var old=(Date.now()-60000)/1000; fs.utimesSync(lock,old,old);
+  fs.writeFileSync(path.join(up,'u2.md'),'The second update line.\n');
+  var u2=at('brief.js',['--update','u2.md']);
+  check(u2.status===0&&read(bp).indexOf('The second update line.')>=0,'no links: brief.js --update should take over a stale lock and add its line where no link can be made; exit '+u2.status+'; '+String(u2.stderr).trim().split('\n')[0]);
+  var left=fs.existsSync(cw)?fs.readdirSync(cw).filter(function(f){ return /\.lock|\.tmp$|\.new$|\.taken$/.test(f); }):[];
+  check(left.length===0,'no links: no lock or temp file is left: '+left.join(', '));
+}
+
+main().then(partial).then(readers).then(briefs).then(entries).then(updates).then(takeover).then(nolinks).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
   try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
   failures.forEach(function(f){ console.log('FAIL '+f); });
   if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }
