@@ -608,6 +608,19 @@ var c9=stateCell(ri9,'02-battle','seat-1');
 check(c9.kind==='flip-valid'&&c9.flip_evidence==='files'&&/no packet/.test(c9.title),'record integrity (no-packet): a flip read from the files, no packet saved, says so; got '+JSON.stringify(c9&&{kind:c9.kind,evidence:c9.flip_evidence,title:c9.title}));
 node('render-record.js',['--run',ri9]);
 check(/flip from 8, valid \(quoted seat-2 from “[^”]*”; read from the files, no packet saved\)/.test(fs.readFileSync(path.join(ri9,'record.md'),'utf8')),'record integrity (no-packet): the record says the flip was read from the files');
+// unfenced: a packet saved before the fence lines is read from the files, and says that, never "no packet saved"
+// (the cross-read of 30ecf22).
+var ri9u=riRun('unfenced');
+['seat-1','seat-2'].forEach(function(s){ pk(ri9u,'01-sparring',s); });
+ans(ri9u,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri9u,'01-sparring','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+pk(ri9u,'02-battle','seat-1',['--rerate']);
+var p9u=path.join(ri9u,'rounds','02-battle','seat-1.packet.md');
+fs.writeFileSync(p9u,fs.readFileSync(p9u,'utf8').split('\n').filter(function(l){ return !/^=== [A-Z]+ (BEGIN|END)\b/.test(l); }).join('\n'));
+ans(ri9u,'02-battle','seat-1',MOVED);
+var c9u=stateCell(ri9u,'02-battle','seat-1');
+check(c9u.kind==='flip-valid'&&c9u.flip_evidence==='files'&&/no packet with fence lines saved/.test(c9u.title)&&!/no packet saved/.test(c9u.title),'record integrity (unfenced): a packet with no fence lines says so, never "no packet saved"; got '+JSON.stringify(c9u&&{kind:c9u.kind,evidence:c9u.flip_evidence,title:c9u.title}));
+node('render-record.js',['--run',ri9u]);
+check(/flip from 8, valid \(quoted seat-2 from “[^”]*”; read from the files, no packet with fence lines saved\)/.test(fs.readFileSync(path.join(ri9u,'record.md'),'utf8')),'record integrity (unfenced): the record says the packet saved has no fence lines');
 // unasked: an answer from a seat the round was not put to is no evidence.
 var ri10=riRun('unasked');
 pk(ri10,'01-sparring','seat-1'); ans(ri10,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n');
