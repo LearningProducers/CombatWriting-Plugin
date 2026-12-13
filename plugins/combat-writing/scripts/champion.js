@@ -114,17 +114,21 @@ if(kind==='shipped'){
   var sha=lib.sha256(draftBuf);
   var canons=lib.listCanons(runDir);
   var canon, canonNew;
-  if(!canons.length){ canon='canon.md'; canonNew=true; }
-  else{
-    var newest=canons[canons.length-1];
-    if(lib.sha256(fs.readFileSync(path.join(runDir,newest)))===sha){ canon=newest; canonNew=false; }
-    else{
-      var n=canons.length+1; canon='canon-'+n+'.md';
-      while(fs.existsSync(path.join(runDir,canon)))canon='canon-'+(++n)+'.md';
-      canonNew=true;
-    }
+  // A canon's name is taken by creating its file, never by looking first (the add-draft cure): a canon another
+  // call wrote in the meantime is never written over. Found holding these same bytes, it is this canon shipped
+  // again and nothing is written; holding other bytes, this call moves on to the next number.
+  function claim(name){
+    try{ fs.writeFileSync(path.join(runDir,name),draftBuf,{flag:'wx'}); return 'new'; }
+    catch(e){ if(e.code!=='EEXIST')throw e; return lib.sha256(fs.readFileSync(path.join(runDir,name)))===sha?'same':'taken'; }
   }
-  if(canonNew)fs.writeFileSync(path.join(runDir,canon),draftBuf);
+  var newest=canons.length?canons[canons.length-1]:null;
+  if(newest&&lib.sha256(fs.readFileSync(path.join(runDir,newest)))===sha){ canon=newest; canonNew=false; }
+  else{
+    var n=canons.length+1, got;
+    canon=n===1?'canon.md':'canon-'+n+'.md';
+    while((got=claim(canon))==='taken')canon='canon-'+(++n)+'.md';
+    canonNew=got==='new';
+  }
   var live=page?(status===null||status<300):args.live!==undefined?false:null;
   var digest=args.digest===true;
   // An HTML page is measured by its text (issue 40); a digest is recorded, never measured, and so is a
