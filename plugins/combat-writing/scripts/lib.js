@@ -284,11 +284,15 @@ function dropTags(s,atEnd){
 // left out (HTML allows it) never fuses with the next; a cell's tag is a space. A tag's attributes may hold ">"
 // inside quotes. A script or style ends at "</script" or "</style" and a space, "/" or ">" (never "</scripture>").
 var PAGE_ATTRS='(?:[^>"\']|"[^"]*"|\'[^\']*\')*';
-var PAGE_BLOCK=new RegExp('<\\/?(?:p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre|ul|ol|dl|dt|dd|table|thead|tbody|tfoot|caption|main|aside|nav|figure|figcaption|address|details|summary|form|fieldset|hr)(?=[\\s\\/>])'+PAGE_ATTRS+'>','gi');
+var PAGE_BLOCK_TAGS='p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre|ul|ol|dl|dt|dd|table|thead|tbody|tfoot|caption|main|aside|nav|figure|figcaption|address|details|summary|form|fieldset|hr';
+var PAGE_BLOCK=new RegExp('<\\/?(?:'+PAGE_BLOCK_TAGS+')(?=[\\s\\/>])'+PAGE_ATTRS+'>','gi');
+// A page is read as HTML when it holds the page's own tags, a block's or a cell's, or a span: a fragment, a
+// table or a list with no page around it, is markup like the page it came from.
+var PAGE_MARKUP=new RegExp('<(?:html|head|body|span|br|'+PAGE_BLOCK_TAGS+'|t[dh])[\\s>\\/]','i');
 var PAGE_CELL=new RegExp('<\\/?t[dh](?=[\\s\\/>])'+PAGE_ATTRS+'>','gi');
 function pageText(raw){
   var s=String(raw||'').replace(/^﻿/,'');
-  if(!/<(?:html|head|body|p|div|article|section|br|h[1-6]|li|span)[\s>\/]/i.test(s))return {kind:'text',text:s};
+  if(!PAGE_MARKUP.test(s))return {kind:'text',text:s};
   // A "<" that opens no tag (before a space, a digit, "=" or the end: "2 < 3") is text: it becomes its
   // entity here and is decoded back with the others. The markup then goes pass after pass until a pass
   // removes nothing. A script or style block ends at its end tag in any case and with spaces before its
