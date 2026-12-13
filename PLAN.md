@@ -760,7 +760,9 @@ What Astra's read of `0228f96` added. Astra's review of `0228f96` held the merge
 
 35. A cell needs no closing tag (the cross-read of `89522f2`, lpi-ops-97): `<td>The price is 2<td>3 per seat</tr>` still matched the canon "The price is 23 per seat", and an unclosed header cell's word joined the next cell's. A cell's opening tag is now a boundary too. Red first: `tests/champion_check.js` 2 of 102 on `65b5a0c`, with a control, one closed cell holding the canon, passing on both.
 
-Red first for 22 to 31: `tests/flip_check.js` 56 of 168 on `0228f96`, `tests/champion_check.js` 2 of 97; for 33, 4 of 226 on `602ffd8`. 230 of 230 and 104 of 104 now.
+36. CodeQL on `d1ee505` still failed, with two alerts rated high at `pageText`: the loop of item 34 did not clear the incomplete multi-character sanitization, and a bad HTML filter, real, because `</script >` was missed and a script's body joined the page text ("var x=1after"). The cross-read of `d1ee505` (lpi-ops-97) named the cure. A script or style block now ends at its end tag in any case and with anything before its `>`. A comment ends at `-->` or `--!>`. A self-closing cell is a cell. An unclosed tag at the end goes, and every `<` left after the markup goes. A bare `<` that opens no tag ("2 < 3") becomes its entity before the markup goes, so it is decoded back as text. Red first: `tests/champion_check.js` 6 of 106 on `d1ee505`; 112 of 112 on the cure. Whether CodeQL closes both alerts is measured only by its scan of the pushed head.
+
+Red first for 22 to 31: `tests/flip_check.js` 56 of 168 on `0228f96`, `tests/champion_check.js` 2 of 97; for 33, 4 of 226 on `602ffd8`. 230 of 230 and 112 of 112 now.
 
 Found by the watchman's read of `602ffd8`, not built (older than this round, or needing planted text): a quote on its own line after a blank line credits nobody, as at `0228f96`; `dropEmphasis` pairs a lone opening underscore with a later closing one ("Use _total for taxes and snake_"), as Markdown does.
 
@@ -782,4 +784,4 @@ Found, not built, for the next two parts on the desk's order: flip evidence read
 
 Delivers: the listed plugin's `scripts/lib.js`, `check-flip.js`, `new-run.js`, `add-draft.js`, `packet.js`, `render-board.js`, `render-record.js`, `skills/champion/SKILL.md`, `skills/battle/SKILL.md`, `skills/combat-writing/SKILL.md`, `README.md` and its version in two places; the add-on's `crew-lib.js` and its version in two places; `tests/flip_check.js`, `tests/champion_check.js`, `tests/reader_check.js`, `tests/rewrite_check.js`, `tests/crew_paths_check.js`, `tests/readme_check.js`; `docs/plugin-map.md`; this part, and the status line of Part 166.
 
-Status: in progress — 2026-12-13 — draft pull request 283 open on main; Astra's read of `0228f96` cured on the branch (items 22 to 35); a cross-read from `0228f96` to the new head is owed before it is marked ready.
+Status: in progress — 2026-12-13 — draft pull request 283 open on main; Astra's read of `0228f96` cured on the branch (items 22 to 36); a cross-read from `0228f96` to the new head is owed before it is marked ready.
