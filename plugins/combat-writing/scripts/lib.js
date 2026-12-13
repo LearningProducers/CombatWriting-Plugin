@@ -1390,8 +1390,8 @@ function latestOwnRating(runDir,seat,beforeRound){
 }
 
 // What a seat's packet in `round` read, for the flip check and the record: the round it read
-// (from the packet.built log line, else the previous round), the other seats' answers in that
-// round, the seat's own earlier turn (from the log line, else its latest earlier answer), and
+// (from the packet.built log line, else the previous round), the other seats' answers the packet
+// carried in that round, the seat's own earlier turn (from the log line, else its latest earlier answer), and
 // the seat's latest earlier rating (from the log line's own_rating, else looked up), which is
 // what a flip is measured from when the earlier turn carried no rating.
 function flipInputs(runDir,seat,round,seats){
