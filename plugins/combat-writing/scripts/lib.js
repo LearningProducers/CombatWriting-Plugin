@@ -2198,7 +2198,10 @@ function attributedQuotes(text,self,others){
     everyone.forEach(function(s){
       var re=seatIdPattern(s.id), m; re.lastIndex=0;
       while((m=re.exec(span))){hits.push({seat:s,at:m.index,end:m.index+m[0].length});}
+      // Another seat's model names it when it is the only other seat with that model; the writer's own model
+      // names the writer only when no other seat shares it (a model it shares names the other seat).
       if(s.id!==self.id&&s.model&&s.model!==MODEL_UNREPORTED&&modelCount[s.model]!==1)return;
+      if(s.id===self.id&&modelCount[s.model])return;
       if(s.model&&s.model!==MODEL_UNREPORTED)modelSpans(span,s.model).forEach(function(h){
         // A possessive is part of the name ("qwen3-max's line").
         hits.push({seat:s,at:h.at,end:h.end,model:true});
@@ -2224,8 +2227,10 @@ function attributedQuotes(text,self,others){
         if(si>0)scope=p.outside.slice(p.sentences[si-1].from,p.sentences[si-1].to);
         else if(i>0&&!hasWords(p.outside.slice(0,span.open))){ var pl=parsed[i-1], ls=pl.sentences[pl.sentences.length-1]; scope=ls?pl.outside.slice(ls.from,ls.to):''; }
       }
-      var named=namedIn(scope).filter(function(s){return s.id!==self.id;});
-      if(named.length===1)out.push({quote:q,seat:named[0],line:i+1});
+      // The writer counts among the seats named: a sentence that names it and one other seat names two, and
+      // its quote is credited to neither.
+      var named=namedIn(scope);
+      if(named.length===1&&named[0].id!==self.id)out.push({quote:q,seat:named[0],line:i+1});
     });
   });
   return out;
