@@ -109,6 +109,7 @@ var st5=lib.runState(run), cells5=st5.rounds.filter(function(r){return r.round==
 var cell1=cells5&&cells5.cells?cells5.cells['seat-1']:null, cell2=cells5&&cells5.cells?cells5.cells['seat-2']:null;
 check(!!cell1&&cell1.rewrite_missing===true&&/no rewrite/.test(cell1.mark)&&!!cell2&&cell2.rewrite_missing===false&&!/no rewrite/.test(cell2.mark),'state: the cell of a seat that gave no rewrite carries rewrite_missing and the mark; got '+JSON.stringify(cell1&&{m:cell1.rewrite_missing,mark:cell1.mark})+' '+JSON.stringify(cell2&&{m:cell2.rewrite_missing,mark:cell2.mark}));
 check(/<td class="num critique"><span class="critique"[^>]*>critique<\/span><br><span class="mark">no rewrite<\/span><\/td>/.test(html),'board: the scoreboard cell of the seat with no rewrite says no rewrite');
+check(lib.SCOREBOARD_LEGEND.indexOf('No rewrite means the task asked for a rewrite and the answer holds none.')>=0,'the legend says what the no rewrite mark means');
 check(node('render-record.js',['--run',run]).status===0&&/\| critique · no rewrite \|/.test(read(path.join(run,'record.md')))&&(read(path.join(run,'record.md')).match(/no rewrite/g)||[]).length===1,'record: the scoreboard cell of the seat with no rewrite says no rewrite, once');
 // The phrase the badge and the round line carried is gone from the page (issue 189).
 check(html.indexOf('no rating asked')<0,'board: no "no rating asked" anywhere on the page');

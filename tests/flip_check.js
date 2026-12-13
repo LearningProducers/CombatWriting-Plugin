@@ -61,7 +61,7 @@ var r2=path.join(run,'rounds','02-battle');
 // The packet states what the checker holds a flip to (card 625): the quote in double quotes, word for word,
 // at least three words, the seat named on the quote's line or the line before it.
 var pk2=fs.readFileSync(path.join(r2,'seat-1.packet.md'),'utf8');
-check(pk2.indexOf('If your new rating differs from your latest one, quote the line that moved you in double quotes, word for word, at least three words, and name the seat it came from on the same line or the line just before it; then say why.')>=0,'packet: a rerate packet that carries other seats states the flip quote\'s minimum and where the seat is named');
+check(pk2.indexOf('If your new rating differs from your latest one, quote the line that moved you in double quotes, word for word, on one line, at least three words and eight characters, and name the seat it came from on the same line or the line just before it; then say why.')>=0,'packet: a rerate packet that carries other seats states the flip quote\'s minimum and where the seat is named');
 
 // Each case: write seat-1's round-2 answer, run check-flip, compare with lib.checkFlip.
 var prevAnswers=lib.roundAnswers(run,'01-sparring',seats);
