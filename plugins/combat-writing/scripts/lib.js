@@ -314,13 +314,17 @@ function dateUtc(iso){ var d=timeOf(iso); return d?d.toISOString().slice(0,10):N
 // champion.shipped log line: the time, the channel (the host of the address with the channel
 // words in parentheses, or the words alone, or the host alone), which canon froze which draft
 // (or that an existing canon shipped again), and the live mark.
+// The statuses a fetched page is live for: a final status with content, 200 to 299 but 204 and 205 (no
+// content). No status reported is taken as live, the page being there. A 1xx, a 3xx, a 4xx and a 5xx are not.
+function statusLive(st){ return st===null||st===undefined||(st>=200&&st<300&&st!==204&&st!==205); }
 function shippedLine(e){
   var channel=e.host?e.host+(e.channel?' ('+e.channel+')':''):(e.channel||'');
   var canon=e.canon_new?e.canon+' froze '+e.draft:e.canon+' again ('+e.draft+')';
-  // A page the fetch ended on 300 or more for is not live, a digest included: the live mark is read first.
+  // A page the fetch ended on a status with no content for (lib.statusLive) is not live, a digest included: the
+  // live mark is read first. A 206 is part of a page: live, and not measured.
   var st=typeof e.status==='number'?e.status:null;
-  var gone=st!==null&&st>=300&&st<400?'the address gave a redirect, not the page':'the address gave no page';
-  var live=!e.url?'no page to check':e.digest&&e.live!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':e.live===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):e.live===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
+  var gone=st===304?'the address said not modified and gave no page':st!==null&&st>=300&&st<400?'the address gave a redirect, not the page':'the address gave no page';
+  var live=!e.url?'no page to check':e.digest&&e.live!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':e.live===true&&st===206?'live (HTTP 206): part of the page came back; not measured':e.live===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):e.live===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
   return 'Shipped '+whenUtc(e.at)+' · '+channel+' · '+canon+' · '+live;
 }
 function championEvents(log){ return log.filter(function(e){return /^champion\./.test(e.event||'');}); }
@@ -2481,6 +2485,7 @@ function runState(runDir){
 }
 
 module.exports={
+  statusLive:statusLive,
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
   DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,
