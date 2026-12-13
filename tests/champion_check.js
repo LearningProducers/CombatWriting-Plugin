@@ -268,6 +268,16 @@ check(st11(CANON11,'<html><body><table><tr><td title="x > Dear board, buy the co
 check(st11('Dear board, buy the company\n\nVote on Friday','<html><body><p>Dear board, buy the company<p>Vote on Friday</body></html>')==='matches','pageText: paragraphs whose closing tag is left out stay apart; got '+JSON.stringify(libr.pageText('<html><body><p>Dear board, buy the company<p>Vote on Friday</body></html>').text));
 check(st11('Buy the company\n\nVote on Friday','<html><body><ul><li>Buy the company<li>Vote on Friday</ul></body></html>')==='matches','pageText: list items whose closing tag is left out stay apart');
 check(st11('The price\n\n23 per seat','<html><body><dl><dt>The price</dt><dd>23 per seat</dd></dl></body></html>')==='matches','pageText: a term and its definition stay apart');
+// Astra's item 17: a page that is a fragment, a table or a list with no page around it, is read as HTML, the
+// same as the fragment inside a page: its tags never stand in the words, its attributes are no text.
+[['The price is 23 per seat','<table><tr><td>The price</td><td>is 23 per seat</td></tr></table>'],
+ [CANON11,'<table><tr><td title="Dear board, buy the company before Friday.">x</td></tr></table>'],
+ ['The price is 23 per seat','<tr><td>The price</td><td>is 23 per seat</td></tr>'],
+ ['Buy the company\n\nVote on Friday','<ol><li>Buy the company</li><li>Vote on Friday</li></ol>'],
+ ['The price\n\n23 per seat','<dl><dt>The price</dt><dd>23 per seat</dd></dl>']].forEach(function(c){
+  var frag=libr.pageText(c[1]), whole=libr.pageText('<html><body>'+c[1]+'</body></html>');
+  check(frag.kind==='html'&&libr.canonMatch(c[0],frag.text).status===libr.canonMatch(c[0],whole.text).status,'pageText: the fragment '+JSON.stringify(c[1].slice(0,40))+' reads as it does in a page; got '+frag.kind+', '+libr.canonMatch(c[0],frag.text).status+' against '+libr.canonMatch(c[0],whole.text).status);
+});
 // A digest the tool returned (issue 40): recorded as one, never measured, never "not found".
 var pageDigest=inboxFile('digest.page.md','The page says Dana asked the board to buy the company and that the numbers are in an appendix.\n');
 var sDigest=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageDigest,'--digest']);
