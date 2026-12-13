@@ -621,6 +621,21 @@ node('check-answer.js',[path.join(ri12,'rounds','02-battle','seat-2.answer.md'),
 var ri12r=lib.roundAnswers(ri12,'02-battle',lib.readSeats(ri12).seats).filter(function(a){return a.seat.id==='seat-2';})[0];
 check(!ri12r.missing,'record integrity (section): after the second check, the section fault is a note and the answer is carried; got '+JSON.stringify(ri12r.reasons||ri12r));
 
+// source (item 7): a valid flip shows the cited answer's sentence that holds the quote, so "safe to publish"
+// quoted from "not safe to publish" shows the negation on the state, the record and the board. Still valid:
+// the checker checks the contract, never the truth of a claim.
+var ri13=riRun('source');
+['seat-1','seat-2'].forEach(function(s){ pk(ri13,'01-sparring',s); });
+ans(ri13,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri13,'01-sparring','seat-2','RATING: 4/10\nThe numbers are thin. It is not safe to publish as it stands. Fix the close.\n');
+['seat-1','seat-2'].forEach(function(s){ pk(ri13,'02-battle',s,['--rerate']); });
+ans(ri13,'02-battle','seat-1',sect('RATING: 6/10\nBeacon wrote "safe to publish as it stands" and that moved me.\n'));
+var c13=stateCell(ri13,'02-battle','seat-1'), f13=flipOf(ri13,'02-battle','seat-1');
+check(c13.kind==='flip-valid'&&f13.sum.source==='It is not safe to publish as it stands.','record integrity (source): check-flip names the sentence that holds the quote; got '+JSON.stringify(f13.sum&&f13.sum.source));
+check(c13.flip_source==='It is not safe to publish as it stands.'&&c13.title.indexOf('It is not safe to publish as it stands.')>=0,'record integrity (source): the state carries the sentence and its title shows it; got '+JSON.stringify({s:c13.flip_source,t:c13.title}));
+node('render-record.js',['--run',ri13]); node('render-board.js',['--run',ri13]);
+check(/flip from 8, valid \(quoted seat-2 from “It is not safe to publish as it stands\.”\)/.test(fs.readFileSync(path.join(ri13,'record.md'),'utf8')),'record integrity (source): the record prints the sentence after the flip');
+check(fs.readFileSync(path.join(ri13,'board.html'),'utf8').indexOf('title="quoted seat-2 from “It is not safe to publish as it stands.”"')>=0,'record integrity (source): the board\'s title shows the sentence');
+
 // Refusals.
 fs.mkdirSync(path.join(run,'rounds','03-final'));
 check(node('check-flip.js',['--run',run,'--round','03-final','--seat','seat-1']).status===2,'final round should exit 2');
