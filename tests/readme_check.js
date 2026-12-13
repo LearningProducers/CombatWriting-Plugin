@@ -101,7 +101,7 @@ prompts.forEach(function(pr){
   // The help block opens with the motto, a champion block with its Shipped, Result or Insight line
   // (ruled 2026-10-19; champion is not a round and prints no crew line), every other with the crew line.
   var first=(out||'').split('\n')[0];
-  check(!!out&&(cmd==='help'?first==='Reading is Peace. Writing is War.':cmd==='champion'?/^(Shipped|Result recorded|Insight recorded) /.test(first):/^Crew:/.test(first)),'plugin README: the output block after "'+pr.text.slice(0,40)+'" does not open with '+(cmd==='help'?'the motto':cmd==='champion'?'a Shipped, Result or Insight line':'the crew line'));
+  check(!!out&&(cmd==='help'?first==='Reading is Peace. Writing is War.':cmd==='champion'?/^(Shipped|Result recorded|Insight recorded) /.test(first):/^(\*\*)?Crew:(\*\*)?/.test(first)),'plugin README: the output block after "'+pr.text.slice(0,40)+'" does not open with '+(cmd==='help'?'the motto':cmd==='champion'?'a Shipped, Result or Insight line':'the crew line'));
 });
 ['help','strategy','sparring','battle','champion'].forEach(function(c){ check(named[c],'plugin README: no example prompt for /cw:'+c); });
 var prose=p.replace(/```[\s\S]*?```/g,' ').replace(/<!--[\s\S]*?-->/g,' ');

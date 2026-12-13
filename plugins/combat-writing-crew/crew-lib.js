@@ -19,8 +19,10 @@ function readText(p){ return fs.readFileSync(p,'utf8'); }
 // anything is read, sent or written, the reason naming the file by its place in the run. The
 // file itself is opened with O_NOFOLLOW where the system has it, and the open file is checked
 // again (one name, a regular file) before a byte is read or written; a write truncates only after
-// that check. The run folder may itself sit under a link (a project under /tmp on a Mac): it is
-// compared by its real path.
+// that check, and every byte is written (the count each write returns is read until none is
+// left). A new file is made with mode 666 less the person's umask, as the plain write made it.
+// The run folder may itself sit under a link (a project under /tmp on a Mac): it is compared by
+// its real path.
 var NOFOLLOW=fs.constants.O_NOFOLLOW||0;
 function runFile(runDir,p,forWrite){
   var shown=path.relative(runDir,p)||p, root, dir, st=null;
@@ -45,8 +47,12 @@ function readRunText(runDir,p){
 }
 function writeRunText(runDir,p,text,append){
   var flags=fs.constants.O_WRONLY|fs.constants.O_CREAT|(append?fs.constants.O_APPEND:0)|NOFOLLOW;
-  var fd=fs.openSync(runFile(runDir,p,true),flags,0o644);
-  try{ heldOpen(runDir,p,fd); if(!append)fs.ftruncateSync(fd,0); fs.writeSync(fd,text); }finally{ fs.closeSync(fd); }
+  var fd=fs.openSync(runFile(runDir,p,true),flags,0o666), buf=Buffer.from(String(text),'utf8'), off=0;
+  try{
+    heldOpen(runDir,p,fd);
+    if(!append)fs.ftruncateSync(fd,0);
+    while(off<buf.length)off+=fs.writeSync(fd,buf,off,buf.length-off);
+  }finally{ fs.closeSync(fd); }
 }
 function appendLog(runDir,obj){
   writeRunText(runDir,path.join(runDir,'log.jsonl'),JSON.stringify(Object.assign({ts:new Date().toISOString()},obj))+'\n',true);

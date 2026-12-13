@@ -21,6 +21,12 @@
 //     regular file) is refused: no request, the outside text in no request. An answer file that is
 //     a hard link to a file outside the run is refused before anything is sent, and the outside
 //     file keeps every byte (a write that truncated before its check would empty it).
+//   - Each refusal above runs on a server started for it, so a red reads as a request sent or a
+//     file changed, never as a call that timed out behind an earlier request's window.
+//   - The race, in this process: lstat made to report a lone regular file for one name, once, as a
+//     swap between the look and the open would. A hard-linked answer is refused on the open file
+//     with every outside byte kept; a hard-linked packet is refused with nothing read; a symbolic
+//     link is refused at the open, which follows no link. A long write lands whole.
 //   - seats.json as a link is refused by crew_register, and the file it points at is unchanged.
 //   - log.jsonl as a link: the add-on's own append refuses it and the file it points at is unchanged.
 //   - The key file on Windows: with the platform read as win32, a key file that is owner-only on
@@ -97,27 +103,35 @@ function newRun(){
 function packet(run,round){ return node('packet.js',['--run',run,'--round',round,'--seat','seat-2']); }
 function outsideFile(name,text){ var p=path.join(outside,name); fs.writeFileSync(p,text); return p; }
 
+// Each leg that expects a refusal runs on a server of its own, started for it and stopped after it,
+// so no earlier request's per-minute window stands in its way: on code that does not refuse, the
+// leg reads red because a request was sent or a file changed, never because a call timed out.
+var dir;
+async function onFresh(fn){ var t=await start(dir); try{ return await fn(t); }finally{ await t.stop(); } }
+
 async function main(){
   await new Promise(function(r){ fake.listen(0,'127.0.0.1',r); });
-  var dir=stage('http://127.0.0.1:'+fake.address().port+'/v1');
-  var s=await start(dir), r, run, before, target;
+  dir=stage('http://127.0.0.1:'+fake.address().port+'/v1');
+  var r, run, before, target, pk;
 
   // The ground: a plain packet is answered.
   run=newRun();
-  r=await s.call('crew_register',{run:run});
-  check(!r.isError&&(r.data.added||[]).some(function(x){ return x.id==='seat-2'; }),'the test\'s ground: crew_register should seat an outside seat-2, got '+r.raw.slice(0,300));
-  packet(run,'01-sparring');
-  before=posts();
-  r=await s.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'});
-  check(!r.isError&&r.data.ok===true&&posts()===before+1&&fs.existsSync(path.join(run,'rounds','01-sparring','seat-2.answer.md')),'a plain packet should be answered with one request and an answer file, got '+r.raw.slice(0,300));
+  await onFresh(async function(s){
+    r=await s.call('crew_register',{run:run});
+    check(!r.isError&&(r.data.added||[]).some(function(x){ return x.id==='seat-2'; }),'the test\'s ground: crew_register should seat an outside seat-2, got '+r.raw.slice(0,300));
+    packet(run,'01-sparring');
+    before=posts();
+    r=await s.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'});
+    check(!r.isError&&r.data.ok===true&&posts()===before+1&&fs.existsSync(path.join(run,'rounds','01-sparring','seat-2.answer.md')),'a plain packet should be answered with one request and an answer file, got '+r.raw.slice(0,300));
+  });
 
   // A packet that is a link to a file outside the run.
   target=outsideFile('private.md','PRIVATE OUTSIDE TEXT\n');
   packet(run,'02-sparring');
-  var pk=path.join(run,'rounds','02-sparring','seat-2.packet.md');
+  pk=path.join(run,'rounds','02-sparring','seat-2.packet.md');
   fs.unlinkSync(pk); fs.symlinkSync(target,pk);
   before=posts();
-  r=await s.call('crew_answer',{run:run,round:'02-sparring',seat:'seat-2'});
+  r=await onFresh(function(s){ return s.call('crew_answer',{run:run,round:'02-sparring',seat:'seat-2'}); });
   check(r.isError&&/not a regular file \(a link or a folder\)/.test(r.raw),'a packet that is a link should be refused, the reason naming a link, got '+r.raw.slice(0,300));
   check(posts()===before&&requests.every(function(q){ return JSON.stringify(q.body||'').indexOf('PRIVATE OUTSIDE TEXT')<0; }),'a packet that is a link: nothing should be sent, and the outside text should reach no request');
   check(read(target)==='PRIVATE OUTSIDE TEXT\n'&&!fs.existsSync(path.join(run,'rounds','02-sparring','seat-2.answer.md')),'a packet that is a link: the outside file should be unchanged and no answer written');
@@ -129,7 +143,7 @@ async function main(){
   fs.copyFileSync(path.join(roundDir,'seat-2.packet.md'),path.join(away,'seat-2.packet.md'));
   fs.rmSync(roundDir,{recursive:true}); fs.symlinkSync(away,roundDir);
   before=posts();
-  r=await s.call('crew_answer',{run:run,round:'03-sparring',seat:'seat-2'});
+  r=await onFresh(function(s){ return s.call('crew_answer',{run:run,round:'03-sparring',seat:'seat-2'}); });
   check(r.isError&&/resolves outside the run folder/.test(r.raw)&&posts()===before&&!fs.existsSync(path.join(away,'seat-2.answer.md')),'a round folder that is a link outside the run should be refused before any request, got '+r.raw.slice(0,300));
 
   // An answer file that is a link to a file outside the run.
@@ -137,8 +151,8 @@ async function main(){
   packet(run,'04-sparring');
   fs.symlinkSync(target,path.join(run,'rounds','04-sparring','seat-2.answer.md'));
   before=posts();
-  r=await s.call('crew_answer',{run:run,round:'04-sparring',seat:'seat-2'});
-  check(r.isError&&/not a regular file/.test(r.raw)&&posts()===before&&read(target)==='KEEP ME\n','an answer file that is a link should be refused before anything is sent and the file it points at left as it was, got '+r.raw.slice(0,300));
+  r=await onFresh(function(s){ return s.call('crew_answer',{run:run,round:'04-sparring',seat:'seat-2'}); });
+  check(r.isError&&/not a regular file/.test(r.raw)&&posts()===before&&read(target)==='KEEP ME\n','an answer file that is a link should be refused before anything is sent and the file it points at left as it was, got '+r.raw.slice(0,300)+' / outside now '+JSON.stringify(read(target)));
 
   // A packet that is a hard link to a file outside the run.
   target=outsideFile('hard-private.md','HARD OUTSIDE TEXT\n');
@@ -146,7 +160,7 @@ async function main(){
   pk=path.join(run,'rounds','05-sparring','seat-2.packet.md');
   fs.unlinkSync(pk); fs.linkSync(target,pk);
   before=posts();
-  r=await s.call('crew_answer',{run:run,round:'05-sparring',seat:'seat-2'});
+  r=await onFresh(function(s){ return s.call('crew_answer',{run:run,round:'05-sparring',seat:'seat-2'}); });
   check(r.isError&&/more than one name \(a hard link\)/.test(r.raw)&&posts()===before&&requests.every(function(q){ return JSON.stringify(q.body||'').indexOf('HARD OUTSIDE TEXT')<0; }),'a packet that is a hard link to an outside file should be refused with no request, the reason naming a hard link, got '+r.raw.slice(0,300));
 
   // An answer file that is a hard link to a file outside the run.
@@ -154,7 +168,7 @@ async function main(){
   packet(run,'06-sparring');
   fs.linkSync(target,path.join(run,'rounds','06-sparring','seat-2.answer.md'));
   before=posts();
-  r=await s.call('crew_answer',{run:run,round:'06-sparring',seat:'seat-2'});
+  r=await onFresh(function(s){ return s.call('crew_answer',{run:run,round:'06-sparring',seat:'seat-2'}); });
   check(r.isError&&/more than one name \(a hard link\)/.test(r.raw)&&posts()===before&&read(target)==='KEEP EVERY BYTE\n','an answer file that is a hard link to an outside file should be refused before anything is sent and the outside file kept byte for byte, got '+r.raw.slice(0,300)+' / outside now '+JSON.stringify(read(target)));
 
   // seats.json as a link.
@@ -162,9 +176,8 @@ async function main(){
   target=outsideFile('seats.json',read(path.join(run,'seats.json')));
   fs.unlinkSync(path.join(run,'seats.json')); fs.symlinkSync(target,path.join(run,'seats.json'));
   var seatsBefore=read(target);
-  r=await s.call('crew_register',{run:run});
+  r=await onFresh(function(s){ return s.call('crew_register',{run:run}); });
   check(r.isError&&/seats\.json is not a regular file/.test(r.raw)&&read(target)===seatsBefore,'seats.json as a link should be refused by crew_register and the file it points at left as it was, got '+r.raw.slice(0,300));
-  await s.stop();
 
   // log.jsonl as a link: the add-on's own append refuses it.
   var lib=require(path.join(crewDir,'crew-lib.js'));
@@ -173,6 +186,37 @@ async function main(){
   fs.unlinkSync(path.join(run,'log.jsonl')); fs.symlinkSync(target,path.join(run,'log.jsonl'));
   var thrown=null; try{ lib.appendLog(run,{event:'test'}); }catch(e){ thrown=e.message; }
   check(!!thrown&&/log\.jsonl is not a regular file/.test(thrown)&&read(target)==='','log.jsonl as a link: the append should be refused and the file it points at left empty, got '+thrown);
+
+  // The race: a name that passed the check when it was looked at and is a link when it is opened.
+  // lstat is made to report a lone regular file for that one name, once, as a swap between the look
+  // and the open would; the open file's own check, and the open that follows no link, must refuse.
+  var raceDir=path.join(run,'rounds','07-race'); fs.mkdirSync(raceDir,{recursive:true});
+  var lone=path.join(raceDir,'lone.md'); fs.writeFileSync(lone,'one name\n');
+  function raced(victim,fn){
+    var realLstat=fs.lstatSync, thrownHere=null;
+    fs.lstatSync=function(p){ if(p===victim){ fs.lstatSync=realLstat; return realLstat(lone); } return realLstat.apply(fs,arguments); };
+    try{ fn(); }catch(e){ thrownHere=e.message; }finally{ fs.lstatSync=realLstat; }
+    return thrownHere;
+  }
+  // A hard-linked answer, swapped in after the look: the write must refuse and cut no byte.
+  target=outsideFile('race-hard-answer.md','RACE KEEP EVERY BYTE\n');
+  var victim=path.join(raceDir,'seat-2.answer.md'); fs.linkSync(target,victim);
+  thrown=raced(victim,function(){ lib.writeRunText(run,victim,'OVERWRITTEN\n',false); });
+  check(!!thrown&&/more than one name \(a hard link\)/.test(thrown)&&read(target)==='RACE KEEP EVERY BYTE\n','a hard-linked answer swapped in after the look should be refused on the open file and the outside file kept byte for byte, got '+thrown+' / outside now '+JSON.stringify(read(target)));
+  // A hard-linked packet, swapped in after the look: the read must refuse.
+  target=outsideFile('race-hard-packet.md','RACE OUTSIDE TEXT\n');
+  victim=path.join(raceDir,'seat-2.packet.md'); fs.linkSync(target,victim);
+  var got=null; thrown=raced(victim,function(){ got=lib.readRunText(run,victim); });
+  check(!!thrown&&/more than one name \(a hard link\)/.test(thrown)&&got===null,'a hard-linked packet swapped in after the look should be refused on the open file and nothing read, got '+thrown+' / read '+JSON.stringify(got));
+  // A symbolic link swapped in after the look: the open must not follow it.
+  target=outsideFile('race-sym-answer.md','RACE KEEP ME\n');
+  victim=path.join(raceDir,'seat-3.answer.md'); fs.symlinkSync(target,victim);
+  thrown=raced(victim,function(){ lib.writeRunText(run,victim,'OVERWRITTEN\n',false); });
+  check(!!thrown&&read(target)==='RACE KEEP ME\n','a symbolic link swapped in after the look should be refused at the open and the file it points at left as it was, got '+thrown+' / outside now '+JSON.stringify(read(target)));
+  // Every byte of a long write lands.
+  var long='x'.repeat(300000)+'\n';
+  lib.writeRunText(run,path.join(raceDir,'long.md'),long,false);
+  check(read(path.join(raceDir,'long.md'))===long,'a long write should land whole');
 
   // The key file on Windows.
   var keyDir=path.join(tmp,'keyhome','.combat-writing'); fs.mkdirSync(keyDir,{recursive:true}); fs.chmodSync(keyDir,0o700);
