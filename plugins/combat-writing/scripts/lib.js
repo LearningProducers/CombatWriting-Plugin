@@ -248,8 +248,9 @@ function canonMatch(canon,page){
 }
 // The page's text (issue 40): a page the host saved whole is HTML on most
 // channels, so before the match the markup is dropped: scripts, styles and comments go, block
-// ends become paragraph breaks, a table cell's end becomes a space (so "2" and "3" in two cells
-// never read as "23"), every other tag goes, the common entities are decoded. A page
+// ends become paragraph breaks, a table cell's opening and closing tags become spaces (a cell needs
+// no closing tag, so "2" and "3" in two cells never read as "23"), every other tag goes, the common
+// entities are decoded. A page
 // with no markup is measured as it is. Returns {kind: 'html' | 'text', text}.
 function pageText(raw){
   var s=String(raw||'').replace(/^﻿/,'');
@@ -260,7 +261,7 @@ function pageText(raw){
   do{
     before=s;
     s=s.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<!--[\s\S]*?-->/g,' ');
-    s=s.replace(/<\/(?:p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre)>/gi,'\n\n').replace(/<br\s*\/?>/gi,'\n').replace(/<\/t[dh]\s*>/gi,' ').replace(/<[^>]+>/g,'');
+    s=s.replace(/<\/(?:p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre)>/gi,'\n\n').replace(/<br\s*\/?>/gi,'\n').replace(/<\/?t[dh](?:\s[^>]*)?>/gi,' ').replace(/<[^>]+>/g,'');
   }while(s!==before);
   s=s.replace(/&nbsp;/g,' ').replace(/&#(\d+);/g,function(_,n){return codeChar(parseInt(n,10));}).replace(/&#x([0-9a-f]+);/gi,function(_,h){return codeChar(parseInt(h,16));})
     .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
