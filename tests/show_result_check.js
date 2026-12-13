@@ -769,8 +769,8 @@ check(/^Voices: nothing rendered by the plugin: /.test(rr7)&&fs.readdirSync(dRun
 // The voices: the script's line names a folder that is no run: nothing is started there.
 var rr8=bare('real run: the script\'s line names a folder that is no run',call(post('R=x; node '+path.join(scripts,'speak.js')+' --run $R --round 01-sparring','Voices: the speech engine wrote no sound in this shell (a sandbox); seat-1 owed for round 01-sparring of '+notRun+'.\n'),null,sayEnv));
 check(/^Voices: nothing rendered by the plugin: not a run folder/.test(rr8)&&fs.readdirSync(notRun).join(',')==='board.html','real run: a line naming a folder that is no run renders nothing there; got '+JSON.stringify(rr8));
-// The Windows opener: cmd reads `&`, `|`, `<`, `>`, `^`, `%` and `"` in a path as its own, so a board whose path holds one
-// is not handed to it. Run here with the platform named win32 and a stand-in `cmd` first on the PATH that records its words.
+// The Windows opener: cmd reads `&`, `|`, `<`, `>`, `^`, `%` and `"` in a path as its own, and may split an unquoted path on
+// `,`, `;` and `=` (Node quotes a path that holds a space or a tab), so a board whose path holds one is not handed to it. Run here with the platform named win32 and a stand-in `cmd` first on the PATH that records its words.
 if(process.platform==='win32')console.log('skip real run: the Windows opener legs (they stand in for cmd, and here cmd is real)');
 else{
   var winPre=path.join(tmp,'as-win32.js'); fs.writeFileSync(winPre,'Object.defineProperty(process,"platform",{value:"win32"});\n');
@@ -783,6 +783,15 @@ else{
   var ampRun=path.join(tmp,'r&d','combat-writing','runs','x&y'); fs.mkdirSync(path.dirname(ampRun),{recursive:true}); fs.cpSync(run,ampRun,{recursive:true});
   var w2=asWin(post('node '+scripts+'/open-board.js --run "'+ampRun+'"',failedFor(path.join(ampRun,'board.html'))));
   check(w2.status===0&&cmdCalls().length===1&&!!w2.json&&/the plugin could not open it either: .*Windows opener/.test(w2.json.systemMessage),'real run, the Windows opener: a board whose path holds & is never handed to cmd, and the message says why; got '+JSON.stringify(cmdCalls())+' and '+JSON.stringify(w2.out.slice(0,200)));
+  // `;` is left out: the hook cuts a command at `;` before it reads --run, so such a path never reaches its opener.
+  [',','='].forEach(function(ch,i){
+    var bare=path.join(tmp,'p'+ch+i,'combat-writing','runs','x'), spaced=path.join(tmp,'p q'+ch+i,'combat-writing','runs','x');
+    [bare,spaced].forEach(function(r){ fs.mkdirSync(path.dirname(r),{recursive:true}); fs.cpSync(run,r,{recursive:true}); });
+    var n0=cmdCalls().length, w3=asWin(post('node '+scripts+'/open-board.js --run "'+bare+'"',failedFor(path.join(bare,'board.html'))));
+    check(w3.status===0&&cmdCalls().length===n0&&!!w3.json&&/the plugin could not open it either: .*Windows opener/.test(w3.json.systemMessage),'real run, the Windows opener: a board whose path holds '+JSON.stringify(ch)+' and no space is never handed to cmd; got '+JSON.stringify(cmdCalls().slice(n0))+' and '+JSON.stringify(w3.out.slice(0,200)));
+    var n1=cmdCalls().length, w4=asWin(post('node '+scripts+'/open-board.js --run "'+spaced+'"',failedFor(path.join(spaced,'board.html'))));
+    check(w4.status===0&&cmdCalls().length===n1+1&&!!w4.json&&w4.json.systemMessage==='Board opened by the plugin: '+path.join(spaced,'board.html'),'real run, the Windows opener: a board whose path holds '+JSON.stringify(ch)+' and a space goes to cmd quoted; got '+JSON.stringify(cmdCalls().slice(n1))+' and '+JSON.stringify(w4.out.slice(0,200)));
+  });
 }
 // The source: the opener's line is matched and never mined for a path.
 check(!/failed\[1\]/.test(src)&&/^var OPENER_FAILED=\/\^Board: \.\+\? /m.test(src),'show-result.js: the failed-opener pattern captures no path, and no path is taken from the line');

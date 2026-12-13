@@ -248,6 +248,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/champion_check.js` | shipped, result, insight: the script, the record, the board, the skill |
 | `tests/crew_check.js` | the add-on's server against a fake provider on localhost: keys, catalog, budget, window, truncation |
 | `tests/crew_repairs_check.js` | the add-on's repairs before the submission, on a staged copy of the add-on started as the manifest starts it: a key from the prompt or the key file and from no other place, the key in use scrubbed from error text, the tools' annotations, the seat id's pattern, the provider table beside the server alone, a refused key said, the size refusal's words, what the README says is sent |
+| `tests/crew_paths_check.js` | the add-on reads and writes only regular files inside the run folder: a link, symbolic or hard, in a packet's, an answer's or seats.json's place, or a round folder outside the run, is refused before anything is sent; on Windows the key file is refused by name |
 | `tests/crew_state_check.js` | the Seats line when the crew is short, with the next command |
 | `tests/draft_facts_check.js` | the draft's counts, measured by code |
 | `tests/draft_parts_check.js` | the labeled draft: greeting, opening sentence, body, closer |

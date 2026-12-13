@@ -12,13 +12,55 @@
 var fs=require('fs'), path=require('path'), os=require('os'), http=require('http'), https=require('https'), url=require('url');
 
 function readText(p){ return fs.readFileSync(p,'utf8'); }
+// THE RUN FOLDER'S WALL. Every file the add-on reads or writes in a run (seats.json, log.jsonl, a
+// packet, an answer) is taken only as a regular file with one name whose folder resolves inside
+// the run folder: a link in its place, symbolic or hard (a second name for a file that may stand
+// outside the run), or a folder on the way that resolves outside the run, is refused before
+// anything is read, sent or written, the reason naming the file by its place in the run. The
+// file itself is opened with O_NOFOLLOW where the system has it, and the open file is checked
+// again (one name, a regular file) before a byte is read or written; a write truncates only after
+// that check, and every byte is written (the count each write returns is read until none is
+// left). A new file is made with mode 666 less the person's umask, as the plain write made it.
+// The run folder may itself sit under a link (a project under /tmp on a Mac): it is compared by
+// its real path.
+var NOFOLLOW=fs.constants.O_NOFOLLOW||0;
+function runFile(runDir,p,forWrite){
+  var shown=path.relative(runDir,p)||p, root, dir, st=null;
+  try{ root=fs.realpathSync(runDir); }catch(e){ throw new Error('run folder not found: '+runDir); }
+  try{ dir=fs.realpathSync(path.dirname(p)); }catch(e){ throw new Error(shown+': its folder is not in the run; nothing is read or written there'); }
+  if(dir!==root&&dir.indexOf(root+path.sep)!==0)throw new Error(shown+' resolves outside the run folder; nothing is read, sent or written there');
+  try{ st=fs.lstatSync(p); }catch(e){ if(e.code!=='ENOENT')throw e; }
+  if(st&&!st.isFile())throw new Error(shown+' is not a regular file (a link or a folder); nothing is read, sent or written there');
+  if(st&&st.nlink>1)throw new Error(shown+' has more than one name (a hard link); nothing is read, sent or written there');
+  if(!st&&!forWrite)throw new Error(shown+' is not in the run');
+  return path.join(dir,path.basename(p));
+}
+// The open file, checked again: a name swapped between runFile and the open is caught here.
+function heldOpen(runDir,p,fd){
+  var st=fs.fstatSync(fd), shown=path.relative(runDir,p)||p;
+  if(!st.isFile())throw new Error(shown+' is not a regular file (a link or a folder); nothing is read, sent or written there');
+  if(st.nlink>1)throw new Error(shown+' has more than one name (a hard link); nothing is read, sent or written there');
+}
+function readRunText(runDir,p){
+  var fd=fs.openSync(runFile(runDir,p,false),fs.constants.O_RDONLY|NOFOLLOW);
+  try{ heldOpen(runDir,p,fd); return fs.readFileSync(fd,'utf8'); }finally{ fs.closeSync(fd); }
+}
+function writeRunText(runDir,p,text,append){
+  var flags=fs.constants.O_WRONLY|fs.constants.O_CREAT|(append?fs.constants.O_APPEND:0)|NOFOLLOW;
+  var fd=fs.openSync(runFile(runDir,p,true),flags,0o666), buf=Buffer.from(String(text),'utf8'), off=0;
+  try{
+    heldOpen(runDir,p,fd);
+    if(!append)fs.ftruncateSync(fd,0);
+    while(off<buf.length)off+=fs.writeSync(fd,buf,off,buf.length-off);
+  }finally{ fs.closeSync(fd); }
+}
 function appendLog(runDir,obj){
-  fs.appendFileSync(path.join(runDir,'log.jsonl'),JSON.stringify(Object.assign({ts:new Date().toISOString()},obj))+'\n');
+  writeRunText(runDir,path.join(runDir,'log.jsonl'),JSON.stringify(Object.assign({ts:new Date().toISOString()},obj))+'\n',true);
 }
 function readLog(runDir){
   var p=path.join(runDir,'log.jsonl');
   if(!fs.existsSync(p))return [];
-  return readText(p).split('\n').filter(Boolean).map(function(l){try{return JSON.parse(l);}catch(e){return null;}}).filter(Boolean);
+  return readRunText(runDir,p).split('\n').filter(Boolean).map(function(l){try{return JSON.parse(l);}catch(e){return null;}}).filter(Boolean);
 }
 // A SEAT'S NAME HAS ONE SHAPE (issue 247). A seat's model and maker stand in every packet, in the
 // record and in the short form the host reads, outside every fence, so a name is text that can
@@ -70,9 +112,9 @@ function holdSeats(file){
 function readSeats(runDir){
   var p=path.join(runDir,'seats.json');
   if(!fs.existsSync(p))throw new Error('no seats.json in '+runDir+'; is this a Combat Writing run folder?');
-  return holdSeats(JSON.parse(readText(p)));
+  return holdSeats(JSON.parse(readRunText(runDir,p)));
 }
-function writeSeats(runDir,seatsFile){ fs.writeFileSync(path.join(runDir,'seats.json'),JSON.stringify(seatsFile,null,2)+'\n'); }
+function writeSeats(runDir,seatsFile){ writeRunText(runDir,path.join(runDir,'seats.json'),JSON.stringify(seatsFile,null,2)+'\n',false); }
 
 // The provider table: providers.json beside this file and no other. It names the host each key
 // is sent to, so nothing outside the add-on's own folder can move it: no variable, no argument,
@@ -116,6 +158,8 @@ function keyValue(name){
 // is never inside a project or the plugin, and the add-on never writes it. CW_CREW_KEY_FILE
 // moves the path for the tests only.
 var KEY_FILE='.combat-writing/keys';
+// The platform, read at each call so a test can try the Windows branch on any system.
+function PLATFORM(){ return process.platform; }
 function keyFilePath(){ var o=(process.env.CW_CREW_KEY_FILE||'').trim(); return o?o:path.join(os.homedir(),'.combat-writing','keys'); }
 function keyFileShown(){ var o=(process.env.CW_CREW_KEY_FILE||'').trim(); return o?o:'~/'+KEY_FILE; }
 function modeOf(st){ return (st.mode&0o777).toString(8); }
@@ -123,6 +167,9 @@ var KEY_LINE=/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
 function readKeyFile(){
   var p=keyFilePath(), shown=keyFileShown(), st;
   try{ st=fs.lstatSync(p); }catch(e){ return {present:false,keys:{},refused:null}; }
+  // Windows reports no owner-only mode (Node reads a file there as 666 or 444), so the floor
+  // cannot be read: the file is refused there by name, never read and never let through.
+  if(PLATFORM()==='win32')return {present:true,keys:{},refused:shown+' is not read on Windows: Windows does not report whether a file is owner-only, so the add-on cannot hold it to its floor; enter the key in the masked prompt, '+CONFIGURE_COMMAND+'; nothing is read from it'};
   if(!st.isFile())return {present:true,keys:{},refused:shown+' is not a regular file (a symlink or a folder); nothing is read from it'};
   if(st.mode&0o077)return {present:true,keys:{},refused:shown+' is open to others (mode '+modeOf(st)+'); it must be owner-only: chmod 600 '+shown+'; nothing is read from it'};
   var dst;
@@ -510,7 +557,7 @@ function scrubKeys(text){
 var ERROR_MAX=300;
 function errorLine(text){ return oneLine(scrubIds(text),ERROR_MAX); }
 
-module.exports={isModelId:isModelId,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,holdSeats:holdSeats,errorLine:errorLine,scrubKeys:scrubKeys,MODEL_ID_RE:MODEL_ID_RE,MODEL_UNREPORTED:MODEL_UNREPORTED,MAKER_UNREPORTED:MAKER_UNREPORTED,readText:readText,readManifest:readManifest,manifestVersion:manifestVersion,appendLog:appendLog,readLog:readLog,readSeats:readSeats,writeSeats:writeSeats,
+module.exports={runFile:runFile,readRunText:readRunText,writeRunText:writeRunText,isModelId:isModelId,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,holdSeats:holdSeats,errorLine:errorLine,scrubKeys:scrubKeys,MODEL_ID_RE:MODEL_ID_RE,MODEL_UNREPORTED:MODEL_UNREPORTED,MAKER_UNREPORTED:MAKER_UNREPORTED,readText:readText,readManifest:readManifest,manifestVersion:manifestVersion,appendLog:appendLog,readLog:readLog,readSeats:readSeats,writeSeats:writeSeats,
   loadProviders:loadProviders,keyFor:keyFor,keyShape:keyShape,keyHint:keyHint,keyNext:keyNext,keyField:keyField,keyFilePath:keyFilePath,keyFileShown:keyFileShown,readKeyFile:readKeyFile,KEY_FILE:KEY_FILE,CONFIGURE_COMMAND:CONFIGURE_COMMAND,CAUSES:CAUSES,request:request,vendorOf:vendorOf,makerOf:makerOf,sizeOf:sizeOf,
   eligibleCatalog:eligibleCatalog,resolveSeat:resolveSeat,estimateTokens:estimateTokens,budgetFor:budgetFor,makeWindow:makeWindow,windowKey:windowKey,
   parseCapRefusal:parseCapRefusal,tokensForCap:tokensForCap,loweredMaxTokens:loweredMaxTokens,capRefusalReason:capRefusalReason,finishReason:finishReason,stoppedBy:stoppedBy,TOKENS_PER_WORD:TOKENS_PER_WORD,FIRST_LINE_TOKENS:FIRST_LINE_TOKENS,CAP_MARGIN:CAP_MARGIN,scrubIds:scrubIds,

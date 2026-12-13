@@ -355,14 +355,15 @@ check(portalRows.length===2&&portalRows.every(function(l){ return l.split('|')[2
 
 // THE LISTING'S FACE (issue 260). What a stranger meets first says what the directory's copy does when read alone.
 // The manifest's description is 300 characters or fewer; it and the marketplace's entry for `cw` say two fresh
-// readers, that other companies' models are the add-on's, that a seat rates again when the person asks, and that
-// seats read each other in the sharing rounds; neither says every result ends with a picker (the picker can be
-// switched off for a project).
+// readers, that a seat rates again when the person asks, and that seats read each other in the sharing rounds;
+// neither says every result ends with a picker (the picker can be switched off for a project). The marketplace's
+// entry says other companies' models are the add-on's; the manifest's, the directory's copy, names no add-on: the
+// listing names what ships in the folder, and the README and the help guide name the add-on (Part 165).
 var faceDesc=String(cw.description||''), faceEntry=String((((json('.claude-plugin/marketplace.json').plugins||[]).filter(function(e){ return e.name==='cw'; })[0])||{}).description||'');
 check(faceDesc.length>0&&faceDesc.length<=300,PLUGINS[0]+'/.claude-plugin/plugin.json: the description must be 300 characters or fewer; it is '+faceDesc.length);
 [[PLUGINS[0]+'/.claude-plugin/plugin.json: the description',faceDesc],['.claude-plugin/marketplace.json: the entry for cw',faceEntry]].forEach(function(d){
   check(/two fresh (?:AI )?readers/.test(d[1]),d[0]+' must say the crew is two fresh readers');
-  check(/add-on/.test(d[1])&&/other companies' models/i.test(d[1]),d[0]+' must say other companies\' models are the add-on\'s');
+  if(d[1]===faceEntry)check(/add-on/.test(d[1])&&/other companies' models/i.test(d[1]),d[0]+' must say other companies\' models are the add-on\'s');
   check(/rate again when you ask/.test(d[1]),d[0]+' must say a seat rates again when you ask');
   check(/in the sharing rounds/.test(d[1])&&!/reads each other in battle/.test(d[1]),d[0]+' must say the seats read each other in the sharing rounds, not in every battle round');
   check(!/ends with a picker/.test(d[1]),d[0]+' says every result ends with a picker; the picker can be switched off for a project');
@@ -371,7 +372,7 @@ check(faceDesc.length>0&&faceDesc.length<=300,PLUGINS[0]+'/.claude-plugin/plugin
 check(!/description names (?:the seven commands|what ships, the seven commands)/.test(read('docs/directory-checklist.md')),'docs/directory-checklist.md: two rows say the description names the seven commands, the record and the board; the short description names none of them');
 check(!/README and the description/.test(read('docs/directory-checklist.md')),'docs/directory-checklist.md: says the README and the description disclose the one link the host opens; the short description names no link, and the README and the privacy page disclose it');
 check(!/asked about Read and Write alone/.test(read('docs/directory-checklist.md'))&&/the fence is asked about Read, Write and the start of an agent/.test(read('docs/directory-checklist.md')),'docs/directory-checklist.md: says the fence is asked about Read and Write alone; hooks.json matches it to Read, Write and the two names of the tool that starts an agent');
-check(/not in (?:this|the Claude plugin) directory/.test(faceDesc),PLUGINS[0]+'/.claude-plugin/plugin.json: the description must say the add-on is not in the directory');
+check(!/add-on|other companies/i.test(faceDesc),PLUGINS[0]+'/.claude-plugin/plugin.json: the description names the add-on or other companies\' models; the listing names what ships in its folder, and the README and the help guide name the add-on');
 // Three claims that said more than the code, on the two READMEs. Which of the two holds a reader to Read and Write:
 // the agent file's `tools:` line, not the hook. What the board loads: nothing from the network; it links the run's
 // record and plays the run's own audio files. And the name `seat`: an agent of the person's own named exactly so is
@@ -454,7 +455,7 @@ var cwDesc=String(json(PLUGINS[0]+'/.claude-plugin/plugin.json').description||''
 var rowListing=clistRows.filter(function(l){ return /^\| \*\*Listing details\*\* /.test(l); })[0]||'', rowScoped=clistRows.filter(function(l){ return /^\| The `cw` plugin's description stays scoped /.test(l); })[0]||'';
 var saidLength=parseInt((/the description says in (\d+) characters or fewer/.exec(rowListing)||[])[1],10);
 check(saidLength>0&&cwDesc.length>0&&cwDesc.length<=saidLength,'docs/directory-checklist.md: the Listing details row must give a length the description keeps to; the row says '+saidLength+', the description is '+cwDesc.length+' characters');
-[[/two fresh readers/,/two fresh readers/],[/the rating from 1 to 10 with 7 forbidden/,/rates it 1 to 10, 7 forbidden/],[/the reading of each other in the sharing rounds/,/read each other in the sharing rounds/],[/a rating again when asked/,/rate again when you ask/],[/`\/cw:help`/,/\/cw:help/],[/they need an add-on that is not in the directory/,/need an add-on not in this directory/]].forEach(function(p){
+[[/two fresh readers/,/two fresh readers/],[/the rating from 1 to 10 with 7 forbidden/,/rates it 1 to 10, 7 forbidden/],[/the reading of each other in the sharing rounds/,/read each other in the sharing rounds/],[/a rating again when asked/,/rate again when you ask/],[/`\/cw:help`/,/\/cw:help/]].forEach(function(p){
   check(p[0].test(rowScoped)&&p[1].test(cwDesc),'docs/directory-checklist.md: the row on the description\'s scope must name '+p[0]+' and the description must hold '+p[1]+'; the row '+(p[0].test(rowScoped)?'does':'does not')+', the description '+(p[1].test(cwDesc)?'does':'does not'));
 });
 check(/not in the description/.test(rowScoped)&&!/https?:|shipped/.test(cwDesc),'docs/directory-checklist.md: the row says the one link the host opens is disclosed elsewhere and not in the description; the description must name no link and not `shipped`');

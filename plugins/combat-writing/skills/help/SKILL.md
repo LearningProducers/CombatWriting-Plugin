@@ -86,7 +86,7 @@ Ratings are 1 to 10 with 7 forbidden, never averaged; a changed rating quotes wh
 
 Two fresh readers by default. The add-on, named combat-writing-crew, seats other companies' models on your keys and takes the second chair, third chair or more.
 
-Right now: seat-1, a fresh reader, plus the add-on's seats, one per provider with a key.
+Right now: seat-1, a fresh reader, plus the add-on's seats, one per model a key seats (one Groq key seats two).
 Right now: the two fresh readers; the add-on is <not installed | installed but not running>. Next: <the one command for that state>.
 
 ## Where files land

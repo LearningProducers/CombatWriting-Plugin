@@ -161,7 +161,7 @@ check(/^Ratings are 1 to 10 with 7 forbidden, never averaged; a changed rating q
 check(/^Two fresh readers by default\. The add-on, named combat-writing-crew, seats other companies' models on your keys and takes the second chair, third chair or more\.$/m.test(guide),'guide: the crew in two sentences, the chairs the add-on takes');
 check(/^Under combat-writing\/ in your project: runs\/, inbox\/, insight-vault\.md, brief\.md, briefs\/, seats\.json, voices\.json, picker\.json\.$/m.test(guide),'guide: where files land');
 check(/^`\/cw:help <topic>` prints one section: stages, order, commands, next; rounds, champion, briefs, runs; crew, where, voices; files, record, privacy; rating; method\.$/m.test(guide),'guide: the More line lists the topic words in groups');
-var LIVE_1="Right now: seat-1, a fresh reader, plus the add-on's seats, one per provider with a key.";
+var LIVE_1="Right now: seat-1, a fresh reader, plus the add-on's seats, one per model a key seats (one Groq key seats two).";
 var LIVE_2="Right now: the two fresh readers; the add-on is <not installed | installed but not running>. Next: <the one command for that state>.";
 var live=glines.filter(function(l){return l.indexOf('Right now')>=0;});
 check(live.length===2&&live[0]===LIVE_1&&live[1]===LIVE_2,'guide: the two Right now templates verbatim, the add-on\'s then the fresh readers\' (issue 163); got '+JSON.stringify(live));
