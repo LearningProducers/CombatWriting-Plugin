@@ -200,6 +200,19 @@ check(none.status===2&&/--run is required/.test(none.stderr),'render-state with 
   check(/lib\.roundCell\(/.test(src)&&/lib\.finalCell\(/.test(src),'one scoreboard function: '+f+' should read lib.roundCell and lib.finalCell');
 });
 
+// A rated answer whose rewrite was found a copy: the state, the board and the record each name the copy
+// (the board did; the state's rated cell did not, until the three read one cell).
+var cp9=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','copy-rated','--model','Test Model']).stdout.trim(),2,'Copy Source');
+node('packet.js',['--run',cp9,'--round','01-sparring','--seat','seat-1']);
+fs.writeFileSync(path.join(cp9,'rounds','01-sparring','seat-1.answer.md'),'RATING: 6/10\nThe ask lands late.\n');
+fs.appendFileSync(path.join(cp9,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'answer.checked',round:'01-sparring',seat:'seat-1',file:'rounds/01-sparring/seat-1.answer.md',ok:true,contract:'rating',copy:{seat:'seat-2',round:'01-sparring',share:0.9}})+'\n');
+var cs9=lib.runState(cp9).rounds.filter(function(r){return r.round==='01-sparring';})[0];
+var cell9=cs9&&cs9.cells?cs9.cells['seat-1']:null;
+check(!!cell9&&cell9.rating===6&&/copy of Copy Source/.test(cell9.mark||''),'one cell (a rated copy): the state names the copy; got '+JSON.stringify(cell9&&{rating:cell9.rating,mark:cell9.mark}));
+node('render-record.js',['--run',cp9]); node('render-board.js',['--run',cp9]);
+check(/6\/10[^|]* · copy of Copy Source/.test(fs.readFileSync(path.join(cp9,'record.md'),'utf8')),'one cell (a rated copy): the record names the copy');
+check(/copy of Copy Source/.test(fs.readFileSync(path.join(cp9,'board.html'),'utf8')),'one cell (a rated copy): the board names the copy');
+
 fs.rmSync(proj,{recursive:true,force:true});
 if(failures.length){ failures.forEach(function(f){ console.log('FAIL: '+f); }); console.log('state_check: '+failures.length+' failed, '+passes+' passed'); process.exit(1); }
 console.log('state_check: all passed, '+passes+' checks');

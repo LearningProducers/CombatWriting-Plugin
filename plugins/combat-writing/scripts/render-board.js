@@ -71,17 +71,6 @@ var read=lib.renderLite;
 function paras(text){
   return String(text).replace(/\r\n/g,'\n').replace(/^﻿/,'').trim().split(/\n\s*\n/).map(function(p){return '<p>'+esc(p).replace(/\n/g,'<br>')+'</p>';}).join('');
 }
-function lastLog(pred){ for(var i=log.length-1;i>=0;i--){ if(pred(log[i]))return log[i]; } return null; }
-// A cut read: the add-on's (crew.answered) or the checker's (answer.checked), whichever is last for the seat, round and read.
-function truncationOf(seat,round,read){
-  var e=lastLog(function(x){return (x.event==='crew.answered'&&x.round===round&&x.seat===seat.id&&(x.read||'rating')===read)
-    ||(x.event==='answer.checked'&&x.round===round&&x.seat===seat.id&&x.truncated&&(x.contract==='sn'||x.contract==='redflag'?x.contract:'rating')===read);});
-  if(!e||!e.truncated)return null;
-  return Object.assign({by:e.event==='answer.checked'?'checker':'add-on'},e.truncated);
-}
-function withTrunc(mark,t){ return t?(mark?mark+' · ':'')+'truncated at '+t.at+' words':mark; }
-
-// One seat in one non-final round, from the files with the log's verdicts where it has them.
 // The fence lines (issue 108) stay in the
 // file for the checker and leave the page: the fold's full read and the spoken text drop them, and the
 // spoken text drops the bare Answer label too, so a reading opens on the seat's words.
@@ -122,39 +111,16 @@ function voiceFile(round,seatId){
   });
   return {src:'rounds/'+round+'/'+f,voice:voice,renders:renders};
 }
+// One seat in one round, and one seat in a final round: the state's own cells (lib.roundCell, lib.finalCell),
+// the one place a cell's word and marks are decided; the board adds the reason a missing seat is missing.
 function cell(seat,round){
-  var p=path.join(runDir,'rounds',round,seat.id+'.answer.md');
-  // A missing seat says why when the crew add-on logged a reason for it (lib.missingReason).
-  if(!fs.existsSync(p))return lib.wasAsked(runDir,round,seat.id,log)?{kind:'missing',text:'missing',rating:null,why:lib.missingWhy(lib.missingReason(log,seat.id,round,'rating'))}:{kind:'not-asked',text:'not asked',rating:null};
-  var text=lib.readText(p);
-  var contract=lib.contractSent(runDir,round,p,log);
-  var logged=lastLog(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&(!e.contract||e.contract===contract);});
-  var check=lib.checkAnswer(text,lib.capInForce(runDir,round,p,logged,log),contract);
-  var trunc=truncationOf(seat,round,'rating');
-  // A reply the provider stopped (lib.stoppedOf): the mark beside the truncated mark, never in its place.
-  var stop=lib.stoppedOf(log,seat.id,round,'rating');
-  var words=lib.wordCount(text);
-  if(!check.ok)return {kind:'failed',text:'failed read',title:check.reasons.join('; '),rating:null,mark:lib.withStopped(withTrunc('',trunc),stop),answer:text,words:words,contract:contract,reasons:check.reasons};
-  var copy=lib.copyOf(logged,seats);
-  // A rewrite asked and not given: marked, so it shows as missing (lib.withNoRewrite).
-  var noRw=!lib.hasRewrite(text)&&lib.rewriteSent(runDir,round,p,log);
-  if(contract==='critique')return {kind:'critique',text:'critique',title:copy?'the rewrite is a copy of '+copy.model+'\'s':noRw?'the task asked for a rewrite and the answer holds none':'this round asked for no rating',rating:null,mark:lib.withStopped(withTrunc(lib.withNoRewrite(lib.copyMark(copy),noRw),trunc),stop),answer:text,words:words,contract:contract,rewrite:(lib.rewriteOf(text)||{}).text||null,copy:copy};
-  // Checked again on the files as they stand, never read from a logged line (lib.js roundCell says why).
-  var inputs=lib.flipInputs(runDir,seat,round,seats), flip=lib.checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers,inputs.roster);
-  var kind={first:'first',stand:'stand',held:'held','flip-valid':'flip-valid','flip-invalid':'flip-invalid',unrated:'first'}[flip.status]||'first';
-  var mark={first:'',stand:'Stand',held:'held, no Stand','flip-valid':'flip from '+flip.from+', valid','flip-invalid':'flip from '+flip.from+', INVALID'}[kind]||'';
-  var title={'flip-valid':'quoted '+flip.cited,'flip-invalid':flip.reason||'quote not found'}[kind]||'';
-  return {kind:kind,rating:check.rating,text:check.rating+'/10',mark:lib.withStopped(withTrunc(lib.withNoRewrite(copy?(mark?mark+' · ':'')+lib.copyMark(copy):mark,noRw),trunc),stop),title:title,from:flip.from,answer:text,words:words,contract:contract,rewrite:(lib.rewriteOf(text)||{}).text||null,copy:copy};
+  var c=lib.roundCell(runDir,seat,round,seats,log);
+  if(c.kind==='missing')c.why=lib.missingWhy(c.reason);
+  return c;
 }
 function finalCell(seat,round){
-  return ['sn','redflag'].map(function(c){
-    var p=path.join(runDir,'rounds',round,seat.id+'.'+c+'.answer.md');
-    if(!fs.existsSync(p))return {c:c,missing:true,why:lib.missingWhy(lib.missingReason(log,seat.id,round,c))};
-    var logged=lastLog(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&e.contract===c;});
-    var text=lib.readText(p);
-    var r=lib.checkAnswer(text,lib.capInForce(runDir,round,p,logged,log),c);
-    return {c:c,ok:r.ok,value:r.value,truncated:truncationOf(seat,round,c),stopped:lib.stoppedOf(log,seat.id,round,c),answer:text,words:lib.wordCount(text)};
-  });
+  var f=lib.finalCell(runDir,seat,round,log);
+  return ['sn','redflag'].map(function(k){ var x=Object.assign({c:k},f[k]); if(x.missing)x.why=lib.missingWhy(x.reason); return x; });
 }
 function finalText(f){
   var snT=f[0].missing?'S/N missing':f[0].ok?'S/N '+f[0].value+'%':'S/N failed read';

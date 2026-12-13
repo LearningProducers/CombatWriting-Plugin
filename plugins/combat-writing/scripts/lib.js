@@ -2209,7 +2209,7 @@ function roundCell(runDir,seat,round,seats,log){
   var kind={first:'first',stand:'stand',held:'held','flip-valid':'flip-valid','flip-invalid':'flip-invalid',unrated:'first'}[flip.status]||'first';
   var mark={first:'',stand:'Stand',held:'held, no Stand','flip-valid':'flip from '+flip.from+', valid','flip-invalid':'flip from '+flip.from+', INVALID'}[kind]||'';
   var title={'flip-valid':'quoted '+flip.cited,'flip-invalid':flip.reason||'quote not found'}[kind]||'';
-  return Object.assign(base,{kind:kind,rating:check.rating,text:check.rating+'/10',mark:withStopped(withTrunc(withNoRewrite(mark,noRw),trunc),stop),title:title,reasons:[],from:flip.from===undefined?null:flip.from,cited:flip.cited||null,flip:flip.status});
+  return Object.assign(base,{kind:kind,rating:check.rating,text:check.rating+'/10',mark:withStopped(withTrunc(withNoRewrite(copy?(mark?mark+' · ':'')+copyMark(copy):mark,noRw),trunc),stop),title:title,reasons:[],from:flip.from===undefined?null:flip.from,cited:flip.cited||null,flip:flip.status,flip_reason:flip.reason||null});
 }
 // One seat in a final round: its S/N read and its red-flag read, each missing, sound or failed.
 function finalCell(runDir,seat,round,log){
