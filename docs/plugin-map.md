@@ -241,6 +241,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 |---|---|
 | `tests/announce_check.js` | the forming line and the per-seat line while a round runs |
 | `tests/approval_check.js` | THE APPROVAL STEP, the same words in three skills: a text taken through a picker is shown back before it is sent, and no rerate question follows it |
+| `tests/atomic_check.js` | two runs never share a folder and two drafts never share a file, twelve real processes at once; a folder where a file belongs is refused before anything is written |
 | `tests/board_check.js` | the board: one screen, the tabs, the cards in their company identity, the embedded faces, no verdict box, the read-aloud controls, no outside request |
 | `tests/brief_check.js` | the brief travels: typed once, carried by later runs, grown by update |
 | `tests/briefs_check.js` | briefs by name |

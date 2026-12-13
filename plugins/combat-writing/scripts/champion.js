@@ -77,6 +77,16 @@ if(kind!=='shipped'){
   if(args.page!==undefined)lib.die('--page belongs to shipped; '+kind+' checks no page');
   if(args.live!==undefined)lib.die('--live belongs to shipped; '+kind+' checks no page');
   if(args.digest!==undefined)lib.die('--digest belongs to shipped; '+kind+' checks no page');
+  if(args.status!==undefined)lib.die('--status belongs to shipped; '+kind+' checks no page');
+}
+// The HTTP status the host's fetch ended on, when its route reports one: three digits, 100 to 599,
+// with --page or --live no. It rides on the log line and the shipped line; a page that ended on a
+// status of 300 or more is not live and is not measured.
+var status=null;
+if(args.status!==undefined){
+  if(!/^[1-5][0-9][0-9]$/.test(String(args.status).trim()))lib.die('--status takes the HTTP status the fetch ended on, three digits from 100 to 599; got '+args.status);
+  status=parseInt(String(args.status).trim(),10);
+  if(args.page===undefined&&args.live===undefined)lib.die('--status goes with --page or --live no: it is the status of the fetch that gave the page, or gave none');
 }
 if(args.digest!==undefined&&args.digest!==true)lib.die('--digest takes no value: it says the page file holds a digest the host\'s tool returned, not the page');
 if(args.digest===true&&args.page===undefined)lib.die('--digest goes with --page: the digest the tool returned is the page file');
@@ -115,12 +125,13 @@ if(kind==='shipped'){
     }
   }
   if(canonNew)fs.writeFileSync(path.join(runDir,canon),draftBuf);
-  var live=page?true:args.live!==undefined?false:null;
+  var live=page?(status===null||status<300):args.live!==undefined?false:null;
   var digest=args.digest===true;
-  // An HTML page is measured by its text (issue 40); a digest is recorded, never measured.
+  // An HTML page is measured by its text (issue 40); a digest is recorded, never measured, and so is a
+  // page the fetch ended on a redirect or an error for.
   var reduced=page&&!digest?lib.pageText(pageText):null;
-  var match=reduced?lib.canonMatch(draftBuf.toString('utf8'),reduced.text):null;
-  var e={event:'champion.shipped',at:at,canon:canon,canon_new:canonNew,draft:draft,sha256:sha,url:url,host:host,channel:channel,page:page,page_kind:page?(digest?'digest':reduced.kind):null,digest:page?digest:null,live:live,match:match,source:source};
+  var match=reduced&&live?lib.canonMatch(draftBuf.toString('utf8'),reduced.text):null;
+  var e={event:'champion.shipped',at:at,canon:canon,canon_new:canonNew,draft:draft,sha256:sha,url:url,host:host,channel:channel,page:page,page_kind:page?(digest?'digest':reduced.kind):null,digest:page?digest:null,live:live,status:status,match:match,source:source};
   lib.appendLog(runDir,e);
   process.stdout.write(lib.shippedLine(e)+'\n');
 }else if(kind==='result'){

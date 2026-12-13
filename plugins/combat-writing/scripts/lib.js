@@ -317,7 +317,9 @@ function dateUtc(iso){ var d=timeOf(iso); return d?d.toISOString().slice(0,10):N
 function shippedLine(e){
   var channel=e.host?e.host+(e.channel?' ('+e.channel+')':''):(e.channel||'');
   var canon=e.canon_new?e.canon+' froze '+e.draft:e.canon+' again ('+e.draft+')';
-  var live=!e.url?'no page to check':e.digest?'live: a digest came back, not the page; not measured':e.live===true?'live: '+matchWords(e.match):e.live===false?'not live: the address gave no page':'not checked: no page text reached the script';
+  var st=typeof e.status==='number'?e.status:null;
+  var gone=st!==null&&st>=300&&st<400?'the address gave a redirect, not the page':'the address gave no page';
+  var live=!e.url?'no page to check':e.digest?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':e.live===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):e.live===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
   return 'Shipped '+whenUtc(e.at)+' · '+channel+' · '+canon+' · '+live;
 }
 function championEvents(log){ return log.filter(function(e){return /^champion\./.test(e.event||'');}); }
@@ -2274,7 +2276,7 @@ function runState(runDir){
     tableRounds.forEach(function(r){ var c=grid[s.id][r]; if(c.rating!==null&&c.rating!==undefined)latest[s.id]={round:r,rating:c.rating}; if(c.kind!=='not-asked')latestTurn[s.id]={round:r,kind:c.kind}; });
   });
   var championOut={
-    shipped:shipped.map(function(e){ return {at:e.at,when:whenUtc(e.at),line:shippedLine(e),canon:e.canon,canon_new:!!e.canon_new,draft:e.draft,url:e.url||null,address_text:e.url?stripScheme(e.url):null,host:e.host||null,channel:e.channel||null,live:e.live===undefined?null:e.live,digest:!!e.digest,page_kind:e.page_kind||null,match:e.match||null}; }),
+    shipped:shipped.map(function(e){ return {at:e.at,when:whenUtc(e.at),line:shippedLine(e),canon:e.canon,canon_new:!!e.canon_new,draft:e.draft,url:e.url||null,address_text:e.url?stripScheme(e.url):null,host:e.host||null,channel:e.channel||null,live:e.live===undefined?null:e.live,status:typeof e.status==='number'?e.status:null,digest:!!e.digest,page_kind:e.page_kind||null,match:e.match||null}; }),
     results:champ.filter(function(e){return e.event==='champion.result';}).map(function(e){ return {at:e.at,date:dateUtc(e.at),text:String(e.text||'').replace(/\s+/g,' ').trim()}; }),
     insights:champ.filter(function(e){return e.event==='champion.insight';}).map(function(e){ return {at:e.at,date:dateUtc(e.at),text:e.text,vault:e.vault}; })
   };

@@ -161,7 +161,9 @@ function listSeats(){
 // when the run starts. The seat dropped is logged on crew.registered as `replaced`.
 // It lists names only, and never through a link: a rounds folder or a round that is a link, or no
 // folder at all, counts as no round read.
-function isFolder(p){ try{ return fs.lstatSync(p).isDirectory(); }catch(e){ return false; } }
+// Only a path that is not there (or sits under a file) is no folder: any other error (EACCES, EIO)
+// is thrown, so a folder the add-on cannot look inside never reads as a round seat-2 never answered.
+function isFolder(p){ try{ return fs.lstatSync(p).isDirectory(); }catch(e){ if(e.code==='ENOENT'||e.code==='ENOTDIR')return false; throw e; } }
 function freshSeatTwoUnread(runDir,seatsFile){
   var s2=seatsFile.seats.filter(function(s){return s.id==='seat-2'&&!s.provider;})[0];
   if(!s2)return null;

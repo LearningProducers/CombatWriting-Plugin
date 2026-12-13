@@ -11,8 +11,8 @@
 //   - new-run.js, twelve calls at once with one draft name in one minute: twelve run folders, each
 //     with one run.created line and its own draft. The folder was chosen by existsSync and then
 //     made with a recursive mkdir, so two calls could write into one folder.
-//   - a folder given as --brief to new-run.js is refused, exit 2, before the run folder or the
-//     project's brief is written; a folder as --file or --reader to add-draft.js, and a run whose
+//   - a folder given as --brief or --draft to new-run.js is refused, exit 2, before the run folder or
+//     the project's brief is written; a folder as --file or --reader to add-draft.js, and a run whose
 //     reader.md is a folder, are refused before the draft is written.
 //
 // Run from the repo root:   node tests/atomic_check.js
@@ -74,6 +74,8 @@ async function main(){
   var r=node('new-run.js',['--draft','same.md','--brief','a-folder','--name','atomic-folder','--model','Test Model']);
   check(r.status===2&&/^error: /.test(r.stderr)&&/folder/.test(r.stderr),'new-run.js --brief <folder>: expected exit 2 naming the folder, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200)));
   check(tree(path.join(proj,'combat-writing'))===before,'new-run.js --brief <folder>: nothing may be written, the project changed: '+fs.readdirSync(runsDir).filter(function(d){return /atomic-folder/.test(d);}).join(' '));
+  r=node('new-run.js',['--draft','a-folder','--name','atomic-folder','--model','Test Model']);
+  check(r.status===2&&/^error: /.test(r.stderr)&&/folder/.test(r.stderr)&&tree(path.join(proj,'combat-writing'))===before,'new-run.js --draft <folder>: expected exit 2 naming the folder and nothing written, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200)));
   before=tree(run);
   r=node('add-draft.js',['--run',run,'--file','a-folder']);
   check(r.status===2&&/^error: /.test(r.stderr)&&/folder/.test(r.stderr)&&tree(run)===before,'add-draft.js --file <folder>: expected exit 2 naming the folder and nothing written, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200)));
