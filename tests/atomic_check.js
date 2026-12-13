@@ -246,7 +246,27 @@ async function briefs(){
   await during('briefs (an update, brief.js)','brief.js',['--update','line.md'],['--draft','d.md','--name','brief-inherit-2','--model','Test Model']);
 }
 
-main().then(partial).then(readers).then(briefs).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+// The bytes checked are the bytes saved (Astra's item 9): new-run.js and add-draft.js read the draft once. The
+// stub empties the draft file just after its first read, as another writer would; a second read would save a
+// draft with no words that the check never saw.
+function entries(){
+  var ep=fs.mkdtempSync(path.join(tmp,'entries-'));
+  var swap=path.join(tmp,'swap-after-read.js');
+  fs.writeFileSync(swap,"var fs=require('fs'),r=fs.readFileSync,w=fs.writeFileSync,done=false;fs.readFileSync=function(p){ var out=r.apply(fs,arguments); if(!done&&/swap\\.md$/.test(String(p))){ done=true; w.call(fs,p,'\\n'); } return out; };\n");
+  function run(script,args){ return cp.spawnSync(process.execPath,['-r',swap,path.join(scripts,script)].concat(args),{cwd:ep,encoding:'utf8'}); }
+  var words='Dear board, buy the company before Friday.\n';
+  fs.writeFileSync(path.join(ep,'swap.md'),words);
+  var nr=run('new-run.js',['--draft','swap.md','--name','entries','--model','Test Model']);
+  var dir=nr.stdout.trim().split('\n')[0], saved=dir&&fs.existsSync(path.join(dir,'draft.md'))?fs.readFileSync(path.join(dir,'draft.md'),'utf8'):null;
+  check(nr.status===0&&saved===words,'new-run.js: the draft saved must be the bytes it checked; got exit '+nr.status+', saved '+JSON.stringify(saved));
+  if(nr.status!==0||!dir)return;
+  fs.writeFileSync(path.join(ep,'swap.md'),words.replace('Friday','Monday'));
+  var ad=run('add-draft.js',['--run',dir,'--file','swap.md']);
+  var name=ad.stdout.trim(), saved2=name&&fs.existsSync(path.join(dir,name))?fs.readFileSync(path.join(dir,name),'utf8'):null;
+  check(ad.status===0&&saved2===words.replace('Friday','Monday'),'add-draft.js: the revision saved must be the bytes it checked; got exit '+ad.status+', saved '+JSON.stringify(saved2));
+}
+
+main().then(partial).then(readers).then(briefs).then(entries).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
   try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
   failures.forEach(function(f){ console.log('FAIL '+f); });
   if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }
