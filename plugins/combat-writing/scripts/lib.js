@@ -1246,16 +1246,31 @@ function readLock(lock){
   try{ return {age:Date.now()-fs.fstatSync(fd).mtimeMs,token:fs.readFileSync(fd,'utf8')}; }
   finally{ fs.closeSync(fd); }
 }
+// The codes a volume with no hard links (exFAT, FAT, some network shares) answers a link with.
+var NO_LINK_CODES=['EPERM','ENOTSUP','ENOSYS','EOPNOTSUPP','EXDEV'];
 // Moves the lock to a name of this call's own and removes it there when it holds token; any other lock is linked
-// back under its name, unless a third call made a new one in that instant (then that one stands).
+// back under its name, unless a third call made a new one in that instant (then that one stands). Where no link
+// can be made it is renamed back, over a lock a third call made in that instant.
 function dropLock(lock,token){
   var own=lock+'.'+lockToken()+'.taken';
   try{ fs.renameSync(lock,own); }catch(e){ return false; }
   var same=false;
   try{ same=fs.readFileSync(own,'utf8')===token; }catch(e){}
-  if(!same){ try{ fs.linkSync(own,lock); }catch(e){} }
+  if(!same){
+    try{ fs.linkSync(own,lock); }
+    catch(e){ if(NO_LINK_CODES.indexOf(e.code)>=0){ try{ fs.renameSync(own,lock); return false; }catch(e2){} } }
+  }
   try{ fs.unlinkSync(own); }catch(e){}
   return same;
+}
+// Makes the lock by a link from made, whole with its token; where no link can be made, by an exclusive open that
+// writes the token after it, so there a lock is empty for an instant and a takeover reads as it did before tokens.
+function takeLock(made,lock,token){
+  try{ fs.linkSync(made,lock); }
+  catch(e){
+    if(NO_LINK_CODES.indexOf(e.code)<0)throw e;
+    fs.writeFileSync(lock,token,{flag:'wx'});
+  }
 }
 function withLock(file,fn){
   var lock=path.join(path.dirname(file),'.'+path.basename(file)+'.lock'), token=lockToken(), made=lock+'.'+token+'.new', waited=0;
@@ -1263,7 +1278,7 @@ function withLock(file,fn){
   fs.writeFileSync(made,token,{flag:'wx'});
   for(;;){
     var now=new Date(); fs.utimesSync(made,now,now);
-    try{ fs.linkSync(made,lock); break; }
+    try{ takeLock(made,lock,token); break; }
     catch(e){
       if(e.code!=='EEXIST'){ try{ fs.unlinkSync(made); }catch(e2){} throw e; }
       var info=readLock(lock);
@@ -1289,7 +1304,7 @@ function publishNew(dir,name,buf){
   try{ fs.linkSync(tmp,finalPath); return true; }
   catch(e){
     if(e.code==='EEXIST')return false;
-    if(['EPERM','ENOTSUP','ENOSYS','EOPNOTSUPP','EXDEV'].indexOf(e.code)<0)throw e;
+    if(NO_LINK_CODES.indexOf(e.code)<0)throw e;
     var fd2;
     try{ fd2=fs.openSync(finalPath,'wx'); }catch(e2){ if(e2.code==='EEXIST')return false; throw e2; }
     try{ var o=0; while(o<buf.length)o+=fs.writeSync(fd2,buf,o,buf.length-o); fs.fsyncSync(fd2); fs.closeSync(fd2); }
