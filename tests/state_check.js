@@ -189,6 +189,17 @@ check(bad.status===2&&/no seats\.json/.test(bad.stderr),'render-state on a folde
 var none=node('render-state.js',[]);
 check(none.status===2&&/--run is required/.test(none.stderr),'render-state with no --run should exit 2');
 
+// 9. One scoreboard function (card 625, the record-integrity plan, item 8): the record and the board read a
+// cell's word and marks from lib.roundCell and lib.finalCell, the state's own cells, and decide none of it
+// themselves. Neither renderer calls the checker, the flip inputs or the copy reader.
+['render-record.js','render-board.js'].forEach(function(f){
+  var src=fs.readFileSync(path.join(scripts,f),'utf8');
+  ['checkAnswer(','flipInputs(','copyOf(','checkFlip('].forEach(function(call){
+    check(src.indexOf(call)<0,'one scoreboard function: '+f+' still calls '+call+' itself; it reads lib.roundCell and lib.finalCell');
+  });
+  check(/lib\.roundCell\(/.test(src)&&/lib\.finalCell\(/.test(src),'one scoreboard function: '+f+' should read lib.roundCell and lib.finalCell');
+});
+
 fs.rmSync(proj,{recursive:true,force:true});
 if(failures.length){ failures.forEach(function(f){ console.log('FAIL: '+f); }); console.log('state_check: '+failures.length+' failed, '+passes+' passed'); process.exit(1); }
 console.log('state_check: all passed, '+passes+' checks');
