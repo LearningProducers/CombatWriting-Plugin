@@ -425,6 +425,17 @@ check(lib.normalizeQuote('".25 per seat"')==='.25 per seat','astra 6: normalizeQ
 });
 edgeCase('astra 14, control: the literal product whole','The cost is 2 * 3 per seat.','The cost is 2 * 3 per seat','flip-valid');
 edgeCase('astra 14, control: the grade whole','We assign A- to it.','We assign A- to it','flip-valid');
+// 12 (the third round). A composite expression keeps its stars, and code keeps its marks: a run after a closing
+// bracket or before an opening one is the expression's ("(2)*3*(4)"), and nothing inside backticks is emphasis
+// ("`__init__`"). Emphasis in parentheses and beside a code span still goes.
+[['The seats are (2)*3*(4) per desk.','The seats are (2)3(4) per desk'],['The total is [2]*3*[4] seats.','The total is [2]3[4] seats'],['Call `__init__` before the rest.','Call `init` before the rest'],['Pass `*args*` before the rest.','Pass `args` before the rest']].forEach(function(c){
+  edgeCase('astra 12, "'+c[1]+'" from "'+c[0]+'"',c[0],c[1],'flip-invalid');
+  check(lib.canonMatch(c[1],c[0]).status==='not-found','astra 12, canon: "'+c[1]+'" is not on a page holding "'+c[0]+'", got '+lib.canonMatch(c[1],c[0]).status);
+});
+edgeCase('astra 12, control: the expression whole','The seats are (2)*3*(4) per desk.','The seats are (2)*3*(4) per desk','flip-valid');
+edgeCase('astra 12, control: the code whole','Call `__init__` before the rest.','Call `__init__` before the rest','flip-valid');
+edgeCase('astra 12, control: emphasis in parentheses goes','The close is (*missing price information*) today.','missing price information','flip-valid');
+edgeCase('astra 12, control: emphasis beside code goes','Use `x` and **missing price information** now.','missing price information','flip-valid');
 
 // A run for the findings that need packets on disk: seat-1 Atlas, seat-2 Beacon (a fresh reader), seat-3 Cedar.
 function astraRun(name,models,extraSeats){
