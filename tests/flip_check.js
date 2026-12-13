@@ -598,6 +598,27 @@ ans(ri11,'01-sparring','seat-2',BUDGET+'. Press on it.\n','.crew');
 ans(ri11,'02-battle','seat-1',MOVED);
 check(flipOf(ri11,'02-battle','seat-1').sum.status==='flip-invalid'&&stateCell(ri11,'02-battle','seat-1').kind==='flip-invalid','record integrity (orphan-crew): a spare crew reply in a sparring round is no evidence; got '+flipOf(ri11,'02-battle','seat-1').line);
 
+// section (item 18): a shared rerate answer missing both sections fails its first check; a packet built before
+// the retry lists it as a failed read and a quote of it moves no rating. After the second check runs, the section
+// fault is a note and the answer is carried.
+var ri12=riRun('section');
+['seat-1','seat-2'].forEach(function(s){ pk(ri12,'01-sparring',s); });
+ans(ri12,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n'); ans(ri12,'01-sparring','seat-2','RATING: 4/10\nA different point.\n');
+fs.writeFileSync(path.join(proj,'ri-sn2.md'),'Say where the ask should go.\n');
+['seat-1','seat-2'].forEach(function(s){ pk(ri12,'02-battle',s,['--sn','ri-sn2.md','--rerate']); });
+ans(ri12,'02-battle','seat-1','Answer\nRATING: 8/10\nThe ask lands.\n\nTo the crew\nNothing to add.\n');
+ans(ri12,'02-battle','seat-2','RATING: 4/10\n'+BUDGET+'.\n');
+var ri12c=node('check-answer.js',[path.join(ri12,'rounds','02-battle','seat-2.answer.md'),'--run',ri12]);
+check(ri12c.status!==0,'record integrity (section), the ground: an answer missing both sections fails its first check');
+['seat-1','seat-2'].forEach(function(s){ pk(ri12,'03-battle',s,['--rerate']); });
+var ri12p=fs.readFileSync(path.join(ri12,'rounds','03-battle','seat-1.packet.md'),'utf8');
+check(/seat-2 — failed read/.test(ri12p)&&ri12p.indexOf(BUDGET)<0,'record integrity (section): the packet built before the retry lists seat-2 as a failed read and carries nothing of it');
+ans(ri12,'03-battle','seat-1',MOVED);
+check(flipOf(ri12,'03-battle','seat-1').sum.status!=='flip-valid'&&stateCell(ri12,'03-battle','seat-1').kind!=='flip-valid','record integrity (section): a quote of an answer that failed its sections moves no rating; got '+flipOf(ri12,'03-battle','seat-1').line);
+node('check-answer.js',[path.join(ri12,'rounds','02-battle','seat-2.answer.md'),'--run',ri12]);
+var ri12r=lib.roundAnswers(ri12,'02-battle',lib.readSeats(ri12).seats).filter(function(a){return a.seat.id==='seat-2';})[0];
+check(!ri12r.missing,'record integrity (section): after the second check, the section fault is a note and the answer is carried; got '+JSON.stringify(ri12r.reasons||ri12r));
+
 // Refusals.
 fs.mkdirSync(path.join(run,'rounds','03-final'));
 check(node('check-flip.js',['--run',run,'--round','03-final','--seat','seat-1']).status===2,'final round should exit 2');
