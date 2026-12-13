@@ -169,6 +169,15 @@ check(sHtml.status===0&&/· live: matches canon$/.test(sHtml.stdout.trim()),'shi
 var eHtml=champLines(run).pop();
 check(eHtml.page_kind==='html'&&eHtml.digest===false&&eHtml.match&&eHtml.match.status==='matches','shipped (HTML page): log line wrong: '+JSON.stringify(eHtml));
 check(champLines(run).filter(function(e){return e.page==='site.page.md';}).pop().page_kind==='text','shipped (text page): page_kind must be text');
+// Table cells stay apart (Astra's read of 0228f96, finding 15, card 625): a page whose two cells hold "The price
+// is 2" and "3 per seat" does not hold the canon "The price is 23 per seat".
+write(path.join(proj,'cells.md'),'The price is 23 per seat.\n');
+var runCells=seatMore(node('new-run.js',['--readers','1','--draft','cells.md','--name','cells','--stage','sparring','--model','Test Model']).stdout.trim(),2,'Test Model');
+var shipCells=inboxFile('cells.shipped.md','https://example.com/price\n');
+var pageCells=inboxFile('cells.page.md','<!doctype html><html><body><table><tr><td>The price is 2</td><td>3 per seat</td></tr></table></body></html>\n');
+var sCells=node('champion.js',['--run',runCells,'--kind','shipped','--file',shipCells,'--page',pageCells]);
+check(sCells.status===0&&!/matches canon/.test(sCells.stdout)&&/· live: not found$/.test(sCells.stdout.trim()),'shipped (table cells): two cells are not one number; got '+JSON.stringify(sCells.stdout.trim())+' '+sCells.stderr);
+check(require(path.join(scripts,'lib.js')).canonMatch('The price is 2 3 per seat.',require(path.join(scripts,'lib.js')).pageText('<html><body><table><tr><td>The price is 2</td><td>3 per seat</td></tr></table></body></html>').text).status==='matches','pageText: a cell boundary reads as a space between the cells');
 // A digest the tool returned (issue 40): recorded as one, never measured, never "not found".
 var pageDigest=inboxFile('digest.page.md','The page says Dana asked the board to buy the company and that the numbers are in an appendix.\n');
 var sDigest=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageDigest,'--digest']);
