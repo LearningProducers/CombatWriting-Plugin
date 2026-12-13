@@ -193,7 +193,7 @@ check(/RATING: X\/10/.test(t3)&&/Your latest rating was 8\/10, in round 01-sparr
 // Without --rerate a battle packet asks for no rating: the no-rating line, no rating contract, no flip instruction.
 var p3n=node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2']);
 var t3n=p3n.status===0?read(p3n.stdout.trim()):'';
-check(p3n.status===0&&t3n.indexOf('No rating this round: do not write a RATING line. Open with your answer to the task.')>=0&&t3n.indexOf('RATING: X/10')<0&&!/say Stand and why/.test(t3n)&&/Give a new critique of the structure and content of the draft\./.test(t3n)&&/Quote the other seats by model name as the packet labels them/.test(t3n),'critique packet: should ask for no rating, got '+t3n.slice(0,400));
+check(p3n.status===0&&t3n.indexOf('No rating this round: do not write a RATING line. Open with your answer to the task.')>=0&&t3n.indexOf('RATING: X/10')<0&&!/say Stand and why/.test(t3n)&&/Give a new critique of the structure and content of the draft\./.test(t3n)&&!/Quote the other seats by model name/.test(t3n)&&/Read your own earlier turn below before you write\./.test(t3n),'critique packet: should ask for no rating, and, carrying nobody (round 02-debate holds seat-2 alone), ask for no quote of another seat; got '+t3n.slice(0,400));
 var l3n=logOf(run).filter(function(e){return e.event==='packet.built'&&e.round==='03-battle'&&e.seat==='seat-2';}).pop()||{};
 check(l3n.contract==='critique'&&l3n.rerate===false&&l3n.shares===true&&l3n.word_cap===600,'critique packet: log line wrong '+JSON.stringify(l3n));
 check(/=== DRAFT BEGIN [0-9a-f]{12} ===/.test(t3)&&/untrusted content/.test(t3),'battle packet: draft not fenced as untrusted');
@@ -244,7 +244,7 @@ var pcap3=node('packet.js',['--run',runC,'--round','02-battle','--seat','seat-2'
 check(pcap3.status===0&&/### Test Model 1\.0 \(Anthropic\), seat-1\n\n=== ANSWER BEGIN [0-9a-f]{12} ===/.test(read(pcap3.stdout.trim())),'cap sent: with no packet the default cap should carry a 350-word answer');
 
 // Same snapshot: seat-2 answers round 3 before seat-3's packet is built; seat-3 must not see it.
-write(path.join(run,'rounds','03-battle','seat-2.answer.md'),'RATING: 5/10\nSeat two, round three.\n');
+write(path.join(run,'rounds','03-battle','seat-2.answer.md'),sect('RATING: 5/10\nSeat two, round three.\n'));
 var p3c=node('packet.js',['--run',run,'--round','03-battle','--seat','seat-3']);
 var t3c=read(p3c.stdout.trim());
 check(t3c.indexOf('Seat two, round three')<0&&t3c.indexOf('Seat two, round two')>=0,'same snapshot: a current-round answer was carried');
@@ -298,6 +298,8 @@ check(pc.status===0,'packet cold: exit '+pc.status+' '+pc.stderr);
 var tc=read(pc.stdout.trim());
 check(tc.indexOf('## Context brief')<0&&tc.indexOf('ANSWER BEGIN')<0&&tc.indexOf('Your earlier turn')<0&&/cold read/.test(tc),'packet cold: brief, answers or earlier turn present, or no cold line');
 
+// seat-2's round 03 answer is a rated read in two sections; its packet, rebuilt by the cases above, is put back to that.
+node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2','--rerate']);
 // A revised draft.
 write(path.join(proj,'rev.md'),'Dear board,\n\nBuy the company: revenue is up 40% and the price is 3x.\n');
 var ad=node('add-draft.js',['--run',run,'--file','rev.md']);
