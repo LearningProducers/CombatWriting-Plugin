@@ -1555,7 +1555,9 @@ function packetFor(runDir,round,seatId,log){
   var rel='rounds/'+round+'/'+seatId+'.answer.md', bound=null, rebuilt=null;
   var ap=path.join(runDir,rel), answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
   (log||readLog(runDir)).forEach(function(e){
-    if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===rel&&typeof e.packet_sha256==='string')bound=e.packet_sha256;
+    // A check binds the bytes it checked: a line with the answer's hash binds only that answer; a line from
+    // before the hash was logged binds by name, as it always did.
+    if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===rel&&typeof e.packet_sha256==='string'&&(typeof e.answer_sha256!=='string'||e.answer_sha256===answerSha))bound=e.packet_sha256;
     // The answer as it stands was on disk when its packet was rebuilt: the earliest such rebuild names the
     // version it was written to, and no later check moves it (packet.js's answer binding).
     if(!rebuilt&&answerSha&&e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.answer===rel&&e.answer_sha256===answerSha&&typeof e.answer_packet_sha256==='string')rebuilt=e.answer_packet_sha256;
