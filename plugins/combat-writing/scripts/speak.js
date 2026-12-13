@@ -211,10 +211,10 @@ var answered=seats.filter(function(s){return fs.existsSync(path.join(roundDir,s.
 var assigned=assign(seats,ranked,readPrefs(runDir));
 var by=args.by&&args.by!==true?String(args.by):'host';
 var aac=aacHere(), aacRefused=null;
-var files={}, seconds={}, bytes={}, failed={}, silenced=[], renders={}, rendersFailed={};
+var files={}, seconds={}, bytes={}, failed={}, silenced=[], renders={}, rendersFailed={}, spoken={};
 var engine='macOS say';
 function writeRecord(){
-  var record={engine:engine,format:aac?AAC_FORMAT:'lpcm',installed:ranked,assigned:assigned,files:files,seconds:seconds,bytes:bytes,renders:renders,renders_failed:rendersFailed,failed:failed,silenced:silenced};
+  var record={engine:engine,format:aac?AAC_FORMAT:'lpcm',installed:ranked,assigned:assigned,files:files,seconds:seconds,bytes:bytes,renders:renders,renders_failed:rendersFailed,failed:failed,silenced:silenced,spoken:spoken};
   if(aacRefused)record.aac_refused=aacRefused;
   fs.writeFileSync(path.join(roundDir,VOICES_FILE),JSON.stringify(record,null,2)+'\n');
   return record;
@@ -252,9 +252,11 @@ answered.forEach(function(s){
   var text=lib.readText(path.join(roundDir,s.id+'.answer.md'));
   var crewPath=path.join(roundDir,s.id+'.crew.answer.md');
   var crew=fs.existsSync(crewPath)?lib.readText(crewPath):null;
-  var spoken=lib.spokenPlain(text,crew);
-  if(!spoken.trim())return;
-  tmps[s.id]=spoken+'\n';
+  var said=lib.spokenPlain(text,crew);
+  if(!said.trim())return;
+  tmps[s.id]=said+'\n';
+  // The files the recording speaks, by their sha256: the board plays it only while they stand as they were.
+  spoken[s.id]={answer_sha256:lib.sha256(fs.readFileSync(path.join(roundDir,s.id+'.answer.md'))),crew_sha256:fs.existsSync(crewPath)?lib.sha256(fs.readFileSync(crewPath)):null};
 });
 // Pass 1: every seat's own voice, so a render stopped early still leaves one file per seat.
 answered.forEach(function(s){

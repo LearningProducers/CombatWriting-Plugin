@@ -98,6 +98,14 @@ function plainName(f){ return typeof f==='string'&&f!==''&&f===path.basename(f)&
 // the seat's own voice first; a render listed but missing on disk is left out.
 function voiceFile(round,seatId){
   var v=voicesOf(round); if(!v||!v.files||!v.files[seatId])return null;
+  // A recording of an answer written over since plays nothing: the hashes voices.json kept for the files it spoke
+  // must be the files as they stand. A record from before the hashes plays as it did.
+  var said=v.spoken&&v.spoken[seatId];
+  if(said&&typeof said.answer_sha256==='string'){
+    var ap=path.join(runDir,'rounds',round,seatId+'.answer.md'), cp=path.join(runDir,'rounds',round,seatId+'.crew.answer.md');
+    if(!fs.existsSync(ap)||lib.sha256(fs.readFileSync(ap))!==said.answer_sha256)return null;
+    if((said.crew_sha256||null)!==(fs.existsSync(cp)?lib.sha256(fs.readFileSync(cp)):null))return null;
+  }
   var f=v.files[seatId]; if(!plainName(f)||!fs.existsSync(path.join(runDir,'rounds',round,f)))return null;
   var voice=(v.assigned&&v.assigned[seatId])||'';
   var renders={};
