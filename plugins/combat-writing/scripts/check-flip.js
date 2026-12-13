@@ -31,17 +31,20 @@ if(lib.isFinalRound(args.round))lib.die('a final round has no rating to flip');
 
 var answerPath=path.join(runDir,'rounds',args.round,seat.id+'.answer.md');
 var result;
-if(!fs.existsSync(answerPath))result={status:'missing',from:null,to:null,reason:'no answer file'};
+// The answer is read once: its bytes are hashed and its text checked, so the logged hash is the checked text's.
+var answerBytes=fs.existsSync(answerPath)?fs.readFileSync(answerPath):null;
+if(!answerBytes)result={status:'missing',from:null,to:null,reason:'no answer file'};
 else if(lib.contractSent(runDir,args.round,answerPath)==='critique')result={status:'no-rating',from:null,to:null,reason:'this round asked for no rating'};
 else{
   var inputs=lib.flipInputs(runDir,seat,args.round,seats);
-  result=lib.checkFlip(lib.readText(answerPath),seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers);
+  result=lib.checkFlip(answerBytes.toString('utf8'),seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers);
   result.reads_round=inputs.readsRound;
   result.own_previous=inputs.own?inputs.own.round:null;
   result.own_rating=inputs.ownRated?inputs.ownRated.round:null;
 }
-// The hash of the answer read, so a renderer reuses this line only while the answer is unchanged (lib.loggedFlip).
-var summary=Object.assign({round:args.round,seat:seat.id},result,{sha256:fs.existsSync(answerPath)?lib.sha256(fs.readFileSync(answerPath)):null});
+// The hash of the answer checked: the record of which text this line judged. The record, the board and the
+// state never reuse the line; they check the flip again on the files as they stand.
+var summary=Object.assign({round:args.round,seat:seat.id},result,{sha256:answerBytes?lib.sha256(answerBytes):null});
 lib.appendLog(runDir,Object.assign({event:'flip.checked'},summary));
 var line={first:'FIRST rating '+result.to+'/10, nothing earlier to hold or flip',
   stand:'STAND at '+result.to+'/10',held:'HELD at '+result.to+'/10 without saying Stand',

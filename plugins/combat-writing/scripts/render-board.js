@@ -137,10 +137,10 @@ function cell(seat,round){
   if(!check.ok)return {kind:'failed',text:'failed read',title:check.reasons.join('; '),rating:null,mark:lib.withStopped(withTrunc('',trunc),stop),answer:text,words:words,contract:contract,reasons:check.reasons};
   var copy=lib.copyOf(logged,seats);
   // A rewrite asked and not given: marked, so it shows as missing (lib.withNoRewrite).
-  var noRw=!lib.rewriteOf(text)&&lib.rewriteSent(runDir,round,p,log);
+  var noRw=!lib.hasRewrite(text)&&lib.rewriteSent(runDir,round,p,log);
   if(contract==='critique')return {kind:'critique',text:'critique',title:copy?'the rewrite is a copy of '+copy.model+'\'s':noRw?'the task asked for a rewrite and the answer holds none':'this round asked for no rating',rating:null,mark:lib.withStopped(withTrunc(lib.withNoRewrite(lib.copyMark(copy),noRw),trunc),stop),answer:text,words:words,contract:contract,rewrite:(lib.rewriteOf(text)||{}).text||null,copy:copy};
-  var flip=lib.loggedFlip(log,round,seat.id,text);
-  if(!flip){var inputs=lib.flipInputs(runDir,seat,round,seats);flip=lib.checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers);}
+  // Checked again on the files as they stand, never read from a logged line (lib.js roundCell says why).
+  var inputs=lib.flipInputs(runDir,seat,round,seats), flip=lib.checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers);
   var kind={first:'first',stand:'stand',held:'held','flip-valid':'flip-valid','flip-invalid':'flip-invalid',unrated:'first'}[flip.status]||'first';
   var mark={first:'',stand:'Stand',held:'held, no Stand','flip-valid':'flip from '+flip.from+', valid','flip-invalid':'flip from '+flip.from+', INVALID'}[kind]||'';
   var title={'flip-valid':'quoted '+flip.cited,'flip-invalid':flip.reason||'quote not found'}[kind]||'';

@@ -74,6 +74,16 @@ check(bad3.status===2&&/reader file is empty/.test(bad3.stderr),'new-run: an emp
 check(read(lib.projectBriefPath(proj))===briefText,'new-run: a refused empty reader must leave the project brief as it was');
 check(runsNow()===runsBefore,'new-run: a refused empty reader must make no run folder; runs now '+runsNow());
 check(fs.existsSync(path.join(proj,'combat-writing','.gitignore'))===ignoreBefore,'new-run: a refused empty reader must write no ignore file');
+// The same on a first run in a git repository (card 625): the project above already had a run, so its ignore
+// file stood before the refusal. A fresh project holding a .git entry and nothing else: the refused first
+// run leaves no combat-writing folder at all, no ignore file in it.
+var gitProj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-reader-git-'));
+fs.mkdirSync(path.join(gitProj,'.git'));
+fs.writeFileSync(path.join(gitProj,'draft.md'),draftText); fs.writeFileSync(path.join(gitProj,'brief.md'),briefText); fs.writeFileSync(path.join(gitProj,'empty.md'),'  \n');
+var bad4=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','draft.md','--brief','brief.md','--reader','empty.md','--name','z'],{cwd:gitProj,encoding:'utf8'});
+check(bad4.status===2&&/reader file is empty/.test(bad4.stderr),'new-run, first run in a git repository: an empty reader is refused');
+check(!fs.existsSync(path.join(gitProj,'combat-writing')),'new-run, first run in a git repository: the refusal leaves no combat-writing folder and no ignore file');
+fs.rmSync(gitProj,{recursive:true,force:true});
 
 // 2. packet.js: the reader under its heading after the brief, before the draft; logged; the link in it read as unread.
 var p=node('packet.js',['--run',run,'--round','01-battle','--seat','seat-1']);

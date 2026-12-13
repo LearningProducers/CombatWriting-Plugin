@@ -98,13 +98,10 @@ function cell(seat,round){
   if(!check.ok)return {text:'failed read ('+check.reasons[0]+')'+(check.rating!==null?' · wrote '+check.rating+'/10':'')+truncMark(trunc)+stopMark(stop),rating:null,failed:true,reasons:check.reasons,truncated:trunc};
   var copy=lib.copyOf(logged,seats);
   // A rewrite asked and not given: marked, so it shows as missing.
-  var noRw=!lib.rewriteOf(text)&&lib.rewriteSent(runDir,round,p,log);
+  var noRw=!lib.hasRewrite(text)&&lib.rewriteSent(runDir,round,p,log);
   if(contract==='critique')return {text:'critique'+(copy?' · copy of '+copy.model:'')+(noRw?' · no rewrite':'')+truncMark(trunc)+stopMark(stop),rating:null,critique:true,truncated:trunc,copy:copy};
-  var flip=lib.loggedFlip(log,round,seat.id,text);
-  if(!flip){
-    var inputs=lib.flipInputs(runDir,seat,round,seats);
-    flip=lib.checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers);
-  }
+  // Checked again on the files as they stand, never read from a logged line (lib.js roundCell says why).
+  var inputs=lib.flipInputs(runDir,seat,round,seats), flip=lib.checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers);
   var r=check.rating+'/10';
   var mark={first:'',stand:' · Stand','held':' · held, no Stand',
     'flip-valid':' · flip from '+flip.from+', valid (quoted '+flip.cited+')',

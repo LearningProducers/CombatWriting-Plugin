@@ -248,6 +248,26 @@ var rl=node('packet.js',['--run',run228,'--round','09-battle','--seat','seat-1',
 var cl=rl.status===0?contractOf(path.join(run228,'rounds','09-battle','seat-1.packet.md')):'';
 check(rl.status===0&&cl.indexOf(lib.REWRITE_LINE)<0&&/RATING: X\/10/.test(cl)&&packetLine(run228,'09-battle','seat-1').rewrite===false,'issue 228: the lost round builds a rating packet with no rewrite line '+rl.stderr);
 
+// An empty fence is no rewrite (card 625): one decision, lib.hasRewrite, for the checker, the state, the board
+// and the record. A fresh run, one rewrite round, seat-1 hands back the two fence lines with nothing between.
+var mkE=node('new-run.js',['--draft','draft.md','--name','empty-fence','--stage','battle','--no-brief','--model','Test Model']);
+var runE=mkE.stdout.trim();
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',runE,'--round','01-battle','--seat',s,'--n','n.md']); });
+var emptyFence='=== REWRITE BEGIN ===\n\n=== REWRITE END ===\nThe close pleads instead of asking.\n';
+check(typeof lib.hasRewrite==='function'&&lib.hasRewrite(emptyFence)===false&&lib.hasRewrite(fenced)===true&&lib.hasRewrite('No fence here.')===false,'hasRewrite: an empty fence is no rewrite, a filled one is');
+check(lib.checkAnswer(emptyFence,500,'critique',{rewrite:true}).rewrite===false,'checkAnswer: an empty fence reports rewrite false');
+var fE=path.join(runE,'rounds','01-battle','seat-1.answer.md');
+write(fE,emptyFence);
+node('check-answer.js',[fE,'--run',runE]); node('check-answer.js',[fE,'--run',runE]);
+var cE=logOf(runE).filter(function(e){return e.event==='answer.checked'&&e.seat==='seat-1';}).pop();
+check(cE&&cE.ok===true&&cE.rewrite===false,'check-answer: an empty fence is logged rewrite false on the accepted second check; got '+JSON.stringify(cE&&{ok:cE.ok,rewrite:cE.rewrite}));
+var cellE=lib.runState(runE).rounds.filter(function(r){return r.round==='01-battle';})[0].cells['seat-1'];
+check(cellE.rewrite_missing===true&&/no rewrite/.test(cellE.mark)&&cellE.rewrite===null,'state: an empty fence is marked no rewrite, the rewrite null; got '+JSON.stringify({m:cellE.rewrite_missing,mark:cellE.mark,rw:cellE.rewrite}));
+node('render-board.js',['--run',runE]); node('render-record.js',['--run',runE]);
+var hE=read(path.join(runE,'board.html'));
+check(/<td class="num critique"><span class="critique"[^>]*>critique<\/span><br><span class="mark">no rewrite<\/span><\/td>/.test(hE)&&/<span class="badge critique">Critique<span class="mark">no rewrite<\/span><\/span>/.test(hE),'board: an empty fence shows Critique, marked no rewrite, on the card and the scoreboard');
+check(/\| critique · no rewrite \|/.test(read(path.join(runE,'record.md'))),'record: an empty fence is marked no rewrite');
+
 fs.rmSync(proj,{recursive:true,force:true});
 if(failures.length){ console.log('rewrite_check: '+failures.length+' failure(s), '+(passes+failures.length)+' checks'); failures.forEach(function(f){console.log('FAIL '+f);}); process.exit(1); }
 console.log('rewrite_check: all passed, '+passes+' checks');

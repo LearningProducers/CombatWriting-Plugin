@@ -480,6 +480,9 @@ function rewriteOf(text){
   if(b<0||e<0)return null;
   return {text:lines.slice(b+1,e).join('\n').trim(),begin_at:b,end_at:e};
 }
+// Whether an answer holds a rewrite: a fence with text inside it. An empty fence is no rewrite; the one
+// decision the checker, the state, the board and the record take.
+function hasRewrite(text){ var r=rewriteOf(text); return !!(r&&r.text); }
 // The faults against REWRITE_LINE, as the checker's reasons, listed with the section faults so a second
 // check turns them into notes: no fence, an empty fence, text before it in the answer.
 function rewriteReasons(text,contract){
@@ -1820,7 +1823,7 @@ function checkAnswer(text,wordCap,contract,opts){
   var held=contract==='rating'||contract==='critique';
   var sectionFaults=(opts.sections&&held?sectionReasons(text,contract):[]).concat(opts.rewrite&&held?rewriteReasons(text,contract):[]);
   reasons=reasons.concat(sectionFaults);
-  return {ok:reasons.length===0,contract:contract,rating:rating,value:value,words:words,reasons:reasons,sections:opts.sections?answerSections(text).labeled:null,rewrite:opts.rewrite?!!rewriteOf(text):null,section_reasons:sectionFaults};
+  return {ok:reasons.length===0,contract:contract,rating:rating,value:value,words:words,reasons:reasons,sections:opts.sections?answerSections(text).labeled:null,rewrite:opts.rewrite?hasRewrite(text):null,section_reasons:sectionFaults};
 }
 
 // The record's line for a cut read, for either cutter: the checker (a fresh reader)
@@ -1831,28 +1834,48 @@ function truncationLine(t){
 
 // Word for word, whole words: needle is in hay only where the match starts and ends on a word
 // edge, so a quote found inside longer words ("safe to publish" in "unsafe to publish") is not
-// there. A word character is a letter, a mark, a digit or an underscore, in any script. Both
-// sides are normalized by the caller (normalizeQuote).
-var WORD_CHAR=/[\p{L}\p{M}\p{N}_]/u;
+// there. A word character is a letter, a mark or a digit, in any script. Some marks join what stands
+// on both sides of them, so the edge is not there either: an underscore or an apostrophe between two
+// word characters ("seat_total", "don't"), a point or a comma between two digits ("1.25", "1,250").
+// A sign or a dash just before a number is part of it ("-100"). A hyphen between letters is an edge
+// ("well-known"). Both sides are normalized by the caller (normalizeQuote), which drops emphasis marks.
+var WORD_CHAR=/[\p{L}\p{M}\p{N}]/u, DIGIT_CHAR=/\p{N}/u;
+function joinedBy(prev,mark,next){
+  if(!prev||!next)return false;
+  if(mark==='_'||mark==="'"||mark==='’')return WORD_CHAR.test(prev)&&WORD_CHAR.test(next);
+  if(mark==='.'||mark===',')return DIGIT_CHAR.test(prev)&&DIGIT_CHAR.test(next);
+  return false;
+}
 function holdsWords(hay,needle){
   hay=String(hay||''); needle=String(needle||'');
   if(!needle)return false;
-  var first=Array.from(needle)[0], last=Array.from(needle).pop();
+  var cps=Array.from(needle), first=cps[0], last=cps[cps.length-1];
   for(var i=hay.indexOf(needle);i>=0;i=hay.indexOf(needle,i+1)){
-    var before=Array.from(hay.slice(Math.max(0,i-2),i)).pop()||'', after=Array.from(hay.slice(i+needle.length,i+needle.length+2))[0]||'';
-    var openEdge=!before||!WORD_CHAR.test(before)||!WORD_CHAR.test(first);
-    var closeEdge=!after||!WORD_CHAR.test(after)||!WORD_CHAR.test(last);
+    var pre=Array.from(hay.slice(Math.max(0,i-4),i)), j=i+needle.length, post=Array.from(hay.slice(j,j+4));
+    var b1=pre[pre.length-1]||'', b2=pre[pre.length-2]||'', a1=post[0]||'', a2=post[1]||'';
+    var openEdge=!b1?true:WORD_CHAR.test(b1)?!WORD_CHAR.test(first):joinedBy(b2,b1,first)?false:!(/[-+−]/.test(b1)&&DIGIT_CHAR.test(first));
+    var closeEdge=!a1?true:WORD_CHAR.test(a1)?!WORD_CHAR.test(last):!joinedBy(last,a1,a2);
     if(openEdge&&closeEdge)return true;
   }
   return false;
+}
+// Emphasis marks are no part of the words ("__missing price information__" holds the quote
+// "missing price information"): every asterisk goes, and an underscore run goes unless it stands
+// between two word characters, inside a name such as seat_total.
+function dropEmphasis(s){
+  return s.replace(/\*+/g,'').replace(/_+/g,function(m,off,str){
+    var prev=Array.from(str.slice(Math.max(0,off-2),off)).pop()||'', next=Array.from(str.slice(off+m.length,off+m.length+2))[0]||'';
+    return WORD_CHAR.test(prev)&&WORD_CHAR.test(next)?m:'';
+  });
 }
 
 // Quotes in an answer, each with the other seat it is attributed to. A quote is a span in
 // straight or curly double quotes, at least three words long. It is attributed to a seat when
 // the same line, or the line before it, names that seat by id ("seat-2", "seat 2" or "seat2",
 // any case; "seat-12" never names seat-1) or by its model name when that name belongs to
-// exactly one other seat (matched exactly). Nothing else counts as attribution.
-function normalizeQuote(s){ return s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/\s+/g,' ').replace(/^[\s"'.,;:!?…-]+|[\s"'.,;:!?…-]+$/g,''); }
+// exactly one other seat (the whole name, or the name with a possessive after it). Nothing else
+// counts as attribution.
+function normalizeQuote(s){ return dropEmphasis(s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'")).replace(/\s+/g,' ').replace(/^[\s"'.,;:!?…-]+|[\s"'.,;:!?…-]+$/g,''); }
 function seatIdPattern(id){
   var m=/^seat-(\d+)$/.exec(id);
   return m?new RegExp('\\bseat[-\\s]?'+m[1]+'\\b','i'):new RegExp('(^|[^A-Za-z0-9-])'+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^A-Za-z0-9-])');
@@ -1863,14 +1886,15 @@ function attributedQuotes(text,self,others){
   function namedIn(line){
     return others.filter(function(s){
       if(seatIdPattern(s.id).test(line))return true;
-      return s.model&&s.model!==MODEL_UNREPORTED&&modelCount[s.model]===1&&line.indexOf(s.model)>=0;
+      // The whole name, or the name with a possessive after it ("qwen3-max's line").
+      return s.model&&s.model!==MODEL_UNREPORTED&&modelCount[s.model]===1&&(holdsWords(line,s.model)||holdsWords(line,s.model+"'s")||holdsWords(line,s.model+'\u2019s'));
     });
   }
   var re=/["“]([^"“”]{8,}?)["”]/g, m;
   lines.forEach(function(line,i){
     while((m=re.exec(line))){
       var q=normalizeQuote(m[1]);
-      if(q.split(' ').length<3)continue;
+      if(q.length<8||q.split(' ').length<3)continue;
       var named=namedIn(line); if(!named.length&&i>0)named=namedIn(lines[i-1]);
       named.filter(function(s){return s.id!==self.id;}).forEach(function(s){out.push({quote:q,seat:s,line:i+1});});
     }
@@ -1878,13 +1902,6 @@ function attributedQuotes(text,self,others){
   return out;
 }
 
-// The logged flip check of one seat's answer in one round, reused only while the answer is the
-// text it read: check-flip.js logs the answer's sha256, and a line with another hash, or with none
-// (written before the hash was logged), is no answer for the text on disk, so the caller checks again.
-function loggedFlip(log,round,seatId,text){
-  var e=lastLogWhere(log,function(x){return x.event==='flip.checked'&&x.round===round&&x.seat===seatId;});
-  return e&&typeof e.sha256==='string'&&e.sha256===sha256(Buffer.from(String(text),'utf8'))?e:null;
-}
 // The flip check for one seat's rating answer in one round.
 //   previous: the seat's own answer in the round it read (text), or null when it has none.
 //   carried:  the other seats' answers in that round (from roundAnswers), the quotes are matched against these.
@@ -1992,15 +2009,17 @@ function roundCell(runDir,seat,round,seats,log){
   var check=checkAnswer(text,logged?logged.word_cap:null,contract);
   var trunc=truncationOf(log,seat.id,round,'rating');
   var stop=stoppedOf(log,seat.id,round,'rating');
-  var rw=rewriteOf(text);
+  var rw=hasRewrite(text)?rewriteOf(text):null;
   var copy=copyOf(logged,seats);
-  // A rewrite asked and not given (the second check accepts the read with a note): marked, so it shows as missing.
+  // A rewrite asked and not given, an empty fence among them (the second check accepts the read with a note):
+  // marked, so it shows as missing.
   var noRw=!rw&&rewriteSent(runDir,round,p,log);
   var base={file:rel,words:wordCount(text),word_cap:logged?logged.word_cap:null,contract:contract,answer:text,truncated:trunc,stopped:stop,note:note,verdict_line:verdictLine(text,contract),rewrite:rw?rw.text:null,rewrite_missing:noRw,copy:copy,from:null,cited:null,flip:null};
   if(!check.ok)return Object.assign(base,{kind:'failed',text:'failed read',title:check.reasons.join('; '),rating:null,wrote:check.rating,mark:withStopped(withTrunc('',trunc),stop),reasons:check.reasons});
   if(contract==='critique')return Object.assign(base,{kind:'critique',text:'critique',title:copy?'the rewrite is a copy of '+copy.model+'\'s':noRw?'the task asked for a rewrite and the answer holds none':'this round asked for no rating',rating:null,mark:withStopped(withTrunc(withNoRewrite(copyMark(copy),noRw),trunc),stop),reasons:[]});
-  var flip=loggedFlip(log,round,seat.id,text);
-  if(!flip){ var inputs=flipInputs(runDir,seat,round,seats); flip=checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers); }
+  // Checked again on the files as they stand: the verdict follows every input (this answer, the earlier rating,
+  // the cited answers), never a line logged when one of them was different.
+  var inputs=flipInputs(runDir,seat,round,seats), flip=checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers);
   var kind={first:'first',stand:'stand',held:'held','flip-valid':'flip-valid','flip-invalid':'flip-invalid',unrated:'first'}[flip.status]||'first';
   var mark={first:'',stand:'Stand',held:'held, no Stand','flip-valid':'flip from '+flip.from+', valid','flip-invalid':'flip from '+flip.from+', INVALID'}[kind]||'';
   var title={'flip-valid':'quoted '+flip.cited,'flip-invalid':flip.reason||'quote not found'}[kind]||'';
@@ -2111,7 +2130,7 @@ module.exports={
   READER_FILE:READER_FILE,READER_HEADING:READER_HEADING,READER_SHOWN:READER_SHOWN,readerPath:readerPath,readReader:readReader,readerWords:readerWords,
   BRIEF_UPDATE_RE:BRIEF_UPDATE_RE,BRIEF_UPDATE_SHOWN:BRIEF_UPDATE_SHOWN,briefUpdateParagraph:briefUpdateParagraph,newestBriefUpdate:newestBriefUpdate,briefUpdateWords:briefUpdateWords,
   URL_RE:URL_RE,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,pageText:pageText,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
-  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipInputs:flipInputs,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
-  normalizeQuote:normalizeQuote,holdsWords:holdsWords,attributedQuotes:attributedQuotes,checkFlip:checkFlip,loggedFlip:loggedFlip,
+  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipInputs:flipInputs,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
+  normalizeQuote:normalizeQuote,holdsWords:holdsWords,attributedQuotes:attributedQuotes,checkFlip:checkFlip,
   STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
 };

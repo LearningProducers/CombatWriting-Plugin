@@ -23,6 +23,11 @@
 //   - flip-invalid, no quote: a changed rating with no attributed quote.
 //   - flip-invalid, self-quote: quoting one's own earlier turn does not count.
 //   - a quote under three words does not count.
+//   - edges: emphasis marks are no word; an underscore or apostrophe between letters, a point or
+//     comma between digits, and a sign before a number join; minimums on the normalized quote; a
+//     model name attributes only whole (Beacon is not BeaconPlus).
+//   - check-flip.js reads the answer once: the logged hash is the checked text's. The verdict
+//     follows every input: the cited answer and the earlier rating as they stand on disk.
 //   - whole words: a quote found only inside longer words ("safe to publish" in "unsafe to
 //     publish", "find none" in "find nonexistent") is flip-invalid; lib.holdsWords, the one test.
 //   - a seat with no answer file is "missing", exit 1; a non-rating first line is
@@ -122,6 +127,49 @@ wordCase('whole words in the middle of a sentence','The board will ask for numbe
 wordCase('whole words at the end of the answer','find nonexistent ones','flip-valid');
 check(typeof lib.holdsWords==='function'&&lib.holdsWords('unsafe to publish','safe to publish')===false&&lib.holdsWords('it is safe to publish.','safe to publish')===true&&lib.holdsWords('safe to publish','safe to publish')===true&&lib.holdsWords('café to publish','é to publish')===false&&lib.holdsWords('2026 plans','026 plans')===false&&lib.holdsWords('a safe to publish, b','safe to publish')===true,'lib.holdsWords: found only where the match starts and ends on a word edge');
 
+// The edges of a word, read harder (card 625, the read of 5a75a1c): emphasis marks are not words; an
+// underscore or an apostrophe between two letters joins them; a point or a comma between two digits joins
+// them; a sign or a dash before a number is part of it. Each case: the cited answer, the quote, the status.
+function edgeCase(name,cited,quote,want){
+  var res=lib.checkFlip('RATING: 6/10\nseat-2 wrote "'+quote+'" and that moved me.\n',seats[0],ownPrev,[{seat:seats[0],text:ownPrev},{seat:seats[1],text:'RATING: 4/10\n'+cited+'\n'}]);
+  check(res.status===want,'edges, '+name+': lib.checkFlip says '+res.status+', expected '+want);
+}
+edgeCase('underscore emphasis is no word','The close is __missing price information__ and the board will see it.','missing price information','flip-valid');
+edgeCase('star emphasis is no word','The close is **missing price information** and the board will see it.','missing price information','flip-valid');
+edgeCase('single underscore emphasis','The close is _missing price information_ today.','missing price information','flip-valid');
+edgeCase('an underscore inside an identifier joins','The field seat_total said this clearly enough.','total said this clearly','flip-invalid');
+edgeCase('an apostrophe inside a word joins','Please don\'t cut this line from the letter.','t cut this line','flip-invalid');
+edgeCase('a curly apostrophe inside a word joins','Please don’t cut this line from the letter.','t cut this line','flip-invalid');
+edgeCase('the whole contraction','Please don\'t cut this line from the letter.','don\'t cut this line','flip-valid');
+edgeCase('a decimal point joins','The tool costs 1.25 per user each month.','25 per user each month','flip-invalid');
+edgeCase('the whole decimal','The tool costs 1.25 per user each month.','1.25 per user each month','flip-valid');
+edgeCase('a thousands comma joins','The plan costs 1,250 per user each year.','250 per user each year','flip-invalid');
+edgeCase('a minus sign belongs to its number','Throughput drops -100 per day under load.','100 per day under load','flip-invalid');
+edgeCase('a plus sign belongs to its number','Signups rose +100 per day after launch.','100 per day after launch','flip-invalid');
+edgeCase('a decimal after the quote joins','The price per user is 1.25 today.','The price per user is 1','flip-invalid');
+edgeCase('a sentence point after a number is an edge','The price per user is 25. That is fair.','The price per user is 25','flip-valid');
+// The minimums hold on the quote as normalized (card 625): padding inside the quotes is no character.
+var padded=lib.attributedQuotes('seat-2 wrote "I am ok   " and that moved me.',seats[0],[seats[1]]);
+check(padded.length===0,'minimums: a quote of three words that is under eight characters once normalized counts for nothing, got '+JSON.stringify(padded));
+var full=lib.attributedQuotes('seat-2 wrote "I am ok now" and that moved me.',seats[0],[seats[1]]);
+check(full.length===1,'minimums: three words of eight characters count, got '+JSON.stringify(full));
+// A model name attributes only as a whole name (card 625): Beacon is not credited for BeaconPlus.
+var beacon={id:'seat-2',model:'Beacon',company:'Company B'}, beaconPlus={id:'seat-3',model:'BeaconPlus',company:'Company C'};
+var byPlus=lib.attributedQuotes('BeaconPlus wrote "the close is weak here" today.',seats[0],[beacon,beaconPlus]).map(function(q){return q.seat.id;});
+check(byPlus.join(',')==='seat-3','model names: BeaconPlus names seat-3 alone, got '+byPlus.join(','));
+var byBeacon=lib.attributedQuotes('As Beacon put it, "the close is weak here" today.',seats[0],[beacon,beaconPlus]).map(function(q){return q.seat.id;});
+check(byBeacon.join(',')==='seat-2','model names: Beacon at a comma names seat-2, got '+byBeacon.join(','));
+var byBeaconEnd=lib.attributedQuotes('"The close is weak here" was said by Beacon.',seats[0],[beacon,beaconPlus]).map(function(q){return q.seat.id;});
+check(byBeaconEnd.join(',')==='seat-2','model names: Beacon before a sentence point names seat-2, got '+byBeaconEnd.join(','));
+// A possessive is the whole name: "qwen3-max's line" names qwen3-max, in either apostrophe.
+[["qwen3-max's line \"the close is weak here\" moved me.",'straight','seat-2'],["qwen3-max’s line \"the close is weak here\" moved me.",'curly','seat-2'],["openai/gpt-oss-120b's point, \"the close is weak here\", moved me.",'a slash in the id','seat-3']].forEach(function(c){
+  var got=lib.attributedQuotes(c[0],seats[0],[{id:'seat-2',model:'qwen3-max',company:'Alibaba'},{id:'seat-3',model:'openai/gpt-oss-120b',company:'OpenAI'}]).map(function(q){return q.seat.id;});
+  check(got.join(',')===c[2],'model names: a possessive names '+c[2]+' alone ('+c[1]+'), got '+got.join(','));
+});
+check(lib.attributedQuotes("qwen3-maxs said \"the close is weak here\" today.",seats[0],[{id:'seat-2',model:'qwen3-max',company:'Alibaba'}]).length===0,'model names: a longer word that is no possessive names nobody');
+var dotted=lib.attributedQuotes('Model 5.5 wrote "the close is weak here" today.',seats[0],[{id:'seat-2',model:'Model 5',company:'Company B'},{id:'seat-3',model:'Model 5.5',company:'Company B'}]).map(function(q){return q.seat.id;});
+check(dotted.join(',')==='seat-3','model names: Model 5 is not named inside Model 5.5, got '+dotted.join(','));
+
 // Attribution by model name, on its own: a run whose seats carry different model names (seats.json
 // edited after creation, as the add-on will write it), where the attributing line holds no seat id.
 var run3=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','models']).stdout.trim(),3,'model unreported');
@@ -195,9 +243,9 @@ var flips=logOf(run).filter(function(e){return e.event==='flip.checked';});
 check(flips.length===20,'log: expected 20 flip.checked lines, got '+flips.length);
 check(flips.every(function(e){return e.round==='02-battle'&&typeof e.status==='string'&&e.ts;}),'log: a flip.checked line is malformed');
 
-// A logged check is for the text it read (card 625): check-flip logs the answer's sha256, and the record,
-// the board and the state reuse a flip.checked line only while the answer still has that hash; a changed
-// answer is checked again on the text it holds now.
+// A changed answer (card 625): check-flip logs the sha256 of the text it checked; the record, the board and
+// the state never reuse a flip.checked line, they check the flip again on the files as they stand, so a
+// changed answer reads as the text it holds now.
 var f3=path.join(r2,'seat-3.answer.md');
 fs.writeFileSync(f3,'RATING: 4/10\nseat-2 is right: "'+S2LINE+'" I was grading the prose, not the case.\n');
 node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-3']);
@@ -210,6 +258,35 @@ node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
 var b3=fs.readFileSync(path.join(run,'board.html'),'utf8'), rec3=fs.readFileSync(path.join(run,'record.md'),'utf8');
 check(/flip from 6, INVALID/.test(b3)&&!/flip from 6, valid/.test(b3),'board: a changed answer shows the flip it holds now (INVALID), not the logged valid one');
 check(/\| 4\/10 · flip from 6, INVALID \(/.test(rec3)&&!/4\/10 · flip from 6, valid/.test(rec3),'record: a changed answer shows the flip it holds now; got '+((rec3.match(/[^\n]*seat-3[^\n]*/g)||[]).slice(0,3).join(' / ')));
+
+// One read (card 625): check-flip.js reads the answer once, and the hash it logs is the hash of the text it
+// checked. A preload swaps the file's bytes for every read after the first, as a writer between two reads
+// would; the logged hash must still be the first text's.
+var swapStub=path.join(proj,'swap-stub.js');
+fs.writeFileSync(swapStub,"var fs=require('fs'),real=fs.readFileSync,n=0;fs.readFileSync=function(p,o){if(String(p)===process.env.CW_SWAP_PATH){n++;if(n>1){var t=process.env.CW_SWAP_TEXT;return (o==='utf8'||(o&&o.encoding))?t:Buffer.from(t,'utf8');}}return real.apply(fs,arguments);};\n");
+var validText='RATING: 4/10\nseat-2 is right: "'+S2LINE+'" I was grading the prose, not the case.\n';
+fs.writeFileSync(f3,validText);
+var swapped=cp.spawnSync(process.execPath,['-r',swapStub,path.join(scripts,'check-flip.js'),'--run',run,'--round','02-battle','--seat','seat-3'],{cwd:proj,encoding:'utf8',env:Object.assign({},process.env,{CW_SWAP_PATH:f3,CW_SWAP_TEXT:'RATING: 4/10\nI changed my mind on my own.\n'})});
+var swappedLine=logOf(run).filter(function(e){return e.event==='flip.checked'&&e.seat==='seat-3';}).pop();
+check(swapped.status===0&&swappedLine&&swappedLine.status==='flip-valid'&&swappedLine.sha256===lib.sha256(Buffer.from(validText,'utf8')),'check-flip: the logged hash is the hash of the text it checked, from one read; got '+JSON.stringify(swappedLine&&{s:swappedLine.status,h:swappedLine.sha256&&swappedLine.sha256.slice(0,12)})+' want '+lib.sha256(Buffer.from(validText,'utf8')).slice(0,12));
+
+// Every input (card 625): a flip's verdict follows the cited answer and the earlier rating as they stand.
+// seat-3 flips validly on seat-2's line; the line is taken out of seat-2's answer; the flip is invalid.
+node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-3']);
+function cellOf(seatId){ return lib.runState(run).rounds.filter(function(r){return r.round==='02-battle';})[0].cells[seatId]; }
+check(cellOf('seat-3').kind==='flip-valid','every input: the ground, seat-3 flips validly on seat-2, got '+cellOf('seat-3').kind);
+var s2File=path.join(r1,'seat-2.answer.md'), s2Before=fs.readFileSync(s2File,'utf8');
+fs.writeFileSync(s2File,'RATING: 4/10\nThere is no evidence at all.\n');
+check(cellOf('seat-3').kind==='flip-invalid','every input: with the cited line gone from seat-2\'s answer, seat-3\'s flip is invalid, got '+cellOf('seat-3').kind);
+node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
+check(/flip from 6, INVALID/.test(fs.readFileSync(path.join(run,'board.html'),'utf8'))&&/\| 4\/10 · flip from 6, INVALID \(/.test(fs.readFileSync(path.join(run,'record.md'),'utf8')),'every input: the board and the record show the flip invalid once the cited line is gone');
+fs.writeFileSync(s2File,s2Before);
+// seat-3's earlier rating moved from 6 to 4: a 4 now holds, it does not flip.
+var s3File=path.join(r1,'seat-3.answer.md'), s3Before=fs.readFileSync(s3File,'utf8');
+fs.writeFileSync(s3File,s3Before.replace('RATING: 6/10','RATING: 4/10'));
+check(cellOf('seat-3').kind==='held','every input: with the earlier rating 4, a 4 is held, got '+cellOf('seat-3').kind);
+fs.writeFileSync(s3File,s3Before);
+check(cellOf('seat-3').kind==='flip-valid','every input: the answers put back, the flip is valid again, got '+cellOf('seat-3').kind);
 
 // Refusals.
 fs.mkdirSync(path.join(run,'rounds','03-final'));

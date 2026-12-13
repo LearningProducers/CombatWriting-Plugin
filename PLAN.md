@@ -708,11 +708,11 @@ What is built.
 
 Delivers: the listed plugin's `README.md`, `skills/champion/SKILL.md`, `scripts/lib.js` and its version in two places; the add-on's `crew-lib.js`, `server.js` and its version in two places; `tests/brief_check.js`, `tests/crew_paths_check.js`, `tests/readme_check.js`; this part, and the status lines of Parts 164 and 165.
 
-Status: delivered — 2026-12-13 — merged in pull request 282 (`026d794`); cw 0.9.37 and the add-on 0.5.33 tagged. Astra's read of `dd08d5b` stood in the Fable read's place and named the findings Part 167 builds.
+Status: delivered — 2026-12-13 — merged in pull request 282 (`026d794`); cw 0.9.37 and the add-on 0.5.33 tagged. A review of `dd08d5b` on card 625 stood in the Fable read's place and named the findings Part 167 builds.
 
-## Part 167 — Astra's read of dd08d5b (cw 0.9.38, crew 0.5.34)
+## Part 167 — the flip check, trustworthy (cw 0.9.38, crew 0.5.34)
 
-Astra's read of pull request 282 rated it 8 and the plugin 6: "Hold the directory submission." It named nine findings; seat 2 measured the first three. On the desk's order on card 625, and the founder's yes to the added order, the three are built and the other six measured, each real one built, item 7 (the first run's cost) left as a product point. Red first for each.
+A review of pull request 282, held on card 625, named nine findings; seat 2 measured the first three. On the desk's order on card 625, and the founder's yes to the added order, the three are built and the other six measured, each real one built, item 7 (the first run's cost) left as a product point. Red first for each.
 
 What is built.
 
@@ -725,6 +725,21 @@ What is built.
 7. The add-on's `standsIn` reads absence only from ENOENT or ENOTDIR; any other `lstat` refusal is thrown, so an unreadable log never reads as empty. `readLog` has no live caller, and the two live callers refused either way, with a reason that named absence. `tests/crew_paths_check.js` 1 of 21 red.
 8. The listing README names the two roads its crew lines left out: with no key and no local Ollama model named the crew is two fresh readers; one model offered seats one reader, no agent tool leaves the host alone. Paid inside the 1,100-word ceiling. `tests/readme_check.js` pins both.
 
+What the read of 5a75a1c added. The cross-read passed `5a75a1c` with two LOW notes. A second review of `5a75a1c`, held on the card, found more. On the desk's cure order the flip check is made trustworthy in this same pull request; the rest is the next two parts, record integrity and atomic writes. Red first for each.
+
+9. `check-flip.js` read the answer twice, once to check it and once to hash it, so a write between the two reads logged the hash of text it never checked. It reads one buffer, hashes it, and checks its text. A preload that swaps the bytes after the first read: the logged hash was the second text's.
+10. Emphasis marks are no word: `normalizeQuote` drops every asterisk and every underscore run that does not stand between two word characters, so "__missing price information__" holds the quote "missing price information". The underscore was a word character in Part 167's first rule, which refused that fair quote.
+11. Marks that join a word: an underscore or an apostrophe between two word characters ("seat_total", "don't"), a point or a comma between two digits ("1.25", "1,250"), and a sign or a dash just before a number ("-100") hold the two sides together. "t cut this line" is not in "don't cut this line" (the cross-read's LOW 2), "25 per user" is not in "1.25 per user", "100 per day" is not in "-100 per day". A hyphen between letters stays an edge.
+12. A model name attributes a quote only whole, by the same edges: Beacon is not named inside BeaconPlus, Model 5 not inside Model 5.5. A possessive after the name is the whole name ("qwen3-max's line", either apostrophe): the watchman's second read stopped on it, since the apostrophe rule of item 11 had joined the name to its "s".
+13. The quote's minimums, three words and eight characters, hold on the quote as normalized: "I am ok   " counts for nothing.
+14. The record, the board and the state check every flip again on the files as they stand: this answer, the earlier rating and the cited answers. Part 167's hash bound the logged line to the seat's own answer alone (the cross-read's LOW 1), so a changed cited answer or earlier rating still read the old verdict. `lib.loggedFlip` is gone; `check-flip.js` still logs the hash, the record of the text that line judged.
+15. An empty rewrite fence is no rewrite: `lib.hasRewrite`, one decision for the checker's `rewrite` field, the state, the board and the record, which mark it "no rewrite".
+16. `tests/reader_check.js`: a refused first run in a fresh git repository leaves no `combat-writing` folder and no ignore file. The project the old leg used already held a run, so its ignore file stood before the refusal.
+
+Red first: `tests/flip_check.js` 16 of 120 on the code at `5a75a1c` (nine edge cases, the minimum, two model names, the one read, three for every input), then 3 of 124 on the branch before this head (the possessive, three forms); `tests/rewrite_check.js` 6 of 110 (the empty fence); the reader leg passes at `5a75a1c` and fails on `new-run.js` as it stood at `026d794`.
+
+Found, not built, for the next two parts on the desk's order: flip evidence read from the saved packet rather than the files as they stand now; the copy mark that outlives a replaced answer; final reads bound to their draft; a draft's hash recomputed; the one-reader packet asking for a quote it cannot carry; `check-answer.js` naming the wrong defect; a negation dropped from a quote ("safe to publish" from "not safe to publish") shown by printing the source sentence beside it; one scoreboard function. And the writes: `new-run.js` and `add-draft.js` under concurrent calls (an exclusive create), a folder given as `--brief` or `reader.md`, `server.js`'s `isFolder` on an error that is not absence, and the champion line keeping the HTTP status.
+
 Delivers: the listed plugin's `scripts/lib.js`, `check-flip.js`, `new-run.js`, `add-draft.js`, `packet.js`, `render-board.js`, `render-record.js`, `skills/champion/SKILL.md`, `README.md` and its version in two places; the add-on's `crew-lib.js` and its version in two places; `tests/flip_check.js`, `tests/champion_check.js`, `tests/reader_check.js`, `tests/rewrite_check.js`, `tests/crew_paths_check.js`, `tests/readme_check.js`; this part, and the status line of Part 166.
 
-Status: in progress — 2026-12-13 — draft pull request open on main; a cross-read and an Astra read are owed before it is marked ready.
+Status: in progress — 2026-12-13 — draft pull request 283 open on main; a cross-read and a review of the new head are owed before it is marked ready.
