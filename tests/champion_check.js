@@ -163,6 +163,27 @@ var pageNone=inboxFile('none.page.md','A page about something else.\n');
 var sNot=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageNone]);
 check(sNot.status===0&&/· live: not found$/.test(sNot.stdout.trim())&&champLines(run).pop().match.status==='not-found','shipped (page with none of the canon): got '+JSON.stringify(sNot.stdout.trim()));
 check(!fs.existsSync(path.join(run,'canon-3.md')),'shipped (5): no canon-3.md: the draft did not change');
+// The HTTP status rides with the page (Astra's second review of 5a75a1c, card 625): a 200 "Page not found" and
+// a final 302 both read "not found" with no status, so the person could not tell a soft 404 or a redirect
+// from a page that lost the canon. --status <code> is the status the host's fetch ended on.
+var pageSoft=inboxFile('soft.page.md','<html><body><h1>Page not found</h1><p>Sorry.</p></body></html>\n');
+var sSoft=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageSoft,'--status','200']);
+check(sSoft.status===0&&/· live \(HTTP 200\): not found$/.test(sSoft.stdout.trim())&&champLines(run).pop().status===200,'shipped (a 200 "Page not found"): the line and the log must keep HTTP 200; got '+JSON.stringify(sSoft.stdout.trim())+' '+sSoft.stderr);
+var page302=inboxFile('moved.page.md','<html><body><p>Moved.</p></body></html>\n');
+var s302=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',page302,'--status','302']);
+var e302=champLines(run).pop();
+check(s302.status===0&&/· not live: HTTP 302, the address gave a redirect, not the page$/.test(s302.stdout.trim())&&e302.status===302&&e302.live===false&&e302.match===null,'shipped (a final 302): not live, with the status, nothing measured; got '+JSON.stringify(s302.stdout.trim())+' '+JSON.stringify(e302)+' '+s302.stderr);
+// A digest whose fetch ended on an error or a redirect is no live page either (the cross-read of e6aea93):
+// the line must not open "live" when the log says live:false.
+[['404','the address gave no page'],['302','the address gave a redirect, not the page']].forEach(function(c){
+  var sd=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageSoft,'--digest','--status',c[0]]);
+  var ed=champLines(run).pop();
+  check(sd.status===0&&new RegExp('· not live: HTTP '+c[0]+', '+c[1]+'$').test(sd.stdout.trim())&&ed.live===false&&ed.digest===true&&ed.match===null,'shipped (a digest, HTTP '+c[0]+'): not live, with the status; got '+JSON.stringify(sd.stdout.trim())+' '+JSON.stringify(ed));
+});
+var stDigest=node('render-state.js',['--run',run]).stdout;
+check(stDigest.indexOf('not live: HTTP 404, the address gave no page')>=0&&!/live \(HTTP (404|302)\): a digest/.test(stDigest),'state (a digest with an error status): the state\'s shipped lines must read not live; got '+JSON.stringify((stDigest.match(/[^"]*HTTP (404|302)[^"]*/g)||[]).slice(0,3)));
+var s404=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--live','no','--status','404']);
+check(s404.status===0&&/· not live: HTTP 404, the address gave no page$/.test(s404.stdout.trim())&&champLines(run).pop().status===404,'shipped (--live no, HTTP 404): the status must ride; got '+JSON.stringify(s404.stdout.trim())+' '+s404.stderr);
 // An HTML page is measured by its text (issue 40): the canon's paragraphs inside markup, with
 // tags inside a paragraph, entities, a script and a style block, match.
 var pageHtml=inboxFile('post.page.md','<!doctype html><html><head><title>A post</title><style>p{margin:0}</style><script>var x="Dear board";</script></head><body><div class="post"><h1>Dana&#39;s letter</h1><p>Dear <b>board</b>, buy the&nbsp;company.</p>\n<p>The numbers are in the <em>appendix</em>, page&#32;4.</p></div><!-- Dear board, buy the company. --></body></html>\n');
@@ -287,7 +308,7 @@ check(/Three lines on screen after a `shipped`: the Shipped line, the opener's l
 check(/\.paste\.md/.test(skill)&&/Parse only after that file exists/.test(skill)&&/<slug>\.shipped\.md/.test(skill)&&/<slug>\.result\.md/.test(skill)&&/<slug>\.insight\.md/.test(skill)&&/<slug>\.page\.md/.test(skill),'champion skill: the inbox cut');
 check(/One fetch: never a second, never any other address, never a fetch for `result` or `insight`, never by a script\./.test(skill),'champion skill: one fetch, by the host, for shipped alone');
 // The route (issue 40): a shell fetch when there is a shell, the web tool when there is none, --digest for a digest.
-check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --fail --globoff --proto =http,https --proto-redir =http,https --max-time 30 -o combat-writing/inbox/<slug>.page.md -- '<address>'`")>=0&&/add `--digest`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
+check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --fail --globoff --proto =http,https --proto-redir =http,https --max-time 30 -w '%{http_code}' -o combat-writing/inbox/<slug>.page.md -- '<address>'`")>=0&&/add `--digest`/.test(skill)&&/pass them as `--status <code>` beside `--page` or `--live no`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
 // An error status is no page (card 625): --fail makes curl exit with an error on a 404 or a 500 and keep the
 // error page out of the file, and the skill names that exit among the cases for --live no.
 check(/an HTTP error status, which `--fail` turns into an error exit/.test(skill),'champion skill: must say an HTTP error status is a fetch that exits with an error, so --live no');
@@ -307,6 +328,9 @@ var before=champLines(run).length, vaultBefore=read(vault);
 function refused(args,why,cwd){ var r=node('champion.js',args,cwd); check(r.status===2&&/^error: /.test(r.stderr),'refusal ('+why+'): expected exit 2 with a reason, got '+r.status+' '+JSON.stringify(r.stderr)+' '+JSON.stringify(r.stdout)); }
 var empty=inboxFile('empty.result.md','\n\n');
 refused(['--run',run,'--kind','bogus','--file',ship1],'unknown kind');
+refused(['--run',run,'--kind','shipped','--file',ship5,'--page',pageSoft,'--status','ok'],'a status that is no HTTP code');
+refused(['--run',run,'--kind','shipped','--file',ship5,'--status','200'],'a status with no page and no --live no');
+refused(['--run',run,'--kind','result','--file',ship5,'--status','200'],'a status on result');
 refused(['--run',run,'--kind','result'],'no --file');
 refused(['--run',run,'--kind','result','--file',empty],'empty file');
 refused(['--run',run,'--kind','shipped','--file',ship2,'--page',page1],'--page with no address');

@@ -31,24 +31,32 @@ if(!hasFile&&!hasReader)lib.die('--file <path> is required (or --reader <file> a
 var runDir=path.resolve(args.run);
 lib.readSeats(runDir);
 if(hasFile&&!fs.existsSync(args.file))lib.die('file not found: '+args.file);
+// A folder where a file belongs is refused before anything is read or written.
+if(hasFile&&fs.statSync(args.file).isDirectory())lib.die('--file is a folder, not a file: '+args.file+'; nothing was added to the run');
 if(hasFile&&!lib.wordCount(lib.readText(args.file)))lib.die(lib.NO_WORDS+args.file+'; nothing was added to the run');
 if(hasReader&&!fs.existsSync(args.reader))lib.die('reader not found: '+args.reader);
+if(hasReader&&fs.statSync(args.reader).isDirectory())lib.die('--reader is a folder, not a file: '+args.reader+'; nothing was added to the run');
+if(hasReader&&fs.existsSync(lib.readerPath(runDir))&&!fs.statSync(lib.readerPath(runDir)).isFile())lib.die(lib.READER_FILE+' in the run is a folder, not a file: '+lib.readerPath(runDir)+'; nothing was added to the run');
 // The reader is read and judged before the draft is written, so a refusal writes nothing.
 var readerText=hasReader?lib.readText(args.reader).replace(/\r\n/g,'\n').trim():null;
 if(hasReader&&!readerText)lib.die('the reader file is empty: '+args.reader);
 var stage=(args.stage&&args.stage!==true)?String(args.stage).toLowerCase():null;
 var name=null;
+// A name is taken by creating its file, never by looking first: a file another call made in the
+// meantime is never written over, and this call moves on to the next number.
+function writeNew(p,buf){
+  try{ fs.writeFileSync(p,buf,{flag:'wx'}); return true; }
+  catch(e){ if(e.code==='EEXIST')return false; throw e; }
+}
 if(hasFile){
-  var first=!fs.existsSync(path.join(runDir,'draft.md'));
+  var buf=fs.readFileSync(args.file);
+  var first=writeNew(path.join(runDir,'draft.md'),buf);
   name='draft.md';
   if(!first){
-    var drafts=lib.listDrafts(runDir);
-    var n=drafts.length+1;
+    var n=lib.listDrafts(runDir).length+1;
     name='draft-'+n+'.md';
-    while(fs.existsSync(path.join(runDir,name)))name='draft-'+(++n)+'.md';
+    while(!writeNew(path.join(runDir,name),buf))name='draft-'+(++n)+'.md';
   }
-  var buf=fs.readFileSync(args.file);
-  fs.writeFileSync(path.join(runDir,name),buf);
   lib.appendLog(runDir,Object.assign({event:'draft.added',file:name,first:first,stage:stage,source:path.basename(args.file),sha256:lib.sha256(buf)},lib.draftFacts(buf.toString('utf8'))));
 }
 if(hasReader){

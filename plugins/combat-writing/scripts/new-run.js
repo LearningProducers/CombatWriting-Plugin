@@ -86,11 +86,15 @@ var projectBriefThere=!noBrief&&fs.existsSync(lib.projectBriefPath(root));
 if(args.draft===true)lib.die('--draft takes a file path');
 if(args.brief===true)lib.die('--brief takes a file path');
 if(hasDraft&&!fs.existsSync(args.draft))lib.die('draft not found: '+args.draft);
+// A folder where a file belongs is refused before anything is read or written.
+if(hasDraft&&fs.statSync(args.draft).isDirectory())lib.die('--draft is a folder, not a file: '+args.draft+'; no run was made');
 if(hasDraft&&!lib.wordCount(lib.readText(args.draft)))lib.die(lib.NO_WORDS+args.draft+'; no run was made');
 if(hasBrief&&!fs.existsSync(args.brief))lib.die('brief not found: '+args.brief);
+if(hasBrief&&fs.statSync(args.brief).isDirectory())lib.die('--brief is a folder, not a file: '+args.brief+'; no run was made');
 var hasReader=args.reader!==undefined;
 if(args.reader===true)lib.die('--reader takes a file path');
 if(hasReader&&!fs.existsSync(args.reader))lib.die('reader not found: '+args.reader);
+if(hasReader&&fs.statSync(args.reader).isDirectory())lib.die('--reader is a folder, not a file: '+args.reader+'; no run was made');
 // The reader is read and judged here, before any write, so a refusal leaves no run folder and no brief behind.
 var readerText=hasReader?lib.readText(args.reader).replace(/\r\n/g,'\n').trim():null;
 if(hasReader&&!readerText)lib.die('the reader file is empty: '+args.reader);
@@ -144,9 +148,15 @@ function two(n){ return (n<10?'0':'')+n; }
 var stamp=now.getUTCFullYear()+'-'+two(now.getUTCMonth()+1)+'-'+two(now.getUTCDate())+'-'+two(now.getUTCHours())+two(now.getUTCMinutes());
 var runId=stamp+'-'+slug;
 var runDir=path.join(root,lib.RUNS_DIR,runId);
+// The folder is taken by making it, never by looking first: a folder another call made in the same
+// minute is never shared, and this call moves on to the next number.
+fs.mkdirSync(path.join(root,lib.RUNS_DIR),{recursive:true});
 var n=2;
-while(fs.existsSync(runDir)){runDir=path.join(root,lib.RUNS_DIR,runId+'-'+(n++));}
-fs.mkdirSync(path.join(runDir,'rounds'),{recursive:true});
+for(;;){
+  try{ fs.mkdirSync(runDir); break; }
+  catch(e){ if(e.code!=='EEXIST')throw e; runDir=path.join(root,lib.RUNS_DIR,runId+'-'+(n++)); }
+}
+fs.mkdirSync(path.join(runDir,'rounds'));
 // The ignore file (issue 36): on the first run inside a git repository,
 // combat-writing/.gitignore, the whole folder out but the file, never overwriting a file already there,
 // nothing outside a repository. Logged so the short form says so once.

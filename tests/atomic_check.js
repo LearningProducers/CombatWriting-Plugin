@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
+// atomic_check.js: two runs never share a folder and two drafts never share a file, and a folder
+// handed where a file belongs is refused before anything is written (card 625, the atomic-writes
+// items of the second review of 5a75a1c).
+//
+// What it pins, with the REAL scripts in a temporary project, real processes started together:
+//   - add-draft.js, twelve calls on one run at once: twelve drafts, each file holding the bytes of
+//     the call that wrote it, and twelve draft.added lines naming twelve different files. The name
+//     was chosen by existsSync and then written, so two calls could take one name and the second
+//     overwrite the first.
+//   - new-run.js, twelve calls at once with one draft name in one minute: twelve run folders, each
+//     with one run.created line and its own draft. The folder was chosen by existsSync and then
+//     made with a recursive mkdir, so two calls could write into one folder.
+//   - a folder given as --brief or --draft to new-run.js is refused, exit 2, before the run folder or
+//     the project's brief is written; a folder as --file or --reader to add-draft.js, and a run whose
+//     reader.md is a folder, are refused before the draft is written.
+//
+// Run from the repo root:   node tests/atomic_check.js
+// Exit 0 on pass; exit 1 on any failure, one printed line per failure.
+
+var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
+var root=path.join(__dirname,'..');
+var scripts=path.join(root,'plugins','combat-writing','scripts');
+var failures=[], passes=0;
+function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
+var tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-atomic-'));
+var proj=path.join(tmp,'project'); fs.mkdirSync(proj);
+function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+function nodeLater(script,args){
+  return new Promise(function(resolve){
+    var c=cp.spawn(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj});
+    var out='', err='';
+    c.stdout.on('data',function(d){out+=d;}); c.stderr.on('data',function(d){err+=d;});
+    c.on('close',function(code){ resolve({status:code,stdout:out,stderr:err}); });
+  });
+}
+function read(p){ return fs.readFileSync(p,'utf8'); }
+function logOf(run){ return read(path.join(run,'log.jsonl')).split('\n').filter(Boolean).map(function(l){return JSON.parse(l);}); }
+function tree(dir){ var out=[]; (function walk(d){ fs.readdirSync(d).sort().forEach(function(f){ var p=path.join(d,f); if(fs.statSync(p).isDirectory()){out.push(path.relative(dir,p)+'/');walk(p);} else out.push(path.relative(dir,p)+':'+fs.statSync(p).size); }); })(dir); return out.join('|'); }
+var N=12;
+
+async function main(){
+  // ---- add-draft.js, twelve at once -----------------------------------------------------------
+  fs.writeFileSync(path.join(proj,'first.md'),'Dear board, buy the company. The ask lands in the first line.\n');
+  var run=node('new-run.js',['--draft','first.md','--name','atomic-drafts','--model','Test Model']).stdout.trim();
+  check(!!run&&fs.existsSync(path.join(run,'draft.md')),'setup: new-run.js made no run');
+  var files=[];
+  for(var i=0;i<N;i++){ var f=path.join(proj,'rev-'+i+'.md'); fs.writeFileSync(f,'Dear board, revision '+i+' of the letter. The ask lands in line one.\n'); files.push(f); }
+  var adds=await Promise.all(files.map(function(f){ return nodeLater('add-draft.js',['--run',run,'--file',f]); }));
+  check(adds.every(function(r){return r.status===0;}),'add-draft.js at once: every call should exit 0, got '+adds.map(function(r){return r.status;}).join());
+  var names=adds.map(function(r){return r.stdout.trim();});
+  var unique=names.filter(function(n,k){return names.indexOf(n)===k;});
+  check(unique.length===N,'add-draft.js at once: twelve calls should print twelve different files, got '+names.join(' '));
+  var drafts=fs.readdirSync(run).filter(function(f){return /^draft-\d+\.md$/.test(f);});
+  check(drafts.length===N,'add-draft.js at once: the run should hold twelve revisions beside draft.md, got '+drafts.length+' ('+drafts.join(' ')+')');
+  var held=files.map(function(f,k){ var n=names[k]; return n&&fs.existsSync(path.join(run,n))&&read(path.join(run,n))===read(f); });
+  check(held.every(Boolean),'add-draft.js at once: each file a call printed must hold that call\'s bytes; overwritten: '+names.filter(function(n,k){return !held[k];}).join(' '));
+  var added=logOf(run).filter(function(e){return e.event==='draft.added'&&!e.first;}).map(function(e){return e.file;});
+  check(added.length===N&&added.filter(function(n,k){return added.indexOf(n)===k;}).length===N,'add-draft.js at once: twelve draft.added lines naming twelve files, got '+added.join(' '));
+
+  // ---- new-run.js, twelve at once ---------------------------------------------------------------
+  var same=path.join(proj,'same.md'); fs.writeFileSync(same,'Dear board, one draft name for every run. The ask lands.\n');
+  var made=await Promise.all(Array.from({length:N},function(){ return nodeLater('new-run.js',['--draft','same.md','--name','atomic-runs','--model','Test Model']); }));
+  check(made.every(function(r){return r.status===0;}),'new-run.js at once: every call should exit 0, got '+made.map(function(r){return r.status+' '+r.stderr.trim();}).join(' | '));
+  var runs=made.map(function(r){return r.stdout.trim();});
+  check(runs.filter(function(n,k){return n&&runs.indexOf(n)===k;}).length===N,'new-run.js at once: twelve calls should print twelve folders, got '+runs.map(function(r){return path.basename(r);}).join(' '));
+  var created=runs.map(function(r){ try{ return logOf(r).filter(function(e){return e.event==='run.created';}).length; }catch(e){ return -1; } });
+  check(created.every(function(c){return c===1;}),'new-run.js at once: each folder should hold one run.created line, got '+created.join());
+
+  // ---- a folder where a file belongs ------------------------------------------------------------
+  var aFolder=path.join(proj,'a-folder'); fs.mkdirSync(aFolder);
+  var runsDir=path.join(proj,'combat-writing','runs');
+  var before=tree(path.join(proj,'combat-writing'));
+  var r=node('new-run.js',['--draft','same.md','--brief','a-folder','--name','atomic-folder','--model','Test Model']);
+  check(r.status===2&&/^error: /.test(r.stderr)&&/folder/.test(r.stderr),'new-run.js --brief <folder>: expected exit 2 naming the folder, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200)));
+  check(tree(path.join(proj,'combat-writing'))===before,'new-run.js --brief <folder>: nothing may be written, the project changed: '+fs.readdirSync(runsDir).filter(function(d){return /atomic-folder/.test(d);}).join(' '));
+  r=node('new-run.js',['--draft','a-folder','--name','atomic-folder','--model','Test Model']);
+  check(r.status===2&&/^error: /.test(r.stderr)&&/folder/.test(r.stderr)&&tree(path.join(proj,'combat-writing'))===before,'new-run.js --draft <folder>: expected exit 2 naming the folder and nothing written, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200)));
+  before=tree(run);
+  r=node('add-draft.js',['--run',run,'--file','a-folder']);
+  check(r.status===2&&/^error: /.test(r.stderr)&&/folder/.test(r.stderr)&&tree(run)===before,'add-draft.js --file <folder>: expected exit 2 naming the folder and nothing written, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200)));
+  r=node('add-draft.js',['--run',run,'--reader','a-folder']);
+  check(r.status===2&&/^error: /.test(r.stderr)&&/folder/.test(r.stderr)&&tree(run)===before,'add-draft.js --reader <folder>: expected exit 2 naming the folder and nothing written, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200)));
+  fs.mkdirSync(path.join(run,'reader.md'));
+  fs.writeFileSync(path.join(proj,'reader.txt'),'The board chair, who reads on a phone.\n');
+  before=tree(run);
+  r=node('add-draft.js',['--run',run,'--file',files[0],'--reader','reader.txt']);
+  check(r.status===2&&/^error: /.test(r.stderr)&&/reader\.md/.test(r.stderr)&&tree(run)===before,'add-draft.js on a run whose reader.md is a folder: expected exit 2 naming reader.md and no draft written, got '+r.status+' '+JSON.stringify(r.stderr.trim().slice(0,200))+(tree(run)===before?'':' and the run changed'));
+}
+
+main().catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+  try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
+  failures.forEach(function(f){ console.log('FAIL '+f); });
+  if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }
+  console.log('atomic_check: all passed, '+passes+' checks');
+  process.exit(0);
+});
