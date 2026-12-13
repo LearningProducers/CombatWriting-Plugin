@@ -5,7 +5,8 @@
 //
 // Reads the seat's answer in the round, the seat's latest earlier rating (from the
 // packet.built log line, else looked up; an earlier turn that carried no rating is not a
-// number to flip from), and the other seats' answers in the round the packet read. A seat
+// number to flip from, nor is one that fails the rating contract), and the other seats' answers
+// the packet carried, in the round it read. A seat
 // whose rating changed must quote a line from another seat's answer, in double quotes,
 // attributed to that seat by id ("seat-2", "seat 2" or "seat2", any case) or, when the name
 // belongs to exactly one other seat, by model name; the quote is matched word for word,

@@ -23,13 +23,16 @@
 //   - flip-invalid, no quote: a changed rating with no attributed quote.
 //   - flip-invalid, self-quote: quoting one's own earlier turn does not count.
 //   - a quote under three words does not count.
-//   - edges: emphasis marks are no word; an underscore or apostrophe between letters, a point or
+//   - edges: emphasis marks are no word, but an asterisk or underscore run between two word
+//     characters stays and joins them ("2*3", "seat__total"); an underscore or apostrophe between letters, a point or
 //     comma between digits, and a sign before a number join; a quote's own leading sign is kept
 //     (found only where the source holds it, never after a range's dash), on the flip check and
 //     the canon match alike; minimums on the normalized quote; a
 //     model name attributes only whole (Beacon is not BeaconPlus).
 //   - check-flip.js reads the answer once: the logged hash is the checked text's. The verdict
-//     follows every input: the cited answer and the earlier rating as they stand on disk.
+//     follows every input: the cited answer and the earlier rating as they stand on disk. Only an
+//     answer the packet carried is evidence (one that appeared later never validates a flip), and
+//     an earlier rating that fails the rating contract (99/10, a 7) is no baseline.
 //   - whole words: a quote found only inside longer words ("safe to publish" in "unsafe to
 //     publish", "find none" in "find nonexistent") is flip-invalid; lib.holdsWords, the one test.
 //   - a seat with no answer file is "missing", exit 1; a non-rating first line is
@@ -153,6 +156,15 @@ edgeCase('a plus sign belongs to its number','Signups rose +100 per day after la
 // same trim passed a sign the source never had.
 edgeCase('a quote that opens with a minus sign keeps it','Throughput is -100 per day for each seat.','-100 per day for each seat','flip-valid');
 edgeCase('a sign the source never had','Throughput is 100 per day for each seat.','-100 per day for each seat','flip-invalid');
+// An asterisk or an underscore run between two word characters is no emphasis (the recheck of d96b511): it
+// stays, and it joins what stands on both sides, so "2*3" is neither "23" nor "3", and "seat__total" holds
+// no "total".
+edgeCase('an asterisk between digits is no emphasis','The cost is 2*3 per seat.','The cost is 23 per seat','flip-invalid');
+edgeCase('the whole product','The cost is 2*3 per seat.','The cost is 2*3 per seat','flip-valid');
+edgeCase('an asterisk inside a product joins','The cost is 2*3 per seat.','3 per seat','flip-invalid');
+edgeCase('a double underscore inside a name joins','The field seat__total said this clearly.','total said this clearly','flip-invalid');
+edgeCase('the whole double-underscore name','The field seat__total said this clearly.','seat__total said this clearly','flip-valid');
+check(lib.canonMatch('The cost is 23 per seat.','The cost is 2*3 per seat.').status==='not-found'&&lib.canonMatch('The cost is 2*3 per seat.','The cost is 2*3 per seat.').status==='matches'&&lib.canonMatch('The **cost** is fair.','The cost is fair.').status==='matches','canonMatch: an asterisk between digits stays, emphasis still goes');
 edgeCase('a range dash is no sign','Aim for 80-100 per day for each seat.','-100 per day for each seat','flip-invalid');
 edgeCase('a quote that opens with a plus sign','Signups rose +100 per day for each seat.','+100 per day for each seat','flip-valid');
 check(lib.normalizeQuote('"-100 per day"')==='-100 per day'&&lib.normalizeQuote('- 100 per day')==='100 per day'&&lib.normalizeQuote('--100 per day')==='-100 per day','normalizeQuote: a sign just before a digit is kept, a dash standing alone is trimmed; got '+JSON.stringify([lib.normalizeQuote('"-100 per day"'),lib.normalizeQuote('- 100 per day'),lib.normalizeQuote('--100 per day')]));
@@ -298,6 +310,29 @@ fs.writeFileSync(s3File,s3Before.replace('RATING: 6/10','RATING: 4/10'));
 check(cellOf('seat-3').kind==='held','every input: with the earlier rating 4, a 4 is held, got '+cellOf('seat-3').kind);
 fs.writeFileSync(s3File,s3Before);
 check(cellOf('seat-3').kind==='flip-valid','every input: the answers put back, the flip is valid again, got '+cellOf('seat-3').kind);
+// The baseline holds the whole rating contract (the recheck of d96b511): an earlier answer whose rating line
+// fails it (99/10, or the forbidden 7) is no number to flip from, on the state, the board and the record.
+[['RATING: 99/10','99'],['RATING: 7/10','7']].forEach(function(bad){
+  fs.writeFileSync(s3File,s3Before.replace('RATING: 6/10',bad[0]));
+  var c=cellOf('seat-3');
+  check(c.kind!=='flip-valid'&&c.kind!=='flip-invalid'&&c.from!==Number(bad[1]),'baseline: an earlier '+bad[0]+' is no flip baseline, got '+c.kind+' from '+c.from);
+  node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
+  var bb=fs.readFileSync(path.join(run,'board.html'),'utf8'), rr=fs.readFileSync(path.join(run,'record.md'),'utf8');
+  check(bb.indexOf('flip from '+bad[1])<0&&rr.indexOf('flip from '+bad[1])<0,'baseline: the board and the record show no flip from '+bad[1]);
+});
+fs.writeFileSync(s3File,s3Before);
+check(cellOf('seat-3').kind==='flip-valid','baseline: the earlier answer put back, the flip is valid again, got '+cellOf('seat-3').kind);
+// Evidence the packet did not carry (the recheck of d96b511): seat-2's answer is missing when seat-3's packet
+// is built, seat-3 quotes it anyway and check-flip says invalid; seat-2's answer then appears, and the state,
+// the board and the record still say invalid, since seat-3 never read it.
+fs.renameSync(s2File,s2File+'.away');
+node('packet.js',['--run',run,'--round','02-battle','--seat','seat-3','--rerate']);
+var late=node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-3']);
+check(late.status===1&&/"status":"flip-invalid"/.test(late.stdout),'late answer: a quote of a seat the packet did not carry is invalid at the check, got '+late.stdout.split('\n')[0]);
+fs.renameSync(s2File+'.away',s2File);
+check(cellOf('seat-3').kind==='flip-invalid','late answer: the state keeps the flip invalid once seat-2\'s answer appears, got '+cellOf('seat-3').kind);
+node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
+check(/flip from 6, INVALID/.test(fs.readFileSync(path.join(run,'board.html'),'utf8'))&&/\| 4\/10 · flip from 6, INVALID \(/.test(fs.readFileSync(path.join(run,'record.md'),'utf8')),'late answer: the board and the record keep the flip invalid');
 
 // Refusals.
 fs.mkdirSync(path.join(run,'rounds','03-final'));

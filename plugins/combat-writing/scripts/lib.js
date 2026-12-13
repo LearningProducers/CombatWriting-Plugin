@@ -1402,11 +1402,20 @@ function flipInputs(runDir,seat,round,seats){
   var shared=line?line.shares!==false:true;
   if(!reads&&!line)reads=previousRound(runDir,round);
   var prevAnswers=(reads&&shared)?roundAnswers(runDir,reads,seats):[];
+  // Only what the packet carried is evidence: an answer that appeared after the packet was built (the
+  // line's `carried` list) was never read, so a quote of it cannot move a rating. A line written before
+  // the list was logged keeps every answer of the round.
+  if(line&&Array.isArray(line.carried)){
+    var carriedIds={}; line.carried.forEach(function(c){ if(c&&c.seat)carriedIds[c.seat]=true; });
+    prevAnswers=prevAnswers.filter(function(a){ return carriedIds[a.seat.id]; });
+  }
   var own=null;
   if(ownRound){var p=path.join(runDir,'rounds',ownRound,seat.id+'.answer.md');if(fs.existsSync(p))own={seat:seat,round:ownRound,file:p,text:readText(p)};}
   if(!own)own=latestOwnAnswer(runDir,seat,round);
   var ownRated=null;
-  if(ratedRound){var q=path.join(runDir,'rounds',ratedRound,seat.id+'.answer.md');if(fs.existsSync(q)&&parseRating(readText(q))!==null)ownRated={seat:seat,round:ratedRound,file:q,text:readText(q)};}
+  // The baseline holds the whole rating contract: a rating line out of 1 to 10, a 7, or a read that
+  // failed its contract is no number to flip from (roundAnswers checks it as the record does).
+  if(ratedRound){var rated=roundAnswers(runDir,ratedRound,[seat])[0];if(!rated.missing&&rated.contract==='rating')ownRated=rated;}
   if(!ownRated)ownRated=latestOwnRating(runDir,seat,round);
   return {readsRound:reads,own:own,ownRated:ownRated,prevAnswers:prevAnswers};
 }
@@ -1837,7 +1846,9 @@ function truncationLine(t){
 // edge, so a quote found inside longer words ("safe to publish" in "unsafe to publish") is not
 // there. A word character is a letter, a mark or a digit, in any script. Some marks join what stands
 // on both sides of them, so the edge is not there either: an underscore or an apostrophe between two
-// word characters ("seat_total", "don't"), a point or a comma between two digits ("1.25", "1,250").
+// word characters ("seat_total", "don't"), an asterisk between two word characters ("2*3"; a run of
+// underscores or asterisks counts as one mark, "seat__total"), a point or a comma between two digits
+// ("1.25", "1,250").
 // A sign (a hyphen-minus, a plus or a minus) just before a number is part of it ("-100"); an en dash is not.
 // A quote that opens with such a sign is at an edge only where no word character stands before it, so
 // "-100" is not found in "80-100". A hyphen between letters is an edge
@@ -1845,7 +1856,7 @@ function truncationLine(t){
 var WORD_CHAR=/[\p{L}\p{M}\p{N}]/u, DIGIT_CHAR=/\p{N}/u;
 function joinedBy(prev,mark,next){
   if(!prev||!next)return false;
-  if(mark==='_'||mark==="'"||mark==='’')return WORD_CHAR.test(prev)&&WORD_CHAR.test(next);
+  if(mark==='_'||mark==='*'||mark==="'"||mark==='’')return WORD_CHAR.test(prev)&&WORD_CHAR.test(next);
   if(mark==='.'||mark===',')return DIGIT_CHAR.test(prev)&&DIGIT_CHAR.test(next);
   return false;
 }
@@ -1854,8 +1865,12 @@ function holdsWords(hay,needle){
   if(!needle)return false;
   var cps=Array.from(needle), first=cps[0], last=cps[cps.length-1];
   for(var i=hay.indexOf(needle);i>=0;i=hay.indexOf(needle,i+1)){
-    var pre=Array.from(hay.slice(Math.max(0,i-4),i)), j=i+needle.length, post=Array.from(hay.slice(j,j+4));
-    var b1=pre[pre.length-1]||'', b2=pre[pre.length-2]||'', a1=post[0]||'', a2=post[1]||'';
+    var pre=Array.from(hay.slice(Math.max(0,i-64),i)), j=i+needle.length, post=Array.from(hay.slice(j,j+64));
+    // An underscore or asterisk run joins as one mark ("seat__total"): the character past the run is the other side.
+    var k=pre.length-1, m=0;
+    if(pre[k]==='_'||pre[k]==='*')while(k>0&&pre[k-1]===pre[k])k--;
+    if(post[0]==='_'||post[0]==='*')while(post[m+1]===post[0])m++;
+    var b1=pre[pre.length-1]||'', b2=pre[k-1]||'', a1=post[0]||'', a2=post[m+1]||'';
     var openEdge=!b1?true:WORD_CHAR.test(b1)?!WORD_CHAR.test(first)&&!(/[-+−]/.test(first)&&DIGIT_CHAR.test(cps[1]||'')):joinedBy(b2,b1,first)?false:!(/[-+−]/.test(b1)&&DIGIT_CHAR.test(first));
     var closeEdge=!a1?true:WORD_CHAR.test(a1)?!WORD_CHAR.test(last):!joinedBy(last,a1,a2);
     if(openEdge&&closeEdge)return true;
@@ -1863,10 +1878,10 @@ function holdsWords(hay,needle){
   return false;
 }
 // Emphasis marks are no part of the words ("__missing price information__" holds the quote
-// "missing price information"): every asterisk goes, and an underscore run goes unless it stands
-// between two word characters, inside a name such as seat_total.
+// "missing price information"): an asterisk run or an underscore run goes unless it stands between
+// two word characters, inside a name such as seat_total or a product such as 2*3, where it stays.
 function dropEmphasis(s){
-  return s.replace(/\*+/g,'').replace(/_+/g,function(m,off,str){
+  return s.replace(/\*+|_+/g,function(m,off,str){
     var prev=Array.from(str.slice(Math.max(0,off-2),off)).pop()||'', next=Array.from(str.slice(off+m.length,off+m.length+2))[0]||'';
     return WORD_CHAR.test(prev)&&WORD_CHAR.test(next)?m:'';
   });
