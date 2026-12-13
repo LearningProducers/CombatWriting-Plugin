@@ -79,6 +79,9 @@ if(second&&result.section_reasons.length){
 var summary={file:path.basename(file),contract:contract,ok:result.ok,rating:result.rating,value:result.value,words:result.words,
   word_cap:capInForce,word_cap_source:capSource,reasons:result.reasons,truncated:truncated,sections:result.sections,rewrite:result.rewrite,copy:copy,section_notes:sectionNotes};
 if(runDir&&fs.existsSync(path.join(runDir,'log.jsonl'))){
+  // The packet this answer was checked against, by its sha256: a packet rebuilt later is never its evidence.
+  var pk=round?lib.packetPathOf(runDir,round,file):null;
+  summary.packet_sha256=pk&&fs.existsSync(pk)?lib.sha256(fs.readFileSync(pk)):null;
   lib.appendLog(runDir,Object.assign({event:'answer.checked',round:round,seat:seatId},summary,{file:rel.join('/')}));
 }
 var headline=result.ok

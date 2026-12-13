@@ -86,7 +86,7 @@ function cell(seat,round){
   if(c.kind==='failed')return {text:'failed read ('+c.reasons[0]+')'+(c.wrote!==null&&c.wrote!==undefined?' · wrote '+c.wrote+'/10':'')+truncMark(c.truncated)+stopMark(c.stopped),rating:null,failed:true,reasons:c.reasons,truncated:c.truncated};
   if(c.kind==='critique')return {text:'critique'+tail,rating:null,critique:true,truncated:c.truncated,copy:c.copy};
   var mark={first:'',stand:' · Stand','held':' · held, no Stand',
-    'flip-valid':' · flip from '+c.from+', valid (quoted '+c.cited+')',
+    'flip-valid':' · flip from '+c.from+', valid (quoted '+c.cited+(c.flip_evidence==='files'?'; '+lib.EVIDENCE_FILES:'')+')',
     'flip-invalid':' · flip from '+c.from+', INVALID ('+(c.flip_reason||'quote not found')+')'}[c.kind]||'';
   return {text:c.rating+'/10'+mark+tail,rating:c.rating,flip:c.flip,truncated:c.truncated,copy:c.copy};
 }

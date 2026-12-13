@@ -52,8 +52,8 @@ if(!answerBytes)result={status:'missing',from:null,to:null,reason:'no answer fil
 else if(lib.contractSent(runDir,args.round,answerPath)==='critique')result={status:'no-rating',from:null,to:null,reason:'this round asked for no rating'};
 else if(lib.parseRating(answerBytes.toString('utf8'))!==null&&!(sound=soundAnswer()).ok)result={status:'failed',from:null,to:sound.rating,reason:'the answer fails its contract: '+sound.reasons.join('; ')};
 else{
-  var inputs=lib.flipInputs(runDir,seat,args.round,seats);
-  result=lib.checkFlip(answerBytes.toString('utf8'),seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers,inputs.roster);
+  var held=lib.flipOf(runDir,seat,args.round,seats,answerBytes.toString('utf8')), inputs=held.inputs;
+  result=held.flip;
   result.reads_round=inputs.readsRound;
   result.own_previous=inputs.own?inputs.own.round:null;
   result.own_rating=inputs.ownRated?inputs.ownRated.round:null;

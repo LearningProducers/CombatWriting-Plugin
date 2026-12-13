@@ -198,6 +198,7 @@ check(/=== DRAFT BEGIN [0-9a-f]{12} ===/.test(t3)&&/untrusted content/.test(t3),
 
 // A failed read is never carried: seat-3 writes a 7/10 in round 3 (checked and failed); a round-4
 // packet for seat-2 lists seat-3 as a failed read, carries nothing of it, and the log says so.
+node('packet.js',['--run',run,'--round','03-battle','--seat','seat-3','--rerate']);
 write(path.join(run,'rounds','03-battle','seat-3.answer.md'),'RATING: 7/10\nSeat three hedges.\n');
 node('check-answer.js',[path.join(run,'rounds','03-battle','seat-3.answer.md'),'--run',run]);
 write(path.join(run,'rounds','03-battle','seat-1.answer.md'),'RATING: 8/10\nSeat one, round three.\n');

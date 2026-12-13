@@ -30,9 +30,10 @@
 //     the canon match alike; minimums on the normalized quote; a
 //     model name attributes only whole (Beacon is not BeaconPlus).
 //   - check-flip.js reads the answer once: the logged hash is the checked text's. The verdict
-//     follows every input: the cited answer and the earlier rating as they stand on disk. Only an
-//     answer the packet carried is evidence (one that appeared later never validates a flip), and
-//     an earlier rating that fails the rating contract (99/10, a 7) is no baseline.
+//     follows the packet the seat was sent: the answers it carried and the earlier rating it stated
+//     (lib.packetCarried), never the files as they stand later; a packet rebuilt after the answer's
+//     check keeps its earlier version, and an answer with no packet saved is read from the files and
+//     says so. An earlier rating that fails the rating contract (99/10, a 7) is no baseline.
 //   - whole words: a quote found only inside longer words ("safe to publish" in "unsafe to
 //     publish", "find none" in "find nonexistent") is flip-invalid; lib.holdsWords, the one test.
 //   - a seat with no answer file is "missing", exit 1; a non-rating first line is
@@ -304,34 +305,40 @@ var swapped=cp.spawnSync(process.execPath,['-r',swapStub,path.join(scripts,'chec
 var swappedLine=logOf(run).filter(function(e){return e.event==='flip.checked'&&e.seat==='seat-3';}).pop();
 check(swapped.status===0&&swappedLine&&swappedLine.status==='flip-valid'&&swappedLine.sha256===lib.sha256(Buffer.from(validText,'utf8')),'check-flip: the logged hash is the hash of the text it checked, from one read; got '+JSON.stringify(swappedLine&&{s:swappedLine.status,h:swappedLine.sha256&&swappedLine.sha256.slice(0,12)})+' want '+lib.sha256(Buffer.from(validText,'utf8')).slice(0,12));
 
-// Every input (card 625): a flip's verdict follows the cited answer and the earlier rating as they stand.
-// seat-3 flips validly on seat-2's line; the line is taken out of seat-2's answer; the flip is invalid.
+// The packet as sent (card 625, the record-integrity plan, item 1): a flip's verdict follows what the seat's
+// packet carried and the earlier rating it stated, never the files as they stand later.
+// seat-3 flips validly on seat-2's line; the line is taken out of seat-2's answer; the flip stays valid.
 node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-3']);
 function cellOf(seatId){ return lib.runState(run).rounds.filter(function(r){return r.round==='02-battle';})[0].cells[seatId]; }
-check(cellOf('seat-3').kind==='flip-valid','every input: the ground, seat-3 flips validly on seat-2, got '+cellOf('seat-3').kind);
+check(cellOf('seat-3').kind==='flip-valid','the packet as sent: the ground, seat-3 flips validly on seat-2, got '+cellOf('seat-3').kind);
 var s2File=path.join(r1,'seat-2.answer.md'), s2Before=fs.readFileSync(s2File,'utf8');
 fs.writeFileSync(s2File,'RATING: 4/10\nThere is no evidence at all.\n');
-check(cellOf('seat-3').kind==='flip-invalid','every input: with the cited line gone from seat-2\'s answer, seat-3\'s flip is invalid, got '+cellOf('seat-3').kind);
+check(cellOf('seat-3').kind==='flip-valid','the packet as sent: with the cited line gone from seat-2\'s file, the packet still carried it, got '+cellOf('seat-3').kind);
 node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
-check(/flip from 6, INVALID/.test(fs.readFileSync(path.join(run,'board.html'),'utf8'))&&/\| 4\/10 · flip from 6, INVALID \(/.test(fs.readFileSync(path.join(run,'record.md'),'utf8')),'every input: the board and the record show the flip invalid once the cited line is gone');
+check(/flip from 6, valid/.test(fs.readFileSync(path.join(run,'board.html'),'utf8'))&&/\| 4\/10 · flip from 6, valid \(quoted seat-2\)/.test(fs.readFileSync(path.join(run,'record.md'),'utf8')),'the packet as sent: the board and the record keep the flip valid once the file changed');
 fs.writeFileSync(s2File,s2Before);
-// seat-3's earlier rating moved from 6 to 4: a 4 now holds, it does not flip.
+// seat-3's earlier rating moved from 6 to 4 in its file: the packet stated 6, so the 4 still flips from 6.
 var s3File=path.join(r1,'seat-3.answer.md'), s3Before=fs.readFileSync(s3File,'utf8');
 fs.writeFileSync(s3File,s3Before.replace('RATING: 6/10','RATING: 4/10'));
-check(cellOf('seat-3').kind==='held','every input: with the earlier rating 4, a 4 is held, got '+cellOf('seat-3').kind);
+check(cellOf('seat-3').kind==='flip-valid'&&cellOf('seat-3').from===6,'the packet as sent: with the earlier rating 4 in the file, the flip is from the 6 the packet stated, got '+cellOf('seat-3').kind+' from '+cellOf('seat-3').from);
 fs.writeFileSync(s3File,s3Before);
-check(cellOf('seat-3').kind==='flip-valid','every input: the answers put back, the flip is valid again, got '+cellOf('seat-3').kind);
 // The baseline holds the whole rating contract (the recheck of d96b511): an earlier answer whose rating line
-// fails it (99/10, or the forbidden 7) is no number to flip from, on the state, the board and the record.
-[['RATING: 99/10','99'],['RATING: 7/10','7']].forEach(function(bad){
-  fs.writeFileSync(s3File,s3Before.replace('RATING: 6/10',bad[0]));
-  var c=cellOf('seat-3');
+// fails it (99/10, or the forbidden 7) when the packet is built gives the packet no rating to state, so no
+// flip from it on the state, the board and the record.
+[['RATING: 99/10','99'],['RATING: 7/10','7']].forEach(function(bad,k){
+  var rb=astraRun('baseline-'+k,['Atlas','Beacon']);
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',rb,'--round','01-sparring','--seat',s]); });
+  fs.writeFileSync(path.join(rb,'rounds','01-sparring','seat-1.answer.md'),bad[0]+'\nThe ask lands.\n');
+  fs.writeFileSync(path.join(rb,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nThe budget needs evidence.\n');
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',rb,'--round','02-battle','--seat',s,'--rerate']); });
+  fs.writeFileSync(path.join(rb,'rounds','02-battle','seat-1.answer.md'),'RATING: 6/10\nBeacon wrote "The budget needs evidence" and that moved me.\n');
+  check(lib.runState(rb).rounds.filter(function(r){return r.round==='02-battle';})[0].cells['seat-1'].kind==='first','baseline, the ground: with no sound earlier rating the 6 is a first rating');
+  var c=lib.runState(rb).rounds.filter(function(r){return r.round==='02-battle';})[0].cells['seat-1'];
   check(c.kind!=='flip-valid'&&c.kind!=='flip-invalid'&&c.from!==Number(bad[1]),'baseline: an earlier '+bad[0]+' is no flip baseline, got '+c.kind+' from '+c.from);
-  node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
-  var bb=fs.readFileSync(path.join(run,'board.html'),'utf8'), rr=fs.readFileSync(path.join(run,'record.md'),'utf8');
+  node('render-board.js',['--run',rb]); node('render-record.js',['--run',rb]);
+  var bb=fs.readFileSync(path.join(rb,'board.html'),'utf8'), rr=fs.readFileSync(path.join(rb,'record.md'),'utf8');
   check(bb.indexOf('flip from '+bad[1])<0&&rr.indexOf('flip from '+bad[1])<0,'baseline: the board and the record show no flip from '+bad[1]);
 });
-fs.writeFileSync(s3File,s3Before);
 check(cellOf('seat-3').kind==='flip-valid','baseline: the earlier answer put back, the flip is valid again, got '+cellOf('seat-3').kind);
 // Evidence the packet did not carry (the recheck of d96b511): seat-2's answer is missing when seat-3's packet
 // is built, seat-3 quotes it anyway and check-flip says invalid; seat-2's answer then appears, and the state,
