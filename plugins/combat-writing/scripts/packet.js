@@ -216,7 +216,7 @@ else{
   if(synthesis){
     out.push('');
     out.push('Read your own earlier turn and the other seats\' answers below before you write. Quote the other seats by model name as the packet labels them (never by seat number alone), in double quotes, word for word, where you agree or disagree.'
-      +(rated?' If your new rating differs from your latest one, quote the line that moved you in double quotes, word for word, on one line, at least three words and eight characters, and name the seat it came from on the same line or the line just before it; then say why. If you hold your rating, say Stand and why.':''));
+      +(rated?' If your new rating differs from your latest one, quote the line that moved you in double quotes, word for word, on one line, at least three words and eight characters, and name the seat it came from, and no other seat, outside the quotes in the same sentence, or in the sentence just before when the quote stands alone; then say why. If you hold your rating, say Stand and why.':''));
     if(prevDraft&&prevDraft!==draftName)out.push('The draft below is '+draftName+'. The answers below were written about '+prevDraft+'. '+(rated?'Rate':'Read')+' the draft below.');
   }else if((nav||fq||seatAlone||!shares)&&own){
     out.push('');
@@ -341,5 +341,8 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   question:question?path.basename(question.file):null,sfq:sfq?path.basename(sfq.file):null,sn:sn?path.basename(sn.file):null,n:nav?path.basename(nav.file):null,fq:fq?path.basename(fq.file):null,
   reads_round:shares?prev:null,own_previous:own?own.round:null,own_rating:ownRated?ownRated.round:null,
   carried:carried.map(function(o){return {seat:o.seat.id,round:o.round};}),
+  // The seats as this packet named them: a flip in this round names a seat against these labels, so a later
+  // fallback that rewrites seats.json never renames a seat in a round already built (lib.flipInputs).
+  roster:seats.map(function(s){return {seat:s.id,model:s.model,company:s.company};}),
   missing:missing.map(function(o){return o.seat.id;}),failed:missing.filter(function(o){return o.failed;}).map(function(o){return o.seat.id;}),not_asked:missing.filter(function(o){return o.notAsked;}).map(function(o){return o.seat.id;}),word_cap:cap,size:size});
 process.stdout.write(packetPath+'\n');

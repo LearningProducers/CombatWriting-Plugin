@@ -38,6 +38,16 @@
 //   - a seat with no answer file is "missing", exit 1; a non-rating first line is
 //     "unrated", exit 1; every check appends flip.checked to the log.
 //   - check-flip.js refuses a final round and an unknown seat (exit 2).
+//   - Astra's read of 0228f96, each case Astra's input: quotes pair left to right, so a short pair
+//     never opens a quote (1); the seat is named outside the quotes, alone, in the quote's sentence or
+//     the sentence before a quote that stands alone (2); a name is read against the roster the packet
+//     logged, so a later fallback renames no seat in an earlier round (3) and a model name two seats
+//     carry names neither when one did not answer (8); the plugin's heading over a second pass is no
+//     seat's words and no quote spans the two passages (5); a number keeps its sign, point, fraction,
+//     currency and percent (6); check-flip.js judges no flip on an answer the answer check refuses (7);
+//     Beacon is not named inside Beacon-Pro, nor seat-2 inside seat-2β (9); every view holds an
+//     answer to the cap its packet sent when no check of it is logged (13); a literal asterisk or
+//     underscore stays and a grade keeps its sign (14). Findings 6 and 14 on the canon match too.
 //
 // Run from the repo root:   node tests/flip_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -69,9 +79,10 @@ fs.writeFileSync(path.join(r1,'seat-3.answer.md'),'RATING: 6/10\n'+S3LINE+' Fix 
 var r2=path.join(run,'rounds','02-battle');
 
 // The packet states what the checker holds a flip to (card 625): the quote in double quotes, word for word,
-// at least three words, the seat named on the quote's line or the line before it.
+// at least three words, the seat named alone outside the quotes in the quote's sentence or the sentence before
+// a quote that stands alone.
 var pk2=fs.readFileSync(path.join(r2,'seat-1.packet.md'),'utf8');
-check(pk2.indexOf('If your new rating differs from your latest one, quote the line that moved you in double quotes, word for word, on one line, at least three words and eight characters, and name the seat it came from on the same line or the line just before it; then say why.')>=0,'packet: a rerate packet that carries other seats states the flip quote\'s minimum and where the seat is named');
+check(pk2.indexOf('If your new rating differs from your latest one, quote the line that moved you in double quotes, word for word, on one line, at least three words and eight characters, and name the seat it came from, and no other seat, outside the quotes in the same sentence, or in the sentence just before when the quote stands alone; then say why.')>=0,'packet: a rerate packet that carries other seats states the flip quote\'s minimum and where the seat is named');
 
 // Each case: write seat-1's round-2 answer, run check-flip, compare with lib.checkFlip.
 var prevAnswers=lib.roundAnswers(run,'01-sparring',seats);

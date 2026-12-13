@@ -39,6 +39,8 @@
 //     --file, an empty file, --page with no address, --live yes, --live no with --page, a missing
 //     page file, --at not a date, shipped on a brief-only run, insight on a run copied outside
 //     combat-writing/runs/, --page on result.
+//   - Table cells stay apart (Astra's read of 0228f96, finding 15): cells holding "The price is 2" and
+//     "3 per seat" do not match the canon "The price is 23 per seat".
 //   - The page's route and kind (issue 40): an HTML page holding the canon inside markup,
 //     with a script, a style and entities, matches by its text (page_kind html); a page with no
 //     markup is page_kind text; --page with --digest records a digest the host's tool returned

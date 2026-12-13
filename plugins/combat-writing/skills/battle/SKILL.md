@@ -131,7 +131,7 @@ Then, in a `rerate` round only, for every rating answer:
 node ${CLAUDE_PLUGIN_ROOT}/scripts/check-flip.js --run <folder> --round <nn>-battle --seat <seat id>
 ```
 
-It records whether the seat held (Stand) or flipped against its latest earlier rating, and whether a flip's quote matches the seat it names. An invalid flip stays in the record as invalid with the rating still shown; do not send the seat back for it. In an N round with `rerate`, no other seat was carried, so a changed rating has no quote to rest on and is recorded as a flip without one. On a first round with `rerate` every rating is a first rating. In a round without `rerate` the script answers "no rating" and there is nothing to check.
+It records whether the seat held (Stand) or flipped against its latest earlier rating, and whether a flip's quote matches the seat it names. An invalid flip stays in the record as invalid with the rating still shown; do not send the seat back for it. In an N round with `rerate`, no other seat was carried, so a changed rating has no quote to rest on and is recorded as a flip without one. On a first round with `rerate` every rating is a first rating. In a round without `rerate` the script answers "no rating" and there is nothing to check. An answer the checker refused (a 7, a number outside 1 to 10, words that contradict it, over its cap) is a failed read to check-flip too, and no flip is judged on it.
 
 ## 7b. The second pass of a first round (`sn:` or `sfq:` on a run nothing has read; issue 88)
 

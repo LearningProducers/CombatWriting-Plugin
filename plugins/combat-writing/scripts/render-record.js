@@ -76,10 +76,8 @@ function cell(seat,round){
     var parts=['sn','redflag'].map(function(c){
       var p=path.join(runDir,'rounds',round,seat.id+'.'+c+'.answer.md');
       if(!fs.existsSync(p))return {c:c,missing:true};
-      var r=lib.checkAnswer(lib.readText(p),null,c);
       var logged=lastLog(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&e.contract===c;});
-      var cap=logged?logged.word_cap:null;
-      if(cap)r=lib.checkAnswer(lib.readText(p),cap,c);
+      var r=lib.checkAnswer(lib.readText(p),lib.capInForce(runDir,round,p,logged,log),c);
       return {c:c,ok:r.ok,value:r.value,reasons:r.reasons,truncated:truncationOf(seat,round,c),stopped:lib.stoppedOf(log,seat.id,round,c)};
     });
     var snP=parts[0], rfP=parts[1];
@@ -92,7 +90,7 @@ function cell(seat,round){
   var text=lib.readText(p);
   var contract=lib.contractSent(runDir,round,p,log);
   var logged=lastLog(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&(!e.contract||e.contract===contract);});
-  var check=lib.checkAnswer(text,logged?logged.word_cap:null,contract);
+  var check=lib.checkAnswer(text,lib.capInForce(runDir,round,p,logged,log),contract);
   var trunc=truncationOf(seat,round,'rating');
   var stop=lib.stoppedOf(log,seat.id,round,'rating');
   if(!check.ok)return {text:'failed read ('+check.reasons[0]+')'+(check.rating!==null?' · wrote '+check.rating+'/10':'')+truncMark(trunc)+stopMark(stop),rating:null,failed:true,reasons:check.reasons,truncated:trunc};
@@ -101,7 +99,7 @@ function cell(seat,round){
   var noRw=!lib.hasRewrite(text)&&lib.rewriteSent(runDir,round,p,log);
   if(contract==='critique')return {text:'critique'+(copy?' · copy of '+copy.model:'')+(noRw?' · no rewrite':'')+truncMark(trunc)+stopMark(stop),rating:null,critique:true,truncated:trunc,copy:copy};
   // Checked again on the files as they stand, never read from a logged line (lib.js roundCell says why).
-  var inputs=lib.flipInputs(runDir,seat,round,seats), flip=lib.checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers);
+  var inputs=lib.flipInputs(runDir,seat,round,seats), flip=lib.checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.prevAnswers,inputs.roster);
   var r=check.rating+'/10';
   var mark={first:'',stand:' · Stand','held':' · held, no Stand',
     'flip-valid':' · flip from '+flip.from+', valid (quoted '+flip.cited+')',
