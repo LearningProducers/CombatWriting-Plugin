@@ -323,17 +323,24 @@ async function updates(){
 }
 
 // A stale lock is taken over by one call alone (the cross-read of 1866080): a call that judged the lock stale and
-// was paused before it took it over must never take the lock a faster call made in between. A preload, written
-// here, pauses the slow call once on its first look at a lock (and writes a marker), and the fast call once on its
-// first replace of a brief, so it still holds the lock when the slow call wakes. Both lines must stand.
+// was paused before it took it over must never take the lock a faster call made in between, on a file system that
+// gives the new lock the old one's inode at once (Linux, CI) as on one that does not. A preload, written here,
+// pauses the slow call once on its first look at a lock, by its path or through a file opened on it (and writes a
+// marker), and reports, as Linux does, the lock it moves aside under the inode it first saw; it pauses the fast
+// call once on its first replace of a brief, so that call still holds the lock when the slow one wakes. Both lines
+// must stand.
 async function takeover(){
   var up=fs.mkdtempSync(path.join(tmp,'takeover-')), pre=path.join(up,'pause.js');
   fs.writeFileSync(pre,[
     "var fs=require('fs'), path=require('path');",
     "function sleep(ms){ Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms); }",
     "var statMs=+process.env.PAUSE_LOCK_STAT||0, renameMs=+process.env.PAUSE_BRIEF_RENAME||0, mark=process.env.PAUSE_MARK;",
-    "var st=fs.statSync, rn=fs.renameSync;",
-    "fs.statSync=function(p){ var r=st.apply(fs,arguments); if(statMs&&/\\.lock$/.test(String(p))){ var ms=statMs; statMs=0; if(mark)fs.writeFileSync(mark,'paused'); sleep(ms); } return r; };",
+    "var st=fs.statSync, fst=fs.fstatSync, op=fs.openSync, rn=fs.renameSync, lockFds={};",
+    "function pause(){ if(!statMs)return; var ms=statMs; statMs=0; if(mark)fs.writeFileSync(mark,'paused'); sleep(ms); }",
+    "var sameIno=!!process.env.PAUSE_SAME_INO, firstIno=null;",
+    "fs.statSync=function(p){ var r=st.apply(fs,arguments); if(/\\.lock$/.test(String(p))){ if(firstIno===null)firstIno=r.ino; pause(); } else if(sameIno&&firstIno!==null&&/\\.taken$/.test(String(p)))r.ino=firstIno; return r; };",
+    "fs.openSync=function(p){ var fd=op.apply(fs,arguments); if(/\\.lock$/.test(String(p)))lockFds[fd]=true; return fd; };",
+    "fs.fstatSync=function(fd){ var r=fst.apply(fs,arguments); if(lockFds[fd])pause(); return r; };",
     "fs.renameSync=function(a,b){ if(renameMs&&path.basename(String(b))==='brief.md'){ var ms=renameMs; renameMs=0; sleep(ms); } return rn.apply(fs,arguments); };"
   ].join('\n')+'\n');
   fs.writeFileSync(path.join(up,'d.md'),'Dear board, buy the company before Friday.\n');
@@ -345,7 +352,7 @@ async function takeover(){
   fs.writeFileSync(lock,''); var old=(Date.now()-60000)/1000; fs.utimesSync(lock,old,old);
   fs.writeFileSync(path.join(up,'slow.md'),'The slow update line.\n'); fs.writeFileSync(path.join(up,'fast.md'),'The fast update line.\n');
   function run(file,env){ return new Promise(function(resolve){ var c=cp.spawn(process.execPath,['-r',pre,path.join(scripts,'brief.js'),'--update',file],{cwd:up,env:Object.assign({},process.env,env)}); var err=''; c.stderr.on('data',function(d){err+=d;}); c.on('close',function(code){ resolve({status:code,stderr:err}); }); }); }
-  var slow=run('slow.md',{PAUSE_LOCK_STAT:'1000',PAUSE_MARK:mark});
+  var slow=run('slow.md',{PAUSE_LOCK_STAT:'1000',PAUSE_MARK:mark,PAUSE_SAME_INO:'1'});
   var t=Date.now(); while(!fs.existsSync(mark)&&Date.now()-t<10000)await new Promise(function(r){ setTimeout(r,10); });
   check(fs.existsSync(mark),'takeover, the ground: the slow call should reach its pause');
   var fast=run('fast.md',{PAUSE_BRIEF_RENAME:'2500'});
