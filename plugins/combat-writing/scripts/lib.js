@@ -260,6 +260,8 @@ function pageText(raw){
   // removes nothing. A script or style block ends at its end tag in any case and with spaces before its
   // ">", a comment at "-->" or "--!>", a cell's tag (self-closing too) is a space. An unclosed tag at the
   // end goes, and any "<" left after that is markup and goes too, so no tag opening reaches the text.
+  // A removed tag leaves a NUL mark, not nothing, until every "<" is gone: two pieces around a tag
+  // never join into a new tag, and the marks go last, so "un<b>bold</b>" still reads "unbold".
   // The text only feeds canonMatch; it is never written into a page.
   s=s.replace(/<(?=[\s\d=]|$)/g,'&lt;');
   var before;
@@ -267,10 +269,11 @@ function pageText(raw){
     before=s;
     s=s.replace(/<script\b[\s\S]*?<\/script[^>]*>/gi,' ').replace(/<style\b[\s\S]*?<\/style[^>]*>/gi,' ').replace(/<!--[\s\S]*?--!?>/g,' ');
     s=s.replace(/<\/(?:p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre)>/gi,'\n\n').replace(/<br\s*\/?>/gi,'\n').replace(/<\/?t[dh](?:[\s\/][^>]*)?>/gi,' ');
-    s=s.replace(/<[^>]+>/g,'');
+    s=s.replace(/<[^>]+>/g,'\u0000');
   }while(s!==before);
-  s=s.replace(/<[^>]*$/,'');
+  s=s.replace(/<[^>]*$/,'\u0000');
   s=s.replace(/</g,' ');
+  s=s.replace(/\u0000/g,'');
   s=s.replace(/&nbsp;/g,' ').replace(/&#(\d+);/g,function(_,n){return codeChar(parseInt(n,10));}).replace(/&#x([0-9a-f]+);/gi,function(_,h){return codeChar(parseInt(h,16));})
     .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
   return {kind:'html',text:s};

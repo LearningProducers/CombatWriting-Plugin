@@ -206,6 +206,7 @@ check(libq.canonMatch('The price is 23 per seat.',libq.pageText('<html><body><ta
 check(!/<[A-Za-z\/!?]/.test(libq.pageText('<html><body><p>a</p><<i>i>b <scr<b>ipt>c <p>tail <b').text),'pageText: no tag opening is left in the text, an unclosed tag at the end included');
 var up=libq.pageText('<HTML><BODY><P>One</P><SCRIPT type="x">var y=2</SCRIPT >two<STYLE>b{}</STYLE  >three<!-- a -->four</BODY></HTML>').text;
 check(up.indexOf('var y')<0&&up.indexOf('b{}')<0&&up.indexOf(' a ')<0&&/two/.test(up)&&/three/.test(up)&&/four/.test(up),'pageText: upper-case script and style end tags with spaces and a plain comment go, the text between stays; got '+JSON.stringify(up));
+check(libq.pageText('<html><body><p>un<b>bold</b> and in<i>line</i></p></body></html>').text.indexOf('unbold and inline')===0,'pageText: a tag inside a word leaves the word whole');
 check(/^Hello world\s*$/.test(libq.pageText('<html><body><p>Hello world</p><b').text),'pageText: an unclosed tag at the end of the page leaves nothing');
 check(libq.pageText('<html><body><p>2 < 3 and 4 <= 5, 6 > 1</p></body></html>').text.indexOf('2 < 3 and 4 <= 5, 6 > 1')===0,'pageText: a bare "<" or ">" in the text stays text');
 check(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text.indexOf('<b> & <i>  x')===0,'pageText: entities decode after the markup is gone; got '+JSON.stringify(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text));
