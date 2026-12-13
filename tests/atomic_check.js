@@ -117,7 +117,9 @@ async function partial(){
   var big=''; for(var i=0;big.length<20000;i++)big+='Paragraph '+i+' of a long letter to the board, with the ask and the date in it.\n\n';
   fs.writeFileSync(path.join(proj,'big.md'),big);
   var bigLen=Buffer.byteLength(big);
-  function limited(script,args){ return cp.spawnSync('/bin/sh',['-c','ulimit -f 8; exec "$0" "$@"',process.execPath,path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+  // The shell sets the file-size limit and runs node on the script. The two paths reach it as environment
+  // values the constant command reads, never as part of the command or its arguments.
+  function limited(script,args){ return cp.spawnSync('/bin/sh',['-c','ulimit -f 8; exec "$CW_NODE" "$CW_SCRIPT" "$@"','sh'].concat(args),{cwd:proj,encoding:'utf8',env:Object.assign({},process.env,{CW_NODE:process.execPath,CW_SCRIPT:path.join(scripts,script)})}); }
   function partials(dir){ return fs.readdirSync(dir).filter(function(f){ return /^(draft|canon)(-\d+)?\.md$/.test(f)&&fs.statSync(path.join(dir,f)).size!==bigLen&&fs.statSync(path.join(dir,f)).size<bigLen&&read(path.join(dir,f))!==read(path.join(proj,'first.md')); }); }
   var runsDir=path.join(proj,'combat-writing','runs');
   // new-run.js under the limit: no run folder holds a partial draft.md.
