@@ -256,34 +256,66 @@ function canonMatch(canon,page){
 // then the first ">" after it. A "<" with ">" right after it, or with no ">" anywhere after it, is
 // kept, unless atEnd, where the first "<" with no ">" after it drops the rest of the text (an
 // unclosed tag at the end of the page).
-// Where the tag that opens at i ends: the first ">" outside a quoted attribute value (a quote right after
-// "=", spaces between allowed), so a value holding ">" is part of its tag, never text. -1 when none ends it.
-function tagEnd(s,i){
-  var q=null;
-  for(var k=i+1;k<s.length;k++){
-    var c=s.charAt(k);
-    if(q){ if(c===q)q=null; continue; }
-    if(c==='>')return k;
-    if(c==='"'||c==="'"){ var b=k-1; while(b>i&&/\s/.test(s.charAt(b)))b--; if(s.charAt(b)==='=')q=c; }
+// Where the tag that opens at i ends: the first ">" outside a quoted attribute value (a quote right after "=",
+// spaces between allowed), so a value holding ">" is part of its tag, never text. gt is the first ">" after i,
+// found by the caller. -1 when the tag never ends: no ">" after it, or a value whose quote never closes; a
+// browser reads the rest of the page as that tag. Each value is crossed by indexOf, so the tag is read once.
+function tagEnd(s,i,gt){
+  var k=i+1;
+  while(gt>=0){
+    var q=-1;
+    for(var m=k;m<gt;m++){
+      var c=s.charAt(m);
+      if(c==='"'||c==="'"){ var b=m-1; while(b>i&&/\s/.test(s.charAt(b)))b--; if(s.charAt(b)==='='){ q=m; break; } }
+    }
+    if(q<0)return gt;
+    var e=s.indexOf(s.charAt(q),q+1);
+    if(e<0)return -1;
+    k=e+1;
+    if(k>gt)gt=s.indexOf('>',k);
   }
   return -1;
 }
+// The walk that drops every tag, in one pass over the page (the cross-read of 00faca3: a walk that began again
+// at every "<" after a tag that never ended read the page once per "<"). A "<" with ">" right after it is text.
+// A tag that never ends ends the walk: the rest is that tag, kept as text in a pass and dropped by the last
+// (atEnd), so no tag opening reaches the text.
 function dropTags(s,atEnd){
-  var out='',i=0;
+  var out='',i=0,gt=-2;
   while(i<s.length){
-    if(s.charAt(i)==='<'){
-      var j=tagEnd(s,i);
-      if(j>i+1){i=j+1;continue;}
-      if(j<0&&atEnd)break;
-    }
-    out+=s.charAt(i);i++;
+    var lt=s.indexOf('<',i);
+    if(lt<0){ out+=s.slice(i); break; }
+    out+=s.slice(i,lt); i=lt;
+    if(gt===-2||(gt>=0&&gt<=i))gt=s.indexOf('>',i+1);
+    var j=gt<0?-1:tagEnd(s,i,gt);
+    if(j<0){ if(!atEnd)out+=s.slice(i); break; }
+    if(j>i+1){ i=j+1; continue; }
+    out+='<'; i++;
   }
   return out;
+}
+// Script, style and comment, in one walk: each end is searched once, forward, and an unclosed one takes the rest
+// of the page, as a browser reads it. A script or style ends at "</script" or "</style" and a space, "/" or ">"
+// (never "</scripture>"); a comment at "-->" or "--!>".
+var PAGE_RAW_OPEN=/<(script|style)(?=[\s\/>])|<!--/gi;
+function dropRaw(s){
+  var out='',i=0,m;
+  PAGE_RAW_OPEN.lastIndex=0;
+  while((m=PAGE_RAW_OPEN.exec(s))){
+    out+=s.slice(i,m.index)+' ';
+    var close=m[1]?new RegExp('<\\/'+m[1]+'(?=[\\s\\/>])[^<>]*>','gi'):/--!?>/g;
+    close.lastIndex=m.index+m[0].length;
+    var c=close.exec(s);
+    if(!c){ i=s.length; break; }
+    i=c.index+c[0].length; PAGE_RAW_OPEN.lastIndex=i;
+  }
+  return out+s.slice(i);
 }
 // A block's tag, opening or closing, is a paragraph break, so a paragraph or a list item whose closing tag is
 // left out (HTML allows it) never fuses with the next; a cell's tag is a space. A tag's attributes may hold ">"
 // inside quotes. A script or style ends at "</script" or "</style" and a space, "/" or ">" (never "</scripture>").
-var PAGE_ATTRS='(?:[^>"\']|"[^"]*"|\'[^\']*\')*';
+// An attribute list stops at "<", so no pattern reads past the next tag looking for this one's end.
+var PAGE_ATTRS='(?:[^<>"\']|"[^"<]*"|\'[^\'<]*\')*';
 var PAGE_BLOCK_TAGS='p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre|ul|ol|dl|dt|dd|table|thead|tbody|tfoot|caption|main|aside|nav|figure|figcaption|address|details|summary|form|fieldset|hr';
 var PAGE_BLOCK=new RegExp('<\\/?(?:'+PAGE_BLOCK_TAGS+')(?=[\\s\\/>])'+PAGE_ATTRS+'>','gi');
 // A page is read as HTML when it holds the page's own tags, a block's or a cell's, or a span: a fragment, a
@@ -304,7 +336,7 @@ function pageText(raw){
   var before;
   do{
     before=s;
-    s=s.replace(/<script(?=[\s\/>])[\s\S]*?<\/script(?=[\s\/>])[^>]*>/gi,' ').replace(/<style(?=[\s\/>])[\s\S]*?<\/style(?=[\s\/>])[^>]*>/gi,' ').replace(/<!--[\s\S]*?--!?>/g,' ');
+    s=dropRaw(s);
     s=s.replace(PAGE_BLOCK,'\n\n').replace(/<br\s*\/?>/gi,'\n').replace(PAGE_CELL,' ');
     s=dropTags(s,false);
   }while(s!==before);
@@ -1980,7 +2012,7 @@ function renderLite(text){
   function inline(l){
     var e=escapeHtml(l), held=[];
     if(e.indexOf(CODE_HOLD)<0)e=e.replace(/`([^`\n]+)`/g,function(m,c){ held.push('<code>'+c+'</code>'); return CODE_HOLD; });
-    e=e.replace(/(^|[^\p{L}\p{M}\p{N}_*)\]}])(\*\*|__)(?![\s*_])([^\n]*?[^\s*_\\])\2(?![\p{L}\p{M}\p{N}_*(\[{])/gu,'$1<strong>$3</strong>');
+    e=emphasisPass(e,[2],function(t){ return '<strong>'+t+'</strong>'; });
     e=e.replace(/(^|[^*\w])\*(\S(?:[^*\n]*?\S)?)\*(?![\w*])/g,'$1<em>$2</em>');
     var k=0;
     return held.length?e.replace(/\uE000/g,function(){ return held[k++]; }):e;
@@ -2208,11 +2240,55 @@ function holdsWords(hay,needle){
 // nothing inside a code span (backticks) is emphasis ("`__init__`"): the spans stand aside, whole, while
 // the pairs outside them go, so a pair around a code span still goes.
 var CODE_HOLD='\uE000';
+// The emphasis rule in one walk (the sweep after the cross-read of 00faca3: the pattern it replaces followed each
+// run that opened and never closed to the end of the text, so a text of such runs was read once per run). A run
+// is a maximal run of one to three stars or underscores (of the lengths asked). It opens a pair when the character
+// before it is no letter, mark, digit, underscore, star or closing bracket (or it starts the text) and the one
+// after it is no space, star or underscore; it closes one when the character before it is no space, star,
+// underscore or backslash and the one after it is no letter, mark, digit, underscore, star or opening bracket.
+// Leftmost first, an opener takes the nearest closer of the same run after it, no pair begins inside the last
+// pair, and an opener needs its character before it outside the last pair too: the pairs the pattern took.
+// wrap(text) puts the pair's inside in place of the pair; null drops the marks. A pass is one walk; nested pairs
+// take a pass each, EM_PASSES at most.
+var EM_PASSES=16;
+var EM_BEFORE=/[\p{L}\p{M}\p{N}_*)\]}]/u, EM_OPEN_NEXT=/[\s*_]/u, EM_CLOSE_PREV=/[\s*_\\]/u, EM_AFTER=/[\p{L}\p{M}\p{N}_*(\[{]/u;
+function charBefore(s,i){
+  if(i<=0)return '';
+  var lo=s.charCodeAt(i-1);
+  if(lo>=0xDC00&&lo<=0xDFFF&&i>=2){ var hi=s.charCodeAt(i-2); if(hi>=0xD800&&hi<=0xDBFF)return s.slice(i-2,i); }
+  return s.charAt(i-1);
+}
+function charAt(s,i){ return i<s.length?String.fromCodePoint(s.codePointAt(i)):''; }
+function emphasisPass(s,lens,wrap){
+  var runs=[], i=0, n=s.length;
+  while(i<n){
+    var ch=s.charAt(i);
+    if(ch!=='*'&&ch!=='_'){ i++; continue; }
+    var j=i; while(j<n&&s.charAt(j)===ch)j++;
+    if(lens.indexOf(j-i)>=0){
+      var before=charBefore(s,i), after=charAt(s,j);
+      runs.push({start:i,end:j,str:s.slice(i,j),beforeLen:before.length,
+        opener:(i===0||!EM_BEFORE.test(before))&&after!==''&&!EM_OPEN_NEXT.test(after),
+        closer:before!==''&&!EM_CLOSE_PREV.test(before)&&(after===''||!EM_AFTER.test(after))});
+    }
+    i=j;
+  }
+  var nearest={}, closerAfter=new Array(runs.length);
+  for(var k=runs.length-1;k>=0;k--){ closerAfter[k]=nearest[runs[k].str]; if(runs[k].closer)nearest[runs[k].str]=k; }
+  var out='', pos=0;
+  for(var r=0;r<runs.length;r++){
+    var o=runs[r];
+    if(!o.opener||o.start<pos||(o.start>0&&o.start-o.beforeLen<pos)||closerAfter[r]===undefined)continue;
+    var c=runs[closerAfter[r]], inside=s.slice(o.end,c.start);
+    out+=s.slice(pos,o.start)+(wrap?wrap(inside):inside);
+    pos=c.end;
+  }
+  return out+s.slice(pos);
+}
 function dropEmphasis(s){
   var held=[];
   if(s.indexOf(CODE_HOLD)<0)s=s.replace(/(`+)[\s\S]*?[^`]\1(?!`)/g,function(m){ held.push(m); return CODE_HOLD; });
-  var prev;
-  do{ prev=s; s=s.replace(/(^|[^\p{L}\p{M}\p{N}_*)\]}])(\*{1,3}|_{1,3})(?![\s*_])([\s\S]*?[^\s*_\\])\2(?![\p{L}\p{M}\p{N}_*(\[{])/gu,'$1$3'); }while(s!==prev);
+  for(var pass=0;pass<EM_PASSES;pass++){ var next=emphasisPass(s,[1,2,3],null); if(next===s)break; s=next; }
   var k=0;
   return held.length?s.replace(/\uE000/g,function(){ return held[k++]; }):s;
 }
