@@ -295,6 +295,16 @@ function oldShip(o){ return libr.shippedLine(Object.assign({url:'https://example
   var sh=libr.runState(sr).champion.shipped[0]||{};
   check(sh.live===false&&/not live: HTTP 204/.test(sh.line||''),'runState (an older shipped line, status 204): live should be false beside its line; got '+JSON.stringify([sh.live,sh.line]));
 })();
+// A hostile page is read in linear time (the cross-read STOP of #287 at 00faca3, and the sweep after it): a page
+// of unclosed tokens, each of which a scan could follow to the end of the page, is read in well under the bound.
+// The reader's shapes ("<p " at 60 KB, "<a", '<a ="') and the sweep's (a cell, a comment, a script, "a <b").
+(function(){
+  var BOUND=1500;
+  [['<p ',60000],['<a',100000],['<a ="',120000],['<td ',100000],['<!--',100000],['<script>',400000],['a <b ',100000]].forEach(function(c){
+    var page='<html>'+c[0].repeat(Math.ceil(c[1]/c[0].length)), t=Date.now(); libr.pageText(page); var ms=Date.now()-t;
+    check(ms<BOUND,'pageText (linear): '+JSON.stringify(c[0])+' x '+Math.ceil(c[1]/c[0].length)+' took '+ms+' ms, the bound '+BOUND);
+  });
+})();
 // A digest the tool returned (issue 40): recorded as one, never measured, never "not found".
 var pageDigest=inboxFile('digest.page.md','The page says Dana asked the board to buy the company and that the numbers are in an appendix.\n');
 var sDigest=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageDigest,'--digest']);

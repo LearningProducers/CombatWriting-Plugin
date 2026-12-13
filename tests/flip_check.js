@@ -445,6 +445,20 @@ edgeCase('astra 12, control: the code whole','Call `__init__` before the rest.',
 edgeCase('astra 12, control: emphasis in parentheses goes','The close is (*missing price information*) today.','missing price information','flip-valid');
 edgeCase('astra 12, control: emphasis beside code goes','Use `x` and **missing price information** now.','missing price information','flip-valid');
 
+// Emphasis is read in linear time (the sweep after the cross-read STOP of #287): runs that open and never close,
+// each of which the old pattern followed to the end of the text, through the quote match, the canon match, the
+// voice's text and the card.
+(function(){
+  var BOUND=1500;
+  ['*a ','_a ','**a ','*a _a '].forEach(function(u){
+    var txt=u.repeat(Math.ceil(120000/u.length));
+    [['normalizeQuote',function(){ lib.normalizeQuote(txt); }],['canonMatch',function(){ lib.canonMatch('Dear board, buy it.',txt); }],['spokenPlain',function(){ lib.spokenPlain(txt); }],['renderLite',function(){ lib.renderLite(txt); }]].forEach(function(f){
+      var t=Date.now(); f[1](); var ms=Date.now()-t;
+      check(ms<BOUND,'emphasis (linear): '+f[0]+' on '+JSON.stringify(u)+' x '+Math.ceil(120000/u.length)+' took '+ms+' ms, the bound '+BOUND);
+    });
+  });
+})();
+
 // A run for the findings that need packets on disk: seat-1 Atlas, seat-2 Beacon (a fresh reader), seat-3 Cedar.
 function astraRun(name,models,extraSeats){
   var r=node('new-run.js',['--draft','draft.md','--name',name]).stdout.trim();
