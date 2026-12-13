@@ -409,6 +409,14 @@ var BP3={id:'seat-3',model:'Beacon-Pro',company:'Company B'};
 astra('9, Beacon-Pro is not Beacon','Beacon-Pro wrote "'+BUDGET+'".',[{seat:A1,text:aOwn},{seat:B2,text:'RATING: 4/10\n'+BUDGET+'.\n'},{seat:BP3,text:'RATING: 6/10\nFine.\n'}],'flip-invalid');
 astra('9, control: Beacon names seat-2 beside Beacon-Pro','Beacon wrote "'+BUDGET+'".',[{seat:A1,text:aOwn},{seat:B2,text:'RATING: 4/10\n'+BUDGET+'.\n'},{seat:BP3,text:'RATING: 6/10\nFine.\n'}],'flip-valid');
 astra('9, seat-2β is not seat-2','seat-2β wrote "'+BUDGET+'".',abc(BUDGET+'.'),'flip-invalid');
+// 15 (the third round). A compound id names no shorter seat: a point, a slash, a colon or an at sign joined to
+// an identifier character on either side makes another name ("seat-2.1", "seat-2/b", "crew.seat-2"), as a
+// model's name is read; a sentence end after the id ("seat-2.") still names it.
+['seat-2.1','seat-2/b','seat-2:x','seat-2@y','crew.seat-2','team/seat-2'].forEach(function(id){
+  astra('15, '+id+' is not seat-2',id+' wrote "'+BUDGET+'".',abc(BUDGET+'.'),'flip-invalid');
+});
+astra('15, control: seat-2 before a colon','I agree with seat-2: "'+BUDGET+'".',abc(BUDGET+'.'),'flip-valid');
+astra('15, control: seat-2 at a sentence end','"'+BUDGET+'", wrote seat-2.',abc(BUDGET+'.'),'flip-valid');
 // 6. A number keeps its sign, its point, its fraction, its currency and its percent: on the flip and the canon alike.
 [['The fee is -.25 per seat.','25 per seat'],['The fee is 25 per seat.','.25 per seat'],['The fee is -.25 per seat.','.25 per seat'],['The fee is -$100 per seat.','$100 per seat'],['The fee is $100 per seat.','100 per seat'],['The fee is 1/2 per seat.','2 per seat'],['The growth rate is 10% this year.','The growth rate is 10']].forEach(function(c){
   edgeCase('astra 6, "'+c[1]+'" from "'+c[0]+'"',c[0],c[1],'flip-invalid');
