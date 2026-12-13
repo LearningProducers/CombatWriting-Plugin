@@ -187,19 +187,21 @@ if(briefFile){
   briefHash=lib.sha256(brief);
   briefSource=lib.briefSourceOf(briefFile,root);
   if(briefSource.source==='named')briefName=briefSource.from;
+  // A kept brief is replaced whole (lib.stageWhole, then a rename): a run started meanwhile inherits the old
+  // brief or the new one, never an empty one.
   // A brief given with a name is saved by that name (Part 86), the unnamed default untouched;
   // a brief given with none is the project's (issue 72): written unless it is that file, logged when it changed.
   if(briefName&&briefSource.source!=='named'){
     var nb=lib.briefNamePath(root,briefName);
     var beforeN=fs.existsSync(nb)?lib.sha256(fs.readFileSync(nb)):null;
     fs.mkdirSync(path.dirname(nb),{recursive:true});
-    fs.writeFileSync(nb,brief);
+    lib.replaceStaged(lib.stageWhole(path.dirname(nb),path.basename(nb),brief));
     if(beforeN!==briefHash)kept={file:lib.BRIEFS_DIR_REL.split(path.sep).join('/')+'/'+briefName+'.md',name:briefName,sha256:briefHash,replaced:beforeN};
   }else if(!briefName&&briefSource.source!=='project'){
     var pb=lib.projectBriefPath(root);
     var before=fs.existsSync(pb)?lib.sha256(fs.readFileSync(pb)):null;
     fs.mkdirSync(path.dirname(pb),{recursive:true});
-    fs.writeFileSync(pb,brief);
+    lib.replaceStaged(lib.stageWhole(path.dirname(pb),path.basename(pb),brief));
     if(before!==briefHash)kept={file:lib.PROJECT_BRIEF_REL.split(path.sep).join('/'),sha256:briefHash,replaced:before};
   }
 }

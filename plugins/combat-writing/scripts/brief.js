@@ -63,14 +63,20 @@ if(args.at!==undefined){
 var date=lib.dateUtc(at.toISOString());
 var paragraph=lib.briefUpdateParagraph(text,date);
 
-// Append after a blank line; a file that is empty or missing holds the update alone.
+// Append after a blank line; a file that is empty or missing holds the update alone. The file is replaced
+// whole (lib.stageWhole, then a rename), so a run that reads it meanwhile reads the old brief or the new one,
+// never an empty one; the hash is of the bytes written, never the file read back.
+function replaceWhole(file,buf){
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  var st=lib.stageWhole(path.dirname(file),path.basename(file),buf);
+  lib.replaceStaged(st);
+  return st.sha256;
+}
 function appendTo(file){
   var had=fs.existsSync(file)?lib.readText(file):'';
   var out=had.trimEnd();
   out=(out?out+'\n\n':'')+paragraph+'\n';
-  fs.mkdirSync(path.dirname(file),{recursive:true});
-  fs.writeFileSync(file,out);
-  return {created:!had.trim(),sha256:lib.sha256(fs.readFileSync(file))};
+  return {created:!had.trim(),sha256:replaceWhole(file,Buffer.from(out,'utf8'))};
 }
 
 var pb=name?lib.briefNamePath(root,name):lib.projectBriefPath(root);
@@ -80,7 +86,7 @@ var run=null;
 if(runDir){
   var rb=path.join(runDir,'brief.md');
   if(fs.existsSync(rb))run=appendTo(rb);
-  else { fs.copyFileSync(pb,rb); run={created:true,sha256:lib.sha256(fs.readFileSync(rb))}; }
+  else run={created:true,sha256:replaceWhole(rb,fs.readFileSync(pb))};
   lib.appendLog(runDir,{event:'brief.updated',date:date,words:lib.wordCount(text),name:name,
     project:{file:pbRel,sha256:project.sha256,created:project.created},
     run:{file:'brief.md',sha256:run.sha256,created:run.created}});
