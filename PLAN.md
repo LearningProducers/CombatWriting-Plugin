@@ -999,6 +999,7 @@ KNOWN LIMITS (left out of the candidate, each with its reach).
 6. Finding 8's phrase list. The number-against-words check reads a fixed list of plain phrases; a paraphrase ("I would hold this one back") passes. Reach: any rated read; the method text now says so.
 7. The newest run the host picks. The listing orders runs by when they were made; a skill's "the newest folder under `combat-writing/runs/`" is still the host's own pick by name. Reach: two runs made in one minute, then a command with no `run:`.
 8. Out of the candidate by the plan: Astra's notes 16 to 21 of the `0228f96` review; the lock's third-caller case and the malformed page of Part 171, items 13 and 14; uncertain language as a warning; design D's integration branch.
+9. A run folder written as a shell variable. The hook opens the board only for a literal `--run` path; when the host writes `--run $R`, the skill's rule broken, the board does not open and the hook shows its path and the opener's line. Reach: measured once in the installed run of 0.9.45, stage 09.
 
 Owed CLAUDE.md text (no CLAUDE.md edit in this Part):
 - The run folder, word caps: "500 for a read alone, an FQ or N round or a seat line alone, 600 when other seats' answers are carried, 250 for a final read, 300 for the second pass of a first round".

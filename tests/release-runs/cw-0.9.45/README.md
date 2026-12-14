@@ -2,7 +2,7 @@
 
 # The installed run of cw 0.9.45 and combat-writing-crew 0.5.37
 
-A record of Combat Writing™, the plugin in this source-available repository. Step 3 of the release candidate: the branch's plugins loaded by `--plugin-dir` into headless Claude Code sessions, one session per typed command, step 1's own pastes, in a fresh project. Each session ran in the Bash sandbox, its file tools held to the project and the clone. The pieces and the reader are invented.
+A record of Combat Writing™, the plugin in this source-available repository. Step 3 of the release candidate: the branch's plugins loaded by `--plugin-dir` into headless Claude Code sessions, one session per typed command, step 1's own pastes, in a fresh project. Each session ran in the Bash sandbox, its file tools held to the project and the clone. The pieces and the reader are invented. The run's home folder is shown as `~`.
 
 ## Ground
 
@@ -78,4 +78,4 @@ stage 15-battle-first-named-brief-sn: sandbox blocks 1 in 812ac1fb-bbd7-493f-b94
 - The board after the email `shipped` was not opened. In that one call the host wrote the run folder as a shell variable (`--run $R`). The champion skill tells it to write the folder in full, and the hook opens only a literal `--run` path. The hook showed the board's path and the failed opener's line instead. Step 1's email `shipped`, with a literal path, opened its board.
 - The `shipped` link to example.com reads "not live". The fetch ran inside the stage's sandbox, whose proxy failed the certificate check (curl exit 60), as in step 1.
 - A stage's printed text is the host's last message, and in several stages that message was written before seat-1 returned ("seat-1 is still reading"). The run's log shows seat-1 answered and was checked in every round before the stage ended.
-- The pickers and the approval dialog were not run: the dialog tool was denied, so each stage ended on the text Next line.
+- The pickers and the approval dialog were not run: the dialog tool was withheld by the run's flags (`--disallowedTools AskUserQuestion`), so no call to it was made and each stage ended on the text Next line.
