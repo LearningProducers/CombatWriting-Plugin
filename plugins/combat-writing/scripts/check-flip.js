@@ -38,13 +38,14 @@ if(lib.isFinalRound(args.round))lib.die('a final round has no rating to flip');
 
 var answerPath=path.join(runDir,'rounds',args.round,seat.id+'.answer.md');
 var result, sound;
-// The answer is judged as the record, the board and the state judge it, before any flip: the contract the
-// packet sent, at the cap in force (lib.capInForce), so a rating the answer check refuses (a 7, a number out of
-// 1 to 10, a verdict that contradicts it, an answer over its cap) is a failed read here too, never a flip.
+// The answer is judged as the record, the board and the state judge it, before any flip (lib.liveCheck): the
+// contract the packet sent, at the cap in force (lib.capInForce), with the sections and the rewrite it asked for and
+// the second check's rule, so a rating the answer check refuses (a 7, a number out of 1 to 10, a verdict that
+// contradicts it, an answer over its cap, a first check failed on its sections) is a failed read here too, never a flip.
 function soundAnswer(){
   var log=lib.readLog(runDir), contract=lib.contractSent(runDir,args.round,answerPath,log);
   var logged=null; log.forEach(function(e){ if(e.event==='answer.checked'&&e.round===args.round&&e.seat===seat.id&&(!e.contract||e.contract===contract))logged=e; });
-  return lib.checkAnswer(answerBytes.toString('utf8'),lib.capInForce(runDir,args.round,answerPath,logged,log),contract);
+  return lib.liveCheck(runDir,args.round,seat.id,answerPath,answerBytes.toString('utf8'),lib.capInForce(runDir,args.round,answerPath,logged,log),contract,log);
 }
 // The answer is read once: its bytes are hashed and its text checked, so the logged hash is the checked text's.
 var answerBytes=fs.existsSync(answerPath)?fs.readFileSync(answerPath):null;

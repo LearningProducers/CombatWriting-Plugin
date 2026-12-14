@@ -355,7 +355,9 @@ fake.listen(0,'127.0.0.1',function(){
     ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
     var p1=fs.readFileSync(path.join(run,'rounds','02-battle','seat-1.packet.md'),'utf8');
     check(/### qwen\/qwen3\.6-27b-0725 \(Alibaba, served by Groq\), seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 8\/10/.test(p1),'battle packet: the outside seat\'s answer is not carried under its returned id');
-    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-1.answer.md'),'RATING: 8/10\nseat-2 wrote "The ask lands." and that moved me from 6 to 8.\n');
+    // In the two sections the packet asks for: a sharing round's answer without them is a failed read to check-flip,
+    // as it is to the scoreboard (Astra's 13 on 10d4ea3).
+    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-1.answer.md'),'RATING: 8/10\n\nAnswer\n\nseat-2 wrote "The ask lands." and that moved me from 6 to 8.\n\nTo the crew\n\nNothing more to the crew.\n');
     var cf=node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-1']);
     check(cf.status===0&&/"status":"flip-valid"/.test(cf.stdout)&&/"cited":"seat-2"/.test(cf.stdout),'check-flip: a quote of the outside seat should validate, got '+cf.stdout.split('\n')[0]);
     var rr=node('render-record.js',['--run',run]);

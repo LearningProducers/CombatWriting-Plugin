@@ -93,7 +93,7 @@ var ownPrev=prevAnswers[0].text;
 function flipCase(name,seatId,text,wantStatus,wantExit,extra){
   var f=path.join(r2,seatId+'.answer.md');
   if(text===null){ if(fs.existsSync(f))fs.unlinkSync(f); }
-  else fs.writeFileSync(f,text);
+  else fs.writeFileSync(f,sect(text));
   var r=node('check-flip.js',['--run',run,'--round','02-battle','--seat',seatId]);
   var lines=r.stdout.trim().split('\n'); var sum=null; try{sum=JSON.parse(lines[lines.length-1]);}catch(e){}
   check(r.status===wantExit,name+': expected exit '+wantExit+', got '+r.status+' ('+lines[0]+')');
@@ -240,7 +240,7 @@ fs.writeFileSync(path.join(r31,'seat-3.answer.md'),'RATING: 6/10\n'+S3LINE+'\n')
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run3,'--round','02-battle','--seat',s,'--rerate']); });
 var r32=path.join(run3,'rounds','02-battle');
 function modelCase(name,seatId,text,wantStatus,wantExit,extra){
-  fs.writeFileSync(path.join(r32,seatId+'.answer.md'),text);
+  fs.writeFileSync(path.join(r32,seatId+'.answer.md'),sect(text));
   var r=node('check-flip.js',['--run',run3,'--round','02-battle','--seat',seatId]);
   var lines=r.stdout.trim().split('\n'); var sum=null; try{sum=JSON.parse(lines[lines.length-1]);}catch(e){}
   check(r.status===wantExit&&sum&&sum.status===wantStatus,name+': expected '+wantStatus+' exit '+wantExit+', got '+(sum&&sum.status)+' exit '+r.status+' ('+lines[0]+')');
@@ -788,6 +788,26 @@ check(irMidCase.status==='flip-invalid','inner quotes: a case change past the fi
 fs.mkdirSync(path.join(run,'rounds','03-final'));
 check(node('check-flip.js',['--run',run,'--round','03-final','--seat','seat-1']).status===2,'final round should exit 2');
 check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']).status===2,'unknown seat should exit 2');
+
+// Item 13 (Astra's report on 10d4ea3): an answer whose first check failed on its missing sections read as a failed read
+// on the scoreboard while check-flip said "STAND at 8/10". check-flip judges the answer as the scoreboard does
+// (lib.liveCheck: the sections and the rewrite its packet asked for, and the second check's rule).
+(function(){
+  var r13=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','item-thirteen','--model','Test Model']).stdout.trim(),2,'Test Model');
+  node('packet.js',['--run',r13,'--round','01-battle','--seat','seat-1','--rerate']); node('packet.js',['--run',r13,'--round','01-battle','--seat','seat-2','--rerate']);
+  fs.writeFileSync(path.join(r13,'rounds','01-battle','seat-1.answer.md'),'RATING: 8/10\nClear and direct.\n');
+  fs.writeFileSync(path.join(r13,'rounds','01-battle','seat-2.answer.md'),'RATING: 6/10\nThe ask is late.\n');
+  node('packet.js',['--run',r13,'--round','02-battle','--seat','seat-1','--rerate']);
+  var b=path.join(r13,'rounds','02-battle','seat-1.answer.md');
+  fs.writeFileSync(b,'RATING: 8/10\nStand. Still direct.\n');
+  var ck=node('check-answer.js',[b,'--run',r13]);
+  var cf=node('check-flip.js',['--run',r13,'--round','02-battle','--seat','seat-1']);
+  var cell=lib.runState(r13).rounds.filter(function(r){return r.round==='02-battle';})[0].cells['seat-1'];
+  check(ck.status===1&&/failed/i.test(cf.stdout)&&!/STAND/.test(cf.stdout),'item 13: an answer failing its sections on the first check is a failed read to check-flip too; got '+JSON.stringify(cf.stdout.split('\n')[0])+' with the cell '+(cell&&cell.kind));
+  node('check-answer.js',[b,'--run',r13]);
+  var cf2=node('check-flip.js',['--run',r13,'--round','02-battle','--seat','seat-1']);
+  check(/STAND/.test(cf2.stdout),'item 13: after its second check the section fault is a note and the seat stands; got '+JSON.stringify(cf2.stdout.split('\n')[0]));
+})();
 
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
