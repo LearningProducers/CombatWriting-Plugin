@@ -24,6 +24,10 @@
 // created from the update alone when there is none; with no --name and a --run whose brief has a
 // name (run.created brief.name), that named brief is the one added to, so an update typed on a run
 // lands where the run's brief lives; the unnamed default is touched only when neither names one.
+// A --name that is not the run's own brief (another saved brief, or a name on a run whose brief is the
+// default) adds to that saved brief alone: the run's brief.md is left as it was, nothing is logged in the
+// run, and the line ends "; the run's brief is <its name>, left as it was". A run with no brief takes the
+// named brief whole, as above.
 // brief.updated and the printed line carry the name and the file.
 //
 // Refusals, exit 2 with one line on stderr: a missing --update; a missing or empty file; a --run
@@ -52,10 +56,12 @@ if(args.name!==undefined){
   name=String(args.name).trim().toLowerCase();
   if(!lib.isBriefName(name))lib.die('not a brief name: '+args.name);
 }
-if(!name&&runDir){
-  var runB=lib.runBrief(lib.readLog(runDir));
-  if(runB&&runB.name)name=runB.name;
-}
+var runB=runDir?lib.runBrief(lib.readLog(runDir)):null, leftRun=null;
+if(!name&&runB&&runB.name)name=runB.name;
+// A named update reaches the run only when the run's brief is that one (Astra's 19 on 10d4ea3: an update for the saved
+// letter brief, given on a run whose brief is grant, went into the grant run's packets). A run holding another brief is
+// left as it was and the line says so; a run with no brief takes the named brief whole, as before.
+if(name&&runB&&(runB.name||null)!==name){ leftRun=runB.name||'the default'; runDir=null; }
 var at=new Date();
 if(args.at!==undefined){
   if(args.at===true||isNaN(new Date(args.at).getTime()))lib.die('--at takes a date');
@@ -94,4 +100,4 @@ if(runDir){
     project:{file:pbRel,sha256:project.sha256,created:project.created},
     run:{file:'brief.md',sha256:run.sha256,created:run.created}});
 }
-process.stdout.write('Brief updated '+date+' in '+pbRel+(project.created?' (created from this update)':'')+(run?' and the run\'s':'')+': '+text.split('\n')[0]+'\n');
+process.stdout.write('Brief updated '+date+' in '+pbRel+(project.created?' (created from this update)':'')+(run?' and the run\'s':'')+(leftRun?'; the run\'s brief is '+leftRun+', left as it was':'')+': '+text.split('\n')[0]+'\n');
