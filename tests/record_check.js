@@ -320,6 +320,44 @@ fs.rmSync(proj,{recursive:true,force:true});
   fs.rmSync(rp,{recursive:true,force:true});
 })();
 
+// One final round reads one draft (Astra's rating of e447d34, finding 10): the S/N packet read draft.md, a revision
+// came, the red-flag packet read draft-2.md, and the board said the round read draft-2.md, the newest, while the
+// record said draft.md, an earlier one. The round's first final packet fixes its draft: the red-flag packet reads
+// draft.md too, both surfaces say so, and a --draft naming draft-2.md is refused. A round already mixed on disk
+// (its log written that way here) names both drafts on every surface, never one of them.
+(function(){
+  var fp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-record-final-'));
+  function nf(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:fp,encoding:'utf8'}); }
+  fs.writeFileSync(path.join(fp,'draft.md'),'We meet on Friday.\n');
+  fs.writeFileSync(path.join(fp,'rev.md'),'The event has been cancelled.\n');
+  var frun=nf('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name','final','--model','Test Model']).stdout.trim();
+  var f=path.join(frun,'rounds','01-final','seat-1');
+  nf('packet.js',['--run',frun,'--seat','seat-1','--round','01-final','--final','sn']);
+  fs.writeFileSync(f+'.sn.answer.md','S/N RATIO: 95%\nEvery word earns its place.\n');
+  nf('add-draft.js',['--run',frun,'--file','rev.md','--stage','battle']);
+  var refused=nf('packet.js',['--run',frun,'--seat','seat-1','--round','01-final','--final','redflag','--draft','draft-2.md']);
+  check(refused.status===2&&/one final round reads one draft/.test(refused.stderr),'final draft: a --draft other than the round\'s is refused; got '+refused.status+' '+refused.stderr.trim());
+  nf('packet.js',['--run',frun,'--seat','seat-1','--round','01-final','--final','redflag']);
+  var rfLine=fs.readFileSync(path.join(frun,'log.jsonl'),'utf8').trim().split('\n').map(JSON.parse).filter(function(e){ return e.event==='packet.built'&&e.mode==='final-redflag'; }).pop()||{};
+  check(rfLine.draft==='draft.md'&&/We meet on Friday\./.test(fs.readFileSync(f+'.redflag.packet.md','utf8'))&&!/cancelled/.test(fs.readFileSync(f+'.redflag.packet.md','utf8')),'final draft: the red-flag packet reads the draft the round\'s first final packet read; got '+rfLine.draft);
+  fs.writeFileSync(f+'.redflag.answer.md','NO RED FLAGS\nNone.\n');
+  nf('render-board.js',['--run',frun]); nf('render-record.js',['--run',frun]);
+  var bnote=(/<p class="note">01-final read [^<]*<\/p>/.exec(fs.readFileSync(path.join(frun,'board.html'),'utf8'))||[''])[0];
+  var rline=(/Draft read: [^\n]*/.exec(fs.readFileSync(path.join(frun,'record.md'),'utf8'))||[''])[0];
+  check(bnote==='<p class="note">01-final read draft.md, an earlier draft; the newest is draft-2.md.</p>','final draft: the board names the one draft the round read; got '+bnote);
+  check(/^Draft read: draft\.md, an earlier draft \(the newest is draft-2\.md\)\./.test(rline),'final draft: the record names the same draft; got '+rline);
+  // A round mixed on disk: the red-flag line rewritten to name draft-2.md, as a run built before the hold reads.
+  var lp=path.join(frun,'log.jsonl'), sha2=require('crypto').createHash('sha256').update(fs.readFileSync(path.join(frun,'draft-2.md'))).digest('hex');
+  fs.writeFileSync(lp,fs.readFileSync(lp,'utf8').trim().split('\n').map(function(l){ var e=JSON.parse(l); if(e.event==='packet.built'&&e.mode==='final-redflag'){ e.draft='draft-2.md'; e.draft_sha256=sha2; } return JSON.stringify(e); }).join('\n')+'\n');
+  nf('render-board.js',['--run',frun]); nf('render-record.js',['--run',frun]);
+  var html=fs.readFileSync(path.join(frun,'board.html'),'utf8'), rec=fs.readFileSync(path.join(frun,'record.md'),'utf8');
+  var mnote=(/<p class="note">01-final read [^<]*<\/p>/.exec(html)||[''])[0];
+  check(/01-final read draft\.md and draft-2\.md: its reads judged two drafts/.test(mnote),'mixed final: the board names both drafts; got '+mnote);
+  check(/Draft read: draft\.md and draft-2\.md, two drafts in one final round/.test(rec),'mixed final: the record names both drafts; got '+(/Draft read: [^\n]*/.exec(rec)||[''])[0]);
+  check(/two drafts: S\/N read draft\.md, red flags read draft-2\.md/.test(rec),'mixed final: the scoreboard cell names each read\'s draft; got '+(/\| [^\n]*S\/N 95%[^\n]*/.exec(rec)||[''])[0]);
+  fs.rmSync(fp,{recursive:true,force:true});
+})();
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'record_check: '+failures.length+' failure(s), ':'record_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);
