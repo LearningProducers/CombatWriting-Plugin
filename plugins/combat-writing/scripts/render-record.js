@@ -200,7 +200,8 @@ rounds.forEach(function(r){
       if(st){out.push('*'+lib.stoppedLine(st)+'*');out.push('');}
       out.push(lib.readText(p).trimEnd());
       // The second pass of a first round (issue 88), under the answer it belongs to.
-      if(f===s.id+'.answer.md'){ var crew=lib.crewPassOf(runDir,r,s.id,log); if(crew){out.push('');out.push('*'+lib.CREW_PASS_HEADING+':*');out.push('');out.push(crew.text);} }
+      // A failed second pass is printed with its status, and a cut one marked beside it: every answer in full.
+      if(f===s.id+'.answer.md'){ var crew=lib.crewPassRead(runDir,r,s.id,log); if(crew){out.push('');out.push('*'+lib.CREW_PASS_HEADING+(crew.ok?'':', a failed read: '+crew.reasons.join('; '))+(crew.truncated?', truncated at '+crew.truncated.at+' words':'')+':*');out.push('');out.push(crew.text);} }
     });
   });
 });

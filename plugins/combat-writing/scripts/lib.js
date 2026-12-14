@@ -1727,17 +1727,22 @@ function secondCheckRan(round,seatId,rel,log,answerSha){
 function holdsAnswer(e,answerSha){ return !answerSha||typeof e.answer_sha256!=='string'||e.answer_sha256===answerSha; }
 // A seat's second pass in a round (issue 88): {text, words} when <seat>.crew.answer.md is there and sound, else null.
 function crewPassOf(runDir,round,seatId,log){
+  var read=crewPassRead(runDir,round,seatId,log);
+  return read&&read.ok?{text:read.text,words:read.words,file:read.file}:null;
+}
+// A second pass as it stands, sound or failed, with its check's reasons and its cut when it was cut: the record prints
+// every answer in full (Astra's 15 on 10d4ea3), a failed pass with its status; crewPassOf carries only a sound one.
+function crewPassRead(runDir,round,seatId,log){
   var p=path.join(runDir,'rounds',round,seatId+'.crew.answer.md');
   if(!fs.existsSync(p))return null;
   // A second pass is an answer to its own packet: a reply with no crew packet beside it was never asked.
   if(!fs.existsSync(path.join(runDir,'rounds',round,seatId+'.crew.packet.md')))return null;
-  var text=readText(p);
+  var bytes=fs.readFileSync(p), text=bytes.toString('utf8');
   log=log||readLog(runDir);
   var logged=null;
   for(var i=log.length-1;i>=0;i--){var e=log[i];if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.contract==='crew'){logged=e;break;}}
   var check=checkAnswer(text,capInForce(runDir,round,p,logged,log),'crew');
-  if(!check.ok)return null;
-  return {text:text.trimEnd(),words:wordCount(text),file:path.join('rounds',round,seatId+'.crew.answer.md')};
+  return {ok:check.ok,reasons:check.reasons,text:text.trimEnd(),words:wordCount(text),file:path.join('rounds',round,seatId+'.crew.answer.md'),truncated:truncationOf(log,seatId,round,'crew',sha256(bytes))};
 }
 
 // The seat's own latest sound answer in any earlier non-final round, rated or not: its earlier turn.
@@ -2710,7 +2715,7 @@ function noRoundsLine(hasDraft,hasBrief){
 // The line must hold the answer as it stands (holdsAnswer), so a cut never marks an answer written over it.
 function truncationOf(log,seatId,round,read,answerSha){
   var e=lastLogWhere(log,function(x){return (x.event==='crew.answered'&&x.round===round&&x.seat===seatId&&(x.read||'rating')===read)
-    ||(x.event==='answer.checked'&&x.round===round&&x.seat===seatId&&x.truncated&&(x.contract==='sn'||x.contract==='redflag'?x.contract:'rating')===read);});
+    ||(x.event==='answer.checked'&&x.round===round&&x.seat===seatId&&x.truncated&&(x.contract==='sn'||x.contract==='redflag'||x.contract==='crew'?x.contract:'rating')===read);});
   if(!e||!e.truncated||!holdsAnswer(e,answerSha))return null;
   return Object.assign({by:e.event==='answer.checked'?'checker':'add-on'},e.truncated);
 }
@@ -2932,7 +2937,7 @@ module.exports={
   PROJECT_BRIEF_FILE:PROJECT_BRIEF_FILE,PROJECT_BRIEF_REL:PROJECT_BRIEF_REL,PROJECT_BRIEF_KEPT_LINE:PROJECT_BRIEF_KEPT_LINE,projectBriefPath:projectBriefPath,briefSourceOf:briefSourceOf,briefWords:briefWords,briefLine:briefLine,
   READER_FILE:READER_FILE,READER_HEADING:READER_HEADING,READER_SHOWN:READER_SHOWN,readerPath:readerPath,readReader:readReader,readerWords:readerWords,
   BRIEF_UPDATE_RE:BRIEF_UPDATE_RE,BRIEF_UPDATE_SHOWN:BRIEF_UPDATE_SHOWN,briefUpdateParagraph:briefUpdateParagraph,newestBriefUpdate:newestBriefUpdate,briefUpdateWords:briefUpdateWords,
-  URL_RE:URL_RE,liveCheck:liveCheck,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,pageText:pageText,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
+  URL_RE:URL_RE,liveCheck:liveCheck,crewPassRead:crewPassRead,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,pageText:pageText,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
   DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipInputs:flipInputs,flipOf:flipOf,packetPathOf:packetPathOf,packetCarried:packetCarried,packetFor:packetFor,EVIDENCE_FILES:EVIDENCE_FILES,EVIDENCE_UNVERIFIED:EVIDENCE_UNVERIFIED,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
   normalizeQuote:normalizeQuote,holdsWords:holdsWords,attributedQuotes:attributedQuotes,quotePassages:quotePassages,checkFlip:checkFlip,
   earlierDraftMark:earlierDraftMark,finalRoundDraft:finalRoundDraft,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState

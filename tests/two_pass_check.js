@@ -19,7 +19,8 @@
 //     CREW_PASS_HEADING with the answer, so the next round's packet carries it and a flip quote from it
 //     counts; a first-round packet of the next run shape is unchanged.
 //   - The record prints each second pass under the seat's answer; the board's card shows it with its word
-//     count in the summary and the spoken text carries it; a failed second pass is left out of all three.
+//     count in the summary and the spoken text carries it; a failed second pass is printed in the record with its
+//     status and left out of the other two, and a cut one is marked "truncated at 300 words" in the record.
 //   - The skills and docs: battle's step 7b, its SN bullet, the rules skill, the help, CLAUDE.md, the agent.
 //
 // Run from the repo root:   node tests/two_pass_check.js
@@ -116,7 +117,9 @@ check(lib.attributedQuotes?true:true,'(reader present)');
 node('render-record.js',['--run',run]); node('render-board.js',['--run',run]);
 var rec=read(path.join(run,'record.md')), board=read(path.join(run,'board.html'));
 check(/#### Test Model \(Anthropic\), seat-1\n\nNot ready: the ask is buried\.\n\nThe close never asks for the vote\.\n\n\*To the crew \(second pass\):\*\n\nI agree with Model Two/.test(rec),'record: the second pass stands under seat-1\'s answer');
-check(!/#### Model Two \(Two Inc\.\), seat-2\n\nShips as is[^#]*To the crew \(second pass\)/.test(rec.split('### Round 02-battle')[0]),'record: seat-2\'s failed second pass is left out of round 01');
+// Item 15 (Astra's report on 10d4ea3): the record prints every answer in full, a failed second pass with its status
+// (the board and the spoken text still leave it out, as they do any failed read).
+check(/#### Model Two \(Two Inc\.\), seat-2\n\nShips as is[^#]*\*To the crew \(second pass\), a failed read: the second pass asks for no rating[^*]*\*\n\nRATING: 8\/10\nI disagree with Test Model\./.test(rec.split('### Round 02-battle')[0]),'item 15: the record prints seat-2\'s failed second pass with its status');
 var f1=/<figure class="frame critique co-[a-z]+" data-seat="seat-1">([\s\S]*?)<\/figure>/.exec(board);
 check(!!f1&&/<div class="read"><p>Not ready: the ask is buried\.<\/p><p>The close never asks for the vote\.<\/p><p><strong>To the crew \(second pass\)<\/strong><\/p><p>I agree with Model Two[^]*?<button type="button" class="fold" aria-expanded="false">\+ The full critique \(13 words, then 24 to the crew\)<\/button>/.test(f1[1]),'board: the fold shows the second pass under the read with its count; got '+(f1?f1[1].slice(0,600):''));
 check(!!f1&&/<div class="seat-text" hidden>Not ready: the ask is buried\.\n\nThe close never asks for the vote\.\n\nTo the crew \(second pass\)\.\n\nI agree with Model Two/.test(f1[1]),'board: the spoken text carries the second pass');
@@ -151,6 +154,20 @@ check(/The round's prompt was, SFQ: Who is the reader\?\n\nExplain the cost to t
 var mtask=lib.roundTask(mrun,'01-battle');
 check(mtask.text==='Who is the reader?'&&lib.taskLine(mtask)==='SFQ: “Who is the reader?”','two paragraphs: the round line shown stays the first paragraph; got '+lib.taskLine(mtask));
 
+// Item 15: a second pass cut at its cap of 300 on the second overrun is marked in the record beside that reply.
+(function(){
+  fs.writeFileSync(path.join(proj,'t15.md'),'Dear board, buy it.\n'); fs.writeFileSync(path.join(proj,'t15.q.md'),'Where is the evidence?\n');
+  var r15=node('new-run.js',['--readers','1','--draft','t15.md','--name','item-fifteen','--model','Test Model']).stdout.trim();
+  node('packet.js',['--run',r15,'--round','01-battle','--seat','seat-1','--sfq','t15.q.md']);
+  fs.writeFileSync(path.join(r15,'rounds','01-battle','seat-1.answer.md'),'In the closing.\n');
+  node('packet.js',['--run',r15,'--round','01-battle','--seat','seat-1','--crew']);
+  var b=path.join(r15,'rounds','01-battle','seat-1.crew.answer.md');
+  fs.writeFileSync(b,'It helps. '.repeat(160)+'\n'); node('check-answer.js',[b,'--run',r15]);
+  fs.writeFileSync(b,'It helps. '.repeat(160)+'\n'); var c=node('check-answer.js',[b,'--run',r15]);
+  node('render-record.js',['--run',r15]);
+  var rec15=read(path.join(r15,'record.md'));
+  check(c.status===0&&/truncated at 300/.test(c.stdout)&&/\*To the crew \(second pass\), truncated at 300 words[^*]*\*/.test(rec15),'item 15: a cut second pass is marked "truncated at 300 words" beside it in the record; got '+JSON.stringify((rec15.match(/\*To the crew[^\n]*/)||[''])[0]));
+})();
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'two_pass_check: '+failures.length+' failure(s), ':'two_pass_check: all passed, ')+passes+' checks');
