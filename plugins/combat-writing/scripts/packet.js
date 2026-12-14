@@ -166,7 +166,7 @@ if(prev){
 // Links are unread (issue 90): when the brief, the draft or the round's text carries an address, the
 // Contract says no seat can open it, so a seat never describes a page it never read.
 var crewTask=crewPass?lib.roundTask(runDir,args.round):null;
-var linked=[brief,reader,draft,sfq&&sfq.text,sn&&sn.text,nav&&nav.text,fq&&fq.text,question&&question.text,crewTask&&crewTask.text].some(lib.hasLink);
+var linked=[brief,reader,draft,sfq&&sfq.text,sn&&sn.text,nav&&nav.text,fq&&fq.text,question&&question.text,crewTask&&(crewTask.full||crewTask.text)].some(lib.hasLink);
 
 var cap=args['word-cap']&&args['word-cap']!==true?parseInt(args['word-cap'],10)
   :finalMode?lib.DEFAULT_FINAL_WORD_CAP:crewPass?lib.DEFAULT_CREW_WORD_CAP:synthesis?lib.DEFAULT_SYNTHESIS_WORD_CAP:lib.DEFAULT_WORD_CAP;
@@ -198,7 +198,7 @@ if(finalMode==='sn')out.push(lib.SN_PROMPT);
 else if(finalMode==='redflag')out.push(lib.REDFLAG_PROMPT);
 else if(crewPass){
   var task=lib.roundTask(runDir,args.round);
-  if(task&&task.text)out.push('The round\'s prompt was, '+task.kind+': '+task.text);
+  if(task&&task.text)out.push('The round\'s prompt was, '+task.kind+': '+(task.full||task.text));
   if(task&&task.text)out.push('');
   out.push(lib.CREW_PASS_LINE);
 }
@@ -358,6 +358,9 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   contract:contract,rerate:rerate,shares:shares,sections:sections,prompted:prompted,rewrite:rewrite,first_round:firstRound,pass:crewPass?'crew':null,links_unread:linked,
   file:path.relative(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),kept:kept,
   answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,draft:draftName,draft_sha256:lib.sha256(fs.readFileSync(path.join(runDir,draftName))),draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
+  // The person's whole text for the round (Astra's rating of e447d34, finding 2): the second pass carries it whole;
+  // the round line on the board and the record shows its first paragraph.
+  task_text:(sfq||sn||nav||fq)?(sfq||sn||nav||fq).text:null,
   question:question?path.basename(question.file):null,sfq:sfq?path.basename(sfq.file):null,sn:sn?path.basename(sn.file):null,n:nav?path.basename(nav.file):null,fq:fq?path.basename(fq.file):null,
   reads_round:shares?prev:null,own_previous:own?own.round:null,own_rating:ownRated?ownRated.round:null,
   carried:carried.map(function(o){return {seat:o.seat.id,round:o.round};}),

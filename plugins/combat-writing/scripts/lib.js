@@ -1583,7 +1583,14 @@ function roundTaskBare(runDir,round,log){
   var out={kind:'plain',text:null,contract:contract,rerate:line?!!line.rerate:contract==='rating',first_round:line?!!line.first_round:false};
   for(var j=0;j<TASK_LABELS.length;j++){
     var lab=TASK_LABELS[j][1];
-    if(task.indexOf(lab)===0){ out.kind=TASK_LABELS[j][0]; out.text=task.slice(lab.length).split(/\n\s*\n/)[0].trim(); return out; }
+    if(task.indexOf(lab)===0){
+      out.kind=TASK_LABELS[j][0]; out.text=task.slice(lab.length).split(/\n\s*\n/)[0].trim();
+      // The whole text the person gave (packet.built's task_text), for a packet that carries the prompt on: the
+      // second pass. `text` is its first paragraph, the round line shown. A round built before task_text was
+      // logged has the first paragraph alone.
+      out.full=line&&typeof line.task_text==='string'&&line.task_text.trim()?line.task_text.trim():out.text;
+      return out;
+    }
   }
   var mode=line?line.mode:null;
   if(mode==='cold'||/^This is the cold read:/m.test(packet))out.kind='cold';
