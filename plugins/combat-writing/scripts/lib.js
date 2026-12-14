@@ -239,7 +239,9 @@ function briefLine(created,text,log){
   else if(b.source==='last')s='Brief: from run '+(b.from||'?');
   else if(b.source==='pasted')s='Brief: stored, pasted with the draft';
   else s='Brief: brief.md, stored';
-  return s+briefUpdateWords(text)+'.';
+  var line=s+briefUpdateWords(text);
+  // An update that ends a sentence gives the line its period; one more would print two.
+  return /[.!?…]$/.test(line)?line:line+'.';
 }
 // The host name of an address, by string cut: the scheme and a leading www. dropped, cut at the
 // first slash, query or fragment. stripScheme drops the scheme and the // only, for the board,
