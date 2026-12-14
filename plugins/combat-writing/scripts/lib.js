@@ -2137,13 +2137,17 @@ function truncateAnswer(text,cap,read,contract){
 var NOT_READY_RE=/\b(?:would|should|could|will)\s+not\s+(?:send|ship|publish)\b|\b(?:wouldn[’']t|shouldn[’']t|couldn[’']t|won[’']t|can[’']t|cannot)\s+(?:send|ship|publish)\b|\b(?:not|isn[’']t|never|nowhere near)\s+(?:yet\s+)?send[- ]ready\b|\bnot\s+(?:yet\s+)?ready\s+(?:to\s+(?:send|ship|publish|go)|as\s+(?:it\s+)?is)\b|\b(?:do\s+not|don[’']t)\s+(?:send|ship|publish)\b|\bback\s+to\s+the\s+drawing\s+board\b/i;
 var READY_RE=/\bships?\s+as[- ](?:it\s+)?is\b|\b(?:send|ship|publish)\s+(?:it\s+)?as[- ](?:it\s+)?is\b|\bready\s+to\s+(?:send|ship|publish)\b|\b(?:is|it[’']s|is\s+now|now)\s+send[- ]ready\b|\bsend[- ]ready\s+as[- ](?:it\s+)?is\b|\bships\s+(?:today|now)\b/i;
 var NEGATION_RE=/\b(?:not|n[’']t|never|nor|far\s+from|hardly|without|isn[’']t|aren[’']t|wasn[’']t)\b|n[’']t\b/i;
-// A would-not-send phrase whose verb takes an object that is not the piece is advice about a detail, not a verdict
-// (the Fable read of 10d4ea3, F1: "You should not publish the phone number beside it." failed an 8). The verdict stands
-// when nothing follows the verb in its clause, when a comma or a dash does, or when what follows names the piece: a
-// pronoun for it, a time word, a place it goes, a noun for the piece itself, or "something" or "anything" pointed at it
-// ("something this rough", "anything in this shape"); "anything else" stays advice.
-var PIECE_OBJECT_RE=/^\s*(?:$|[,\u2014\u2013-]|(?:it|this|that|these|them|yet|now|today|out|off|anywhere|to|as|in\s+its|until|before|without|unless|like\s+this)\b|(?:something|anything)\s+(?:this|that|so|like\s+this|in\s+(?:this|that|its))\b|(?:the|your|this|that|my)\s+(?:\w+\s+)?(?:draft|letter|e-?mail|note|post|piece|message|version|pitch|memo|text|reply|copy|page|rewrite|revision)s?\b)/i;
-var VERB_PHRASE_RE=/(?:send|ship|publish)$/i;
+// A would-not-send phrase whose verb takes a named object that is not the piece is advice about a detail, not a verdict
+// (the Fable read of 10d4ea3, F1: "You should not publish the phone number beside it." failed an 8). With no object
+// named after the verb, the object is the piece, so the verdict stands: when nothing follows the verb in its clause,
+// when a comma or a dash does, when a word that opens a clause or a phrase does ("because", "and", "in this state",
+// "with that opener", "at all"), or when what follows names the piece: a pronoun for it, part of it ("any of this",
+// "what you have"), a noun for the piece itself after an article or a possessive ("a draft like this", "such a draft",
+// "your letter"), or "something" or "anything" pointed at it ("something this rough", "anything in this shape");
+// "anything else" stays advice. The rule is for the would-not-send phrases alone: "not ready to send" is a verdict
+// whatever follows it (the Fable read of d130d62: "not ready to send because the ask is buried" passed an 8).
+var PIECE_OBJECT_RE=/^\s*(?:$|[,\u2014\u2013-]|(?:it|this|that|these|those|them|yet|now|today|out|off|anywhere|here|again|anymore|either|to|as|in|into|with|without|at|on|by|for|from|like|until|before|after|once|unless|if|because|since|when|while|though|although|and|but|or)\b|(?:something|anything)\s+(?:this|that|so|like\s+this|in\s+(?:this|that|its))\b|(?:any|all|most|much|part|half|one)\s+of\s+(?:it|this|that|these|those|them)\b|what\s+(?:(?:you|we)\s+have|is\s+here|stands)\b|(?:the|your|my|its|our|an?|such\s+an?|any)\s+(?:\w+\s+)?(?:draft|letter|e-?mail|note|post|piece|message|version|pitch|memo|text|reply|copy|page|rewrite|revision)s?\b)/i;
+var VERB_PHRASE_RE=/(?:send|ship|publish)$/i, READY_PHRASE_RE=/\bready\s/i;
 var CONDITIONAL_RE=/\b(?:make|makes|making|made|until|before|once|if|unless|would\s+be|to\s+be|to\s+get|get|gets|become|becomes|becoming|so\s+(?:that\s+)?it|needs?\s+to\s+be|should\s+be|could\s+be|must\s+be|what\s+would)\b/i;
 function verdictPhrases(text){
   var found=[];
@@ -2158,7 +2162,7 @@ function verdictPhrases(text){
     var phrase=m[0];
     var notReady=NOT_READY_RE.test(phrase);
     NOT_READY_RE.lastIndex=0;
-    if(notReady&&VERB_PHRASE_RE.test(phrase)){
+    if(notReady&&VERB_PHRASE_RE.test(phrase)&&!READY_PHRASE_RE.test(phrase)){
       var rest=flat.slice(m.index+phrase.length), stop=rest.search(/[.!?;:\n]/);
       if(!PIECE_OBJECT_RE.test(stop<0?rest:rest.slice(0,stop)))continue;
     }
@@ -2185,10 +2189,13 @@ function ownLines(lines){
     return !inCode;
   });
 }
-// A line that is a rating line and nothing else, with or without bold marks around it, a list mark before it, a colon,
-// a closing point, or "out of 10" for "/10" (the Fable read of 10d4ea3, finding 3's spellings). A rating inside a
-// sentence, a quoted line and a code fence are not lines of the seat's own rating.
-var STRAY_RATING_RE=/^\s*(?:[-*•+]\s+|\d{1,3}[.)]\s+)?(?:\*\*|__)?\s*RATING\s*:?\s*\d{1,2}\s*(?:\/\s*10|out\s+of\s+10)\s*[.!]?\s*(?:\*\*|__)?\s*[.!]?\s*$/i;
+// A line that is a rating line and nothing else (the Fable read of 10d4ea3, finding 3's spellings; the Fable read of
+// d130d62, the marked ones): with or without a list mark, a dash or a heading mark before it; emphasis marks or a code
+// span around the line or around its label; a colon, a dash, an equals sign or nothing after the label; a closing
+// point; "out of 10" for "/10". A rating inside a sentence, a quoted line and a code fence are not lines of the seat's
+// own rating. Each run of spaces and marks is read by one class with a required character between two runs, so a line
+// is read once whatever its length (four optional runs side by side reread a long run of spaces from every place in it).
+var STRAY_RATING_RE=/^(?:\s*(?:[-•+–—]|\d{1,3}[.)]|#{1,6})\s)?[\s*_`]*RATING[\s*_`]*(?:[:=–—-][\s*_`]*)?\d{1,2}\s*(?:\/\s*10|out\s+of\s+10)[\s*_`.!]*$/i;
 // The verdict a rated answer gives, for its number to agree with (finding 8): the seat's designated verdict line
 // first (the first paragraph after the rating line, or of the Answer section), then the rest of its own words. Quoted
 // words (the draft's or another seat's, in quotation marks or a > line) and the rewrite are never the seat's verdict.

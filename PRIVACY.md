@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
 # Privacy: the Combat Writing plugin and its add-on
 
-Last updated: 2026-12-11
+Last updated: 2026-12-14
 
 Learning Producers Inc. makes two plugins for Claude Code: the Combat Writing plugin, named `cw`, and an add-on to it, named `combat-writing-crew`. This page says what each one sends off your machine and to whom, what each one stores and where, where an API key is kept, and what Learning Producers receives. It covers the two plugins and nothing else. Their source is in this repository, where each statement here about the plugins' own code can be checked. Where a statement rests on what another program does (Claude Code, your browser, your operating system, a provider), the page says so and speaks for the plugins' own code alone.
 
@@ -17,7 +17,7 @@ The plugin's own readers are Claude agents that your Claude Code session starts.
 
 The plugin's hooks and the add-on's tools also hand the session lines of their own. Among them: whether the add-on is installed and which voices were found, a fixed line after a round's scripts, a refusal that names a path on your machine, and, in a tool's result, model ids, an answer file's path, a provider's error text after the scrub described below, the name of a key's prompt field and the key file's path. Those lines go to the session's model with the rest of its work.
 
-One command leads to a web address being opened. When you record a published piece with a link (`/cw:champion shipped` and an address), the plugin's instructions tell Claude Code to fetch that address once (a fetch from the shell follows the address's own redirects), to check that the page is live and matches your final draft. What comes back is saved in `combat-writing/inbox` in your project. No script of the plugin opens an address.
+One command leads to a web address being opened. When you record a published piece with a link (`/cw:champion shipped` and an address), the plugin's instructions tell Claude Code to fetch that address once (a fetch from the shell follows the address's own redirects), to check whether the page is live and whether its text holds your final draft (whether that text is shown on the page is not checked). What comes back is saved in `combat-writing/inbox` in your project. No script of the plugin opens an address.
 
 Besides Node, which runs its own scripts, the plugin starts three programs that are not its own: `claude plugin list`, to see whether the add-on is installed; on a Mac, `say`, to read the list of voices and to make the audio; and your system's file opener, to open the board (a flag of the opener's script names another opener; no command of the plugin passes it). What each of those does is its maker's.
 

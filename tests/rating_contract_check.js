@@ -126,6 +126,25 @@ expectFail('F1 keeps: 8 over send off this draft','RATING: 8/10\nI would not sen
 expectFail('F1 keeps: 8 over anything in this shape','RATING: 8/10\nI would not publish anything in this shape.\n',/rating 8\/10 calls the draft a working document/);
 expectPass('F1: 8 advising nothing else rides with it','RATING: 8/10\nClear and concise. Do not send anything else with it.\n');
 expectFail('F1 keeps: apostrophes are no quotes','RATING: 8/10\nIt\'s clear, but I wouldn\'t send it; the date\'s wrong.\n',/rating 8\/10 calls the draft a working document/);
+// The Fable read of d130d62 (STOP 1): sixteen plain verdicts that 10d4ea3 refused under an 8 passed. Two causes. The
+// object rule also gated "not ready to send", a phrase that is a verdict whatever follows it. And the object list held
+// no word that opens a clause or a phrase (because, and, at all, in this state, with that) and no article before a
+// noun for the piece (a draft, such a draft, a letter this long). With no object named after the verb, the object is
+// the piece; only a named object that is not the piece is advice.
+['This is not ready to send because the ask is buried.','This draft is not ready to send and needs another pass.',
+ 'It is not ready to ship because the second paragraph repeats the first.','The letter is not yet ready to publish and I would cut the middle.',
+ 'I would not send because the ask is buried.','I would not publish and here is why.','I would not ship a draft like this.',
+ 'You should not send a letter this long.','I would not send such a draft.','I would not send any of this.',
+ 'I would not send what you have here.','I cannot send a note that opens this way.','Do not send in this state.',
+ 'Do not ship with that opener.','I would not send either version.','I would not send at all.'].forEach(function(s){
+  expectFail('a plain verdict under an 8 ('+s+')','RATING: 8/10\n'+s+'\n',/rating 8\/10 calls the draft a working document/);
+});
+// Advice on a named detail still passes an 8, an article before another noun among it.
+['Solid. Don\'t publish their address in the footer.','Strong. It would not send the right signal to open with price.',
+ 'This will not ship the product for you, but it is a strong pitch.','Clear. Do not send a check; a wire is faster.',
+ 'Clear. You should not publish an old photo beside it.'].forEach(function(s){
+  expectPass('advice on a detail under an 8 ('+s+')','RATING: 8/10\n'+s+'\n');
+});
 // A critique answer is never held to the agreement rule: it has no number.
 var critTmp=path.join(tmp,'crit.answer.md'); fs.writeFileSync(critTmp,'Not send-ready. Put his name in the greeting.\n');
 var critR=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),critTmp,'--contract','critique'],{encoding:'utf8'});
@@ -241,6 +260,23 @@ check(crit('My rating would be 6 of 10 here.\n','critique').code===0,'critique: 
 });
 check(crit('The ask is weak. My RATING: 7/10 would follow seat-2.\n','critique').code===0,'finding 3: a rating inside a sentence is no rating line');
 check(crit('The ask is weak.\n- Rating 7/10 for the opening, 9/10 for the close.\n','critique').code===0,'finding 3: a line that says more than its rating is no rating line');
+// The Fable read of d130d62 (STOP 2): a rating line under a heading mark, in single emphasis or a code span, after a
+// dash, with its marks around the label alone, or with a dash or an equals sign for the colon, passed an unrated read.
+// Each is a line that is a rating and nothing else.
+['# RATING: 7/10','## Rating: 7/10','*RATING: 7/10*','_RATING: 7/10_','`RATING: 7/10`','– RATING: 7/10','— RATING: 7/10',
+ 'RATING - 7/10','RATING = 7/10','**Rating:** 7/10','**Rating**: 7/10','## **Rating: 7/10**'].forEach(function(sp){
+  check(crit('The ask is weak.\n'+sp+'\n','critique').code===1,'the marked rating lines: a critique with "'+sp+'" on line 2 must fail');
+  check(crit(sp+'\nThe ask is weak.\n','critique').code===1,'the marked rating lines: a critique opening with "'+sp+'" must fail');
+  check(crit('I agree with Test Beta.\n'+sp+'\n','crew').code===1,'the marked rating lines: a second pass with "'+sp+'" must fail');
+});
+check(crit('The ask is weak.\nRatings: 7/10 across the crew last round.\n','critique').code===0&&crit('The ask is weak.\n## Rating the close\n','critique').code===0,'the marked rating lines: prose and a heading with no number are no rating line');
+// The pattern reads a line once: a rating followed by a long run of spaces and one more character took the checker,
+// and every render after it, minutes on d130d62 (200 spaces 0.2 s, 400 spaces 2.4 s, 800 spaces past 20 s).
+(function(){
+  var f=path.join(tmp,'spaces.answer.md'); fs.writeFileSync(f,'The ask is weak.\nRATING: 7/10'+new Array(5001).join(' ')+'x\nMore.\n');
+  var t=Date.now(), r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract','critique'],{encoding:'utf8',timeout:10000});
+  check(r.status===0&&Date.now()-t<5000,'a rating before 5,000 spaces and a letter: the check must return at once and pass the line as prose; exit '+r.status+' after '+(Date.now()-t)+' ms');
+})();
 var ov=named('seat-1.answer.md','S/N RATIO: 70%\nx\n',['--contract','sn']);
 check(ov.code===0&&ov.summary.contract==='sn','--contract sn on a plain answer file should apply the sn contract');
 check(named('seat-1.answer.md','S/N RATIO: 70%\nx\n').code===1,'a plain answer file holds the rating contract');
