@@ -465,7 +465,16 @@ function runsLine(s){
 function listRunSummaries(root){
   var dir=path.join(path.resolve(root),RUNS_DIR);
   if(!fs.existsSync(dir))return [];
-  return fs.readdirSync(dir).filter(function(d){return fs.existsSync(path.join(dir,d,'seats.json'));}).sort().reverse().map(function(d){return runSummary(path.join(dir,d));});
+  // Newest first by when each run was made, its run.created line (Astra's 16 on 10d4ea3: two runs in one minute share
+  // the minute in their ids, and the name put zulu, made first, before alpha); the id decides a tie and a run with no
+  // such line, as it always did.
+  var made=function(d){ var c=null; readLog(path.join(dir,d)).some(function(e){ if(e.event==='run.created'){c=Date.parse(e.ts)||null;return true;} return false; }); return c; };
+  var ids=fs.readdirSync(dir).filter(function(d){return fs.existsSync(path.join(dir,d,'seats.json'));}), at={};
+  ids.forEach(function(d){ at[d]=made(d); });
+  // One key, compared in order and so always consistent: the minute in the id, then when the run was made (a run with
+  // no run.created line counts as the minute's oldest), then the id.
+  var cmp=function(x,y){ return x<y?-1:x>y?1:0; };
+  return ids.sort(function(a,b){ return cmp(b.slice(0,15),a.slice(0,15))||cmp(at[b]===null?-1:at[b],at[a]===null?-1:at[a])||cmp(b,a); }).map(function(d){return runSummary(path.join(dir,d));});
 }
 function matchRuns(root,word){
   var w=String(word||'').trim().toLowerCase();

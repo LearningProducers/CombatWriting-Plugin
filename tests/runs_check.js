@@ -149,6 +149,16 @@ var claude=read(path.join(root,'CLAUDE.md')), rulings=read(path.join(root,'RULIN
 check(/`\/cw:help`, `\/cw:briefs` and `\/cw:runs`;/.test(claude)&&/The seven commands are skills/.test(claude)&&/briefs\.js, runs\.js,/.test(claude)&&new RegExp('^- The Next picker:[^\\n]* Held by: [^\\n]*tests/runs_check\\.js','m').test(claude)&&/The runs and the way back \(Part 85, 2026-10-31/.test(rulings),'CLAUDE.md: the seventh command, the script, and the Next picker bullet names this check (issue 226); RULINGS.md (issue 224): the ruling');
 check(/the seven commands/.test(read(path.join(root,'README.md'))),'the root README says seven commands');
 
+// Item 16 (Astra's report on 10d4ea3): two runs made in one minute share the minute in their ids, so the listing sorted
+// them by name: zulu, made first, came before alpha. Newest first is by when each run was made.
+(function(){
+  var p16=fs.mkdtempSync(path.join(os.tmpdir(),'cw-runs16-'));
+  fs.writeFileSync(path.join(p16,'d.md'),'Dear board, buy it.\n');
+  ['zulu','alpha'].forEach(function(slug){ node('new-run.js',['--root',p16,'--draft',path.join(p16,'d.md'),'--name',slug,'--no-brief'],p16); });
+  var ids=lib.listRunSummaries(p16).map(function(x){return x.slug;});
+  check(ids.join()==='alpha,zulu','item 16: newest first is by when the run was made, alpha (made last) first; got '+ids.join());
+  fs.rmSync(p16,{recursive:true,force:true});
+})();
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'runs_check: '+failures.length+' failure(s), ':'runs_check: all passed, ')+passes+' checks');
