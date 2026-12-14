@@ -214,14 +214,27 @@ function briefWords(created,dflt){
   if(b.source==='pasted')return 'a pasted brief';
   return dflt;
 }
+// The run's brief as it stands (Astra's rating of e447d34, finding 6): the brief run.created names, else the brief an
+// update gave a run made with none (the first brief.updated line that created the run's brief.md): source 'added',
+// with the update's date and the brief's name. run.created keeps how the run started, which the Started-at line
+// reads; every line that says which brief the run has reads this, so none says "none" while the packets carry one.
+function runBrief(log){
+  var created=null, added=null;
+  (log||[]).forEach(function(e){
+    if(e.event==='run.created'&&!created)created=e;
+    if(e.event==='brief.updated'&&!added&&e.run&&e.run.created===true)added={source:'added',name:e.name||null,date:e.date||null};
+  });
+  return created&&created.brief?created.brief:added;
+}
 // The short form's Brief line, printed on every short form (issue 72: a round's too, so the hook's
-// message names the brief): the source from run.created, then the newest dated update read from
-// the run's brief text when one is given.
-function briefLine(created,text){
-  var b=created&&created.brief;
+// message names the brief): the source from run.created, or from the update that added the brief
+// (runBrief, when the log is given), then the newest dated update read from the run's brief text.
+function briefLine(created,text,log){
+  var b=(created&&created.brief)||(log?runBrief(log):null);
   if(!b)return 'Brief: none.';
   var s;
-  if(b.name)s='Brief: '+b.name+' (combat-writing/briefs/'+b.name+'.md'+(b.source==='named'?'':', saved from this paste')+')';
+  if(b.source==='added')s='Brief: '+(b.name?b.name+' (combat-writing/briefs/'+b.name+'.md)':'the project\'s (combat-writing/brief.md)')+', added '+(b.date||'by an update');
+  else if(b.name)s='Brief: '+b.name+' (combat-writing/briefs/'+b.name+'.md'+(b.source==='named'?'':', saved from this paste')+')';
   else if(b.source==='project')s='Brief: the project\'s (combat-writing/brief.md)';
   else if(b.source==='last')s='Brief: from run '+(b.from||'?');
   else if(b.source==='pasted')s='Brief: stored, pasted with the draft';
@@ -431,10 +444,10 @@ function thisRunLine(runId){ return runId?' This run: '+runId+' (run: '+runSlug(
 // from the run folder and its log, nothing computed beyond that. matchRuns finds the ids holding a word.
 function runSummary(runDir){
   runDir=path.resolve(runDir);
-  var log=readLog(runDir), created=null; log.forEach(function(e){ if(e.event==='run.created'&&!created)created=e; });
+  var log=readLog(runDir);
   var rounds=listRounds(runDir), drafts=listDrafts(runDir), canon=latestCanon(runDir);
   var shippedAt=null; log.forEach(function(e){ if(e.event==='champion.shipped'&&e.at)shippedAt=e.at; });
-  var b=created&&created.brief;
+  var b=runBrief(log);
   return {id:path.basename(runDir),dir:runDir,slug:runSlug(path.basename(runDir)),
     brief:b?(b.name||'default'):'none',brief_name:b&&b.name?b.name:null,reader:readerWords(readReader(runDir)),
     last_round:rounds.length?rounds[rounds.length-1]:null,rounds:rounds.length,drafts:drafts.length,
@@ -1345,16 +1358,57 @@ function previousRound(runDir,beforeRound){
 // Note: previousRound counts any answer file, sound or failed, so a round where every
 // seat failed is still the round read; its packets then list every seat as a failed read.
 
-// The packet.built log line for one answer file, if any: the round's line for that packet.
+// The packet version an answer was written to, by its sha256 (Astra's rating of e447d34, findings 1 and 9): the
+// version packet.js bound the answer to when it rebuilt the packet while the answer stood (the earliest such
+// rebuild; no later check moves it), else the version the answer's check was run against (answer.checked's
+// packet_sha256 for the bytes on disk; a line from before the hash was logged binds by name). Null when nothing
+// binds the answer as it stands, as for an answer not yet written or not yet checked.
+function boundPacketSha(runDir,round,answerFile,log){
+  var name=path.basename(answerFile), seatId=name.replace(/(\.sn|\.redflag|\.crew)?\.answer\.md$/,'');
+  var rel='rounds/'+round+'/'+name, ap=path.join(runDir,rel);
+  var answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
+  var bound=null, rebuilt=null;
+  (log||readLog(runDir)).forEach(function(e){
+    if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===rel&&typeof e.packet_sha256==='string'&&(typeof e.answer_sha256!=='string'||e.answer_sha256===answerSha))bound=e.packet_sha256;
+    if(!rebuilt&&answerSha&&e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.answer===rel&&e.answer_sha256===answerSha&&typeof e.answer_packet_sha256==='string')rebuilt=e.answer_packet_sha256;
+  });
+  return rebuilt||bound;
+}
+// The packet.built log line for one answer file, if any: the line of the packet version the answer was written to
+// (boundPacketSha), else the round's latest line for that packet. A packet rebuilt after the answer (a rerate, a
+// changed draft) is the next answer's packet, never this one's: the contract, the cap, the sections, the rewrite
+// and the seat's name all come from the version the seat was sent.
 function packetLine(runDir,round,answerFile,log){
   var packetName=path.basename(answerFile).replace(/\.answer\.md$/,'.packet.md');
   var seatId=path.basename(answerFile).replace(/(\.sn|\.redflag|\.crew)?\.answer\.md$/,'');
   log=log||readLog(runDir);
-  for(var i=log.length-1;i>=0;i--){
-    var e=log[i];
-    if(e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.file==='rounds/'+round+'/'+packetName)return e;
-  }
-  return null;
+  var bound=boundPacketSha(runDir,round,answerFile,log), latest=null, match=null;
+  log.forEach(function(e){
+    if(e.event!=='packet.built'||e.round!==round||e.seat!==seatId||e.file!=='rounds/'+round+'/'+packetName)return;
+    latest=e;
+    if(bound&&e.sha256===bound)match=e;
+  });
+  return match||latest;
+}
+// The seat as it was when it gave one answer (Astra's rating of e447d34, finding 1): seats.json holds the seat as
+// it starts next, and a fallback rewrites it, so an earlier answer is named from its own packet's packet.built line
+// (model and company as the packet named them), then from a seat.fallback logged for this seat after that line and
+// before the answer's check, in this round or with no round: the host starts the seat again on the same packet
+// after a fallback, so the answer is the new model's. The seat as it stands where no packet line names it, and for an
+// outside seat, which never falls back and is named by the model id its provider returns with the answer.
+function seatAt(runDir,round,seat,answerFile,log){
+  if(!seat||!round||!isFreshReader(seat))return seat;
+  log=log||readLog(runDir);
+  var line=packetLine(runDir,round,answerFile||seat.id+'.answer.md',log);
+  if(!line||typeof line.model!=='string')return seat;
+  var at={model:line.model,company:line.company||seat.company};
+  var rel='rounds/'+round+'/'+path.basename(answerFile||seat.id+'.answer.md'), ap=path.join(runDir,rel);
+  var answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
+  var from=log.indexOf(line), to=log.length;
+  for(var i=from+1;i<log.length;i++){ var c=log[i]; if(c.event==='answer.checked'&&c.round===round&&c.seat===seat.id&&c.file===rel&&(typeof c.answer_sha256!=='string'||c.answer_sha256===answerSha)){ to=i; break; } }
+  for(var j=from+1;j<to;j++){ var f=log[j]; if(f.event==='seat.fallback'&&f.seat===seat.id&&(f.round==null||f.round===round))at.model=f.to||MODEL_UNREPORTED; }
+  if(at.model===seat.model&&at.company===seat.company)return seat;
+  return Object.assign({},seat,at,{served_by:at.model===seat.model?seat.served_by:null});
 }
 function packetPathOf(runDir,round,answerFile){
   return path.join(runDir,'rounds',round,path.basename(answerFile).replace(/\.answer\.md$/,'.packet.md'));
@@ -1552,7 +1606,14 @@ function roundTaskBare(runDir,round,log){
   var out={kind:'plain',text:null,contract:contract,rerate:line?!!line.rerate:contract==='rating',first_round:line?!!line.first_round:false};
   for(var j=0;j<TASK_LABELS.length;j++){
     var lab=TASK_LABELS[j][1];
-    if(task.indexOf(lab)===0){ out.kind=TASK_LABELS[j][0]; out.text=task.slice(lab.length).split(/\n\s*\n/)[0].trim(); return out; }
+    if(task.indexOf(lab)===0){
+      out.kind=TASK_LABELS[j][0]; out.text=task.slice(lab.length).split(/\n\s*\n/)[0].trim();
+      // The whole text the person gave (packet.built's task_text), for a packet that carries the prompt on: the
+      // second pass. `text` is its first paragraph, the round line shown. A round built before task_text was
+      // logged has the first paragraph alone.
+      out.full=line&&typeof line.task_text==='string'&&line.task_text.trim()?line.task_text.trim():out.text;
+      return out;
+    }
   }
   var mode=line?line.mode:null;
   if(mode==='cold'||/^This is the cold read:/m.test(packet))out.kind='cold';
@@ -1715,17 +1776,7 @@ function packetFor(runDir,round,seatId,log){
   var p=path.join(runDir,'rounds',round,seatId+'.packet.md');
   if(!fs.existsSync(p))return null;
   var text=readText(p), sha=sha256(Buffer.from(text,'utf8'));
-  var rel='rounds/'+round+'/'+seatId+'.answer.md', bound=null, rebuilt=null;
-  var ap=path.join(runDir,rel), answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
-  (log||readLog(runDir)).forEach(function(e){
-    // A check binds the bytes it checked: a line with the answer's hash binds only that answer; a line from
-    // before the hash was logged binds by name, as it always did.
-    if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===rel&&typeof e.packet_sha256==='string'&&(typeof e.answer_sha256!=='string'||e.answer_sha256===answerSha))bound=e.packet_sha256;
-    // The answer as it stands was on disk when its packet was rebuilt: the earliest such rebuild names the
-    // version it was written to, and no later check moves it (packet.js's answer binding).
-    if(!rebuilt&&answerSha&&e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.answer===rel&&e.answer_sha256===answerSha&&typeof e.answer_packet_sha256==='string')rebuilt=e.answer_packet_sha256;
-  });
-  if(rebuilt)bound=rebuilt;
+  var bound=boundPacketSha(runDir,round,seatId+'.answer.md',log);
   if(!bound||bound===sha)return {text:text,file:path.join('rounds',round,seatId+'.packet.md'),kept:false};
   var k=path.join(runDir,'rounds',round,seatId+'.packet.'+bound.slice(0,12)+'.md');
   if(fs.existsSync(k)){ var kt=readText(k); if(sha256(Buffer.from(kt,'utf8'))===bound)return {text:kt,file:path.join('rounds',round,path.basename(k)),kept:true}; }
@@ -2674,17 +2725,33 @@ function finalCell(runDir,seat,round,log){
     var r=checkAnswer(text,capInForce(runDir,round,p,logged,log),c);
     out[c]={missing:false,ok:r.ok,value:r.ok?r.value:null,reasons:r.reasons||[],truncated:truncationOf(log,seat.id,round,c,sha256(fs.readFileSync(p))),stopped:stoppedOf(log,seat.id,round,c,sha256(fs.readFileSync(p))),file:rel,words:wordCount(text),answer:text};
   });
-  // The draft the final reads read (the record-integrity plan, item 3), from the seat's final packet lines: a
-  // final round run before a revision read an earlier draft, and every surface says so.
-  var line=lastLogWhere(log,function(e){return e.event==='packet.built'&&e.round===round&&e.seat===seat.id&&(e.mode==='final-sn'||e.mode==='final-redflag');});
-  out.draft=line&&typeof line.draft==='string'?line.draft:null;
+  // The draft each final read read (the record-integrity plan, item 3), from the seat's packet line for that read: a
+  // final round run before a revision read an earlier draft, and every surface says so. A round whose two reads read
+  // two drafts (built before one final round was held to one draft, finding 10 of Astra's rating of e447d34) is
+  // mixed, and every surface names each read's draft rather than one of them.
+  var lines={};
+  ['sn','redflag'].forEach(function(c){ lines[c]=lastLogWhere(log,function(e){return e.event==='packet.built'&&e.round===round&&e.seat===seat.id&&e.mode==='final-'+c;}); out[c].draft=lines[c]&&typeof lines[c].draft==='string'?lines[c].draft:null; });
+  out.drafts=[out.sn.draft,out.redflag.draft].filter(function(d,i,a){ return d&&a.indexOf(d)===i; });
+  out.mixed=out.drafts.length>1;
+  out.draft=out.drafts.length===1?out.drafts[0]:null;
   out.newest=latestDraft(runDir);
-  out.earlier=!!(out.draft&&out.newest&&out.draft!==out.newest);
-  out.draft_changed=draftChangedSince(runDir,line);
+  out.earlier=!!(out.newest&&out.drafts.some(function(d){ return d!==out.newest; }));
+  out.draft_changed=draftChangedSince(runDir,lines.sn)||draftChangedSince(runDir,lines.redflag);
   out.text=finalText(out);
   return out;
 }
-function earlierDraftMark(f){ return (f&&f.earlier?' · an earlier draft ('+f.draft+')':'')+(f&&f.draft_changed?' · '+f.draft+', changed since it was read':''); }
+function earlierDraftMark(f){
+  if(f&&f.mixed)return ' · two drafts: S/N read '+f.sn.draft+', red flags read '+f.redflag.draft+(f.draft_changed?' · a draft changed since it was read':'');
+  return (f&&f.earlier?' · an earlier draft ('+f.draft+')':'')+(f&&f.draft_changed?' · '+f.draft+', changed since it was read':'');
+}
+// The packet line that fixes a final round's draft: the round's first final packet line naming a draft (any seat,
+// either read), or null before the round's first final packet. finalMode null answers null.
+function finalRoundDraft(runDir,round,finalMode,log){
+  if(!finalMode)return null;
+  var found=null;
+  (log||readLog(runDir)).some(function(e){ if(e.event==='packet.built'&&e.round===round&&/^final-/.test(String(e.mode||''))&&typeof e.draft==='string'){ found=e; return true; } return false; });
+  return found;
+}
 // Whether the draft a packet line names has changed since that packet read it: the line's draft_sha256 against
 // the file as it stands. A line from before the hash was logged, or a draft gone, says nothing.
 function draftChangedSince(runDir,line){
@@ -2756,7 +2823,7 @@ function runState(runDir){
     schema:STATE_SCHEMA,plugin_version:pluginVersion(),rendered_at:new Date().toISOString(),
     run:{id:path.basename(runDir),slug:runSlug(path.basename(runDir)),dir:runDir,stage_started:created&&created.stage?created.stage:null,first_round:rounds.length?rounds[0]:null,started_line:startedAtLine(runDir,log,rounds)},
     drafts:draftsOut,newest_draft:newestDraft,
-    brief:{present:hasBrief,file:hasBrief?'brief.md':null,name:(created&&created.brief&&created.brief.name)||null,text:hasBrief?readText(path.join(runDir,'brief.md')).trim():null},
+    brief:{present:hasBrief,file:hasBrief?'brief.md':null,name:(runBrief(log)||{}).name||null,text:hasBrief?readText(path.join(runDir,'brief.md')).trim():null},
     reader:{present:readerText!==null,file:readerText!==null?READER_FILE:null,text:readerText,line:readerWords(readerText)},
     canons:canons,newest_canon:latestCanon(runDir),
     seats:seatsOut,crew_line:crewLine,seats_lines:crewStateLines(runDir,seats,log),models_line:modelsLine(seats,log),session_model:sessionModelOf(log),seat_key:seatKey(seats),name_sources:nameSources(seats),
@@ -2769,7 +2836,7 @@ function runState(runDir){
 }
 
 module.exports={
-  withLock:withLock, ownLines:ownLines, ratedVerdict:ratedVerdict,
+  withLock:withLock, ownLines:ownLines, ratedVerdict:ratedVerdict, boundPacketSha:boundPacketSha, seatAt:seatAt, runBrief:runBrief,
   refuseFolder:refuseFolder,refuseFileRoot:refuseFileRoot,
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,
@@ -2792,5 +2859,5 @@ module.exports={
   URL_RE:URL_RE,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,pageText:pageText,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
   DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipInputs:flipInputs,flipOf:flipOf,packetPathOf:packetPathOf,packetCarried:packetCarried,packetFor:packetFor,EVIDENCE_FILES:EVIDENCE_FILES,EVIDENCE_UNVERIFIED:EVIDENCE_UNVERIFIED,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
   normalizeQuote:normalizeQuote,holdsWords:holdsWords,attributedQuotes:attributedQuotes,quotePassages:quotePassages,checkFlip:checkFlip,
-  earlierDraftMark:earlierDraftMark,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
+  earlierDraftMark:earlierDraftMark,finalRoundDraft:finalRoundDraft,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
 };

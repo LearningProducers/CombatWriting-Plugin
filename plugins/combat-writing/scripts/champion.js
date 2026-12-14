@@ -160,12 +160,17 @@ if(kind==='shipped'){
   if(!vault)lib.die('the run folder is not under combat-writing/runs/, so the vault has no place: '+runDir);
   var line=oneLine(text);
   var entry='- '+lib.dateUtc(at)+' · '+path.basename(runDir)+' · '+line+'\n';
-  var first=!fs.existsSync(vault);
-  if(first)fs.writeFileSync(vault,lib.VAULT_HEADING+'\n\n'+lib.VAULT_INTRO+'\n\n'+entry);
-  else{
-    var existing=fs.readFileSync(vault,'utf8');
-    fs.appendFileSync(vault,(existing.length&&!/\n$/.test(existing)?'\n':'')+entry);
-  }
+  // One writer at a time, from the look to the write (the brief's lock): two calls that both found no vault each
+  // wrote it whole, and the second wrote over the first's line while both printed "recorded".
+  var first=lib.withLock(vault,function(){
+    var none=!fs.existsSync(vault);
+    if(none)fs.writeFileSync(vault,lib.VAULT_HEADING+'\n\n'+lib.VAULT_INTRO+'\n\n'+entry);
+    else{
+      var existing=fs.readFileSync(vault,'utf8');
+      fs.appendFileSync(vault,(existing.length&&!/\n$/.test(existing)?'\n':'')+entry);
+    }
+    return none;
+  });
   lib.appendLog(runDir,{event:'champion.insight',at:at,text:line,vault:lib.VAULT_REL.split(path.sep).join('/'),first:first,source:source});
   process.stdout.write('Insight recorded '+lib.dateUtc(at)+' in '+lib.VAULT_REL.split(path.sep).join('/')+': '+line+'\n');
 }

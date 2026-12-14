@@ -53,8 +53,8 @@ if(args.name!==undefined){
   if(!lib.isBriefName(name))lib.die('not a brief name: '+args.name);
 }
 if(!name&&runDir){
-  var createdLine=lib.readLog(runDir).filter(function(e){return e.event==='run.created';})[0];
-  if(createdLine&&createdLine.brief&&createdLine.brief.name)name=createdLine.brief.name;
+  var runB=lib.runBrief(lib.readLog(runDir));
+  if(runB&&runB.name)name=runB.name;
 }
 var at=new Date();
 if(args.at!==undefined){

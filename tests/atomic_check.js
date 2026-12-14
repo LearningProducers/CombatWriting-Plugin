@@ -387,7 +387,40 @@ async function nolinks(){
   check(left.length===0,'no links: no lock or temp file is left: '+left.join(', '));
 }
 
-main().then(partial).then(readers).then(briefs).then(entries).then(updates).then(takeover).then(nolinks).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+// Six first insights at once lose none (Astra's rating of e447d34, finding V): champion.js asked whether the vault
+// stood and then wrote it whole, so every call that asked before the first write wrote the heading and its own line
+// over the others, and each still printed "Insight recorded". A preload, written here, holds each call 300 ms after
+// its first look at the vault, so all six look before any writes, as two calls did by chance in 22 of 60 races. The
+// vault holds all six lines under one heading, every call exits 0, exactly one champion.insight line says first, and
+// no lock is left.
+async function vault(){
+  var vp=fs.mkdtempSync(path.join(tmp,'vault-')), pre=path.join(vp,'hold.js');
+  fs.writeFileSync(pre,[
+    "var fs=require('fs'), held=false;",
+    "function hold(p){ if(!held&&/insight-vault\\.md$/.test(String(p))){ held=true; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,300); } }",
+    "var ex=fs.existsSync, st=fs.statSync;",
+    "fs.existsSync=function(p){ var r=ex.apply(fs,arguments); hold(p); return r; };",
+    "fs.statSync=function(p){ var r; try{ r=st.apply(fs,arguments); }finally{ hold(p); } return r; };"
+  ].join('\n')+'\n');
+  fs.writeFileSync(path.join(vp,'d.md'),'Dear board, buy the company before Friday.\n');
+  var made=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','d.md','--name','vault','--model','Test Model'],{cwd:vp,encoding:'utf8'});
+  var run=made.stdout.trim().split('\n')[0];
+  check(made.status===0&&!!run,'vault, the ground: new-run.js should make the run');
+  if(made.status!==0||!run)return;
+  var K=6, lines=Array.from({length:K},function(_,k){ return 'Insight number '+(k+1)+' of the six.'; });
+  lines.forEach(function(l,k){ fs.writeFileSync(path.join(vp,'i'+k+'.md'),l+'\n'); });
+  function at(k){ return new Promise(function(resolve){ var c=cp.spawn(process.execPath,['-r',pre,path.join(scripts,'champion.js'),'--run',run,'--kind','insight','--file','i'+k+'.md'],{cwd:vp}); var out='', err=''; c.stdout.on('data',function(d){out+=d;}); c.stderr.on('data',function(d){err+=d;}); c.on('close',function(code){ resolve({status:code,stdout:out,stderr:err}); }); }); }
+  var res=await Promise.all(lines.map(function(_,k){ return at(k); }));
+  var vf=path.join(vp,'combat-writing','insight-vault.md'), text=fs.existsSync(vf)?read(vf):'';
+  var lost=lines.filter(function(l){ return text.indexOf(l)<0; }).length;
+  check(res.every(function(r){ return r.status===0&&/^Insight recorded/.test(r.stdout); })&&lost===0,'vault: six first insights at once must lose none; lost '+lost+' of 6; exits '+res.map(function(r){ return r.status; }).join(',')+'; '+res.map(function(r){ return String(r.stderr).trim().split('\n')[0]; }).filter(Boolean).join(' | '));
+  check((text.match(/^# Insight Vault$/mg)||[]).length===1,'vault: one heading, never one per call; got '+(text.match(/^# Insight Vault$/mg)||[]).length);
+  var firsts=logOf(run).filter(function(e){ return e.event==='champion.insight'&&e.first===true; }).length;
+  check(firsts===1,'vault: exactly one champion.insight line says first; got '+firsts);
+  check(fs.readdirSync(path.join(vp,'combat-writing')).filter(function(f){ return /\.lock|\.tmp$|\.new$|\.taken$/.test(f); }).length===0,'vault: no lock or temp file is left after the six');
+}
+
+main().then(partial).then(readers).then(briefs).then(entries).then(updates).then(takeover).then(nolinks).then(vault).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
   try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
   failures.forEach(function(f){ console.log('FAIL '+f); });
   if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }

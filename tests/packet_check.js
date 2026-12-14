@@ -300,6 +300,9 @@ check(tc.indexOf('## Context brief')<0&&tc.indexOf('ANSWER BEGIN')<0&&tc.indexOf
 
 // seat-2's round 03 answer is a rated read in two sections; its packet, rebuilt by the cases above, is put back to that.
 node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2','--rerate']);
+// An answer is held to the packet it was written to (Astra's rating of e447d34, finding 9): the rated answer above was
+// written while the packet on disk asked for no rating, so it is written again, in words of its own, to the rerated one.
+write(path.join(run,'rounds','03-battle','seat-2.answer.md'),sect('RATING: 5/10\nSeat two, round three, to the rerated packet.\n'));
 // A revised draft.
 write(path.join(proj,'rev.md'),'Dear board,\n\nBuy the company: revenue is up 40% and the price is 3x.\n');
 var ad=node('add-draft.js',['--run',run,'--file','rev.md']);

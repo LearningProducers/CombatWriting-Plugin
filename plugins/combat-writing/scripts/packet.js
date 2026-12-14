@@ -120,7 +120,13 @@ if(crewPass&&!fs.existsSync(path.join(runDir,'rounds',args.round)))lib.die('--cr
 var contract=finalMode?finalMode:crewPass?'crew':(lib.roundKind(args.round)==='battle'&&!rerate)?'critique':'rating';
 var rated=contract==='rating';
 
-var draftName=args.draft&&args.draft!==true?args.draft:lib.latestDraft(runDir);
+// One final round reads one draft (Astra's rating of e447d34, finding 10): the round's first final packet names it, and
+// every later final packet of the round reads it, so its S/N and red-flag reads never judge two drafts. A --draft naming
+// another draft, or that draft changed since the round read it, is refused: final reads of a revision are a new round.
+var finalDraft=lib.finalRoundDraft(runDir,args.round,finalMode);
+if(finalDraft&&args.draft&&args.draft!==true&&args.draft!==finalDraft.draft)lib.die('round '+args.round+' read '+finalDraft.draft+', and one final round reads one draft: the final reads of '+args.draft+' are a new final round');
+if(finalDraft&&lib.draftChangedSince(runDir,finalDraft))lib.die(finalDraft.draft+' changed since round '+args.round+' read it, and one final round reads one draft: the final reads of it as it stands are a new final round');
+var draftName=args.draft&&args.draft!==true?args.draft:finalDraft?finalDraft.draft:lib.latestDraft(runDir);
 if(!draftName)lib.die('no draft in '+runDir+': the run holds a brief alone; add the draft with add-draft.js (sparring or battle with the draft pasted does that)');
 if(!/^draft(-\d+)?\.md$/.test(draftName)||!fs.existsSync(path.join(runDir,draftName)))lib.die('draft '+draftName+' is not in the run');
 var draft=lib.readText(path.join(runDir,draftName));
@@ -142,6 +148,8 @@ var own=crewPass?(prevAnswers.filter(function(a){return a.seat.id===seat.id&&!a.
 var ownRated=(prev&&!crewPass)?lib.latestOwnRating(runDir,seat,args.round):null;
 var others=prevAnswers.filter(function(a){return a.seat.id!==seat.id;});
 var carried=others.filter(function(a){return !a.missing;});
+// Each carried answer is named by the seat that gave it (lib.seatAt), never by the seat's record as it stands now.
+var builtLog=lib.readLog(runDir);
 var missing=others.filter(function(a){return a.missing;});
 var synthesis=shares&&!crewPass;
 // The two sections (issue 80): a battle packet that carries the other seats' answers asks for an
@@ -164,7 +172,7 @@ if(prev){
 // Links are unread (issue 90): when the brief, the draft or the round's text carries an address, the
 // Contract says no seat can open it, so a seat never describes a page it never read.
 var crewTask=crewPass?lib.roundTask(runDir,args.round):null;
-var linked=[brief,reader,draft,sfq&&sfq.text,sn&&sn.text,nav&&nav.text,fq&&fq.text,question&&question.text,crewTask&&crewTask.text].some(lib.hasLink);
+var linked=[brief,reader,draft,sfq&&sfq.text,sn&&sn.text,nav&&nav.text,fq&&fq.text,question&&question.text,crewTask&&(crewTask.full||crewTask.text)].some(lib.hasLink);
 
 var cap=args['word-cap']&&args['word-cap']!==true?parseInt(args['word-cap'],10)
   :finalMode?lib.DEFAULT_FINAL_WORD_CAP:crewPass?lib.DEFAULT_CREW_WORD_CAP:synthesis?lib.DEFAULT_SYNTHESIS_WORD_CAP:lib.DEFAULT_WORD_CAP;
@@ -196,7 +204,7 @@ if(finalMode==='sn')out.push(lib.SN_PROMPT);
 else if(finalMode==='redflag')out.push(lib.REDFLAG_PROMPT);
 else if(crewPass){
   var task=lib.roundTask(runDir,args.round);
-  if(task&&task.text)out.push('The round\'s prompt was, '+task.kind+': '+task.text);
+  if(task&&task.text)out.push('The round\'s prompt was, '+task.kind+': '+(task.full||task.text));
   if(task&&task.text)out.push('');
   out.push(lib.CREW_PASS_LINE);
 }
@@ -315,7 +323,7 @@ if(shares){
   out.push(crewPass?'## The other seats\' answers (this round, first pass)':'## The other seats\' answers (round '+prev+')');
   carried.forEach(function(o){
     out.push('');
-    out.push('### '+lib.seatLabel(o.seat));
+    out.push('### '+lib.seatLabel(lib.seatAt(runDir,o.round,o.seat,null,builtLog)));
     out.push('');
     out.push(lib.fenceLine(lib.FENCES.answer,'BEGIN',mark));
     out.push(o.text.trimEnd());
@@ -323,7 +331,7 @@ if(shares){
   });
   missing.forEach(function(o){
     out.push('');
-    out.push('### '+lib.seatLabel(o.seat)+' — '+(o.failed?'failed read':o.notAsked?'not asked':'missing'));
+    out.push('### '+lib.seatLabel(lib.seatAt(runDir,o.round,o.seat,null,builtLog))+' — '+(o.failed?'failed read':o.notAsked?'not asked':'missing'));
     out.push('');
     out.push(o.failed?'This seat\'s answer in round '+prev+' failed the '+(o.contract==='critique'?'critique':'rating')+' contract ('+o.reasons.join('; ')+') and is not carried. Nothing stands in for it.'
       :o.notAsked?'Round '+prev+' was not put to this seat. Nothing stands in for it.'
@@ -356,6 +364,9 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   contract:contract,rerate:rerate,shares:shares,sections:sections,prompted:prompted,rewrite:rewrite,first_round:firstRound,pass:crewPass?'crew':null,links_unread:linked,
   file:path.relative(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),kept:kept,
   answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,draft:draftName,draft_sha256:lib.sha256(fs.readFileSync(path.join(runDir,draftName))),draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
+  // The person's whole text for the round (Astra's rating of e447d34, finding 2): the second pass carries it whole;
+  // the round line on the board and the record shows its first paragraph.
+  task_text:(sfq||sn||nav||fq)?(sfq||sn||nav||fq).text:null,
   question:question?path.basename(question.file):null,sfq:sfq?path.basename(sfq.file):null,sn:sn?path.basename(sn.file):null,n:nav?path.basename(nav.file):null,fq:fq?path.basename(fq.file):null,
   reads_round:shares?prev:null,own_previous:own?own.round:null,own_rating:ownRated?ownRated.round:null,
   carried:carried.map(function(o){return {seat:o.seat.id,round:o.round};}),

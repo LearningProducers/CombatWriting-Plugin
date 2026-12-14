@@ -204,6 +204,31 @@ check(long.length>lib.FALLBACK_REASON_SHOWN&&cut.indexOf('seat-2 fell back from 
 var runC=newRun('longreason');
 check(fb(runC,['--seat','seat-2','--to','session','--reason',long]).status===0&&(fallbacks(runC)[0]||{}).reason===long,'the log line keeps a long reason whole');
 
+// A fallback never renames the author of an answer already given (Astra's rating of e447d34, finding 1): seats.json
+// holds the seat as it starts next, and every surface named each earlier answer from it, so Beta's answer of round
+// 01 stood under Gamma's name once seat-2 fell to Gamma. An answer is named by the packet it was checked against,
+// and by a fallback logged after that packet and before the check: seat-2's round-02 packet is built on Gamma, a
+// second fallback to Delta follows, and the answer seat-2 then gives is Delta's.
+var runH=newRun('history',['--session-model','Test Alpha','--model-2','Test Beta']);
+function ans(round,seat,text){ var p=path.join(runH,'rounds',round,seat+'.answer.md'); fs.writeFileSync(p,text); return node('check-answer.js',[p,'--run',runH]); }
+fs.writeFileSync(path.join(proj,'sn.md'),'Answer each other on the ask.\n');
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',runH,'--seat',s,'--round','01-sparring']); });
+ans('01-sparring','seat-1','RATING: 5/10\nAlpha found the ask late.\n');
+ans('01-sparring','seat-2','RATING: 6/10\nBeta saw no specific ask.\n');
+check(fb(runH,['--seat','seat-2','--to','Test Gamma','--reason','a usage limit was hit']).status===0,'history, the ground: the fallback to Test Gamma should be recorded');
+node('render-board.js',['--run',runH]);
+var fig=(/<figure [^>]*data-seat="seat-2"[^]*?<\/figure>/.exec(read(path.join(runH,'board.html')))||[''])[0];
+check(/<figcaption>— Test Beta \(Anthropic\), seat-2 <span class="seat">· round 01-sparring/.test(fig),'history: the board names seat-2\'s round-01 read by Test Beta, who gave it; got '+(/<figcaption>[^]*?<\/figcaption>/.exec(fig)||[''])[0]);
+var pk1=read(node('packet.js',['--run',runH,'--seat','seat-1','--round','02-battle','--sn','sn.md']).stdout.trim());
+check(/### Test Beta \(Anthropic\), seat-2\n\n[^\n]*\nRATING: 6\/10\nBeta saw no specific ask\./.test(pk1),'history: a packet built after the fallback labels seat-2\'s round-01 answer Test Beta; got '+JSON.stringify((/### [^\n]*seat-2[^\n]*/.exec(pk1)||[''])[0]));
+node('packet.js',['--run',runH,'--seat','seat-2','--round','02-battle','--sn','sn.md']);
+check(fb(runH,['--seat','seat-2','--to','Test Delta','--reason','Gamma did not start','--round','02-battle']).status===0,'history, the ground: the second fallback, to Test Delta, should be recorded');
+ans('02-battle','seat-2','Delta read the ask in the second line.\n');
+node('render-record.js',['--run',runH]);
+var recH=read(path.join(runH,'record.md'));
+check(/#### Test Beta \(Anthropic\), seat-2\n\nRATING: 6\/10\nBeta saw no specific ask\./.test(recH),'history: the record names Beta above Beta\'s answer; got '+JSON.stringify((/#### [^\n]*\n\nRATING: 6\/10\nBeta saw/.exec(recH)||['(not found)'])[0]));
+check(/#### Test Delta \(Anthropic\), seat-2\n\nDelta read the ask/.test(recH),'history: the record names Delta above the answer given after the second fallback, its packet built on Gamma; got '+JSON.stringify((/#### [^\n]*\n\nDelta read/.exec(recH)||['(not found)'])[0]));
+
 // The script itself; the skills.
 if(have){
   var src=read(path.join(scripts,'seat-fallback.js'));
