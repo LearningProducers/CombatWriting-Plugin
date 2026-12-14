@@ -139,7 +139,7 @@ if(rounds.length){
   out.push('|---|'+rounds.map(function(){return '---|';}).join('')+'---|');
   seats.forEach(function(s){
     var latest=null; rounds.forEach(function(r){var c=grid[s.id][r];if(c.rating!==null&&c.rating!==undefined)latest=c.rating;});
-    out.push('| '+lib.seatLabel(s)+' | '+rounds.map(function(r){return grid[s.id][r].text;}).join(' | ')+' | '+(latest===null?'—':bar(latest)+' '+latest+'/10')+' |');
+    out.push('| '+lib.seatRowLabel(runDir,s,rounds,log)+' | '+rounds.map(function(r){return grid[s.id][r].text;}).join(' | ')+' | '+(latest===null?'—':bar(latest)+' '+latest+'/10')+' |');
   });
   out.push('');
   // The text Next line: kept here, and printed by --next for the host's picker; --short never carries it.

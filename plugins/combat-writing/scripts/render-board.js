@@ -340,7 +340,7 @@ if(rounds.length){
   html.push('<p class="note">'+esc(lib.SCOREBOARD_LEGEND).replace(/`rerate`/,'<code>rerate</code>')+'</p>');
   html.push('<table><thead><tr><th>Seat</th>'+rounds.map(function(r){return '<th>'+esc(r)+'</th>';}).join('')+'<th>Latest</th></tr></thead><tbody>');
   seats.forEach(function(s){
-    html.push('<tr><td>'+esc(lib.seatLabel(s))+'</td>');
+    html.push('<tr><td>'+esc(lib.seatRowLabel(runDir,s,tableRounds,log))+'</td>');
     rounds.forEach(function(r){
       if(lib.isFinalRound(r)){
         var f=finalCell(s,r);
@@ -370,7 +370,7 @@ if(rounds.length){
     finalRounds.forEach(function(r){ html.push(finalDraftLine(r)); });
     html.push('<table><thead><tr><th>Seat</th>'+finalRounds.map(function(r){return '<th>'+esc(r)+' S/N</th><th>'+esc(r)+' red flags</th>';}).join('')+'</tr></thead><tbody>');
     seats.forEach(function(s){
-      html.push('<tr><td>'+esc(lib.seatLabel(s))+'</td>'+finalRounds.map(function(r){
+      html.push('<tr><td>'+esc(lib.seatRowLabel(runDir,s,finalRounds,log))+'</td>'+finalRounds.map(function(r){
         var f=finalCell(s,r);
         return '<td class="num">'+(f[0].missing?'<span class="missing">missing</span>':f[0].ok?f[0].value+'%':'<span class="failed">failed read</span>')+'</td><td class="num">'+(f[1].missing?'<span class="missing">missing</span>':f[1].ok?(f[1].value===0?'none':String(f[1].value)):'<span class="failed">failed read</span>')+'</td>';
       }).join('')+'</tr>');

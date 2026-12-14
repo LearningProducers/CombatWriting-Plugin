@@ -1396,6 +1396,26 @@ function packetLine(runDir,round,answerFile,log){
 // before the answer's check, in this round or with no round: the host starts the seat again on the same packet
 // after a fallback, so the answer is the new model's. The seat as it stands where no packet line names it, and for an
 // outside seat, which never falls back and is named by the model id its provider returns with the answer.
+// A scoreboard row's label (lpi-ops-17's cross-read of #288, note 1): a row holds a seat's answers across rounds, so a
+// fresh reader that answered under more than one model is named by each, in order, then the model it starts on now
+// when that is another ("Test Beta, then Test Delta (Anthropic), seat-2"); a seat that answered under one keeps its
+// plain label.
+function seatRowLabel(runDir,seat,rounds,log){
+  if(!seat||!isFreshReader(seat))return seatLabel(seat);
+  log=log||readLog(runDir);
+  var names=[];
+  (rounds||[]).forEach(function(r){
+    (isFinalRound(r)?[seat.id+'.sn.answer.md',seat.id+'.redflag.answer.md']:[seat.id+'.answer.md']).forEach(function(a){
+      if(!fs.existsSync(path.join(runDir,'rounds',r,a)))return;
+      var m=seatAt(runDir,r,seat,a,log).model||MODEL_UNREPORTED;
+      if(names[names.length-1]!==m)names.push(m);
+    });
+  });
+  var now=seat.model||MODEL_UNREPORTED;
+  if(names.length&&names[names.length-1]!==now)names.push(now);
+  if(names.length<2)return seatLabel(seat);
+  return names.map(function(m){ return m===MODEL_UNREPORTED?'a model not reported':m; }).join(', then ')+' ('+seat.company+'), '+seat.id;
+}
 function seatAt(runDir,round,seat,answerFile,log){
   if(!seat||!round||!isFreshReader(seat))return seat;
   log=log||readLog(runDir);
@@ -2836,7 +2856,7 @@ function runState(runDir){
 }
 
 module.exports={
-  withLock:withLock, ownLines:ownLines, ratedVerdict:ratedVerdict, boundPacketSha:boundPacketSha, seatAt:seatAt, runBrief:runBrief,
+  withLock:withLock, ownLines:ownLines, ratedVerdict:ratedVerdict, boundPacketSha:boundPacketSha, seatAt:seatAt, seatRowLabel:seatRowLabel, runBrief:runBrief,
   refuseFolder:refuseFolder,refuseFileRoot:refuseFileRoot,
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,
