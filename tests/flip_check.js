@@ -760,6 +760,25 @@ node('render-record.js',['--run',ri13]); node('render-board.js',['--run',ri13]);
 check(/flip from 8, valid \(quoted seat-2 from “It is not safe to publish as it stands\.”\)/.test(fs.readFileSync(path.join(ri13,'record.md'),'utf8')),'record integrity (source): the record prints the sentence after the flip');
 check(fs.readFileSync(path.join(ri13,'board.html'),'utf8').indexOf('title="quoted seat-2 from “It is not safe to publish as it stands.”"')>=0,'record integrity (source): the board\'s title shows the sentence');
 
+// The installed run of cw 0.9.44 (2026-12-14, release candidate item 1a): an outside seat wrote the inner quotes of a
+// true quote JSON-style (\"one ask\"), the quote was cut at the first inner mark, kept a trailing backslash and read
+// INVALID. An escaped inner quote is no delimiter and its backslash is no word; a straight inner quote inside curly
+// quotes stays inside; the reason names no nested parentheses for the record's cell.
+var IR_SRC='RATING: 8/10\nThat is a second ask disguised as a promise, and it breaks the brief\'s "one ask" rule.\n';
+var irCarried=[{seat:seats[0],text:ownPrev},{seat:seats[1],text:IR_SRC}];
+[['escaped inner quotes in curly quotes','seat-2 is right: “that is a second ask disguised as a promise, and it breaks the brief\'s \\"one ask\\" rule.”'],
+ ['escaped inner quotes in straight quotes','seat-2 is right: "that is a second ask disguised as a promise, and it breaks the brief\'s \\"one ask\\" rule."'],
+ ['straight inner quotes in curly quotes','seat-2 is right: “that is a second ask disguised as a promise, and it breaks the brief\'s "one ask" rule.”']].forEach(function(c){
+  var f=lib.checkFlip('RATING: 6/10\n'+c[1]+'\n',seats[0],ownPrev,irCarried,seats);
+  check(f.status==='flip-valid'&&f.cited==='seat-2'&&/"one ask" rule$/.test(f.quote||''),'inner quotes ('+c[0]+'): a true quote must be flip-valid and keep the inner quote whole; got '+JSON.stringify({status:f.status,quote:f.quote,reason:f.reason}));
+});
+var irAltered=lib.checkFlip('RATING: 6/10\nseat-2 is right: “that is a third ask disguised as a promise, and it breaks the brief\'s \\"one ask\\" rule.”\n',seats[0],ownPrev,irCarried,seats);
+check(irAltered.status==='flip-invalid'&&irAltered.reason.indexOf('(')<0,'inner quotes: an altered quote stays invalid, its reason holding no parentheses for the record\'s cell; got '+JSON.stringify(irAltered));
+// The quote's first letter may take the case the quoting sentence needs (the run's "that is" from "That is"); a case
+// change past the first letter is an alteration.
+var irMidCase=lib.checkFlip('RATING: 6/10\nseat-2 is right: "that is a Second ask disguised as a promise, and it breaks the brief\'s \\"one ask\\" rule."\n',seats[0],ownPrev,irCarried,seats);
+check(irMidCase.status==='flip-invalid','inner quotes: a case change past the first letter stays invalid; got '+JSON.stringify(irMidCase.status));
+
 // Refusals.
 fs.mkdirSync(path.join(run,'rounds','03-final'));
 check(node('check-flip.js',['--run',run,'--round','03-final','--seat','seat-1']).status===2,'final round should exit 2');

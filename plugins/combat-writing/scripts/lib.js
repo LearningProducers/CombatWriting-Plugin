@@ -2490,7 +2490,8 @@ function dropEmphasis(s){
 // holdsWords holds them, so trimming them would refuse a quote whose source holds them and pass one
 // whose source does not.
 function normalizeQuote(s){
-  s=dropEmphasis(String(s).replace(/[“”]/g,'"').replace(/[‘’]/g,"'")).replace(/\s+/g,' ');
+  // A backslash before a quote mark is an escape (a seat that writes its inner quotes JSON-style, \"one ask\"), never a word.
+  s=dropEmphasis(String(s).replace(/\\(?=["'“”‘’])/g,'').replace(/[“”]/g,'"').replace(/[‘’]/g,"'")).replace(/\s+/g,' ');
   s=s.replace(/^(?:[\s"';:!?…]|[.,](?!\p{N})|-(?!\p{N}|[.,]\p{N}|\p{Sc}))+/u,'');
   for(var c=Array.from(s);c.length;c.pop()){
     var x=c[c.length-1];
@@ -2519,10 +2520,33 @@ function modelSpans(line,model){
   }
   return out;
 }
-// The quoted spans of one line, paired left to right: [{open, close, text}].
+// The quoted spans of one line, paired left to right: [{open, close, text}]. A quote mark after a backslash (\") is an
+// inner mark when a later mark closes the quote, so a seat that writes its inner quotes JSON-style keeps them inside;
+// with no later mark it closes the quote, the backslash being the quote's last character. A curly opening closes at its
+// curly partner when the line holds one, so straight inner quotes stay inside it (the installed run of cw 0.9.44: a
+// true quote with inner quotes read INVALID).
 function quoteSpans(line){
-  var out=[], re=/["“]([^"“”]*)["”]/g, m;
-  while((m=re.exec(line)))out.push({open:m.index,close:m.index+m[0].length,text:m[1]});
+  var out=[], i=0, n=line.length;
+  function straightClose(from,escapes){
+    for(var k=from;k<n;k++){
+      var d=line.charAt(k);
+      if(escapes&&d==='\\'&&line.charAt(k+1)==='"'){ k++; continue; }
+      if(d==='"'||d==='”')return k;
+      if(d==='“')return -1;
+    }
+    return -1;
+  }
+  while(i<n){
+    var c=line.charAt(i);
+    if(c!=='"'&&c!=='“'){ i++; continue; }
+    var close=-1, k;
+    if(c==='“'){ k=line.indexOf('”',i+1); if(k>=0&&line.slice(i+1,k).indexOf('“')<0)close=k; }
+    if(close<0)close=straightClose(i+1,true);
+    if(close<0)close=straightClose(i+1,false);
+    if(close<0){ i++; continue; }
+    out.push({open:i,close:close+1,text:line.slice(i+1,close)});
+    i=close+1;
+  }
   return out;
 }
 // The sentences of one line outside its quotes: [{from, to}], cut after a sentence end and a space. A quote
@@ -2603,6 +2627,13 @@ function quotePassages(c){
   return out;
 }
 
+// A quote in a passage, word for word, its first letter in either case: a quote fitted into the quoting sentence
+// ("that is ..." from "That is ...") is the same words. A case change past the first letter is an alteration.
+function holdsQuote(hay,quote){
+  if(holdsWords(hay,quote))return true;
+  var cps=Array.from(quote), f=cps[0]||'', g=f.toUpperCase()===f?f.toLowerCase():f.toUpperCase();
+  return g!==f&&holdsWords(hay,g+cps.slice(1).join(''));
+}
 // The flip check for one seat's rating answer in one round.
 //   previous: the seat's own answer in the round it read (text), or null when it has none.
 //   carried:  the other seats' answers in that round (from roundAnswers), the quotes are matched against these.
@@ -2631,11 +2662,11 @@ function checkFlip(text,self,previousText,carried,roster){
   for(var i=0;i<quotes.length;i++){
     var q=quotes[i];
     var cited=carried.filter(function(c){return c.seat.id===q.seat.id&&!c.missing;})[0];
-    var held=quotePassages(cited).filter(function(p){return holdsWords(normalizeQuote(p),q.quote);})[0];
+    var held=quotePassages(cited).filter(function(p){return holdsQuote(normalizeQuote(p),q.quote);})[0];
     if(held!==undefined)return {status:'flip-valid',from:from,to:to,quote:q.quote,cited:q.seat.id,source:quoteSource(held,q.quote)};
   }
   return {status:'flip-invalid',from:from,to:to,quote:quotes[0].quote,cited:quotes[0].seat.id,
-    reason:'the quote attributed to '+quotes[0].seat.id+' is not in that seat\'s answer (altered or misattributed)'};
+    reason:'the quote attributed to '+quotes[0].seat.id+' is not in that seat\'s answer: altered or misattributed'};
 }
 
 // The run as one object (Part 43): every presentation over a run reads this,
