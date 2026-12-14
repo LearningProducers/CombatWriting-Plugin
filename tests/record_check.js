@@ -291,6 +291,35 @@ fs.rmSync(proj,{recursive:true,force:true});
   check(/draft\.md, changed since it was read/.test(String(cellText)),'draft bytes: the final cell should say the draft changed since it was read; got '+cellText);
 })();
 
+// A packet rebuilt after its answer never fails the answer (Astra's rating of e447d34, finding 9): a sound critique
+// to a round built with no rating, then the packet rebuilt with --rerate, read as a failed read whose first line was
+// not the rating line, under a round line that still said no rating. The answer is held to the packet it was written
+// to: the record's row and the state's cell say critique, a second check of the same bytes is OK critique, and the
+// next answer, written after the rebuild, is held to the rating the rebuilt packet asks for.
+(function(){
+  var rp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-record-rebuilt-'));
+  function nr(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:rp,encoding:'utf8'}); }
+  fs.writeFileSync(path.join(rp,'draft.md'),'We meet on Friday.\n');
+  var rrun=nr('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name','rebuilt','--model','Test Model']).stdout.trim();
+  nr('packet.js',['--run',rrun,'--round','01-battle','--seat','seat-1']);
+  var ra=path.join(rrun,'rounds','01-battle','seat-1.answer.md');
+  fs.writeFileSync(ra,'The ask is weak.\n');
+  var c1=nr('check-answer.js',[ra,'--run',rrun]);
+  check(/: OK critique/.test(c1.stdout),'rebuilt, the ground: the critique should pass its first check; got '+c1.stdout.trim());
+  nr('packet.js',['--run',rrun,'--round','01-battle','--seat','seat-1','--rerate']);
+  var row=nr('render-record.js',['--run',rrun,'--short']).stdout.split('\n').filter(function(l){ return /seat-1 \|/.test(l); })[0]||'';
+  check(/\| critique \|/.test(row)&&!/failed read/.test(row),'rebuilt: the record holds the answer to the packet it was written to, critique, never a failed read; got '+row);
+  var cell=require(path.join(scripts,'lib.js')).runState(rrun).rounds.filter(function(r){ return r.round==='01-battle'; })[0];
+  var ct=cell&&cell.cells&&cell.cells['seat-1']&&cell.cells['seat-1'].text;
+  check(/critique/.test(String(ct))&&!/failed/.test(String(ct)),'rebuilt: the state\'s cell says critique; got '+ct);
+  var c2=nr('check-answer.js',[ra,'--run',rrun]);
+  check(/: OK critique/.test(c2.stdout),'rebuilt: a second check of the same bytes is held to the packet they answered; got '+c2.stdout.trim());
+  fs.writeFileSync(ra,'The ask is still weak.\n');
+  var c3=nr('check-answer.js',[ra,'--run',rrun]);
+  check(/FAIL/.test(c3.stdout)&&/rating line/.test(c3.stdout),'rebuilt: an answer written after the rerate is held to the rating it asks for; got '+c3.stdout.trim());
+  fs.rmSync(rp,{recursive:true,force:true});
+})();
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'record_check: '+failures.length+' failure(s), ':'record_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);
