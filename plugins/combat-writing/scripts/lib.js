@@ -2140,8 +2140,9 @@ var NEGATION_RE=/\b(?:not|n[’']t|never|nor|far\s+from|hardly|without|isn[’']
 // A would-not-send phrase whose verb takes an object that is not the piece is advice about a detail, not a verdict
 // (the Fable read of 10d4ea3, F1: "You should not publish the phone number beside it." failed an 8). The verdict stands
 // when nothing follows the verb in its clause, when a comma or a dash does, or when what follows names the piece: a
-// pronoun for it, a time word, a place it goes, or a noun for the piece itself.
-var PIECE_OBJECT_RE=/^\s*(?:$|[,\u2014\u2013-]|(?:it|this|that|these|them|yet|now|today|out|anywhere|to|as|in\s+its|until|before|without|unless|like\s+this)\b|(?:the|your|this|that|my)\s+(?:\w+\s+)?(?:draft|letter|e-?mail|note|post|piece|message|version|pitch|memo|text|reply|copy|page|rewrite|revision)s?\b)/i;
+// pronoun for it, a time word, a place it goes, a noun for the piece itself, or "something" or "anything" pointed at it
+// ("something this rough", "anything in this shape"); "anything else" stays advice.
+var PIECE_OBJECT_RE=/^\s*(?:$|[,\u2014\u2013-]|(?:it|this|that|these|them|yet|now|today|out|off|anywhere|to|as|in\s+its|until|before|without|unless|like\s+this)\b|(?:something|anything)\s+(?:this|that|so|like\s+this|in\s+(?:this|that|its))\b|(?:the|your|this|that|my)\s+(?:\w+\s+)?(?:draft|letter|e-?mail|note|post|piece|message|version|pitch|memo|text|reply|copy|page|rewrite|revision)s?\b)/i;
 var VERB_PHRASE_RE=/(?:send|ship|publish)$/i;
 var CONDITIONAL_RE=/\b(?:make|makes|making|made|until|before|once|if|unless|would\s+be|to\s+be|to\s+get|get|gets|become|becomes|becoming|so\s+(?:that\s+)?it|needs?\s+to\s+be|should\s+be|could\s+be|must\s+be|what\s+would)\b/i;
 function verdictPhrases(text){

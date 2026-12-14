@@ -120,6 +120,11 @@ expectPass('F1: 8 quoting in single quotes','RATING: 8/10\nClear and concise. Ke
 expectFail('F1 keeps: 8 over not sending the letter','RATING: 8/10\nI would not send the letter yet.\n',/rating 8\/10 calls the draft a working document/);
 expectFail('F1 keeps: 9 over do not send it','RATING: 9/10\nDo not send it until the date is fixed.\n',/rating 9\/10 calls the draft a working document/);
 expectFail('F1 keeps: 8 over not publishing this','RATING: 8/10\nI should not publish this as it stands.\n',/rating 8\/10 calls the draft a working document/);
+// The cross-read of e0bc882 (STOP 1): the object list let three plain verdicts pass an 8; a true advice line still passes.
+expectFail('F1 keeps: 8 over something this rough','RATING: 8/10\nI would not send something this rough.\n',/rating 8\/10 calls the draft a working document/);
+expectFail('F1 keeps: 8 over send off this draft','RATING: 8/10\nI would not send off this draft.\n',/rating 8\/10 calls the draft a working document/);
+expectFail('F1 keeps: 8 over anything in this shape','RATING: 8/10\nI would not publish anything in this shape.\n',/rating 8\/10 calls the draft a working document/);
+expectPass('F1: 8 advising nothing else rides with it','RATING: 8/10\nClear and concise. Do not send anything else with it.\n');
 expectFail('F1 keeps: apostrophes are no quotes','RATING: 8/10\nIt\'s clear, but I wouldn\'t send it; the date\'s wrong.\n',/rating 8\/10 calls the draft a working document/);
 // A critique answer is never held to the agreement rule: it has no number.
 var critTmp=path.join(tmp,'crit.answer.md'); fs.writeFileSync(critTmp,'Not send-ready. Put his name in the greeting.\n');
