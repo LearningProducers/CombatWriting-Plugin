@@ -228,6 +228,13 @@ node('render-record.js',['--run',runH]);
 var recH=read(path.join(runH,'record.md'));
 check(/#### Test Beta \(Anthropic\), seat-2\n\nRATING: 6\/10\nBeta saw no specific ask\./.test(recH),'history: the record names Beta above Beta\'s answer; got '+JSON.stringify((/#### [^\n]*\n\nRATING: 6\/10\nBeta saw/.exec(recH)||['(not found)'])[0]));
 check(/#### Test Delta \(Anthropic\), seat-2\n\nDelta read the ask/.test(recH),'history: the record names Delta above the answer given after the second fallback, its packet built on Gamma; got '+JSON.stringify((/#### [^\n]*\n\nDelta read/.exec(recH)||['(not found)'])[0]));
+// The scoreboard row names every model the seat answered under (lpi-ops-17's cross-read of #288, note 1): the row held
+// Beta's round-01 rating under the seat's model now. A seat that answered under one model keeps its plain label.
+var rowH=recH.split('\n').filter(function(l){ return /^\| [^|]*seat-2 \|/.test(l); })[0]||'';
+check(/^\| Test Beta, then Test Delta \(Anthropic\), seat-2 \|/.test(rowH),'history: the record\'s scoreboard row names Beta, then Delta; got '+rowH);
+check(/^\| Test Alpha \(Anthropic\), seat-1 \|/.test(recH.split('\n').filter(function(l){ return /^\| [^|]*seat-1 \|/.test(l); })[0]||''),'history: a seat that never fell back keeps its plain label');
+node('render-board.js',['--run',runH]);
+check(/<tr><td>Test Beta, then Test Delta \(Anthropic\), seat-2<\/td>/.test(read(path.join(runH,'board.html'))),'history: the board\'s scoreboard row names Beta, then Delta');
 
 // The script itself; the skills.
 if(have){
