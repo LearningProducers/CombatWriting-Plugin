@@ -214,14 +214,27 @@ function briefWords(created,dflt){
   if(b.source==='pasted')return 'a pasted brief';
   return dflt;
 }
+// The run's brief as it stands (Astra's rating of e447d34, finding 6): the brief run.created names, else the brief an
+// update gave a run made with none (the first brief.updated line that created the run's brief.md): source 'added',
+// with the update's date and the brief's name. run.created keeps how the run started, which the Started-at line
+// reads; every line that says which brief the run has reads this, so none says "none" while the packets carry one.
+function runBrief(log){
+  var created=null, added=null;
+  (log||[]).forEach(function(e){
+    if(e.event==='run.created'&&!created)created=e;
+    if(e.event==='brief.updated'&&!added&&e.run&&e.run.created===true)added={source:'added',name:e.name||null,date:e.date||null};
+  });
+  return created&&created.brief?created.brief:added;
+}
 // The short form's Brief line, printed on every short form (issue 72: a round's too, so the hook's
-// message names the brief): the source from run.created, then the newest dated update read from
-// the run's brief text when one is given.
-function briefLine(created,text){
-  var b=created&&created.brief;
+// message names the brief): the source from run.created, or from the update that added the brief
+// (runBrief, when the log is given), then the newest dated update read from the run's brief text.
+function briefLine(created,text,log){
+  var b=(created&&created.brief)||(log?runBrief(log):null);
   if(!b)return 'Brief: none.';
   var s;
-  if(b.name)s='Brief: '+b.name+' (combat-writing/briefs/'+b.name+'.md'+(b.source==='named'?'':', saved from this paste')+')';
+  if(b.source==='added')s='Brief: '+(b.name?b.name+' (combat-writing/briefs/'+b.name+'.md)':'the project\'s (combat-writing/brief.md)')+', added '+(b.date||'by an update');
+  else if(b.name)s='Brief: '+b.name+' (combat-writing/briefs/'+b.name+'.md'+(b.source==='named'?'':', saved from this paste')+')';
   else if(b.source==='project')s='Brief: the project\'s (combat-writing/brief.md)';
   else if(b.source==='last')s='Brief: from run '+(b.from||'?');
   else if(b.source==='pasted')s='Brief: stored, pasted with the draft';
@@ -429,10 +442,10 @@ function thisRunLine(runId){ return runId?' This run: '+runId+' (run: '+runSlug(
 // from the run folder and its log, nothing computed beyond that. matchRuns finds the ids holding a word.
 function runSummary(runDir){
   runDir=path.resolve(runDir);
-  var log=readLog(runDir), created=null; log.forEach(function(e){ if(e.event==='run.created'&&!created)created=e; });
+  var log=readLog(runDir);
   var rounds=listRounds(runDir), drafts=listDrafts(runDir), canon=latestCanon(runDir);
   var shippedAt=null; log.forEach(function(e){ if(e.event==='champion.shipped'&&e.at)shippedAt=e.at; });
-  var b=created&&created.brief;
+  var b=runBrief(log);
   return {id:path.basename(runDir),dir:runDir,slug:runSlug(path.basename(runDir)),
     brief:b?(b.name||'default'):'none',brief_name:b&&b.name?b.name:null,reader:readerWords(readReader(runDir)),
     last_round:rounds.length?rounds[rounds.length-1]:null,rounds:rounds.length,drafts:drafts.length,
@@ -2747,7 +2760,7 @@ function runState(runDir){
     schema:STATE_SCHEMA,plugin_version:pluginVersion(),rendered_at:new Date().toISOString(),
     run:{id:path.basename(runDir),slug:runSlug(path.basename(runDir)),dir:runDir,stage_started:created&&created.stage?created.stage:null,first_round:rounds.length?rounds[0]:null,started_line:startedAtLine(runDir,log,rounds)},
     drafts:draftsOut,newest_draft:newestDraft,
-    brief:{present:hasBrief,file:hasBrief?'brief.md':null,name:(created&&created.brief&&created.brief.name)||null,text:hasBrief?readText(path.join(runDir,'brief.md')).trim():null},
+    brief:{present:hasBrief,file:hasBrief?'brief.md':null,name:(runBrief(log)||{}).name||null,text:hasBrief?readText(path.join(runDir,'brief.md')).trim():null},
     reader:{present:readerText!==null,file:readerText!==null?READER_FILE:null,text:readerText,line:readerWords(readerText)},
     canons:canons,newest_canon:latestCanon(runDir),
     seats:seatsOut,crew_line:crewLine,seats_lines:crewStateLines(runDir,seats,log),models_line:modelsLine(seats,log),session_model:sessionModelOf(log),seat_key:seatKey(seats),name_sources:nameSources(seats),
@@ -2760,7 +2773,7 @@ function runState(runDir){
 }
 
 module.exports={
-  withLock:withLock, boundPacketSha:boundPacketSha, seatAt:seatAt,
+  withLock:withLock, boundPacketSha:boundPacketSha, seatAt:seatAt, runBrief:runBrief,
   refuseFolder:refuseFolder,refuseFileRoot:refuseFileRoot,
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,

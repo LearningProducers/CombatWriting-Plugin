@@ -63,7 +63,7 @@ var newestDraft=lib.latestDraft(runDir);
 var hasBrief=fs.existsSync(path.join(runDir,'brief.md'));
 var readerText=lib.readReader(runDir);
 // The brief by name (Part 86), from run.created.
-var briefName=(function(){ var c=log.filter(function(e){return e.event==='run.created';})[0]; return c&&c.brief&&c.brief.name?c.brief.name:null; })();
+var briefName=(lib.runBrief(log)||{}).name||null;
 
 var esc=lib.escapeHtml;
 // A seat's read: lib.renderLite, the markdown subset after escaping. The draft keeps paras(): the author's text as pasted.

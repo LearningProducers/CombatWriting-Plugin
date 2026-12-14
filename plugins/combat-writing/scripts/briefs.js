@@ -24,10 +24,10 @@ var runs=fs.existsSync(runsDir)?fs.readdirSync(runsDir).filter(function(d){retur
 var byBrief={default:[]};
 briefs.forEach(function(b){byBrief[b.name]=[];});
 runs.forEach(function(r){
-  var created=null;
-  try{ created=lib.readLog(path.join(runsDir,r)).filter(function(e){return e.event==='run.created';})[0]; }catch(e){}
-  if(!created||!created.brief)return;
-  var key=created.brief.name?created.brief.name:'default';
+  var b=null;
+  try{ b=lib.runBrief(lib.readLog(path.join(runsDir,r))); }catch(e){}
+  if(!b)return;
+  var key=b.name?b.name:'default';
   if(!byBrief[key])byBrief[key]=[];
   byBrief[key].push(r);
 });

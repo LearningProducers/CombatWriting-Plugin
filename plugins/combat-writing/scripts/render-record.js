@@ -113,7 +113,7 @@ if(newestFacts){out.push('');out.push('**'+lib.FACTS_HEADING+':** '+lib.draftFac
 out.push('');
 // Where the run started (the order of the stages is the person's choice).
 out.push('**Started at:** '+lib.startedAtLine(runDir,log,rounds));
-var briefName=created.brief&&created.brief.name?created.brief.name:null;
+var briefName=(lib.runBrief(log)||{}).name||null;
 if(fs.existsSync(path.join(runDir,'brief.md'))){
   out.push('');
   // The brief by name (Part 86): the label names it, so a project with many briefs reads which one this run judged by.
@@ -255,14 +255,14 @@ if(args.next===true){
     var tableEnd=out.indexOf('## Answers');
     s=s.concat(out.slice(tableStart+1,tableEnd).filter(function(l){return l.indexOf('|')===0;}));
     // Which brief the run has, on every round (issue 72): the source and the newest dated update, so the hook's message names it.
-    s.push('',lib.briefLine(createdLine,briefText));
+    s.push('',lib.briefLine(createdLine,briefText,log));
     s.push('','Board: '+path.join(runDir,lib.BOARD_FILE));
   }else{
     s.push(noRoundsLine,'','Started at: '+lib.startedAtLine(runDir,log,rounds));
     // After strategy: the draft's counts, and the one-line warning, before any seat reads it;
     // and which brief the run has (issue 65).
     if(newestFacts)s.push('','Draft: '+lib.draftFactsLine(newestFacts)+(oneLine?'\n'+oneLine:''));
-    s.push('',lib.briefLine(createdLine,briefText));
+    s.push('',lib.briefLine(createdLine,briefText,log));
     // The result before any round (strategy stored the draft, nothing read it): whose rank seated a reader named at its start, and
     // that no seat opens a link. The first result after a round says both again, with the legend (above).
     [lib.rankLine(seats),lib.linksNote(newestText,briefText)].filter(Boolean).forEach(function(l){ s.push('',l); });
