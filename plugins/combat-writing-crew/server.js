@@ -376,6 +376,8 @@ function answer(args){
       // The second overrun (a retry still over the cap) is cut at the cap with the first line kept.
       var truncated=null;
       if(note&&rules.cap){var cut=lib.truncateAnswer(text,rules.cap,read,rules.contract);if(cut){text=cut.text;truncated=cut.truncated;}}
+      // The log line's hash is of the bytes written here, never a read back (a writer between the two would be hashed).
+      var written=Buffer.from(text+'\n','utf8');
       lib.writeRunText(runDir,answerPath,text+'\n',false);
       // The id requested is read before the seat's name follows the id the API returned, so the log shows both.
       var requested=seat.model;
@@ -387,7 +389,7 @@ function answer(args){
       }
       lib.appendLog(runDir,{event:'crew.answered',round:round,seat:seatId,provider:provider.id,served_by:provider.name,company:seat.company,
         model_requested:requested,model_returned:returned,model_changed:!!(returned&&returned!==requested),model_refused:modelRefused,model_source:'API response model field',
-        file:path.relative(runDir,answerPath),answer_sha256:crypto.createHash('sha256').update(fs.readFileSync(answerPath)).digest('hex'),packet:path.relative(runDir,packetPath),read:read,retry_note:note||null,
+        file:path.relative(runDir,answerPath),answer_sha256:crypto.createHash('sha256').update(written).digest('hex'),packet:path.relative(runDir,packetPath),read:read,retry_note:note||null,
         word_cap:rules.cap,contract:read==='rating'?rules.contract:read,truncated:truncated,finish_reason:finish,stopped:stopped,
         input_tokens_estimated:budget.input,reservation:budget.reservation,max_tokens_lowered:out.max_tokens_lowered||null,
         usage:usage,

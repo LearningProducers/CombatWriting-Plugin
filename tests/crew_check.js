@@ -253,7 +253,12 @@ fake.listen(0,'127.0.0.1',function(){
   check(lib.truncateAnswer.toString()===listed.truncateAnswer.toString()&&lib.retryTarget.toString()===listed.retryTarget.toString()&&lib.RETRY_TARGET_RATIO===listed.RETRY_TARGET_RATIO&&lib.SENTENCE_CUT_WINDOW===listed.SENTENCE_CUT_WINDOW,'the add-on\'s truncateAnswer and retryTarget must equal the listed plugin\'s');
   check(lib.retryTarget(500)===400&&lib.retryTarget(600)===480&&lib.retryTarget(250)===200,'retryTarget: 80% of the cap, floored');
 
-  var s1=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'gsk_FROM_THE_PROMPT',GROQ_API_KEY:'gsk_FROM_THE_ENVIRONMENT'}));
+  // F2 (the Fable read of 10d4ea3): the add-on read the answer file back to hash it. A preload on this server swaps every
+  // read of the 04-battle answer for other bytes, as a writer between the write and a read would; the truncation case's
+  // check that crew.answered carries the sha256 of the file on disk then holds only when the hash is of the bytes written.
+  var swapStub=path.join(proj,'swap-reads.js');
+  fs.writeFileSync(swapStub,"var fs=require('fs'),real=fs.readFileSync;fs.readFileSync=function(p,o){if(String(p)===process.env.CW_SWAP_PATH){var t='RATING: 2/10\\nNot the bytes written.\\n';return (o==='utf8'||(o&&o.encoding))?t:Buffer.from(t,'utf8');}return real.apply(fs,arguments);};\n");
+  var s1=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'gsk_FROM_THE_PROMPT',GROQ_API_KEY:'gsk_FROM_THE_ENVIRONMENT',NODE_OPTIONS:'-r '+swapStub,CW_SWAP_PATH:path.join(run,'rounds','04-battle','seat-2.answer.md')}));
   s1.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'crew_check',version:'1'}}).then(function(m){
     check(m.result&&m.result.protocolVersion==='2025-06-18'&&m.result.serverInfo&&m.result.serverInfo.name==='combat-writing-crew'&&m.result.capabilities&&m.result.capabilities.tools,'initialize: wrong result '+JSON.stringify(m.result||m.error));
     check(m.result&&/^Outside seats for Combat Writing/.test(m.result.instructions||'')&&(m.result.instructions||'').indexOf(CREDIT)<0,'initialize: instructions should open with the tool guide and carry no credit line');
