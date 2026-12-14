@@ -1336,16 +1336,56 @@ function previousRound(runDir,beforeRound){
 // Note: previousRound counts any answer file, sound or failed, so a round where every
 // seat failed is still the round read; its packets then list every seat as a failed read.
 
-// The packet.built log line for one answer file, if any: the round's line for that packet.
+// The packet version an answer was written to, by its sha256 (Astra's rating of e447d34, findings 1 and 9): the
+// version packet.js bound the answer to when it rebuilt the packet while the answer stood (the earliest such
+// rebuild; no later check moves it), else the version the answer's check was run against (answer.checked's
+// packet_sha256 for the bytes on disk; a line from before the hash was logged binds by name). Null when nothing
+// binds the answer as it stands, as for an answer not yet written or not yet checked.
+function boundPacketSha(runDir,round,answerFile,log){
+  var name=path.basename(answerFile), seatId=name.replace(/(\.sn|\.redflag|\.crew)?\.answer\.md$/,'');
+  var rel='rounds/'+round+'/'+name, ap=path.join(runDir,rel);
+  var answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
+  var bound=null, rebuilt=null;
+  (log||readLog(runDir)).forEach(function(e){
+    if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===rel&&typeof e.packet_sha256==='string'&&(typeof e.answer_sha256!=='string'||e.answer_sha256===answerSha))bound=e.packet_sha256;
+    if(!rebuilt&&answerSha&&e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.answer===rel&&e.answer_sha256===answerSha&&typeof e.answer_packet_sha256==='string')rebuilt=e.answer_packet_sha256;
+  });
+  return rebuilt||bound;
+}
+// The packet.built log line for one answer file, if any: the line of the packet version the answer was written to
+// (boundPacketSha), else the round's latest line for that packet. A packet rebuilt after the answer (a rerate, a
+// changed draft) is the next answer's packet, never this one's: the contract, the cap, the sections, the rewrite
+// and the seat's name all come from the version the seat was sent.
 function packetLine(runDir,round,answerFile,log){
   var packetName=path.basename(answerFile).replace(/\.answer\.md$/,'.packet.md');
   var seatId=path.basename(answerFile).replace(/(\.sn|\.redflag|\.crew)?\.answer\.md$/,'');
   log=log||readLog(runDir);
-  for(var i=log.length-1;i>=0;i--){
-    var e=log[i];
-    if(e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.file==='rounds/'+round+'/'+packetName)return e;
-  }
-  return null;
+  var bound=boundPacketSha(runDir,round,answerFile,log), latest=null, match=null;
+  log.forEach(function(e){
+    if(e.event!=='packet.built'||e.round!==round||e.seat!==seatId||e.file!=='rounds/'+round+'/'+packetName)return;
+    latest=e;
+    if(bound&&e.sha256===bound)match=e;
+  });
+  return match||latest;
+}
+// The seat as it was when it gave one answer (Astra's rating of e447d34, finding 1): seats.json holds the seat as
+// it starts next, and a fallback rewrites it, so an earlier answer is named from its own packet's packet.built line
+// (model and company as the packet named them), then from a seat.fallback logged for this seat after that line and
+// before the answer's check, in this round or with no round: the host starts the seat again on the same packet
+// after a fallback, so the answer is the new model's. The seat as it stands where no packet line names it.
+function seatAt(runDir,round,seat,answerFile,log){
+  if(!seat||!round)return seat;
+  log=log||readLog(runDir);
+  var line=packetLine(runDir,round,answerFile||seat.id+'.answer.md',log);
+  if(!line||typeof line.model!=='string')return seat;
+  var at={model:line.model,company:line.company||seat.company};
+  var rel='rounds/'+round+'/'+path.basename(answerFile||seat.id+'.answer.md'), ap=path.join(runDir,rel);
+  var answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
+  var from=log.indexOf(line), to=log.length;
+  for(var i=from+1;i<log.length;i++){ var c=log[i]; if(c.event==='answer.checked'&&c.round===round&&c.seat===seat.id&&c.file===rel&&(typeof c.answer_sha256!=='string'||c.answer_sha256===answerSha)){ to=i; break; } }
+  for(var j=from+1;j<to;j++){ var f=log[j]; if(f.event==='seat.fallback'&&f.seat===seat.id&&(f.round==null||f.round===round))at.model=f.to||MODEL_UNREPORTED; }
+  if(at.model===seat.model&&at.company===seat.company)return seat;
+  return Object.assign({},seat,at,{served_by:at.model===seat.model?seat.served_by:null});
 }
 function packetPathOf(runDir,round,answerFile){
   return path.join(runDir,'rounds',round,path.basename(answerFile).replace(/\.answer\.md$/,'.packet.md'));
@@ -1706,17 +1746,7 @@ function packetFor(runDir,round,seatId,log){
   var p=path.join(runDir,'rounds',round,seatId+'.packet.md');
   if(!fs.existsSync(p))return null;
   var text=readText(p), sha=sha256(Buffer.from(text,'utf8'));
-  var rel='rounds/'+round+'/'+seatId+'.answer.md', bound=null, rebuilt=null;
-  var ap=path.join(runDir,rel), answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
-  (log||readLog(runDir)).forEach(function(e){
-    // A check binds the bytes it checked: a line with the answer's hash binds only that answer; a line from
-    // before the hash was logged binds by name, as it always did.
-    if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===rel&&typeof e.packet_sha256==='string'&&(typeof e.answer_sha256!=='string'||e.answer_sha256===answerSha))bound=e.packet_sha256;
-    // The answer as it stands was on disk when its packet was rebuilt: the earliest such rebuild names the
-    // version it was written to, and no later check moves it (packet.js's answer binding).
-    if(!rebuilt&&answerSha&&e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.answer===rel&&e.answer_sha256===answerSha&&typeof e.answer_packet_sha256==='string')rebuilt=e.answer_packet_sha256;
-  });
-  if(rebuilt)bound=rebuilt;
+  var bound=boundPacketSha(runDir,round,seatId+'.answer.md',log);
   if(!bound||bound===sha)return {text:text,file:path.join('rounds',round,seatId+'.packet.md'),kept:false};
   var k=path.join(runDir,'rounds',round,seatId+'.packet.'+bound.slice(0,12)+'.md');
   if(fs.existsSync(k)){ var kt=readText(k); if(sha256(Buffer.from(kt,'utf8'))===bound)return {text:kt,file:path.join('rounds',round,path.basename(k)),kept:true}; }
@@ -2722,7 +2752,7 @@ function runState(runDir){
 }
 
 module.exports={
-  withLock:withLock,
+  withLock:withLock, boundPacketSha:boundPacketSha, seatAt:seatAt,
   refuseFolder:refuseFolder,refuseFileRoot:refuseFileRoot,
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,

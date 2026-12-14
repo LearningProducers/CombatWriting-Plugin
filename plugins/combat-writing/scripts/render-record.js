@@ -182,7 +182,7 @@ rounds.forEach(function(r){
     files.forEach(function(f){
       var p=path.join(runDir,'rounds',r,f);
       out.push('');
-      out.push('#### '+lib.seatLabel(s)+(f.indexOf('.sn.')>=0?' — S/N ratio':f.indexOf('.redflag.')>=0?' — red flags':''));
+      out.push('#### '+lib.seatLabel(lib.seatAt(runDir,r,s,f,log))+(f.indexOf('.sn.')>=0?' — S/N ratio':f.indexOf('.redflag.')>=0?' — red flags':''));
       out.push('');
       var readName=f.indexOf('.sn.')>=0?'sn':f.indexOf('.redflag.')>=0?'redflag':'rating';
       // A missing seat says why when the add-on logged a reason for it (lib.missingReason).

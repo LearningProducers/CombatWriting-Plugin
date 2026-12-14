@@ -379,7 +379,7 @@ if(rounds.length){
         var f=finalCell(s,r);
         f.forEach(function(x){
           if(x.missing)return;
-          html.push('<details class="fold"><summary>'+esc(lib.seatLabel(s))+' · '+esc(r)+' · '+(x.c==='sn'?'S/N read':'red-flag read')+' ('+x.words+' words)</summary><div class="read">'+read(x.answer)+'</div></details>');
+          html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,r,s,s.id+'.'+x.c+'.answer.md',log)))+' · '+esc(r)+' · '+(x.c==='sn'?'S/N read':'red-flag read')+' ('+x.words+' words)</summary><div class="read">'+read(x.answer)+'</div></details>');
         });
       });
     });
@@ -470,7 +470,7 @@ if(tableRounds.length){
     if(finalRounds.length){ var f=finalCell(s,finalRounds[finalRounds.length-1]); finalLine='<p class="final">'+esc(finalRounds[finalRounds.length-1])+': '+esc(finalText(f))+'</p>'; }
     var note=t?seatNote(t.round,s.id):null;
     var vf=t&&c&&c.kind!=='missing'&&c.kind!=='not-asked'?voiceFile(t.round,s.id):null;
-    html.push('<figure class="frame '+esc(kind)+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'"'+(vf?' data-audio="'+esc(vf.src)+'" data-voice="'+esc(vf.voice)+'" data-renders="'+esc(JSON.stringify(vf.renders))+'"':'')+'>'+ix+'<span class="suit">'+esc(s.company)+'</span>'+badge+'<blockquote>'+esc(quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(s))+(t?' <span class="seat">· round '+esc(t.round)+'</span>':'')+(note?' <span class="note-line">· your note: “'+esc(note)+'”</span>':'')+'</figcaption>'+whyLine+finalLine+fold+'</figure>');
+    html.push('<figure class="frame '+esc(kind)+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'"'+(vf?' data-audio="'+esc(vf.src)+'" data-voice="'+esc(vf.voice)+'" data-renders="'+esc(JSON.stringify(vf.renders))+'"':'')+'>'+ix+'<span class="suit">'+esc(s.company)+'</span>'+badge+'<blockquote>'+esc(quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(t?lib.seatAt(runDir,t.round,s,null,log):s))+(t?' <span class="seat">· round '+esc(t.round)+'</span>':'')+(note?' <span class="note-line">· your note: “'+esc(note)+'”</span>':'')+'</figcaption>'+whyLine+finalLine+fold+'</figure>');
   });
   html.push('</section>');
 }

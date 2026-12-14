@@ -142,6 +142,8 @@ var own=crewPass?(prevAnswers.filter(function(a){return a.seat.id===seat.id&&!a.
 var ownRated=(prev&&!crewPass)?lib.latestOwnRating(runDir,seat,args.round):null;
 var others=prevAnswers.filter(function(a){return a.seat.id!==seat.id;});
 var carried=others.filter(function(a){return !a.missing;});
+// Each carried answer is named by the seat that gave it (lib.seatAt), never by the seat's record as it stands now.
+var builtLog=lib.readLog(runDir);
 var missing=others.filter(function(a){return a.missing;});
 var synthesis=shares&&!crewPass;
 // The two sections (issue 80): a battle packet that carries the other seats' answers asks for an
@@ -315,7 +317,7 @@ if(shares){
   out.push(crewPass?'## The other seats\' answers (this round, first pass)':'## The other seats\' answers (round '+prev+')');
   carried.forEach(function(o){
     out.push('');
-    out.push('### '+lib.seatLabel(o.seat));
+    out.push('### '+lib.seatLabel(lib.seatAt(runDir,o.round,o.seat,null,builtLog)));
     out.push('');
     out.push(lib.fenceLine(lib.FENCES.answer,'BEGIN',mark));
     out.push(o.text.trimEnd());
@@ -323,7 +325,7 @@ if(shares){
   });
   missing.forEach(function(o){
     out.push('');
-    out.push('### '+lib.seatLabel(o.seat)+' — '+(o.failed?'failed read':o.notAsked?'not asked':'missing'));
+    out.push('### '+lib.seatLabel(lib.seatAt(runDir,o.round,o.seat,null,builtLog))+' — '+(o.failed?'failed read':o.notAsked?'not asked':'missing'));
     out.push('');
     out.push(o.failed?'This seat\'s answer in round '+prev+' failed the '+(o.contract==='critique'?'critique':'rating')+' contract ('+o.reasons.join('; ')+') and is not carried. Nothing stands in for it.'
       :o.notAsked?'Round '+prev+' was not put to this seat. Nothing stands in for it.'
