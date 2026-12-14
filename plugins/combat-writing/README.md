@@ -139,7 +139,7 @@ One command per stage, with `/cw:help`, and `/cw:briefs` and `/cw:runs`, which l
 
 - `/cw:help` prints the card, then one keypress picks a stage. `/cw:help all` is the guide; `/cw:help <topic>` one section.
 - `/cw:strategy` stores your draft and your brief (`brief:`). A brief you type is the project's from then on; `brief update:` adds a line.
-- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No seat rates without `rerate`; a prompt that asks for a rewrite gets the rewrite first, in full, framed on the board under a Rewrite badge.
+- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No seat rates without `rerate`; a prompt the plugin reads as asking for a rewrite (the forming line ends ", a rewrite asked") gets the rewrite first, in full, framed on the board under a Rewrite badge.
 - `/cw:briefs` lists your briefs.
 - `/cw:runs` lists every run in the project, OPEN or SHIPPED.
 
