@@ -161,11 +161,19 @@
 // alone; tests/show_result_check.js holds the two equal on the same files. The hook never
 // writes the file.
 //
+// THE CHAMPION'S OPENER (the installed run of cw 0.9.44). The champion skill runs open-board.js
+// alone after shipped and closes with the text Next line, never the picker. An opener call
+// alone (no short form, no voices in the command) on a run whose log's newest round or champion
+// line is a champion line gets the champion's context: print nothing from the opener, close with
+// the line champion.js --next prints, open no picker. Any other opener call alone keeps the
+// round's context, as a host may split a round's scripts across calls.
+//
 // Silent (no output, exit 0) on any other event, tool or command, and on input it cannot read.
 // It reads the hook input and, from the run folder, the names and kinds of its entries, seats.json
 // (its seats, and one seat's record), what the seat's packet is, the names and kinds of a
 // round folder's entries,
-// the round's voices.json, the log's board.opened and seat.model lines and what board.html is;
+// the round's voices.json, the log's board.opened and seat.model lines, its last round or champion
+// line, and what board.html is;
 // from the project the run sits in, combat-writing/picker.json (THE SWITCH);
 // it opens no file outside the run and its project but the plugin's own scripts; it writes log lines to the
 // run and nothing else, one when it opened the board and one per start of a seat it measured; it
@@ -219,6 +227,8 @@ var WIN_REFUSED='its path holds a character the Windows opener reads as its own 
 var CONTEXT_HEAD='Combat Writing: the short form and the board line are on the person\'s screen already, printed by the plugin\'s own hook as the scripts returned. Print nothing from those scripts\' output and never redirect it (no >/dev/null, no file): the hook reads it; print one line naming the round just run, ';
 var CONTEXT=CONTEXT_HEAD+'then open the Next picker.';
 var CONTEXT_OFF=CONTEXT_HEAD+'then the text Next line, and open no picker: the Next picker is off for this project (combat-writing/picker.json; picker.js --run <folder> prints the text Next line under its first line).';
+// After a champion call the opener runs alone and the champion closes with its text Next line, never the picker.
+var CONTEXT_CHAMPION='Combat Writing: the board line is on the person\'s screen already, printed by the plugin\'s own hook as the script returned. Print nothing from open-board.js\'s output and never redirect it (no >/dev/null, no file): the hook reads it; a champion call closes with the text Next line champion.js --run <folder> --next prints, and opens no picker.';
 
 function segmentsOf(command){ return String(command||'').replace(/\\\r?\n/g,' ').split(/;|&&|\|\||\||\n/); } // a backslash at a line's end joins the two lines
 // THE REAL RUN: a segment that names the script and carries a --run value; a mention of the name alone is no run of it.
@@ -405,6 +415,16 @@ function smallJson(file){
   var part=bytesOf(file,SMALL_BYTES,false); if(!part||part.partial)return {refused:true};
   try{ var v=JSON.parse(part.text); return v&&typeof v==='object'?{value:v}:{unread:true}; }catch(e){ return {unread:true}; }
 }
+// THE CHAMPION'S OPENER (the installed run of cw 0.9.44): whether the run's newest round or champion line in its log is a
+// champion line, so an opener call alone after shipped is handed the champion's context, not the round's. The log is
+// read through bytesOf, its last LOG_BYTES; a cut first line is passed over. Reads only.
+var ROUND_EVENTS=['round.announced','packet.built','budget.measured','answer.checked','flip.checked','crew.answered','crew.failed','crew.refused'];
+function championLast(runDir){
+  var log=bytesOf(path.join(runDir,'log.jsonl'),LOG_BYTES,true); if(!log)return false;
+  var lines=log.text.split('\n'), last=null; if(log.partial)lines.shift();
+  lines.forEach(function(l){ try{ var e=JSON.parse(l), ev=e&&typeof e.event==='string'?e.event:''; if(ev.indexOf('champion.')===0||ROUND_EVENTS.indexOf(ev)>=0)last=ev; }catch(x){} });
+  return !!last&&last.indexOf('champion.')===0;
+}
 // THE SWITCH (issue 216): whether the project a run sits in has the Next picker off. The project
 // is read from the run folder alone, <project>/combat-writing/runs/<run>/, as lib.projectOfRun
 // reads it; the file through smallJson, so a pipe, a folder or a large file in its place is
@@ -485,7 +505,7 @@ process.stdin.on('end',function(){
   // The context is handed only then (THE SWITCH decides how it ends); a run the hook cannot place gets none.
   var named=runDirOf(command,SHORT_RE,cwd)||runDirOf(command,OPENER_RE,cwd)||runDirOf(command,BOARD_RE,cwd)||runDirOf(command,SPEAK_RE,cwd);
   var runDir=named&&isRun(named)?named:null;
-  var context=runDir?(pickerOff(runDir)?CONTEXT_OFF:CONTEXT):null;
+  var context=runDir?(!wantShort&&!wantSpeak&&championLast(runDir)?CONTEXT_CHAMPION:pickerOff(runDir)?CONTEXT_OFF:CONTEXT):null;
   function say(parts){ var out={systemMessage:parts.join('\n\n')}; if(context)out.hookSpecificOutput={hookEventName:'PostToolUse',additionalContext:context}; finish(out); }
   var parts=[];
   var shortForm=wantShort?shortFormOf(text):null;

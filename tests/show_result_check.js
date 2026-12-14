@@ -623,6 +623,27 @@ if(haveFifo&&fifo(pickerFile)){
   check(rF.status===0&&Date.now()-tF<8000&&isOn({json:jF}),'the switch, a pipe in the file\'s place: the hook must not wait on it and must read on; exit '+rF.status+' after '+(Date.now()-tF)+' ms');
   fs.rmSync(pickerFile,{force:true});
 }
+// After a champion call (the installed run of cw 0.9.44, release candidate item 1b): the champion skill runs
+// open-board.js alone after shipped and closes with the text Next line, never the picker; the hook handed it the
+// round's context ("print one line naming the round just run, then open the Next picker") though no round ran. An
+// opener call alone on a run whose newest round or champion line is a champion line gets the champion's context, the
+// picker on or off; a later round's opener gets the round's context again.
+(function(){
+  var chRun=node('new-run.js',['--draft','draft.md','--name','champion-ctx','--model','Test Model']).stdout.trim();
+  fs.writeFileSync(path.join(proj,'ship-ctx.md'),'email to the board\n');
+  node('champion.js',['--run',chRun,'--kind','shipped','--file',path.join(proj,'ship-ctx.md')]);
+  node('render-board.js',['--run',chRun]);
+  var chO='node '+scripts+'/open-board.js --run '+chRun, chLine='Board: '+path.join(chRun,'board.html')+' (the opener failed: x; open it yourself: open '+path.join(chRun,'board.html')+')\n';
+  [['picker off',function(){ node('picker.js',['--run',chRun,'--off']); }],['picker on',function(){ node('picker.js',['--on']); }]].forEach(function(c){
+    c[1]();
+    var r=call(post(chO,chLine),okOpener), ctx=ctxOf(r);
+    check(/on the person's screen already/.test(ctx)&&/text Next line/.test(ctx)&&/champion\.js --run <folder> --next/.test(ctx)&&!/open the Next picker/.test(ctx)&&!/naming the round just run/.test(ctx),'after champion shipped ('+c[0]+'): the opener alone must hand the champion\'s context (the text Next line, no picker, no round line); got '+JSON.stringify(ctx.slice(-260)));
+  });
+  node('packet.js',['--run',chRun,'--round','01-sparring','--seat','seat-1']);
+  var later=call(post(chO,chLine),okOpener);
+  check(isOn(later),'after champion shipped, then a round: the opener alone hands the round\'s context again; got '+JSON.stringify(ctxOf(later).slice(-160)));
+})();
+
 // The way back: picker.js --on removes the file and the context is the default again.
 node('picker.js',['--run',run,'--off']);
 check(isOff(call(post(S,freshShort()+'\n'))),'the switch: off again before the way back');
