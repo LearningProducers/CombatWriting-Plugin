@@ -1372,9 +1372,10 @@ function packetLine(runDir,round,answerFile,log){
 // it starts next, and a fallback rewrites it, so an earlier answer is named from its own packet's packet.built line
 // (model and company as the packet named them), then from a seat.fallback logged for this seat after that line and
 // before the answer's check, in this round or with no round: the host starts the seat again on the same packet
-// after a fallback, so the answer is the new model's. The seat as it stands where no packet line names it.
+// after a fallback, so the answer is the new model's. The seat as it stands where no packet line names it, and for an
+// outside seat, which never falls back and is named by the model id its provider returns with the answer.
 function seatAt(runDir,round,seat,answerFile,log){
-  if(!seat||!round)return seat;
+  if(!seat||!round||!isFreshReader(seat))return seat;
   log=log||readLog(runDir);
   var line=packetLine(runDir,round,answerFile||seat.id+'.answer.md',log);
   if(!line||typeof line.model!=='string')return seat;
