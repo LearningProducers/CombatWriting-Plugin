@@ -2163,8 +2163,10 @@ function ownLines(lines){
     return !inCode;
   });
 }
-// A line that is a rating line and nothing else, with or without bold marks around it.
-var STRAY_RATING_RE=/^\s*(?:\*\*|__)?\s*RATING\s*:\s*\d{1,2}\s*\/\s*10\s*(?:\*\*|__)?\s*$/i;
+// A line that is a rating line and nothing else, with or without bold marks around it, a list mark before it, a colon,
+// a closing point, or "out of 10" for "/10" (the Fable read of 10d4ea3, finding 3's spellings). A rating inside a
+// sentence, a quoted line and a code fence are not lines of the seat's own rating.
+var STRAY_RATING_RE=/^\s*(?:[-*•+]\s+|\d{1,3}[.)]\s+)?(?:\*\*|__)?\s*RATING\s*:?\s*\d{1,2}\s*(?:\/\s*10|out\s+of\s+10)\s*[.!]?\s*(?:\*\*|__)?\s*[.!]?\s*$/i;
 // The verdict a rated answer gives, for its number to agree with (finding 8): the seat's designated verdict line
 // first (the first paragraph after the rating line, or of the Answer section), then the rest of its own words. Quoted
 // words (the draft's or another seat's, in quotation marks or a > line) and the rewrite are never the seat's verdict.
@@ -2291,7 +2293,7 @@ function checkAnswer(text,wordCap,contract,opts){
   if(first.trim()===''){
     reasons.push(contract==='critique'?'first line is empty; open with your critique':contract==='crew'?'first line is empty; open with your reply to the other seats':'first line is empty; the '+(contract==='rating'?'rating':contract==='sn'?'S/N RATIO':'red-flag')+' line must come first');
   }else if(contract==='critique'||contract==='crew'){
-    if(/^\s*rating\s*:/i.test(first))reasons.push(contract==='crew'?'the second pass asks for no rating; remove the RATING line and open with your reply to the other seats':'this round asked for no rating; remove the RATING line and open with your critique');
+    if(/^\s*rating\s*:/i.test(first)||STRAY_RATING_RE.test(first))reasons.push(contract==='crew'?'the second pass asks for no rating; remove the RATING line and open with your reply to the other seats':'this round asked for no rating; remove the RATING line and open with your critique');
   }else if(contract==='rating'){
     m=/^RATING: (\d{1,2})\/10$/.exec(first);
     if(!m){

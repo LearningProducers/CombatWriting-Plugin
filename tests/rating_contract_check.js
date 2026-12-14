@@ -226,6 +226,16 @@ check(crit('The ask is weak.\n> RATING: 6/10 was Test Beta\'s number.\n','critiq
 check(crit('The ask is weak.\n```\nRATING: 6/10\n```\n','critique').code===0,'critique: a rating inside a code fence is not the seat\'s rating');
 check(crit('=== REWRITE BEGIN ===\nRATING: 6/10\n=== REWRITE END ===\nThe rewrite puts the ask first.\n','critique').code===0,'critique: a rating line inside the rewrite\'s fence is the rewrite\'s text');
 check(crit('My rating would be 6 of 10 here.\n','critique').code===0,'critique: a number in a sentence is no rating line');
+// Finding 3's spellings that passed on 10d4ea3 (the Fable read): a line that is a rating and nothing else, with a
+// closing point, a list mark, no colon or "out of 10", fails on a later line and on a critique's first line. A rating
+// inside a sentence ("My RATING: 7/10"), a quoted line and a code fence stay passed, as above.
+['RATING: 7/10.','- RATING: 7/10','* RATING: 7/10','1. RATING: 7/10','Rating 7/10','RATING: 7 out of 10','**Rating: 7 out of 10.**'].forEach(function(sp){
+  check(crit('The ask is weak.\n'+sp+'\n','critique').code===1,'finding 3: a critique with "'+sp+'" on line 2 must fail');
+  check(crit(sp+'\nThe ask is weak.\n','critique').code===1,'finding 3: a critique opening with "'+sp+'" must fail');
+  check(crit('I agree with Test Beta.\n'+sp+'\n','crew').code===1,'finding 3: a second pass with "'+sp+'" must fail');
+});
+check(crit('The ask is weak. My RATING: 7/10 would follow seat-2.\n','critique').code===0,'finding 3: a rating inside a sentence is no rating line');
+check(crit('The ask is weak.\n- Rating 7/10 for the opening, 9/10 for the close.\n','critique').code===0,'finding 3: a line that says more than its rating is no rating line');
 var ov=named('seat-1.answer.md','S/N RATIO: 70%\nx\n',['--contract','sn']);
 check(ov.code===0&&ov.summary.contract==='sn','--contract sn on a plain answer file should apply the sn contract');
 check(named('seat-1.answer.md','S/N RATIO: 70%\nx\n').code===1,'a plain answer file holds the rating contract');
