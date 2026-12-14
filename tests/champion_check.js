@@ -145,6 +145,17 @@ check((read(path.join(run,'record.md')).match(/\*\*Shipped:\*\* /g)||[]).length=
 write(path.join(proj,'rev3.md'),P1+'\n\nThe numbers are in the appendix, page 4.\n');
 check(node('add-draft.js',['--run',run,'--file','rev3.md','--stage','battle']).stdout.trim()==='draft-3.md','fixture: draft-3.md expected');
 var page5=inboxFile('site.page.md','Dear board, buy the company.\n\nSomething else entirely.\n');
+// Item 12 (Astra's report of 2026-12-13): an address ending in a balanced pair of parentheses keeps it, and a closing
+// point is neither the address nor the channel.
+(function(){
+  var r12=node('new-run.js',['--draft',inboxFile('i12.md','Dear board, buy it.\n'),'--name','item-twelve','--no-brief']).stdout.trim();
+  node('champion.js',['--run',r12,'--kind','shipped','--file',inboxFile('i12.shipped.md','https://example.org/wiki/Workshop_(Chicago)\n'),'--live','no']);
+  var e=champLines(r12).pop()||{};
+  check(e.url==='https://example.org/wiki/Workshop_(Chicago)'&&!e.channel,'item 12: the link keeps its parentheses and leaves no channel; got '+JSON.stringify({url:e.url,channel:e.channel}));
+  node('champion.js',['--run',r12,'--kind','shipped','--file',inboxFile('i12b.shipped.md','posted at https://example.org/a.\n'),'--live','no']);
+  var e2=champLines(r12).pop()||{};
+  check(e2.url==='https://example.org/a'&&e2.channel==='posted at','item 12: a closing point is neither the link nor the channel; got '+JSON.stringify({url:e2.url,channel:e2.channel}));
+})();
 var ship5=inboxFile('site.shipped.md','posted at https://example.invalid/letter\n');
 var s5=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',page5,'--at','2026-10-21T09:00:00Z']);
 check(s5.status===0&&s5.stdout.trim()==='Shipped 2026-10-21 09:00 UTC · example.invalid (posted at) · canon-2.md froze draft-3.md · live: 1 of 2 paragraphs in the page\'s text (visibility not checked)','shipped (5): the line is '+JSON.stringify(s5.stdout.trim())+' '+s5.stderr);

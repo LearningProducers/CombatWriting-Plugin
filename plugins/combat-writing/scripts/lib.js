@@ -1894,7 +1894,10 @@ var NO_WORDS='the draft has no words: ';
 //     whether it is the last thing in the draft, and whether it sits inside a sentence (text
 //     follows it on its line or an end mark closes it); the address itself is never in the facts,
 //     so no draft text leaves the fence.
-var URL_RE=/\bhttps?:\/\/[^\s<>()"']+|\bwww\.[^\s<>()"']+/gi;
+// An address keeps a balanced pair of parentheses ("Workshop_(Chicago)") and never ends on a closing mark or point, which
+// is the sentence's (Astra's report on 10d4ea3, item 12).
+var URL_TAIL='(?:[^\\s<>()"\']|\\([^\\s<>()"\']*\\))*(?:[^\\s<>()"\'.,;:!?]|\\([^\\s<>()"\']*\\))';
+var URL_RE=new RegExp('\\bhttps?:\\/\\/'+URL_TAIL+'|\\bwww\\.'+URL_TAIL,'gi');
 var ABBREV_RE=/\b(?:[A-Z][a-z]{0,3}|[A-Za-z]|e\.g|i\.e|etc|vs|cf|No|St|Mr|Mrs|Ms|Dr|Prof|Jr|Sr|Inc|Ltd|Co|Corp|Fig|approx|dept)\.(?=\s+[a-z0-9]|\s*[A-Z]\.|$)|\b[A-Z](?:\.[A-Z])+\.|\d\.\d/m;
 function draftFacts(text){
   var src=String(text||'').replace(/\r\n/g,'\n').replace(/^\uFEFF/,'').trimEnd();

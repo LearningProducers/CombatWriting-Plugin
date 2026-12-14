@@ -107,7 +107,7 @@ if(kind==='shipped'){
   var m=re.exec(text);
   var url=m?m[0].replace(/[.,;:!?]+$/,''):null;
   var host=url?lib.hostOf(url):null;
-  var channel=oneLine(m?text.slice(0,m.index)+' '+text.slice(m.index+m[0].length):text)||null;
+  var channel=oneLine(m?text.slice(0,m.index)+' '+text.slice(m.index+m[0].length).replace(/^[.,;:!?]+/,''):text)||null;
   if(!url&&(args.page!==undefined||args.live!==undefined))lib.die('--page and --live need an address in the text; without a link there is no page to check');
   if(args.live!==undefined&&String(args.live).trim().toLowerCase()!=='no')lib.die('--live takes only "no" (the address gave no page); a page that came back goes in --page');
   if(args.live!==undefined&&args.page!==undefined)lib.die('--live no and --page together say two things; give one');
