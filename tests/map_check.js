@@ -103,6 +103,13 @@ var evalLine=seven.filter(function(l){ return l.indexOf('eval cases')>=0; })[0]|
 var evalNames=[], er=/`([a-z0-9-]+)`/g;
 while((m=er.exec(evalLine)))evalNames.push(m[1]);
 compare('evals',evalNames,evals);
+// Item 18b (Astra's report on 10d4ea3): a second count of the eval cases, "six cases", sat beside the list of eight.
+// A number written next to the word cases anywhere in the map must be the count of the folders.
+var NUMS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+(map.match(/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) eval cases\b|`evals\/`, (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) cases\b/gi)||[]).forEach(function(hit){
+  var w=hit.replace(/^`evals\/`, /,'').split(' ')[0].toLowerCase(), n=NUMS[w]!==undefined?NUMS[w]:parseInt(w,10);
+  if(n!==evals.length)fail('item 18b: the map says "'+hit+'" and plugins/combat-writing/evals/ holds '+evals.length);
+});
 
 if(fails.length){ fails.forEach(function(f){ console.log('FAIL '+f); }); process.exit(1); }
 console.log('map_check: pass ('+skills.length+' commands, '+hookFiles.length+' hooks, '+tools.length+' tools, '+fields.length+' key fields, '+scripts.length+' scripts, '+(tests.length+screenTests.length)+' checks, '+evals.length+' evals)');

@@ -231,7 +231,7 @@ Twenty-one files in `plugins/combat-writing/scripts/`, plain Node, no dependenci
 | `open-board.js` | after every round and after `shipped` | one log line; opens the board in your browser |
 | `speak.js` | after every round on a Mac | `rounds/<round>/<seat>.m4a` and the other quality voices, `voices.json`; with `--set`, the project's `voices.json` |
 
-Beside the scripts: `skills/combat-writing/SKILL.md`, the method as the host runs it (the script table, the run steps, the short form); `method/combat-writing.md`, the 19 steps as written in the app, with where the plugin departs from them; `evals/`, six cases for `claude plugin eval`.
+Beside the scripts: `skills/combat-writing/SKILL.md`, the method as the host runs it (the script table, the run steps, the short form); `method/combat-writing.md`, the 19 steps as written in the app, with where the plugin departs from them; `evals/`, the cases for `claude plugin eval` (listed under the checks below).
 
 ## 7. The checks
 
