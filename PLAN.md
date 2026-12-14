@@ -965,7 +965,7 @@ Status: in progress — 2026-12-13 — draft pull request open on main, carrying
 
 ## Part 174 — the release candidate (cw 0.9.45, combat-writing-crew 0.5.37)
 
-Card 625, the desk's order of 2026-12-14 (lpi-ops #861, issuecomment-7708155392), on Fable's plan of 2026-12-14 01:03 CST, section 6, the founder's go of 11:19 CST on #625 ("follow fable's plan exactly only on max plan becaus team crew is capped"). One branch from `10d4ea3`, one draft pull request, never marked ready; nothing merges before the Fable read and Astra's audit of its head. Each item reproduced on `10d4ea3` first (the installed run of 0.9.44, lpi-ops #861 issuecomment-7708116304, and Astra's own commands of lpi-ops #625 issuecomment-7685659885, rerun on `10d4ea3`), then a test red on this branch, then the cure.
+Card 625, the desk's order of 2026-12-14 (lpi-ops #861, issuecomment-7708155392), on Fable's plan of 2026-12-14 01:03 CST, section 6, the founder's go of 11:19 CST on #625: Fable's plan exactly, on the Max plan only, because the team crew is capped. One branch from `10d4ea3`, one draft pull request, never marked ready; nothing merges before the Fable read and Astra's audit of its head. Each item reproduced on `10d4ea3` first (the installed run of 0.9.44, lpi-ops #861 issuecomment-7708116304, and Astra's own commands of lpi-ops #625 issuecomment-7685659885, rerun on `10d4ea3`), then a test red on this branch, then the cure.
 
 What is built.
 

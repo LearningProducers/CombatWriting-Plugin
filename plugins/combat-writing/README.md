@@ -139,7 +139,7 @@ One command per stage, with `/cw:help`, and `/cw:briefs` and `/cw:runs`, which l
 
 - `/cw:help` prints the card, then one keypress picks a stage. `/cw:help all` is the guide; `/cw:help <topic>` one section.
 - `/cw:strategy` stores your draft and your brief (`brief:`). A brief you type is the project's from then on; `brief update:` adds a line.
-- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No seat rates without `rerate`; a prompt the plugin reads as asking for a rewrite (the forming line ends ", a rewrite asked") gets the rewrite first, in full, framed on the board under a Rewrite badge.
+- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No seat rates without `rerate`; a rewrite the forming line marks as asked comes first, in full, framed on the board under a Rewrite badge.
 - `/cw:briefs` lists your briefs.
 - `/cw:runs` lists every run in the project, OPEN or SHIPPED.
 
@@ -151,7 +151,7 @@ Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and
 
 ## What it runs, sends and fetches
 
-- **Runs** skills (the seven commands are skills, and an eighth, `combat-writing`, holds the rules every command follows, and the host loads it on its own when a draft is put to the method), one agent, Node scripts and three hooks, inside your Claude Code session; an agent of your own named `seat` is yours, never judged.
+- **Runs** eight skills (seven commands and `combat-writing`), one agent, Node scripts and three hooks, inside your Claude Code session; an agent of your own named `seat` is yours, never judged.
 - **The hooks** run at session start (the first runs `claude plugin list` and, on a Mac, `say -v ?`, and prints nothing to the person but one line when Node is missing), before every Read, Write and start of an agent (the fence), and after every shell command and start of an agent (the result hook). Each tool hook takes its call, filters it through `sed` and keeps nothing of any call but the plugin's own.
 - **Starts,** besides Node, your system's file opener, for the board, and on a Mac `say`, to record each answer read aloud. Claude Code's sandbox blocks both, so the result hook runs them outside it, for a real run folder the command names.
 - **Sends** nothing outside your session, and holds no keys.
