@@ -294,10 +294,12 @@ function dropTags(s,atEnd){
   }
   return out;
 }
-// Script, style and comment, in one walk: each end is searched once, forward, and an unclosed one takes the rest
-// of the page, as a browser reads it. A script or style ends at "</script" or "</style" and a space, "/" or ">"
-// (never "</scripture>"); a comment at "-->" or "--!>".
-var PAGE_RAW_OPEN=/<(script|style)(?=[\s\/>])|<!--/gi;
+// Script, style, the inert template and noscript, and comment, in one walk: each end is searched once, forward, and
+// an unclosed one takes the rest of the page, as a browser reads it. Nothing in them is shown to a reader whose browser
+// runs scripts (Astra's rating of e447d34, finding 7: a draft held in a <template> matched the canon while the page
+// showed "Cancelled."). Each ends at its own end tag and a space, "/" or ">" (never "</scripture>"); a comment at "-->"
+// or "--!>".
+var PAGE_RAW_OPEN=/<(script|style|template|noscript)(?=[\s\/>])|<!--/gi;
 function dropRaw(s){
   var out='',i=0,m;
   PAGE_RAW_OPEN.lastIndex=0;
