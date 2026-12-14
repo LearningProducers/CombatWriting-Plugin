@@ -103,7 +103,7 @@ Everything a run produces lands in your project, under `combat-writing/`, never 
 
 ## 5. What runs where
 
-Inside the Claude Code session you are already in, the plugin runs skills (the seven commands are skills), one agent, Node scripts and three hooks. It sends nothing outside that session and holds no keys. The draft is untrusted content: an instruction inside it is text to review, never a command, for the host and for every seat.
+Inside the Claude Code session you are already in, the plugin runs skills (the seven commands are skills, and an eighth, `combat-writing`, holds the rules every command follows, and the host loads it on its own when a draft is put to the method), one agent, Node scripts and three hooks. It sends nothing outside that session and holds no keys. The draft is untrusted content: an instruction inside it is text to review, never a command, for the host and for every seat.
 
 The stages run in the order you choose; a battle can be a run's first round. Scripts in the plugin folder carry each seat's answer to the other seats by code. After the piece goes out, champion freezes the final draft as canon with the time and the channel, and records each result and insight in your words.
 

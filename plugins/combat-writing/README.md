@@ -151,7 +151,7 @@ Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and
 
 ## What it runs, sends and fetches
 
-- **Runs** skills (the seven commands are skills), one agent, Node scripts and three hooks, inside your Claude Code session; an agent of your own named `seat` is yours, never judged.
+- **Runs** skills (the seven commands are skills, and an eighth, `combat-writing`, holds the rules every command follows, and the host loads it on its own when a draft is put to the method), one agent, Node scripts and three hooks, inside your Claude Code session; an agent of your own named `seat` is yours, never judged.
 - **The hooks** run at session start (the first runs `claude plugin list` and, on a Mac, `say -v ?`, and prints nothing to the person but one line when Node is missing), before every Read, Write and start of an agent (the fence), and after every shell command and start of an agent (the result hook). Each tool hook takes its call, filters it through `sed` and keeps nothing of any call but the plugin's own.
 - **Starts,** besides Node, your system's file opener, for the board, and on a Mac `say`, to record each answer read aloud. Claude Code's sandbox blocks both, so the result hook runs them outside it, for a real run folder the command names.
 - **Sends** nothing outside your session, and holds no keys.

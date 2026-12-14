@@ -103,6 +103,13 @@ var evalLine=seven.filter(function(l){ return l.indexOf('eval cases')>=0; })[0]|
 var evalNames=[], er=/`([a-z0-9-]+)`/g;
 while((m=er.exec(evalLine)))evalNames.push(m[1]);
 compare('evals',evalNames,evals);
+// Item 18d (Astra's report on 10d4ea3): the validator lists eight skills, cw:combat-writing among them, while the READMEs
+// and the map said the plugin runs skills as "the seven commands". Each place that counts the skills names the eighth.
+['plugins/combat-writing/README.md','README.md','docs/plugin-map.md'].forEach(function(rel){
+  var t=fs.readFileSync(path.join(root,rel),'utf8'), lines=t.split('\n').filter(function(l){return /the seven commands are skills/.test(l);});
+  lines.forEach(function(l){ if(!/`combat-writing`/.test(l))fail('item 18d: '+rel+' says the seven commands are skills and never names the eighth, combat-writing'); });
+});
+if(!fs.existsSync(path.join(plugin,'skills','combat-writing','SKILL.md')))fail('item 18d: the eighth skill is gone; this check reads it');
 // Item 18c (Astra's report on 10d4ea3): the evals README said every case is capped at 40 turns while date-after-cutoff
 // allows 60. Every case whose max_turns is not the README's stated cap is named beside its own number.
 var evReadme=fs.readFileSync(path.join(evalsDir,'README.md'),'utf8'), capM=/capped at (\d+) turns/.exec(evReadme), cap=capM?parseInt(capM[1],10):null;

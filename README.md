@@ -40,7 +40,7 @@ The version is in [plugin.json](plugins/combat-writing/.claude-plugin/plugin.jso
 
 ## What the plugin does, sends and fetches
 
-- **Runs:** skills (the seven commands are skills), one agent, Node scripts and three hooks, inside your Claude Code session.
+- **Runs:** skills (the seven commands are skills, and an eighth, `combat-writing`, holds the rules every command follows, and the host loads it on its own when a draft is put to the method), one agent, Node scripts and three hooks, inside your Claude Code session.
 - **Sends:** nothing outside it.
 - **Fetches:** nothing but the one link you give `/cw:champion shipped`, which the host opens once.
 - **Writes:** in your project, each run in `combat-writing/runs/<run-id>/`, with `record.md` and `board.html`, each paste in `combat-writing/inbox/`, and the files [the map page](docs/plugin-map.md) lists. Outside it, only the data folder Claude Code keeps for the plugin; nothing in the system's temporary folder.
