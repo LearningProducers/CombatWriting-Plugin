@@ -97,7 +97,7 @@ Everything a run produces lands in your project, under `combat-writing/`, never 
 
 **The temporary folder.** In the system's temporary folder nothing is written. `speak.js` hands each answered seat's text to the Mac's speech engine on its standard input. It removes a text file an earlier version left there once it is fifteen minutes old.
 
-**Nothing is fetched by any script.** The one outside connection is the host opening the link given to `shipped`, once, by whichever route of its own returns the page as it is, to record whether it is live and matches canon. The host follows the address's own redirects, so the page it reads can stand on another host than the one in your link. The method text ships inside the plugin, under `method/`. The add-on sends packets to the providers you hold keys for and nowhere else.
+**Nothing is fetched by any script.** The one outside connection is the host opening the link given to `shipped`, once, by whichever route of its own returns the page as it is, to record whether it is live and whether its text holds canon (whether that text is shown is not checked). The host follows the address's own redirects, so the page it reads can stand on another host than the one in your link. The method text ships inside the plugin, under `method/`. The add-on sends packets to the providers you hold keys for and nowhere else.
 
 **The board.** `board.html` loads nothing from the network, its canon controls included: it links the run's own `record.md`, and where the Mac rendered voices it plays the run's own audio files.
 

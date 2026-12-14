@@ -370,11 +370,15 @@ function pageText(raw){
 // A number that names no character (zero, half of a surrogate pair, anything past U+10FFFF) is
 // left out.
 function codeChar(n){ return n>0&&n<=0x10FFFF&&!(n>=0xD800&&n<=0xDFFF)?String.fromCodePoint(n):''; }
+// The words say what code measured (the Fable read of 10d4ea3, finding 7): canon's paragraphs in the page's text, read
+// from its markup with scripts, styles, templates and comments dropped. A hidden element, a title or a textarea is
+// still text there, so whether the reader sees it is not checked, and the words say so.
+var VISIBILITY_NOT_CHECKED=' (visibility not checked)';
 function matchWords(m){
   if(!m)return 'not checked';
-  if(m.status==='matches')return 'matches canon';
-  if(m.status==='partial')return m.found+' of '+m.of+' paragraphs found';
-  return 'not found';
+  if(m.status==='matches')return 'canon in the page\'s text'+VISIBILITY_NOT_CHECKED;
+  if(m.status==='partial')return m.found+' of '+m.of+' paragraphs in the page\'s text'+VISIBILITY_NOT_CHECKED;
+  return 'not found in the page\'s text';
 }
 // A time in words, UTC, to the minute: 2026-10-19 14:02 UTC. A champion line's time (its `at`:
 // shipped, result, insight) comes from the log, a file a hand can edit: one that is missing or

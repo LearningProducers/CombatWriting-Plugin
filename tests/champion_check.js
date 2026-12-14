@@ -22,7 +22,7 @@
 //   - A second shipped, "email to Dana Ruiz", no flags: no canon-2.md, canon's hash unchanged,
 //     canon_new false, "canon.md again (draft-2.md) · no page to check", two Shipped lines.
 //   - draft-3.md then shipped with a page holding one paragraph: canon-2.md from draft-3.md,
-//     "1 of 2 paragraphs found", the board heading naming canon-2.md; then --live no ("not
+//     "1 of 2 paragraphs in the page's text", the board heading naming canon-2.md; then --live no ("not
 //     live", live false); then an address with no flag ("not checked", live null); then a page
 //     holding none of the canon ("not found").
 //   - result twice, the second "Silence." with --at: the log lines, two dated Result lines,
@@ -102,7 +102,7 @@ var ship1=inboxFile('linkedin.shipped.md','https://www.linkedin.com/posts/dana-r
 var page1=inboxFile('linkedin.page.md','Posted by Dana Ruiz\n\nDear board,  buy the company.\n\nThe "numbers" are  in the appendix.\n\n12 comments\n');
 var s1=node('champion.js',['--run',run,'--kind','shipped','--file',ship1,'--page',page1,'--at','2026-10-19T14:02:00Z']);
 check(s1.status===0,'shipped (1): exit '+s1.status+' '+s1.stderr);
-check(s1.stdout.trim()==='Shipped 2026-10-19 14:02 UTC · linkedin.com (LinkedIn post) · canon.md froze draft-2.md · live: matches canon','shipped (1): the line is '+JSON.stringify(s1.stdout.trim()));
+check(s1.stdout.trim()==='Shipped 2026-10-19 14:02 UTC · linkedin.com (LinkedIn post) · canon.md froze draft-2.md · live: canon in the page\'s text (visibility not checked)','shipped (1): the line is '+JSON.stringify(s1.stdout.trim()));
 check(fs.existsSync(path.join(run,'canon.md'))&&sha(path.join(run,'canon.md'))===sha(path.join(run,'draft-2.md')),'shipped (1): canon.md must be byte-equal to draft-2.md');
 var e1=champLines(run).pop();
 check(e1&&e1.event==='champion.shipped'&&e1.at==='2026-10-19T14:02:00.000Z'&&e1.canon==='canon.md'&&e1.canon_new===true&&e1.draft==='draft-2.md'&&e1.sha256===sha(path.join(run,'draft-2.md'))&&e1.url==='https://www.linkedin.com/posts/dana-ruiz_board-letter-abc123'&&e1.host==='linkedin.com'&&e1.channel==='LinkedIn post'&&e1.page==='linkedin.page.md'&&e1.live===true&&e1.match&&e1.match.found===2&&e1.match.of===2&&e1.match.status==='matches'&&e1.source==='linkedin.shipped.md','shipped (1): log line wrong: '+JSON.stringify(e1));
@@ -113,7 +113,7 @@ check(node('render-record.js',['--run',run]).status===0,'render-record after shi
 var rec=read(path.join(run,'record.md'));
 var iNext=rec.indexOf('**Next:**'), iChamp=rec.indexOf('## Champion'), iAns=rec.indexOf('## Answers');
 check(iNext>0&&iChamp>iNext&&iAns>iChamp,'record: ## Champion must sit after the Next line and before ## Answers; got '+iNext+' '+iChamp+' '+iAns);
-check(/\n\*\*Shipped:\*\* 2026-10-19 14:02 UTC · linkedin\.com \(LinkedIn post\) · canon\.md froze draft-2\.md · live: matches canon · https:\/\/www\.linkedin\.com\/posts\/dana-ruiz_board-letter-abc123\n/.test(rec),'record: the Shipped line with the full address is missing; got '+((rec.match(/\*\*Shipped:\*\*[^\n]*/)||[''])[0]));
+check(/\n\*\*Shipped:\*\* 2026-10-19 14:02 UTC · linkedin\.com \(LinkedIn post\) · canon\.md froze draft-2\.md · live: canon in the page's text \(visibility not checked\) · https:\/\/www\.linkedin\.com\/posts\/dana-ruiz_board-letter-abc123\n/.test(rec),'record: the Shipped line with the full address is missing; got '+((rec.match(/\*\*Shipped:\*\*[^\n]*/)||[''])[0]));
 check(/measured by code against the page text the host saved, never by a seat\./.test(rec),'record: the lead sentence of the Champion section is missing');
 var sh=node('render-record.js',['--run',run,'--short']);
 check(sh.status===0&&sh.stdout.indexOf('Shipped')<0&&sh.stdout.indexOf('linkedin')<0&&sh.stdout.trim().split('\n').pop()==='Seat key: seat-1 Test Model · seat-2 Test Model','--short: must carry neither Shipped nor the address and end with the seat key; got '+JSON.stringify(sh.stdout));
@@ -122,7 +122,7 @@ check(sh.status===0&&sh.stdout.indexOf('Shipped')<0&&sh.stdout.indexOf('linkedin
 check(node('render-board.js',['--run',run]).status===0,'render-board after shipped: exit not 0');
 var html=read(path.join(run,'board.html'));
 check(html.indexOf('<p class="round shipped">')>0&&html.indexOf('<p class="round shipped">')<html.indexOf('<h2>The draft'),'board: the Shipped strip must sit above the draft heading');
-check(/<p class="round shipped"><b>Shipped<\/b> · 2026-10-19 14:02 UTC · linkedin\.com \(LinkedIn post\) · canon\.md froze draft-2\.md · live: matches canon · www\.linkedin\.com\/posts\/dana-ruiz_board-letter-abc123 · 0 results · 0 insights<\/p>/.test(html),'board: the Shipped strip is wrong; got '+(/<p class="round shipped">[^]*?<\/p>/.exec(html)||[''])[0]);
+check(/<p class="round shipped"><b>Shipped<\/b> · 2026-10-19 14:02 UTC · linkedin\.com \(LinkedIn post\) · canon\.md froze draft-2\.md · live: canon in the page's text \(visibility not checked\) · www\.linkedin\.com\/posts\/dana-ruiz_board-letter-abc123 · 0 results · 0 insights<\/p>/.test(html),'board: the Shipped strip is wrong; got '+(/<p class="round shipped">[^]*?<\/p>/.exec(html)||[''])[0]);
 check(/<h2>The draft · draft-2\.md, a revision · shipped as canon\.md, which froze draft-2\.md<\/h2>/.test(html),'board: the heading clause; got '+(/<h2>The draft[^<]*<\/h2>/.exec(html)||[''])[0]);
 check(/<h2>Champion: shipped, results, insights<\/h2>/.test(html),'board: the Champion heading is missing');
 check(!/\b(https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(html),'board: an address with its scheme appears');
@@ -147,7 +147,7 @@ check(node('add-draft.js',['--run',run,'--file','rev3.md','--stage','battle']).s
 var page5=inboxFile('site.page.md','Dear board, buy the company.\n\nSomething else entirely.\n');
 var ship5=inboxFile('site.shipped.md','posted at https://example.invalid/letter\n');
 var s5=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',page5,'--at','2026-10-21T09:00:00Z']);
-check(s5.status===0&&s5.stdout.trim()==='Shipped 2026-10-21 09:00 UTC · example.invalid (posted at) · canon-2.md froze draft-3.md · live: 1 of 2 paragraphs found','shipped (5): the line is '+JSON.stringify(s5.stdout.trim())+' '+s5.stderr);
+check(s5.status===0&&s5.stdout.trim()==='Shipped 2026-10-21 09:00 UTC · example.invalid (posted at) · canon-2.md froze draft-3.md · live: 1 of 2 paragraphs in the page\'s text (visibility not checked)','shipped (5): the line is '+JSON.stringify(s5.stdout.trim())+' '+s5.stderr);
 check(fs.existsSync(path.join(run,'canon-2.md'))&&sha(path.join(run,'canon-2.md'))===sha(path.join(run,'draft-3.md'))&&sha(path.join(run,'canon.md'))===canonSha,'shipped (5): canon-2.md from draft-3.md, canon.md untouched');
 var e5=champLines(run).pop();
 check(e5.canon==='canon-2.md'&&e5.canon_new===true&&e5.draft==='draft-3.md'&&e5.match.found===1&&e5.match.of===2&&e5.match.status==='partial','shipped (5): log line wrong: '+JSON.stringify(e5));
@@ -161,14 +161,14 @@ var sNone=node('champion.js',['--run',run,'--kind','shipped','--file',ship5]);
 check(sNone.status===0&&/· not checked: no page text reached the script$/.test(sNone.stdout.trim())&&champLines(run).pop().live===null&&champLines(run).pop().url==='https://example.invalid/letter','shipped (no flag): got '+JSON.stringify(sNone.stdout.trim()));
 var pageNone=inboxFile('none.page.md','A page about something else.\n');
 var sNot=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageNone]);
-check(sNot.status===0&&/· live: not found$/.test(sNot.stdout.trim())&&champLines(run).pop().match.status==='not-found','shipped (page with none of the canon): got '+JSON.stringify(sNot.stdout.trim()));
+check(sNot.status===0&&/· live: not found in the page's text$/.test(sNot.stdout.trim())&&champLines(run).pop().match.status==='not-found','shipped (page with none of the canon): got '+JSON.stringify(sNot.stdout.trim()));
 check(!fs.existsSync(path.join(run,'canon-3.md')),'shipped (5): no canon-3.md: the draft did not change');
 // The HTTP status rides with the page (Astra's second review of 5a75a1c, card 625): a 200 "Page not found" and
 // a final 302 both read "not found" with no status, so the person could not tell a soft 404 or a redirect
 // from a page that lost the canon. --status <code> is the status the host's fetch ended on.
 var pageSoft=inboxFile('soft.page.md','<html><body><h1>Page not found</h1><p>Sorry.</p></body></html>\n');
 var sSoft=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageSoft,'--status','200']);
-check(sSoft.status===0&&/· live \(HTTP 200\): not found$/.test(sSoft.stdout.trim())&&champLines(run).pop().status===200,'shipped (a 200 "Page not found"): the line and the log must keep HTTP 200; got '+JSON.stringify(sSoft.stdout.trim())+' '+sSoft.stderr);
+check(sSoft.status===0&&/· live \(HTTP 200\): not found in the page's text$/.test(sSoft.stdout.trim())&&champLines(run).pop().status===200,'shipped (a 200 "Page not found"): the line and the log must keep HTTP 200; got '+JSON.stringify(sSoft.stdout.trim())+' '+sSoft.stderr);
 var page302=inboxFile('moved.page.md','<html><body><p>Moved.</p></body></html>\n');
 var s302=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',page302,'--status','302']);
 var e302=champLines(run).pop();
@@ -188,9 +188,17 @@ check(s404.status===0&&/· not live: HTTP 404, the address gave no page$/.test(s
 // tags inside a paragraph, entities, a script and a style block, match.
 var pageHtml=inboxFile('post.page.md','<!doctype html><html><head><title>A post</title><style>p{margin:0}</style><script>var x="Dear board";</script></head><body><div class="post"><h1>Dana&#39;s letter</h1><p>Dear <b>board</b>, buy the&nbsp;company.</p>\n<p>The numbers are in the <em>appendix</em>, page&#32;4.</p></div><!-- Dear board, buy the company. --></body></html>\n');
 var sHtml=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageHtml]);
-check(sHtml.status===0&&/· live: matches canon$/.test(sHtml.stdout.trim()),'shipped (HTML page): must match by the page\'s text; got '+JSON.stringify(sHtml.stdout.trim())+' '+sHtml.stderr);
+check(sHtml.status===0&&/· live: canon in the page's text \(visibility not checked\)$/.test(sHtml.stdout.trim()),'shipped (HTML page): must match by the page\'s text; got '+JSON.stringify(sHtml.stdout.trim())+' '+sHtml.stderr);
 var eHtml=champLines(run).pop();
 check(eHtml.page_kind==='html'&&eHtml.digest===false&&eHtml.match&&eHtml.match.status==='matches','shipped (HTML page): log line wrong: '+JSON.stringify(eHtml));
+// Finding 7 (the Fable read of 10d4ea3): a page whose only copy of the canon is in a hidden paragraph, a hidden style,
+// the title or a textarea read "matches canon" while the page showed "Cancelled.". The line says what code measured:
+// canon is in the page's text, and whether that text is shown was not checked.
+['<p hidden>X</p>','<p style="display:none">X</p>','<textarea>X</textarea>'].forEach(function(shape){
+  var hp=inboxFile('hidden.page.md','<html><body>'+shape.replace('X',fs.readFileSync(path.join(run,'canon-2.md'),'utf8').trim().split(/\n\n+/).join('</p><p>'))+'<p>Cancelled.</p></body></html>\n');
+  var sh=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',hp,'--status','200']);
+  check(sh.status===0&&!/matches canon/.test(sh.stdout)&&/visibility not checked\)$/.test(sh.stdout.trim()),'finding 7 ('+shape+'): the line must say what was measured, never "matches canon"; got '+JSON.stringify(sh.stdout.trim()));
+});
 // The statuses a page is live for (Astra's recheck of 0f0d0dc, items 4, 13, 14): live means a final status with
 // content, 200 to 299 but 204 and 205. A 1xx, a 204 or a 205 is no page; a 206 is part of a page, live and not
 // measured; a 304 is no page and no redirect. Each with the page that matches the canon, so a measure would show.
@@ -217,7 +225,7 @@ var runCells=seatMore(node('new-run.js',['--readers','1','--draft','cells.md','-
 var shipCells=inboxFile('cells.shipped.md','https://example.com/price\n');
 var pageCells=inboxFile('cells.page.md','<!doctype html><html><body><table><tr><td>The price is 2</td><td>3 per seat</td></tr></table></body></html>\n');
 var sCells=node('champion.js',['--run',runCells,'--kind','shipped','--file',shipCells,'--page',pageCells]);
-check(sCells.status===0&&!/matches canon/.test(sCells.stdout)&&/· live: not found$/.test(sCells.stdout.trim()),'shipped (table cells): two cells are not one number; got '+JSON.stringify(sCells.stdout.trim())+' '+sCells.stderr);
+check(sCells.status===0&&!/matches canon/.test(sCells.stdout)&&/· live: not found in the page's text$/.test(sCells.stdout.trim()),'shipped (table cells): two cells are not one number; got '+JSON.stringify(sCells.stdout.trim())+' '+sCells.stderr);
 // A cell needs no closing tag in HTML (the cross-read of 89522f2): the next cell's opening tag ends it, so
 // "<td>The price is 2<td>3 per seat</tr>" holds no "23" either. Control: a cell that holds the whole canon
 // still matches, and the word of an unclosed header cell does not join the next cell's.
@@ -290,7 +298,7 @@ check(st11('The price\n\n23 per seat','<html><body><dl><dt>The price</dt><dd>23 
 // same. With no status stored, or a status with content, the mark stands.
 function oldShip(o){ return libr.shippedLine(Object.assign({url:'https://example.com/letter',host:'example.com',canon:'canon.md',canon_new:true,draft:'draft.md',at:'2026-12-01T10:00:00Z',match:{status:'matches'}},o)); }
 [[{live:true,status:204},/· not live: HTTP 204, the address gave no page$/],[{live:true,status:205},/· not live: HTTP 205, the address gave no page$/],[{live:true,status:204,digest:true},/· not live: HTTP 204, the address gave no page$/],
- [{live:true,status:200},/· live \(HTTP 200\): matches canon$/],[{live:true},/· live: matches canon$/]].forEach(function(c){
+ [{live:true,status:200},/· live \(HTTP 200\): canon in the page's text \(visibility not checked\)$/],[{live:true},/· live: canon in the page's text \(visibility not checked\)$/]].forEach(function(c){
   check(c[1].test(oldShip(c[0])),'shippedLine (an older line '+JSON.stringify(c[0])+'): got '+JSON.stringify(oldShip(c[0])));
 });
 // The run's state says the same as the line: its shipped entry's live field is the re-derived mark.
