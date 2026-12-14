@@ -2143,10 +2143,14 @@ var NEGATION_RE=/\b(?:not|n[’']t|never|nor|far\s+from|hardly|without|isn[’']
 // when a comma or a dash does, when a word that opens a clause or a phrase does ("because", "and", "in this state",
 // "with that opener", "at all"), or when what follows names the piece: a pronoun for it, part of it ("any of this",
 // "what you have"), a noun for the piece itself after an article or a possessive ("a draft like this", "such a draft",
-// "your letter"), or "something" or "anything" pointed at it ("something this rough", "anything in this shape");
-// "anything else" stays advice. The rule is for the would-not-send phrases alone: "not ready to send" is a verdict
+// "your letter", "the article", "the thing"), or "something" or "anything" pointed at it, through one preposition or none ("something
+// this rough", "anything in this shape", "something with this many hedges"); "anything else" stays advice. The rule is for the would-not-send phrases alone: "not ready to send" is a verdict
 // whatever follows it (the Fable read of d130d62: "not ready to send because the ask is buried" passed an 8).
-var PIECE_OBJECT_RE=/^\s*(?:$|[,\u2014\u2013-]|(?:it|this|that|these|those|them|yet|now|today|out|off|anywhere|here|again|anymore|either|to|as|in|into|with|without|at|on|by|for|from|like|until|before|after|once|unless|if|because|since|when|while|though|although|and|but|or)\b|(?:something|anything)\s+(?:this|that|so|like\s+this|in\s+(?:this|that|its))\b|(?:any|all|most|much|part|half|one)\s+of\s+(?:it|this|that|these|those|them)\b|what\s+(?:(?:you|we)\s+have|is\s+here|stands)\b|(?:the|your|my|its|our|an?|such\s+an?|any)\s+(?:\w+\s+)?(?:draft|letter|e-?mail|note|post|piece|message|version|pitch|memo|text|reply|copy|page|rewrite|revision)s?\b)/i;
+var PIECE_OBJECT_RE=/^\s*(?:$|[,\u2014\u2013-]|(?:it|this|that|these|those|them|yet|now|today|out|off|anywhere|here|again|anymore|either|to|as|in|into|with|without|at|on|by|for|from|like|until|before|after|once|unless|if|because|since|when|while|though|although|and|but|or)\b|(?:something|anything)\s+(?:(?:with|in|like|of)\s+)?(?:this|that|these|those|so|such|its)\b|(?:something|anything)\s+like\s+it\b|(?:any|all|most|much|part|half|one)\s+of\s+(?:it|this|that|these|those|them)\b|what\s+(?:(?:you|we)\s+have|is\s+(?:here|on\s+the\s+page)|stands)\b|(?:the|your|my|its|our|an?|such\s+an?|any)\s+(?:\w+\s+)?(?:draft|letter|e-?mail|note|post|piece|message|version|pitch|memo|text|reply|copy|page|rewrite|revision|thing|article|essay|proposal|manuscript|speech|statement|document|story|announcement|newsletter|application|submission|release|report)s?\b)/i;
+// An object the list above does not open with is still the piece when its clause, up to a comma or a dash, holds a part
+// of the piece ("a word of it", "any part of this"), a time word ("anything yet") or the state it is in ("the opening
+// as written"): read anywhere in that clause.
+var PIECE_CLAUSE_RE=/\bof\s+(?:it|this|that|these)\b|\b(?:yet|now|today|as\s+is|as\s+written)\b/i;
 var VERB_PHRASE_RE=/(?:send|ship|publish)$/i, READY_PHRASE_RE=/\bready\s/i;
 var CONDITIONAL_RE=/\b(?:make|makes|making|made|until|before|once|if|unless|would\s+be|to\s+be|to\s+get|get|gets|become|becomes|becoming|so\s+(?:that\s+)?it|needs?\s+to\s+be|should\s+be|could\s+be|must\s+be|what\s+would)\b/i;
 function verdictPhrases(text){
@@ -2164,7 +2168,8 @@ function verdictPhrases(text){
     NOT_READY_RE.lastIndex=0;
     if(notReady&&VERB_PHRASE_RE.test(phrase)&&!READY_PHRASE_RE.test(phrase)){
       var rest=flat.slice(m.index+phrase.length), stop=rest.search(/[.!?;:\n]/);
-      if(!PIECE_OBJECT_RE.test(stop<0?rest:rest.slice(0,stop)))continue;
+      var clause=stop<0?rest:rest.slice(0,stop);
+      if(!PIECE_OBJECT_RE.test(clause)&&!PIECE_CLAUSE_RE.test(clause.split(/[,—–]/)[0]))continue;
     }
     var before=clauseBefore(m.index);
     if(!notReady){

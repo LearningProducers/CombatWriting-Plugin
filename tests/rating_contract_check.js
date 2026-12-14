@@ -139,6 +139,22 @@ expectFail('F1 keeps: apostrophes are no quotes','RATING: 8/10\nIt\'s clear, but
  'Do not ship with that opener.','I would not send either version.','I would not send at all.'].forEach(function(s){
   expectFail('a plain verdict under an 8 ('+s+')','RATING: 8/10\n'+s+'\n',/rating 8\/10 calls the draft a working document/);
 });
+// The cross-read of 6b2627a (STOP): five more plain verdicts passed an 8 that 10d4ea3 refuses, because the object list
+// is read at the start of the object alone. An object is also the piece when its clause, up to a comma, holds "of it",
+// "of this", "of that" or "of these", or a time word (yet, now, today, as is); "something" or "anything" may point at
+// the piece through one preposition; and "thing" is a noun for the piece.
+['I would not send a word of it.','I would not ship a single word of it.','I would not publish anything yet.',
+ 'I would not send something with this many hedges.','I would not send the thing.','I would not send any part of this.',
+ 'I would not publish something of this length.',
+ // The piece named by its kind, "as written", "anything like it" and "what is on the page" (the builder's own probe of that cure).
+ 'I would not publish the article.','I would not send the proposal.','I would not ship the manuscript.','I would not send the document.',
+ 'I would not publish the statement.','I would not send the opening as written.','I would not send anything like it.','I should not send what is on the page.'].forEach(function(s){
+  expectFail('a plain verdict under an 8, the object read through its clause ('+s+')','RATING: 8/10\n'+s+'\n',/rating 8\/10 calls the draft a working document/);
+});
+['Solid. Do not send anything with a tracking pixel.','Clear. You should not publish the phone number of the venue.',
+ 'Good. Do not send cash, even now.'].forEach(function(s){
+  expectPass('advice on a detail under an 8, no word of the clause pointing at the piece ('+s+')','RATING: 8/10\n'+s+'\n');
+});
 // Advice on a named detail still passes an 8, an article before another noun among it.
 ['Solid. Don\'t publish their address in the footer.','Strong. It would not send the right signal to open with price.',
  'This will not ship the product for you, but it is a strong pitch.','Clear. Do not send a check; a wire is faster.',
