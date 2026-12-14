@@ -857,7 +857,7 @@ For the founder (CLAUDE.md, his typed line; a peer-ordered build does not edit i
 
 Delivers: the listed plugin's `scripts/lib.js`, `packet.js`, `check-answer.js`, `check-flip.js`, `champion.js`, `render-record.js`, `render-board.js`, `skills/combat-writing/SKILL.md`, `skills/help/SKILL.md` and its version in two places; `tests/flip_check.js`, `state_check.js`, `record_check.js`, `board_check.js`, `packet_check.js`, `rewrite_check.js`, `seat_name_check.js`, `atomic_check.js`. Item 11 adds `add-draft.js` and `new-run.js`. Item 18 adds `speak.js` and the add-on's `server.js` with its version in two places; `tests/crew_check.js` and `tests/speak_check.js`.
 
-Status: in progress — 2026-12-13 — draft pull request open on main.
+Status: delivered — 2026-12-13 — merged in pull request 285 (`e1c239e`).
 
 ## Part 170 — the writer's own words and the shipped status (cw 0.9.41)
 
@@ -878,7 +878,7 @@ Still found, not built, for the part after: Astra's items 6 to 12 and 15 to 17, 
 
 Delivers: the listed plugin's `scripts/lib.js`, `champion.js`, `skills/champion/SKILL.md`, `skills/combat-writing/SKILL.md` and its version in two places; `tests/flip_check.js`, `tests/champion_check.js`.
 
-Status: in progress — 2026-12-13 — draft pull request open on main, stacked on Part 169's.
+Status: delivered — 2026-12-13 — merged in pull request 286 (`6d94b52`).
 
 ## Part 171 — the rest of Astra's recheck (cw 0.9.42)
 
@@ -914,5 +914,27 @@ Red first: atomic_check 1 failure, 38 passing (1); 2 failures, 39 passing (2); 3
 Not reproduced: none. Every item of the eleven reproduced on the code before its cure.
 
 Delivers: the listed plugin's `scripts/lib.js`, `add-draft.js`, `new-run.js`, `brief.js`, `briefs.js`, `runs.js`, `picker.js`, `seats.js`, `speak.js`, `champion.js`, `check-answer.js` and its version in two places; `tests/atomic_check.js`, `tests/brief_check.js`, `tests/champion_check.js`, `tests/flip_check.js`, `tests/speak_check.js`.
+
+Status: delivered — 2026-12-13 — merged in pull request 287 (`e447d34`), cw 0.9.42.
+
+## Part 172 — the vault and the record (cw 0.9.43)
+
+Card 625, the desk's order of 2026-12-13 (lpi-ops #861, issuecomment-7685667890), its PR A: Astra's rating of `e447d34` (6/10, hold submission; lpi-ops #625, issuecomment-7685659885), findings V, 1, 2, 6, 9 and 10, the record and silent loss. The founder's yes to seat 2's ask, in this window, 2026-12-13. Each finding reproduced on `e447d34` with Astra's own command first, then a test red on `e447d34`, then the cure.
+
+What is built.
+
+1. Six first insights at once lose none (V). `champion.js` holds `lib.withLock`, the brief's lock, on the vault from its look to its write. Two first writes each wrote the heading and their own line, and both printed "Insight recorded".
+2. A fallback never renames an earlier answer (1). `lib.seatAt` names an answer's seat from the packet line of the version it was written to, then from a `seat.fallback` logged after that line and before the answer's check (the host starts the seat again on the same packet). The record's answer headings, the board's card and final fold, and a packet's carried answers read it. A fresh reader alone: an outside seat never falls back and is named by the id its provider returns.
+3. The second pass carries the whole prompt (2). `packet.js` logs the person's whole `sfq:`, `sn:`, `n:` or `fq:` text as `task_text`; `lib.roundTask` returns it as `full`, beside the first-paragraph `text` the board and the record show; the crew packet carries `full`.
+4. A brief added later is named (6). `lib.runBrief`: the brief `run.created` names, else the brief the first update gave a run made with none. The short form's Brief line, the runs listing, `/cw:briefs`, the record and board labels, the state and `brief.js` read it; the Started-at line keeps how the run began.
+5. An answer is held to its own packet (9). `lib.boundPacketSha`, the binding `lib.packetFor` made, now shared: `lib.packetLine` returns the line of the packet version the answer was written to, so its cap, contract, sections and rewrite are the ones it was sent. A packet rebuilt after the answer is the next answer's.
+6. One final round reads one draft (10). `packet.js` builds every final packet of a round on the draft its first final packet read (`lib.finalRoundDraft`), and refuses a `--draft` naming another, or that draft changed since: final reads of a revision are a new round. A round already mixed on disk names both drafts on the board, the record's round line and each seat's cell.
+7. `tests/packet_check.js`'s fixture wrote a rated answer while its packet asked for none, then rebuilt the packet; held by item 5, the fixture writes the answer again after the `--rerate` rebuild it means.
+
+Red first, on `e447d34` (the new tests run against a tree of `e447d34`): atomic_check 2 failures, 72 checks (V); fallback_check 3, 77 (1); two_pass_check 2, 46 (2); brief_check 3, 88 (6); record_check 3, 73 (9), then 9, 74 with (10). Astra's commands on `e447d34`: V lost an insight in 22 of 60 races; 1 printed `#### Gamma (Anthropic), seat-2` above Beta's answer; 2's crew packet held `Who is the reader?` alone; 6 printed `Brief: none.` with the brief in the packet; 9 read `failed read`; 10's board said `draft-2.md` and its record `draft.md`. After the cure: 0 of 60, Beta, both paragraphs, the brief named, critique, `draft.md` on both.
+
+Not reproduced: none.
+
+Delivers: the listed plugin's `scripts/lib.js`, `champion.js`, `packet.js`, `render-record.js`, `render-board.js`, `brief.js`, `briefs.js` and its version in two places; `tests/atomic_check.js`, `tests/fallback_check.js`, `tests/two_pass_check.js`, `tests/brief_check.js`, `tests/record_check.js`, `tests/packet_check.js`; this Part, and the status lines of Parts 169 to 171.
 
 Status: in progress — 2026-12-13 — draft pull request open on main.

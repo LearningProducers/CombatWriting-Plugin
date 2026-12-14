@@ -134,6 +134,23 @@ check(/then run a second pass \(issue 88:/.test(rules)&&/then run a second pass 
 check(/^- \*\*Two passes on round one\*\*: `sn:` or `sfq:` on a draft nothing has read runs twice/m.test(help),'the help names the two passes');
 check(/When the packet is a round's second pass \(its title says "second pass: to the crew", issue 88\), the whole answer is To the crew/.test(agent),'the seat agent says the second pass');
 
+// The second pass carries the whole prompt (Astra's rating of e447d34, finding 2): the first pass's packet held both
+// paragraphs of an sfq:, and the crew packet held only the first, cut at the blank line where the board condenses
+// the prompt for display. The packet.built line keeps the person's whole text (task_text); the crew packet carries
+// it whole; the round line the board and the record show stays the first paragraph.
+var mrun=node('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--stage','battle','--name','twopara','--model','Test Model']).stdout.trim();
+fs.writeFileSync(path.join(proj,'two-para.md'),'Who is the reader?\n\nExplain the cost to them.\n');
+node('packet.js',['--run',mrun,'--seat','seat-1','--round','01-battle','--sfq','two-para.md']);
+var first=read(path.join(mrun,'rounds','01-battle','seat-1.packet.md'));
+check(/Who is the reader\?\n\nExplain the cost to them\./.test(first),'two paragraphs, the ground: the first pass carries both paragraphs');
+check((packetLine(mrun,'01-battle','seat-1')||{}).task_text==='Who is the reader?\n\nExplain the cost to them.','two paragraphs: packet.built keeps the person\'s whole text as task_text; got '+JSON.stringify((packetLine(mrun,'01-battle','seat-1')||{}).task_text));
+fs.writeFileSync(path.join(mrun,'rounds','01-battle','seat-1.answer.md'),'Answer\n\nThe library director.\n\nTo the crew\n\nNothing more.\n');
+node('packet.js',['--run',mrun,'--seat','seat-1','--round','01-battle','--crew']);
+var crewP=read(path.join(mrun,'rounds','01-battle','seat-1.crew.packet.md'));
+check(/The round's prompt was, SFQ: Who is the reader\?\n\nExplain the cost to them\./.test(crewP),'two paragraphs: the second pass carries the whole prompt, both paragraphs; got '+JSON.stringify((/The round's prompt was[^]*?\n\n[^\n]*/.exec(crewP)||[''])[0]));
+var mtask=lib.roundTask(mrun,'01-battle');
+check(mtask.text==='Who is the reader?'&&lib.taskLine(mtask)==='SFQ: “Who is the reader?”','two paragraphs: the round line shown stays the first paragraph; got '+lib.taskLine(mtask));
+
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'two_pass_check: '+failures.length+' failure(s), ':'two_pass_check: all passed, ')+passes+' checks');

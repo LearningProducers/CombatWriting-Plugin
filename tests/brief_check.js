@@ -243,6 +243,30 @@ fs.rmSync(proj,{recursive:true,force:true});
   refused('a given brief unreadable',['--brief','locked.md'],function(){ fs.writeFileSync(lock,'The rules.\n'); fs.chmodSync(lock,0); },function(){ fs.chmodSync(lock,0o600); });
 })();
 
+// A brief added to a run made with none is named everywhere (Astra's rating of e447d34, finding 6): the update wrote
+// the run's brief.md and every packet carried it, while the short form and the runs listing said "Brief: none". The
+// run's brief is the one run.created names, else the one the update added; the Started-at line keeps how the run began.
+(function(){
+  var ap=fs.mkdtempSync(path.join(os.tmpdir(),'cw-brief-added-'));
+  fs.writeFileSync(path.join(ap,'d.md'),'We meet on Friday.\n');
+  fs.writeFileSync(path.join(ap,'u.md'),'Audience is teachers.\n');
+  var arun=node('new-run.js',['--draft','d.md','--no-brief','--stage','strategy','--name','added','--model','Test Model'],ap).stdout.trim();
+  var up=node('brief.js',['--run',arun,'--update','u.md','--at','2026-12-10'],ap);
+  check(up.status===0,'added, the ground: the update should be taken; '+up.stderr);
+  node('packet.js',['--run',arun,'--seat','seat-1','--round','01-battle'],ap);
+  check(/Audience is teachers\./.test(read(path.join(arun,'rounds','01-battle','seat-1.packet.md'))),'added, the ground: the packet carries the added brief');
+  var bl=short(arun,ap).stdout.split('\n').filter(function(l){ return /^Brief:/.test(l); })[0]||'';
+  check(bl==='Brief: the project\'s (combat-writing/brief.md), added 2026-12-10; newest update 2026-12-10: Audience is teachers..','added: the short form names the brief the update added, never none; got '+bl);
+  var listed=node('runs.js',[],ap).stdout.split('\n').filter(function(l){ return l.indexOf(path.basename(arun))===0; })[0]||'';
+  check(/ · brief: default · /.test(listed),'added: the runs listing names the default brief, never none; got '+listed);
+  var bs=node('briefs.js',[],ap).stdout;
+  check(new RegExp('runs: '+path.basename(arun)).test(bs),'added: /cw:briefs lists the run under the default brief; got '+JSON.stringify(bs));
+  var st=lib.runState(arun);
+  check(st.brief&&st.brief.present===true,'added: the state says the run has a brief');
+  check(/the draft and no brief stored first/.test(String(st.run.started_line)),'added: the Started-at line keeps how the run began, no brief at the start; got '+st.run.started_line);
+  fs.rmSync(ap,{recursive:true,force:true});
+})();
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'brief_check: '+failures.length+' failure(s), ':'brief_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);

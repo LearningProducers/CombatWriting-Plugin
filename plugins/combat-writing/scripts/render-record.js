@@ -113,7 +113,7 @@ if(newestFacts){out.push('');out.push('**'+lib.FACTS_HEADING+':** '+lib.draftFac
 out.push('');
 // Where the run started (the order of the stages is the person's choice).
 out.push('**Started at:** '+lib.startedAtLine(runDir,log,rounds));
-var briefName=created.brief&&created.brief.name?created.brief.name:null;
+var briefName=(lib.runBrief(log)||{}).name||null;
 if(fs.existsSync(path.join(runDir,'brief.md'))){
   out.push('');
   // The brief by name (Part 86): the label names it, so a project with many briefs reads which one this run judged by.
@@ -172,7 +172,9 @@ rounds.forEach(function(r){
   // The round's task in words, from the packet through lib.roundTask, never the inbox file name.
   var task=lib.roundTask(runDir,r,log);
   var newestDraft=lib.latestDraft(runDir);
-  if(pb)out.push('Draft read: '+pb.draft+(lib.isFinalRound(r)&&newestDraft&&pb.draft!==newestDraft?', an earlier draft (the newest is '+newestDraft+')':'')+(lib.draftChangedSince(runDir,pb)?', changed since this round read it':'')+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
+  var finalDrafts=lib.isFinalRound(r)?log.filter(function(e){return e.event==='packet.built'&&e.round===r&&/^final-/.test(String(e.mode||''))&&typeof e.draft==='string';}).map(function(e){return e.draft;}).filter(function(d,i,a){return a.indexOf(d)===i;}):[];
+  if(pb&&finalDrafts.length>1)out.push('Draft read: '+finalDrafts.join(' and ')+', two drafts in one final round: each seat\'s line in the scoreboard names the draft of each read; the newest is '+newestDraft+'. Task: '+lib.taskLine(task)+'.');
+  else if(pb)out.push('Draft read: '+pb.draft+(lib.isFinalRound(r)&&newestDraft&&pb.draft!==newestDraft?', an earlier draft (the newest is '+newestDraft+')':'')+(lib.draftChangedSince(runDir,pb)?', changed since this round read it':'')+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
   var askedHere=lib.askedIn(runDir,r,log);
   var notAskedHere=askedHere?seats.filter(function(s){return !askedHere[s.id];}).map(function(s){return s.id;}):[];
   if(notAskedHere.length)out.push('');
@@ -182,7 +184,7 @@ rounds.forEach(function(r){
     files.forEach(function(f){
       var p=path.join(runDir,'rounds',r,f);
       out.push('');
-      out.push('#### '+lib.seatLabel(s)+(f.indexOf('.sn.')>=0?' — S/N ratio':f.indexOf('.redflag.')>=0?' — red flags':''));
+      out.push('#### '+lib.seatLabel(lib.seatAt(runDir,r,s,f,log))+(f.indexOf('.sn.')>=0?' — S/N ratio':f.indexOf('.redflag.')>=0?' — red flags':''));
       out.push('');
       var readName=f.indexOf('.sn.')>=0?'sn':f.indexOf('.redflag.')>=0?'redflag':'rating';
       // A missing seat says why when the add-on logged a reason for it (lib.missingReason).
@@ -255,14 +257,14 @@ if(args.next===true){
     var tableEnd=out.indexOf('## Answers');
     s=s.concat(out.slice(tableStart+1,tableEnd).filter(function(l){return l.indexOf('|')===0;}));
     // Which brief the run has, on every round (issue 72): the source and the newest dated update, so the hook's message names it.
-    s.push('',lib.briefLine(createdLine,briefText));
+    s.push('',lib.briefLine(createdLine,briefText,log));
     s.push('','Board: '+path.join(runDir,lib.BOARD_FILE));
   }else{
     s.push(noRoundsLine,'','Started at: '+lib.startedAtLine(runDir,log,rounds));
     // After strategy: the draft's counts, and the one-line warning, before any seat reads it;
     // and which brief the run has (issue 65).
     if(newestFacts)s.push('','Draft: '+lib.draftFactsLine(newestFacts)+(oneLine?'\n'+oneLine:''));
-    s.push('',lib.briefLine(createdLine,briefText));
+    s.push('',lib.briefLine(createdLine,briefText,log));
     // The result before any round (strategy stored the draft, nothing read it): whose rank seated a reader named at its start, and
     // that no seat opens a link. The first result after a round says both again, with the legend (above).
     [lib.rankLine(seats),lib.linksNote(newestText,briefText)].filter(Boolean).forEach(function(l){ s.push('',l); });

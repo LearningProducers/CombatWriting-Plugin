@@ -63,7 +63,7 @@ var newestDraft=lib.latestDraft(runDir);
 var hasBrief=fs.existsSync(path.join(runDir,'brief.md'));
 var readerText=lib.readReader(runDir);
 // The brief by name (Part 86), from run.created.
-var briefName=(function(){ var c=log.filter(function(e){return e.event==='run.created';})[0]; return c&&c.brief&&c.brief.name?c.brief.name:null; })();
+var briefName=(lib.runBrief(log)||{}).name||null;
 
 var esc=lib.escapeHtml;
 // A seat's read: lib.renderLite, the markdown subset after escaping. The draft keeps paras(): the author's text as pasted.
@@ -129,18 +129,20 @@ function cell(seat,round){
 function finalCell(seat,round){
   var f=lib.finalCell(runDir,seat,round,log);
   var out=['sn','redflag'].map(function(k){ var x=Object.assign({c:k},f[k]); if(x.missing)x.why=lib.missingWhy(x.reason); return x; });
-  out.text=f.text; out.draft=f.draft; out.newest=f.newest; out.earlier=f.earlier; out.draft_changed=f.draft_changed;
+  out.text=f.text; out.draft=f.draft; out.drafts=f.drafts; out.mixed=f.mixed; out.newest=f.newest; out.earlier=f.earlier; out.draft_changed=f.draft_changed;
   return out;
 }
 function finalText(f){ return f.text; }
 // The draft each final round read, in words under the final reads' note: named, and marked when a revision came after.
 function finalDraftLine(round){
-  var cells=seats.map(function(s){ return finalCell(s,round); }).filter(function(f){ return f.draft; });
+  var cells=seats.map(function(s){ return finalCell(s,round); }).filter(function(f){ return f.drafts&&f.drafts.length; });
   if(!cells.length)return '';
-  var drafts=cells.map(function(f){ return f.draft; }).filter(function(d,i,a){ return a.indexOf(d)===i; }), newest=cells[0].newest;
+  var drafts=[].concat.apply([],cells.map(function(f){ return f.drafts; })).filter(function(d,i,a){ return a.indexOf(d)===i; }), newest=cells[0].newest;
   var earlier=drafts.some(function(d){ return d!==newest; });
-  var changed=cells.filter(function(f){ return f.draft_changed; }).map(function(f){ return f.draft; }).filter(function(d,i,a){ return a.indexOf(d)===i; });
-  return '<p class="note">'+esc(round)+' read '+esc(drafts.join(' and '))+(earlier?', an earlier draft; the newest is '+esc(newest)+'.':', the newest draft.')+(changed.length?' '+esc(changed.join(' and '))+' changed since it was read.':'')+'</p>';
+  var changed=cells.filter(function(f){ return f.draft_changed; }).length>0;
+  // A round whose reads judged two drafts (built before a final round was held to one) says so, never one of them.
+  if(drafts.length>1)return '<p class="note">'+esc(round)+' read '+esc(drafts.join(' and '))+': its reads judged two drafts, each read named on its seat; the newest is '+esc(newest)+'.'+(changed?' A draft changed since it was read.':'')+'</p>';
+  return '<p class="note">'+esc(round)+' read '+esc(drafts[0])+(earlier?', an earlier draft; the newest is '+esc(newest)+'.':', the newest draft.')+(changed?' '+esc(drafts[0])+' changed since it was read.':'')+'</p>';
 }
 
 var grid={}; seats.forEach(function(s){grid[s.id]={};tableRounds.forEach(function(r){grid[s.id][r]=cell(s,r);});});
@@ -379,7 +381,7 @@ if(rounds.length){
         var f=finalCell(s,r);
         f.forEach(function(x){
           if(x.missing)return;
-          html.push('<details class="fold"><summary>'+esc(lib.seatLabel(s))+' · '+esc(r)+' · '+(x.c==='sn'?'S/N read':'red-flag read')+' ('+x.words+' words)</summary><div class="read">'+read(x.answer)+'</div></details>');
+          html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,r,s,s.id+'.'+x.c+'.answer.md',log)))+' · '+esc(r)+' · '+(x.c==='sn'?'S/N read':'red-flag read')+' ('+x.words+' words)</summary><div class="read">'+read(x.answer)+'</div></details>');
         });
       });
     });
@@ -470,7 +472,7 @@ if(tableRounds.length){
     if(finalRounds.length){ var f=finalCell(s,finalRounds[finalRounds.length-1]); finalLine='<p class="final">'+esc(finalRounds[finalRounds.length-1])+': '+esc(finalText(f))+'</p>'; }
     var note=t?seatNote(t.round,s.id):null;
     var vf=t&&c&&c.kind!=='missing'&&c.kind!=='not-asked'?voiceFile(t.round,s.id):null;
-    html.push('<figure class="frame '+esc(kind)+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'"'+(vf?' data-audio="'+esc(vf.src)+'" data-voice="'+esc(vf.voice)+'" data-renders="'+esc(JSON.stringify(vf.renders))+'"':'')+'>'+ix+'<span class="suit">'+esc(s.company)+'</span>'+badge+'<blockquote>'+esc(quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(s))+(t?' <span class="seat">· round '+esc(t.round)+'</span>':'')+(note?' <span class="note-line">· your note: “'+esc(note)+'”</span>':'')+'</figcaption>'+whyLine+finalLine+fold+'</figure>');
+    html.push('<figure class="frame '+esc(kind)+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'"'+(vf?' data-audio="'+esc(vf.src)+'" data-voice="'+esc(vf.voice)+'" data-renders="'+esc(JSON.stringify(vf.renders))+'"':'')+'>'+ix+'<span class="suit">'+esc(s.company)+'</span>'+badge+'<blockquote>'+esc(quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(t?lib.seatAt(runDir,t.round,s,null,log):s))+(t?' <span class="seat">· round '+esc(t.round)+'</span>':'')+(note?' <span class="note-line">· your note: “'+esc(note)+'”</span>':'')+'</figcaption>'+whyLine+finalLine+fold+'</figure>');
   });
   html.push('</section>');
 }
