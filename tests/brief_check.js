@@ -256,7 +256,7 @@ fs.rmSync(proj,{recursive:true,force:true});
   node('packet.js',['--run',arun,'--seat','seat-1','--round','01-battle'],ap);
   check(/Audience is teachers\./.test(read(path.join(arun,'rounds','01-battle','seat-1.packet.md'))),'added, the ground: the packet carries the added brief');
   var bl=short(arun,ap).stdout.split('\n').filter(function(l){ return /^Brief:/.test(l); })[0]||'';
-  check(bl==='Brief: the project\'s (combat-writing/brief.md), added 2026-12-10; newest update 2026-12-10: Audience is teachers..','added: the short form names the brief the update added, never none; got '+bl);
+  check(bl==='Brief: the project\'s (combat-writing/brief.md), added 2026-12-10; newest update 2026-12-10: Audience is teachers.','added: the short form names the brief the update added, never none; got '+bl);
   var listed=node('runs.js',[],ap).stdout.split('\n').filter(function(l){ return l.indexOf(path.basename(arun))===0; })[0]||'';
   check(/ · brief: default · /.test(listed),'added: the runs listing names the default brief, never none; got '+listed);
   var bs=node('briefs.js',[],ap).stdout;

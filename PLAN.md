@@ -938,3 +938,27 @@ Not reproduced: none.
 Delivers: the listed plugin's `scripts/lib.js`, `champion.js`, `packet.js`, `render-record.js`, `render-board.js`, `brief.js`, `briefs.js` and its version in two places; `tests/atomic_check.js`, `tests/fallback_check.js`, `tests/two_pass_check.js`, `tests/brief_check.js`, `tests/record_check.js`, `tests/packet_check.js`; this Part, and the status lines of Parts 169 to 171.
 
 Status: in progress — 2026-12-13 — draft pull request open on main.
+
+## Part 173 — the checker and the disclosures (cw 0.9.44)
+
+Card 625, the desk's order of 2026-12-13 (lpi-ops #861, issuecomment-7685667890), its PR B: Astra's rating of `e447d34`, findings 3, 4, 5, 7, 8 and 11; and, folded in by the desk (issuecomment-7686859356), the three notes of lpi-ops-17's cross-read of #288. The founder's yes to seat 2's ask, in this window, 2026-12-13, named both pull requests. Each finding reproduced on `e447d34` with Astra's own command first, then a test red, then the cure. Built on #288's branch, merged in at `ad17493`, because the row label of item 7 reads `lib.seatAt`.
+
+What is built.
+
+1. A rating line past the first fails the read (3). `lib.checkAnswer` fails any later line that is a rating line alone, outside the rewrite's fence and a code fence (`lib.ownLines`), in every contract: a critique, a second pass and a final read carry none, and a rated answer carries one, on its first line. The next packet never carries a number the round did not ask for.
+2. NO RED FLAGS stands alone (4). The packet carries the app's clause "No analysis, no suggestions, no summaries beyond the flags. It is completely acceptable to return NO RED FLAGS", and the checker failed that answer for no reasoning. A count still needs its flags. `tests/rating_contract_check.js` pinned the old failure since Part 3; the ruling of 2026-10-08 pins the app's two prompts and their first-line contracts, not a body under NO RED FLAGS, and no ruling in PLAN.md, its archives, RULINGS.md or CLAUDE.md pins one, so the line now pins the pass.
+3. The author's refusal of a rewrite stands (5). `lib.asksRewrite`: a refusal anywhere in the verb's own clause asks for none ("Do not try to rewrite this."); a clause starts after a punctuation mark or and, but, then, so or or; an adverb ending in -ly between the lead words and the verb leaves the order standing ("Can you completely rewrite this?").
+4. Inert page content matches no canon (7). `lib.dropRaw` walks `template` and `noscript` as it walks `script` and `style`.
+5. The verdict is the seat's own (8). `lib.ratedVerdict` reads the seat's designated verdict line first, then its own words; quoted words, a > line and the rewrite are never its verdict; the not-ready phrases take "would not send" and its kin. Astra's further proposal, uncertain language as a warning, is not built: the checker has passes and failures and no warning.
+6. The prepared Data handling answer takes PRIVACY.md's words (11): what is stored in the project, that no run or inbox file is deleted, and what the plugin's data folder holds and for how long.
+7. A scoreboard row names each model in turn (the cross-read's note 1). `lib.seatRowLabel`: a fresh reader that answered under more than one model is named by each, in order, then the model it starts on now when that is another. The record's scoreboard and the board's two tables read it.
+8. The Brief line ends with one period (note 2). It printed "teachers.." where an update ended a sentence, as at `e447d34`.
+9. A final read held to its round says so at the packet (note 3): one line on stderr names the round's draft and the newer one.
+
+Red first: rating_contract_check 21 failures, 185 checks on a tree of `e447d34` (3, 4, 8); rewrite_check 6, 128 (5); champion_check 2, 157 (7); truth_pages_check 4, 458 (11); on this branch before each cure, fallback_check 2, 80 (7), brief_check 1, 90 (8), record_check 1, 83 (9). Astra's commands on `e447d34`: 3 passed `OK critique` and the 7 rode into the next packet; 4 failed `no reasoning after the first line`; 5 failed `no rewrite`; 7 recorded `matches canon`; 8 passed the 8 over "I would not send this." and failed the quoting one; 11's data folder held `first-session` under "keeps nothing elsewhere". After: each as Astra proposed.
+
+Not reproduced: none.
+
+Delivers: the listed plugin's `scripts/lib.js`, `packet.js`, `render-record.js`, `render-board.js` and its version in two places; `docs/directory-checklist.md`; `tests/rating_contract_check.js`, `tests/rewrite_check.js`, `tests/champion_check.js`, `tests/truth_pages_check.js`, `tests/fallback_check.js`, `tests/brief_check.js`, `tests/record_check.js`; this Part.
+
+Status: in progress — 2026-12-13 — draft pull request open on main, carrying #288's commits until #288 merges.

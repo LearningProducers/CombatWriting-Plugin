@@ -239,7 +239,9 @@ function briefLine(created,text,log){
   else if(b.source==='last')s='Brief: from run '+(b.from||'?');
   else if(b.source==='pasted')s='Brief: stored, pasted with the draft';
   else s='Brief: brief.md, stored';
-  return s+briefUpdateWords(text)+'.';
+  var line=s+briefUpdateWords(text);
+  // An update that ends a sentence gives the line its period; one more would print two.
+  return /[.!?…]$/.test(line)?line:line+'.';
 }
 // The host name of an address, by string cut: the scheme and a leading www. dropped, cut at the
 // first slash, query or fragment. stripScheme drops the scheme and the // only, for the board,
@@ -307,10 +309,12 @@ function dropTags(s,atEnd){
   }
   return out;
 }
-// Script, style and comment, in one walk: each end is searched once, forward, and an unclosed one takes the rest
-// of the page, as a browser reads it. A script or style ends at "</script" or "</style" and a space, "/" or ">"
-// (never "</scripture>"); a comment at "-->" or "--!>".
-var PAGE_RAW_OPEN=/<(script|style)(?=[\s\/>])|<!--/gi;
+// Script, style, the inert template and noscript, and comment, in one walk: each end is searched once, forward, and
+// an unclosed one takes the rest of the page, as a browser reads it. Nothing in them is shown to a reader whose browser
+// runs scripts (Astra's rating of e447d34, finding 7: a draft held in a <template> matched the canon while the page
+// showed "Cancelled."). Each ends at its own end tag and a space, "/" or ">" (never "</scripture>"); a comment at "-->"
+// or "--!>".
+var PAGE_RAW_OPEN=/<(script|style|template|noscript)(?=[\s\/>])|<!--/gi;
 function dropRaw(s){
   var out='',i=0,m;
   PAGE_RAW_OPEN.lastIndex=0;
@@ -578,16 +582,23 @@ function ordersFrom(before){
     if(before===''||/[^A-Za-z0-9'’]$/.test(before))return true;
     var w=lastWord(before);
     if(!w||REWRITE_REFUSALS.indexOf(w.word)>=0)return false;
+    // An adverb between the lead words and the verb leaves the order standing ("can you completely rewrite this").
+    if(/^[a-z]{2,}ly$/.test(w.word)){ before=w.before; continue; }
     if(REWRITE_LEADS.indexOf(w.word)<0)return led;
     led=true; before=w.before;
   }
 }
+// A refusal anywhere in the verb's own clause asks for none (Astra's rating of e447d34, finding 5): "do not try to
+// rewrite this" and "I do not want you to rewrite it" read as orders, the refusal standing behind words that lead into
+// the verb. A clause starts at the prompt's start, a punctuation mark, or and, but, then, so or or.
+var CLAUSE_REFUSAL=/\b(?:not|never|no|don[’']?t|cannot|can[’']t|won[’']t|shouldn[’']t|needn[’']t|mustn[’']t)\b/i;
+function clauseOf(before){ var parts=String(before).split(/[.!?;:\n,]|\b(?:and|but|then|so|or)\b/i); return parts[parts.length-1]; }
 function asksRewrite(text){
   text=String(text||''); var m;
   REWRITE_VERBS.lastIndex=0;
-  while((m=REWRITE_VERBS.exec(text))){ if(ordersFrom(text.slice(0,m.index)))return true; }
+  while((m=REWRITE_VERBS.exec(text))){ var before=text.slice(0,m.index); if(!CLAUSE_REFUSAL.test(clauseOf(before))&&ordersFrom(before))return true; }
   REWRITE_NOUN_ASKS.lastIndex=0;
-  while((m=REWRITE_NOUN_ASKS.exec(text))){ var w=lastWord(text.slice(0,m.index)); if(!w||REWRITE_REFUSALS.indexOf(w.word)<0)return true; }
+  while((m=REWRITE_NOUN_ASKS.exec(text))){ var nb=text.slice(0,m.index), w=lastWord(nb); if(CLAUSE_REFUSAL.test(clauseOf(nb)))continue; if(!w||REWRITE_REFUSALS.indexOf(w.word)<0)return true; }
   return false;
 }
 // The rewrite in an answer: the text between the fence lines (each line holding only its fence, markdown
@@ -1387,6 +1398,26 @@ function packetLine(runDir,round,answerFile,log){
 // before the answer's check, in this round or with no round: the host starts the seat again on the same packet
 // after a fallback, so the answer is the new model's. The seat as it stands where no packet line names it, and for an
 // outside seat, which never falls back and is named by the model id its provider returns with the answer.
+// A scoreboard row's label (lpi-ops-17's cross-read of #288, note 1): a row holds a seat's answers across rounds, so a
+// fresh reader that answered under more than one model is named by each, in order, then the model it starts on now
+// when that is another ("Test Beta, then Test Delta (Anthropic), seat-2"); a seat that answered under one keeps its
+// plain label.
+function seatRowLabel(runDir,seat,rounds,log){
+  if(!seat||!isFreshReader(seat))return seatLabel(seat);
+  log=log||readLog(runDir);
+  var names=[];
+  (rounds||[]).forEach(function(r){
+    (isFinalRound(r)?[seat.id+'.sn.answer.md',seat.id+'.redflag.answer.md']:[seat.id+'.answer.md']).forEach(function(a){
+      if(!fs.existsSync(path.join(runDir,'rounds',r,a)))return;
+      var m=seatAt(runDir,r,seat,a,log).model||MODEL_UNREPORTED;
+      if(names[names.length-1]!==m)names.push(m);
+    });
+  });
+  var now=seat.model||MODEL_UNREPORTED;
+  if(names.length&&names[names.length-1]!==now)names.push(now);
+  if(names.length<2)return seatLabel(seat);
+  return names.map(function(m){ return m===MODEL_UNREPORTED?'a model not reported':m; }).join(', then ')+' ('+seat.company+'), '+seat.id;
+}
 function seatAt(runDir,round,seat,answerFile,log){
   if(!seat||!round||!isFreshReader(seat))return seat;
   log=log||readLog(runDir);
@@ -2080,7 +2111,7 @@ function truncateAnswer(text,cap,read,contract){
 // the first one found, in reading order, is the verdict. A "ready" phrase with a negation in
 // the same clause before it ("is not ready to send") reads as not ready; one in a conditional
 // clause ("to make this ready to send", "until it is send-ready") is no verdict at all.
-var NOT_READY_RE=/\b(?:not|isn[’']t|never|nowhere near)\s+(?:yet\s+)?send[- ]ready\b|\bnot\s+(?:yet\s+)?ready\s+(?:to\s+(?:send|ship|publish|go)|as\s+(?:it\s+)?is)\b|\b(?:do\s+not|don[’']t)\s+(?:send|ship|publish)\b|\bback\s+to\s+the\s+drawing\s+board\b/i;
+var NOT_READY_RE=/\b(?:would|should|could|will)\s+not\s+(?:send|ship|publish)\b|\b(?:wouldn[’']t|shouldn[’']t|couldn[’']t|won[’']t|can[’']t|cannot)\s+(?:send|ship|publish)\b|\b(?:not|isn[’']t|never|nowhere near)\s+(?:yet\s+)?send[- ]ready\b|\bnot\s+(?:yet\s+)?ready\s+(?:to\s+(?:send|ship|publish|go)|as\s+(?:it\s+)?is)\b|\b(?:do\s+not|don[’']t)\s+(?:send|ship|publish)\b|\bback\s+to\s+the\s+drawing\s+board\b/i;
 var READY_RE=/\bships?\s+as[- ](?:it\s+)?is\b|\b(?:send|ship|publish)\s+(?:it\s+)?as[- ](?:it\s+)?is\b|\bready\s+to\s+(?:send|ship|publish)\b|\b(?:is|it[’']s|is\s+now|now)\s+send[- ]ready\b|\bsend[- ]ready\s+as[- ](?:it\s+)?is\b|\bships\s+(?:today|now)\b/i;
 var NEGATION_RE=/\b(?:not|n[’']t|never|nor|far\s+from|hardly|without|isn[’']t|aren[’']t|wasn[’']t)\b|n[’']t\b/i;
 var CONDITIONAL_RE=/\b(?:make|makes|making|made|until|before|once|if|unless|would\s+be|to\s+be|to\s+get|get|gets|become|becomes|becoming|so\s+(?:that\s+)?it|needs?\s+to\s+be|should\s+be|could\s+be|must\s+be|what\s+would)\b/i;
@@ -2107,6 +2138,29 @@ function verdictPhrases(text){
   return found;
 }
 function verdictOf(text){ var f=verdictPhrases(text); return f.length?f[0]:null; }
+// The seat's own lines (Astra's rating of e447d34, findings 3 and 8): false for a line inside the rewrite's fence (its
+// version of the draft) or a code fence (quoted material), and for the fence lines themselves. A stray rating line
+// and the verdict are read on the true lines alone.
+function ownLines(lines){
+  var inRw=false, inCode=false;
+  return lines.map(function(l){
+    var s=String(l).trim().replace(/^[`*_]+|[`*_]+$/g,'').trim();
+    if(!inCode&&!inRw&&s===REWRITE_BEGIN){ inRw=true; return false; }
+    if(inRw){ if(s===REWRITE_END)inRw=false; return false; }
+    if(/^\s*(?:```|~~~)/.test(l)){ inCode=!inCode; return false; }
+    return !inCode;
+  });
+}
+// A line that is a rating line and nothing else, with or without bold marks around it.
+var STRAY_RATING_RE=/^\s*(?:\*\*|__)?\s*RATING\s*:\s*\d{1,2}\s*\/\s*10\s*(?:\*\*|__)?\s*$/i;
+// The verdict a rated answer gives, for its number to agree with (finding 8): the seat's designated verdict line
+// first (the first paragraph after the rating line, or of the Answer section), then the rest of its own words. Quoted
+// words (the draft's or another seat's, in quotation marks or a > line) and the rewrite are never the seat's verdict.
+function ratedVerdict(text){
+  var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/), own=ownLines(lines);
+  var mine=lines.filter(function(l,i){ return i>0&&own[i]&&!/^\s*>/.test(l); }).join('\n').replace(/“[^”\n]*”|"[^"\n]*"|‘[^’\n]*’/g,' ');
+  return verdictOf(verdictLine('RATING\n'+mine,'rating'))||verdictOf(mine);
+}
 
 // HTML escaping for the board: every seat's words and every draft are text, never markup.
 function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -2235,7 +2289,7 @@ function checkAnswer(text,wordCap,contract,opts){
       if(rating<1||rating>10)reasons.push('rating '+rating+' is outside 1 to 10');
       else if(rating===7)reasons.push('rating is 7; 7 is forbidden, commit to 6 or 8');
       else{
-        var v=verdictOf(lines.slice(1).join('\n'));
+        var v=ratedVerdict(text);
         if(v&&rating>=8&&v.verdict==='not-ready')reasons.push('rating '+rating+'/10 calls the draft a working document (8 to 10), but the answer\'s words say it is not ready to send; make the number and the verdict agree');
         if(v&&rating<=6&&v.verdict==='ready')reasons.push('rating '+rating+'/10 calls the draft a problem document (1 to 6), but the answer\'s words say it ships as it is; make the number and the verdict agree');
       }
@@ -2249,8 +2303,23 @@ function checkAnswer(text,wordCap,contract,opts){
     else if((m=/^RED FLAGS FOUND: (\d+)$/.exec(first))){value=parseInt(m[1],10);if(value<1)reasons.push('RED FLAGS FOUND: 0 is not a count; say NO RED FLAGS');}
     else reasons.push('first line is not the red-flag line; it must be exactly "NO RED FLAGS" or "RED FLAGS FOUND: X" with nothing else on the line');
   }else die('unknown contract '+contract);
+  // A rating line past the first (Astra's rating of e447d34, finding 3): a critique, a second pass or a final read with
+  // a RATING line on a later line passed, and the next round's packets carried the number, a 7 among them. Any line
+  // that is a rating line alone, outside the rewrite's fence and a code fence, fails the read; a rated answer holds
+  // one rating, on its first line.
+  var own=ownLines(lines), stray=[];
+  lines.forEach(function(l,i){ if(i>0&&own[i]&&STRAY_RATING_RE.test(l))stray.push(i+1); });
+  if(stray.length){
+    var at='line '+stray.join(', line ');
+    if(contract==='critique')reasons.push('this round asked for no rating, and a RATING line stands on '+at+'; remove it');
+    else if(contract==='crew')reasons.push('the second pass asks for no rating, and a RATING line stands on '+at+'; remove it');
+    else if(contract==='rating')reasons.push('a second rating line stands on '+at+'; the one rating is the first line');
+    else reasons.push('this read is not a rating, and a RATING line stands on '+at+'; remove it');
+  }
   var body=lines.slice(contract==='critique'||contract==='crew'?0:1).join('\n');
-  if(body.trim()==='')reasons.push(contract==='critique'?'no critique':contract==='crew'?'no reply to the other seats':'no reasoning after the first line');
+  // NO RED FLAGS stands alone (finding 4): the packet carries the app's clause, "No analysis, no suggestions, no
+  // summaries beyond the flags. It is completely acceptable to return NO RED FLAGS". A count needs its flags.
+  if(body.trim()===''&&!(contract==='redflag'&&value===0))reasons.push(contract==='critique'?'no critique':contract==='crew'?'no reply to the other seats':contract==='redflag'?'no flag after the count line; give each flag with its citation from the text':'no reasoning after the first line');
   var words=wordCount(text);
   // The cap reason names the retry target; it reaches a fresh reader in its retry
   // task and an outside seat in its retry note, so both get the same number from this one line.
@@ -2789,7 +2858,7 @@ function runState(runDir){
 }
 
 module.exports={
-  withLock:withLock, boundPacketSha:boundPacketSha, seatAt:seatAt, runBrief:runBrief,
+  withLock:withLock, ownLines:ownLines, ratedVerdict:ratedVerdict, boundPacketSha:boundPacketSha, seatAt:seatAt, seatRowLabel:seatRowLabel, runBrief:runBrief,
   refuseFolder:refuseFolder,refuseFileRoot:refuseFileRoot,
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,

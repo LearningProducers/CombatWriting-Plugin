@@ -127,6 +127,9 @@ var finalDraft=lib.finalRoundDraft(runDir,args.round,finalMode);
 if(finalDraft&&args.draft&&args.draft!==true&&args.draft!==finalDraft.draft)lib.die('round '+args.round+' read '+finalDraft.draft+', and one final round reads one draft: the final reads of '+args.draft+' are a new final round');
 if(finalDraft&&lib.draftChangedSince(runDir,finalDraft))lib.die(finalDraft.draft+' changed since round '+args.round+' read it, and one final round reads one draft: the final reads of it as it stands are a new final round');
 var draftName=args.draft&&args.draft!==true?args.draft:finalDraft?finalDraft.draft:lib.latestDraft(runDir);
+// Said at the packet step, on stderr so the packet's path stays the one line on stdout: a final read held to the
+// round's draft while a newer one stands.
+if(finalDraft&&!(args.draft&&args.draft!==true)){ var newerDraft=lib.latestDraft(runDir); if(newerDraft&&newerDraft!==finalDraft.draft)process.stderr.write('Round '+args.round+' reads '+finalDraft.draft+', the draft its first final packet read; '+newerDraft+' is newer, and its final reads are a new final round.\n'); }
 if(!draftName)lib.die('no draft in '+runDir+': the run holds a brief alone; add the draft with add-draft.js (sparring or battle with the draft pasted does that)');
 if(!/^draft(-\d+)?\.md$/.test(draftName)||!fs.existsSync(path.join(runDir,draftName)))lib.die('draft '+draftName+' is not in the run');
 var draft=lib.readText(path.join(runDir,draftName));

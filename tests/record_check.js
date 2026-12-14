@@ -337,7 +337,10 @@ fs.rmSync(proj,{recursive:true,force:true});
   nf('add-draft.js',['--run',frun,'--file','rev.md','--stage','battle']);
   var refused=nf('packet.js',['--run',frun,'--seat','seat-1','--round','01-final','--final','redflag','--draft','draft-2.md']);
   check(refused.status===2&&/one final round reads one draft/.test(refused.stderr),'final draft: a --draft other than the round\'s is refused; got '+refused.status+' '+refused.stderr.trim());
-  nf('packet.js',['--run',frun,'--seat','seat-1','--round','01-final','--final','redflag']);
+  var held=nf('packet.js',['--run',frun,'--seat','seat-1','--round','01-final','--final','redflag']);
+  // The packet step says so (lpi-ops-17's cross-read of #288, note 3): a final read built after a revision, inside a
+  // started final round, reads the round's draft, and one line on stderr names it and the newer draft.
+  check(held.status===0&&/^Round 01-final reads draft\.md, the draft its first final packet read; draft-2\.md is newer, and its final reads are a new final round\.$/m.test(held.stderr),'final draft: the packet step names the round\'s draft and the newer one; got '+JSON.stringify(held.stderr));
   var rfLine=fs.readFileSync(path.join(frun,'log.jsonl'),'utf8').trim().split('\n').map(JSON.parse).filter(function(e){ return e.event==='packet.built'&&e.mode==='final-redflag'; }).pop()||{};
   check(rfLine.draft==='draft.md'&&/We meet on Friday\./.test(fs.readFileSync(f+'.redflag.packet.md','utf8'))&&!/cancelled/.test(fs.readFileSync(f+'.redflag.packet.md','utf8')),'final draft: the red-flag packet reads the draft the round\'s first final packet read; got '+rfLine.draft);
   fs.writeFileSync(f+'.redflag.answer.md','NO RED FLAGS\nNone.\n');
