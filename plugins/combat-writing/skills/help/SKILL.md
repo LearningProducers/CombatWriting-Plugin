@@ -215,7 +215,7 @@ The seat each key gives, each resolved from that provider's live catalog when th
 | `xai_api_key` | xAI | xAI's Grok line |
 | `perplexity_api_key` | Perplexity | Perplexity's Sonar line |
 | `openai_api_key` | OpenAI | OpenAI's GPT line |
-| `mistral_api_key` | Mistral AI | Mistral's large line |
+| `mistral_api_key` | Mistral AI | Mistral's large and medium lines |
 | `gemini_api_key` | Google | Google's Gemini line |
 | `ollama_model` | Ollama (local) | the local model you name |
 

@@ -53,7 +53,7 @@
     "mistral_api_key": {
       "type": "string",
       "title": "Mistral API key",
-      "description": "Seats Mistral's large line. Sent only to api.mistral.ai. Leave empty to use a MISTRAL_API_KEY=... line in your owner-only ~/.combat-writing/keys file instead, or to leave the seat out.",
+      "description": "Seats the newest of Mistral's large and medium lines. Sent only to api.mistral.ai. Leave empty to use a MISTRAL_API_KEY=... line in your owner-only ~/.combat-writing/keys file instead, or to leave the seat out.",
       "sensitive": true
     },
     "gemini_api_key": {

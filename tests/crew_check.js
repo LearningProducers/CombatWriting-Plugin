@@ -928,6 +928,14 @@ fake.listen(0,'127.0.0.1',function(){
     check(lib.resolveSeat({match:'^qwen/',prefer:'newest'},cat,{}).id==='qwen/b','resolve: newest qwen');
     check(lib.resolveSeat({match:'^qwen/',prefer:'newest'},cat,{'qwen/b':1}).id==='qwen/a','resolve: a taken id is skipped');
     check(lib.resolveSeat({match:'^nope/',prefer:'newest'},cat,{})===null,'resolve: no match is null');
+    // Item 17 (Astra's report on 10d4ea3): the Mistral seat takes the newest of the large and medium lines, as its match
+    // always has, and every place that names the seat says both, never "large line" alone.
+    var mis=lib.loadProviders().providers.filter(function(x){return x.id==='mistral';})[0], misSeat=mis&&mis.seats[0];
+    check(misSeat&&lib.resolveSeat(misSeat,lib.eligibleCatalog([{id:'mistral-medium',created:2},{id:'mistral-large',created:1}],{}),{}).id==='mistral-medium','item 17: the Mistral seat takes the newest of the two lines');
+    var misPlaces={'providers.json family':misSeat&&misSeat.family,'plugin.json key':(JSON.parse(fs.readFileSync(path.join(crewDir,'.claude-plugin','plugin.json'),'utf8')).userConfig.mistral_api_key||{}).description,
+      'crew README':(fs.readFileSync(path.join(crewDir,'README.md'),'utf8').match(/^\| mistral \|.*$/m)||[''])[0],'help skill':(fs.readFileSync(path.join(crewDir,'..','combat-writing','skills','help','SKILL.md'),'utf8').match(/^\| `mistral_api_key` \|.*$/m)||[''])[0],
+      'plugin map':(fs.readFileSync(path.join(crewDir,'..','..','docs','plugin-map.md'),'utf8').match(/^\| `mistral_api_key` \|.*$/m)||[''])[0]};
+    Object.keys(misPlaces).forEach(function(k){ check(/large and medium lines/.test(misPlaces[k]||''),'item 17: the '+k+' names both Mistral lines; got '+JSON.stringify(misPlaces[k])); });
     // The id scrub itself (issue 58).
     check(lib.scrubIds('in organization `'+ORG+'` for user_ABC123 and proj_12345678, acct_a1b2c3d4, team_X9Y8Z7W6, key_0123456789')==='in organization `org_[redacted]` for user_[redacted] and proj_[redacted], acct_[redacted], team_[redacted], key_[redacted]','scrubIds: the six underscore kinds, got '+lib.scrubIds('in organization `'+ORG+'` for user_ABC123 and proj_12345678, acct_a1b2c3d4, team_X9Y8Z7W6, key_0123456789'));
     check(lib.scrubIds('organization org-AbC1234 and user-u1s2e3r4x5y6z7')==='organization org-[redacted] and user-[redacted]','scrubIds: the hyphenated kinds with a digit in the tail, got '+lib.scrubIds('organization org-AbC1234 and user-u1s2e3r4x5y6z7'));
