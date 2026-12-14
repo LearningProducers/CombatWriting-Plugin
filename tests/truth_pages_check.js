@@ -218,6 +218,14 @@ check(/^HELD\b/.test(result(callsRow)),'docs/directory-checklist.md: the row on 
 check(/^HELD\b/.test(result(readRow)),'docs/directory-checklist.md: the row on a program the validator cannot read through must read HELD, reads "'+result(readRow)+'"');
 check(/accepted/i.test(fontRow)&&/accepted/i.test(callsRow),'docs/directory-checklist.md: the two holds, the bundled fonts and the hook\'s call to another file, must each be recorded as accepted');
 check(/\.claude-plugin\/icon\.png/.test(mainPage)&&/\.claude-plugin\/icon\.png/.test(crewPage),'both checklist pages must name the icon file');
+// The prepared Data handling answer holds what PRIVACY.md says is stored and how long (Astra's rating of e447d34,
+// finding 11): it said the plugin "keeps nothing elsewhere" while the session hook writes the first-session file and
+// the seat hook keeps its records in the data folder Claude Code names for the plugin.
+var dataRow=row(mainPage,/\*\*Data handling\*\*/);
+check(!/keeps nothing elsewhere/.test(dataRow),'docs/directory-checklist.md: the Data handling answer still says the plugin keeps nothing elsewhere');
+check(/the data folder Claude Code names for the plugin/.test(dataRow)&&/the data folder Claude Code names for the plugin/.test(privacy),'docs/directory-checklist.md: the Data handling answer must name the data folder Claude Code names for the plugin, in PRIVACY.md\'s words');
+check(/first-session check ran/.test(dataRow)&&/first-session check ran/.test(privacy)&&/30 days/.test(dataRow)&&/30 days/.test(privacy),'docs/directory-checklist.md: the Data handling answer must say what the data folder holds and how long, as PRIVACY.md does');
+check(/Neither plugin deletes a run or an inbox file/.test(privacy)&&/deletes no run and no inbox file/.test(dataRow),'docs/directory-checklist.md: the Data handling answer must say the run folders and the inbox stay until the person deletes them, as PRIVACY.md does');
 
 // A DECISION IS WRITTEN AS THE DECISION.
 // The marker phrases, and after one of them a span in double quotation marks. The quotation
