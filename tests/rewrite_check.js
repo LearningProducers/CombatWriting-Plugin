@@ -303,6 +303,19 @@ check(nk1.status===1&&/rewrite/i.test(nk1.stdout.split('\n')[0]),'note kind, the
 var nk2=node('check-answer.js',[nkA,'--run',nk]);
 var nkLine=nk2.stdout.split('\n')[0];
 check(nk2.status===0&&nkLine.indexOf('without its two sections')<0&&/accepted without its rewrite on the second check/.test(nkLine),'note kind: the second check names the missing rewrite, never the two sections; got '+nkLine);
+// 12. The author's refusal stands and an adverb leaves the order standing (Astra's rating of e447d34, finding 5): "Do not
+// try to rewrite this." built a packet that asked for a rewrite and failed the seat's critique for carrying none, and
+// "Can you completely rewrite this?" asked for none. A refusal in the verb's own clause asks for none; a clause after a
+// punctuation mark or and, but, then, so or or is a clause of its own.
+['Do not try to rewrite this.','I do not want you to rewrite it.',"Please don't rewrite anything; just rate it.",'Never rewrite the greeting.','I do not want a rewrite.'].forEach(function(t){ check(lib.asksRewrite(t)===false,'finding 5: "'+t+'" asks for no rewrite; asksRewrite said '+lib.asksRewrite(t)); });
+['Can you completely rewrite this?','Please fully rewrite the close.','Only rewrite the close.','Do not cut the ask; rewrite the close.','Keep the facts, and rewrite the opening.','Do not cut the ask and rewrite the close.'].forEach(function(t){ check(lib.asksRewrite(t)===true,'finding 5: "'+t+'" asks for a rewrite; asksRewrite said '+lib.asksRewrite(t)); });
+fs.writeFileSync(path.join(proj,'norw.md'),'Do not try to rewrite this.\n');
+var nr=node('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name','norewrite','--model','Test Model']).stdout.trim();
+node('packet.js',['--run',nr,'--seat','seat-1','--round','01-battle','--n','norw.md']);
+var nrA=path.join(nr,'rounds','01-battle','seat-1.answer.md');
+fs.writeFileSync(nrA,'The opening needs evidence.\n');
+var nrC=node('check-answer.js',[nrA,'--run',nr]);
+check(nrC.status===0&&/OK critique/.test(nrC.stdout),'finding 5: a critique to "Do not try to rewrite this." passes with no rewrite; got '+nrC.stdout.split('\n')[0]);
 fs.rmSync(proj,{recursive:true,force:true});
 if(failures.length){ console.log('rewrite_check: '+failures.length+' failure(s), '+(passes+failures.length)+' checks'); failures.forEach(function(f){console.log('FAIL '+f);}); process.exit(1); }
 console.log('rewrite_check: all passed, '+passes+' checks');
