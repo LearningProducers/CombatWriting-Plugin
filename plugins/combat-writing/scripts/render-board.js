@@ -129,18 +129,20 @@ function cell(seat,round){
 function finalCell(seat,round){
   var f=lib.finalCell(runDir,seat,round,log);
   var out=['sn','redflag'].map(function(k){ var x=Object.assign({c:k},f[k]); if(x.missing)x.why=lib.missingWhy(x.reason); return x; });
-  out.text=f.text; out.draft=f.draft; out.newest=f.newest; out.earlier=f.earlier; out.draft_changed=f.draft_changed;
+  out.text=f.text; out.draft=f.draft; out.drafts=f.drafts; out.mixed=f.mixed; out.newest=f.newest; out.earlier=f.earlier; out.draft_changed=f.draft_changed;
   return out;
 }
 function finalText(f){ return f.text; }
 // The draft each final round read, in words under the final reads' note: named, and marked when a revision came after.
 function finalDraftLine(round){
-  var cells=seats.map(function(s){ return finalCell(s,round); }).filter(function(f){ return f.draft; });
+  var cells=seats.map(function(s){ return finalCell(s,round); }).filter(function(f){ return f.drafts&&f.drafts.length; });
   if(!cells.length)return '';
-  var drafts=cells.map(function(f){ return f.draft; }).filter(function(d,i,a){ return a.indexOf(d)===i; }), newest=cells[0].newest;
+  var drafts=[].concat.apply([],cells.map(function(f){ return f.drafts; })).filter(function(d,i,a){ return a.indexOf(d)===i; }), newest=cells[0].newest;
   var earlier=drafts.some(function(d){ return d!==newest; });
-  var changed=cells.filter(function(f){ return f.draft_changed; }).map(function(f){ return f.draft; }).filter(function(d,i,a){ return a.indexOf(d)===i; });
-  return '<p class="note">'+esc(round)+' read '+esc(drafts.join(' and '))+(earlier?', an earlier draft; the newest is '+esc(newest)+'.':', the newest draft.')+(changed.length?' '+esc(changed.join(' and '))+' changed since it was read.':'')+'</p>';
+  var changed=cells.filter(function(f){ return f.draft_changed; }).length>0;
+  // A round whose reads judged two drafts (built before a final round was held to one) says so, never one of them.
+  if(drafts.length>1)return '<p class="note">'+esc(round)+' read '+esc(drafts.join(' and '))+': its reads judged two drafts, each read named on its seat; the newest is '+esc(newest)+'.'+(changed?' A draft changed since it was read.':'')+'</p>';
+  return '<p class="note">'+esc(round)+' read '+esc(drafts[0])+(earlier?', an earlier draft; the newest is '+esc(newest)+'.':', the newest draft.')+(changed?' '+esc(drafts[0])+' changed since it was read.':'')+'</p>';
 }
 
 var grid={}; seats.forEach(function(s){grid[s.id]={};tableRounds.forEach(function(r){grid[s.id][r]=cell(s,r);});});

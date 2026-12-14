@@ -120,7 +120,13 @@ if(crewPass&&!fs.existsSync(path.join(runDir,'rounds',args.round)))lib.die('--cr
 var contract=finalMode?finalMode:crewPass?'crew':(lib.roundKind(args.round)==='battle'&&!rerate)?'critique':'rating';
 var rated=contract==='rating';
 
-var draftName=args.draft&&args.draft!==true?args.draft:lib.latestDraft(runDir);
+// One final round reads one draft (Astra's rating of e447d34, finding 10): the round's first final packet names it, and
+// every later final packet of the round reads it, so its S/N and red-flag reads never judge two drafts. A --draft naming
+// another draft, or that draft changed since the round read it, is refused: final reads of a revision are a new round.
+var finalDraft=lib.finalRoundDraft(runDir,args.round,finalMode);
+if(finalDraft&&args.draft&&args.draft!==true&&args.draft!==finalDraft.draft)lib.die('round '+args.round+' read '+finalDraft.draft+', and one final round reads one draft: the final reads of '+args.draft+' are a new final round');
+if(finalDraft&&lib.draftChangedSince(runDir,finalDraft))lib.die(finalDraft.draft+' changed since round '+args.round+' read it, and one final round reads one draft: the final reads of it as it stands are a new final round');
+var draftName=args.draft&&args.draft!==true?args.draft:finalDraft?finalDraft.draft:lib.latestDraft(runDir);
 if(!draftName)lib.die('no draft in '+runDir+': the run holds a brief alone; add the draft with add-draft.js (sparring or battle with the draft pasted does that)');
 if(!/^draft(-\d+)?\.md$/.test(draftName)||!fs.existsSync(path.join(runDir,draftName)))lib.die('draft '+draftName+' is not in the run');
 var draft=lib.readText(path.join(runDir,draftName));

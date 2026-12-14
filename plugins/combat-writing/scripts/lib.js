@@ -2678,17 +2678,33 @@ function finalCell(runDir,seat,round,log){
     var r=checkAnswer(text,capInForce(runDir,round,p,logged,log),c);
     out[c]={missing:false,ok:r.ok,value:r.ok?r.value:null,reasons:r.reasons||[],truncated:truncationOf(log,seat.id,round,c,sha256(fs.readFileSync(p))),stopped:stoppedOf(log,seat.id,round,c,sha256(fs.readFileSync(p))),file:rel,words:wordCount(text),answer:text};
   });
-  // The draft the final reads read (the record-integrity plan, item 3), from the seat's final packet lines: a
-  // final round run before a revision read an earlier draft, and every surface says so.
-  var line=lastLogWhere(log,function(e){return e.event==='packet.built'&&e.round===round&&e.seat===seat.id&&(e.mode==='final-sn'||e.mode==='final-redflag');});
-  out.draft=line&&typeof line.draft==='string'?line.draft:null;
+  // The draft each final read read (the record-integrity plan, item 3), from the seat's packet line for that read: a
+  // final round run before a revision read an earlier draft, and every surface says so. A round whose two reads read
+  // two drafts (built before one final round was held to one draft, finding 10 of Astra's rating of e447d34) is
+  // mixed, and every surface names each read's draft rather than one of them.
+  var lines={};
+  ['sn','redflag'].forEach(function(c){ lines[c]=lastLogWhere(log,function(e){return e.event==='packet.built'&&e.round===round&&e.seat===seat.id&&e.mode==='final-'+c;}); out[c].draft=lines[c]&&typeof lines[c].draft==='string'?lines[c].draft:null; });
+  out.drafts=[out.sn.draft,out.redflag.draft].filter(function(d,i,a){ return d&&a.indexOf(d)===i; });
+  out.mixed=out.drafts.length>1;
+  out.draft=out.drafts.length===1?out.drafts[0]:null;
   out.newest=latestDraft(runDir);
-  out.earlier=!!(out.draft&&out.newest&&out.draft!==out.newest);
-  out.draft_changed=draftChangedSince(runDir,line);
+  out.earlier=!!(out.newest&&out.drafts.some(function(d){ return d!==out.newest; }));
+  out.draft_changed=draftChangedSince(runDir,lines.sn)||draftChangedSince(runDir,lines.redflag);
   out.text=finalText(out);
   return out;
 }
-function earlierDraftMark(f){ return (f&&f.earlier?' · an earlier draft ('+f.draft+')':'')+(f&&f.draft_changed?' · '+f.draft+', changed since it was read':''); }
+function earlierDraftMark(f){
+  if(f&&f.mixed)return ' · two drafts: S/N read '+f.sn.draft+', red flags read '+f.redflag.draft+(f.draft_changed?' · a draft changed since it was read':'');
+  return (f&&f.earlier?' · an earlier draft ('+f.draft+')':'')+(f&&f.draft_changed?' · '+f.draft+', changed since it was read':'');
+}
+// The packet line that fixes a final round's draft: the round's first final packet line naming a draft (any seat,
+// either read), or null before the round's first final packet. finalMode null answers null.
+function finalRoundDraft(runDir,round,finalMode,log){
+  if(!finalMode)return null;
+  var found=null;
+  (log||readLog(runDir)).some(function(e){ if(e.event==='packet.built'&&e.round===round&&/^final-/.test(String(e.mode||''))&&typeof e.draft==='string'){ found=e; return true; } return false; });
+  return found;
+}
 // Whether the draft a packet line names has changed since that packet read it: the line's draft_sha256 against
 // the file as it stands. A line from before the hash was logged, or a draft gone, says nothing.
 function draftChangedSince(runDir,line){
@@ -2796,5 +2812,5 @@ module.exports={
   URL_RE:URL_RE,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,pageText:pageText,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
   DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipInputs:flipInputs,flipOf:flipOf,packetPathOf:packetPathOf,packetCarried:packetCarried,packetFor:packetFor,EVIDENCE_FILES:EVIDENCE_FILES,EVIDENCE_UNVERIFIED:EVIDENCE_UNVERIFIED,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
   normalizeQuote:normalizeQuote,holdsWords:holdsWords,attributedQuotes:attributedQuotes,quotePassages:quotePassages,checkFlip:checkFlip,
-  earlierDraftMark:earlierDraftMark,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
+  earlierDraftMark:earlierDraftMark,finalRoundDraft:finalRoundDraft,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
 };
