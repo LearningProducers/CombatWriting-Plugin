@@ -263,6 +263,13 @@ check(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text.indexOf('
 var libr=require(path.join(scripts,'lib.js')), CANON11='Dear board, buy the company before Friday.';
 function st11(canon,html){ return libr.canonMatch(canon,libr.pageText(html).text).status; }
 check(st11(CANON11,'<html><body><p>Hello</p><script>var a="</scripture>"; var b="Dear board, buy the company before Friday.";</script></body></html>')==='not-found','pageText: a script holding "</scripture>" ends at its own end tag, its later text never page text');
+// Inert content is no page text (Astra's rating of e447d34, finding 7): a draft held in a <template>, which no browser
+// shows, matched the canon while the page showed "Cancelled."; the same for <noscript>, which a browser running scripts
+// does not show. Through champion.js the shipped line says not found, never matches.
+check(st11(CANON11,'<html><body><template>Dear board, buy the company before Friday.</template><p>Cancelled.</p></body></html>')==='not-found','pageText: a <template> is inert, its text never page text');
+check(st11(CANON11,'<html><body><noscript>Dear board, buy the company before Friday.</noscript><p>Cancelled.</p></body></html>')==='not-found','pageText: a <noscript> is not shown where scripts run, its text never page text');
+check(st11(CANON11,'<html><body><template>x</template><p>Dear board, buy the company before Friday.</p></body></html>')==='matches','pageText: the text after a <template> is page text');
+check(st11(CANON11,'<html><body><p>Dear board, buy the company before Friday.</p><templates>no</templates></body></html>')==='matches','pageText: "<templates>" is no template');
 check(st11(CANON11,'<html><body><p>Hello</p><img alt="Q3 > Q2. Dear board, buy the company before Friday."></body></html>')==='not-found','pageText: an attribute value holding ">" is no page text');
 check(st11(CANON11,'<html><body><table><tr><td title="x > Dear board, buy the company before Friday.">Hi</td></tr></table></body></html>')==='not-found','pageText: a cell\'s attribute value holding ">" is no page text');
 check(st11('Dear board, buy the company\n\nVote on Friday','<html><body><p>Dear board, buy the company<p>Vote on Friday</body></html>')==='matches','pageText: paragraphs whose closing tag is left out stay apart; got '+JSON.stringify(libr.pageText('<html><body><p>Dear board, buy the company<p>Vote on Friday</body></html>').text));
