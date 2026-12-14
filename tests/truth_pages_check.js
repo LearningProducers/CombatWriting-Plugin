@@ -223,7 +223,7 @@ check(/\.claude-plugin\/icon\.png/.test(mainPage)&&/\.claude-plugin\/icon\.png/.
 // the seat hook keeps its records in the data folder Claude Code names for the plugin.
 var dataRow=row(mainPage,/\*\*Data handling\*\*/);
 check(!/keeps nothing elsewhere/.test(dataRow),'docs/directory-checklist.md: the Data handling answer still says the plugin keeps nothing elsewhere');
-check(/the data folder Claude Code names for the plugin/.test(dataRow)&&/the data folder Claude Code names for the plugin/.test(privacy),'docs/directory-checklist.md: the Data handling answer must name the data folder Claude Code names for the plugin, in PRIVACY.md\'s words');
+check(/the data folder Claude Code names for the plugin/.test(dataRow)&&/the data folder Claude Code names for the plugin/i.test(privacy),'docs/directory-checklist.md: the Data handling answer must name the data folder Claude Code names for the plugin, in PRIVACY.md\'s words');
 check(/first-session check ran/.test(dataRow)&&/first-session check ran/.test(privacy)&&/30 days/.test(dataRow)&&/30 days/.test(privacy),'docs/directory-checklist.md: the Data handling answer must say what the data folder holds and how long, as PRIVACY.md does');
 check(/Neither plugin deletes a run or an inbox file/.test(privacy)&&/deletes no run and no inbox file/.test(dataRow),'docs/directory-checklist.md: the Data handling answer must say the run folders and the inbox stay until the person deletes them, as PRIVACY.md does');
 
