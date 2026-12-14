@@ -1365,10 +1365,12 @@ function previousRound(runDir,beforeRound){
 // rebuild; no later check moves it), else the version the answer's check was run against (answer.checked's
 // packet_sha256 for the bytes on disk; a line from before the hash was logged binds by name). Null when nothing
 // binds the answer as it stands, as for an answer not yet written or not yet checked.
-function boundPacketSha(runDir,round,answerFile,log){
+// answerSha, when given, is the hash of the bytes the caller read (check-answer.js reads the answer once), so the
+// binding is of those bytes and the file is not read again.
+function boundPacketSha(runDir,round,answerFile,log,answerSha){
   var name=path.basename(answerFile), seatId=name.replace(/(\.sn|\.redflag|\.crew)?\.answer\.md$/,'');
   var rel='rounds/'+round+'/'+name, ap=path.join(runDir,rel);
-  var answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
+  if(typeof answerSha!=='string')answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
   var bound=null, rebuilt=null;
   (log||readLog(runDir)).forEach(function(e){
     if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===rel&&typeof e.packet_sha256==='string'&&(typeof e.answer_sha256!=='string'||e.answer_sha256===answerSha))bound=e.packet_sha256;
@@ -1380,11 +1382,11 @@ function boundPacketSha(runDir,round,answerFile,log){
 // (boundPacketSha), else the round's latest line for that packet. A packet rebuilt after the answer (a rerate, a
 // changed draft) is the next answer's packet, never this one's: the contract, the cap, the sections, the rewrite
 // and the seat's name all come from the version the seat was sent.
-function packetLine(runDir,round,answerFile,log){
+function packetLine(runDir,round,answerFile,log,answerSha){
   var packetName=path.basename(answerFile).replace(/\.answer\.md$/,'.packet.md');
   var seatId=path.basename(answerFile).replace(/(\.sn|\.redflag|\.crew)?\.answer\.md$/,'');
   log=log||readLog(runDir);
-  var bound=boundPacketSha(runDir,round,answerFile,log), latest=null, match=null;
+  var bound=boundPacketSha(runDir,round,answerFile,log,answerSha), latest=null, match=null;
   log.forEach(function(e){
     if(e.event!=='packet.built'||e.round!==round||e.seat!==seatId||e.file!=='rounds/'+round+'/'+packetName)return;
     latest=e;
@@ -1439,8 +1441,8 @@ function packetPathOf(runDir,round,answerFile){
 // The word cap a seat was sent for one answer file: the round's packet.built log line for
 // that packet, else the "Under N words." line of the packet file, else null. check-answer.js
 // and roundAnswers use the same lookup, so a live check never applies a cap the seat was not sent.
-function capSent(runDir,round,answerFile,log){
-  var e=packetLine(runDir,round,answerFile,log);
+function capSent(runDir,round,answerFile,log,answerSha){
+  var e=packetLine(runDir,round,answerFile,log,answerSha);
   if(e&&typeof e.word_cap==='number')return e.word_cap;
   var packetPath=packetPathOf(runDir,round,answerFile);
   if(fs.existsSync(packetPath)){
@@ -1465,8 +1467,8 @@ function capInForce(runDir,round,answerFile,logged,log){
 // contract, else the packet file's no-rating line, else the contract the file name implies.
 // Every live check of an answer file uses this, so a seat is never held to a contract it
 // was not sent.
-function contractSent(runDir,round,answerFile,log){
-  var e=packetLine(runDir,round,answerFile,log);
+function contractSent(runDir,round,answerFile,log,answerSha){
+  var e=packetLine(runDir,round,answerFile,log,answerSha);
   if(e&&e.contract)return e.contract;
   var packetPath=packetPathOf(runDir,round,answerFile);
   if(fs.existsSync(packetPath)&&packetHead(readText(packetPath)).indexOf(NO_RATING_LINE)>=0)return 'critique';
@@ -1474,8 +1476,8 @@ function contractSent(runDir,round,answerFile,log){
 }
 // Whether the packet a seat was sent asked for the two sections (issue 80): the packet.built
 // line's `sections`, else the packet file carrying SECTIONS_LINE; a packet built by hand, false.
-function sectionsSent(runDir,round,answerFile,log){
-  var e=packetLine(runDir,round,answerFile,log);
+function sectionsSent(runDir,round,answerFile,log,answerSha){
+  var e=packetLine(runDir,round,answerFile,log,answerSha);
   if(e&&typeof e.sections==='boolean')return e.sections;
   var packetPath=packetPathOf(runDir,round,answerFile);
   if(!fs.existsSync(packetPath))return false;
@@ -1551,8 +1553,8 @@ function copyOf(logged,seats){
 }
 // Whether the packet asked for a rewrite (issue 103): the packet.built line's `rewrite`, else the
 // packet file carrying REWRITE_LINE; a packet built by hand, false.
-function rewriteSent(runDir,round,answerFile,log){
-  var e=packetLine(runDir,round,answerFile,log);
+function rewriteSent(runDir,round,answerFile,log,answerSha){
+  var e=packetLine(runDir,round,answerFile,log,answerSha);
   if(e&&typeof e.rewrite==='boolean')return e.rewrite;
   var packetPath=packetPathOf(runDir,round,answerFile);
   return fs.existsSync(packetPath)&&packetHead(readText(packetPath)).indexOf(REWRITE_LINE)>=0;

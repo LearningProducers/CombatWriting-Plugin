@@ -323,6 +323,11 @@ fs.writeFileSync(f3,validText);
 var swapped=cp.spawnSync(process.execPath,['-r',swapStub,path.join(scripts,'check-flip.js'),'--run',run,'--round','02-battle','--seat','seat-3'],{cwd:proj,encoding:'utf8',env:Object.assign({},process.env,{CW_SWAP_PATH:f3,CW_SWAP_TEXT:'RATING: 4/10\nI changed my mind on my own.\n'})});
 var swappedLine=logOf(run).filter(function(e){return e.event==='flip.checked'&&e.seat==='seat-3';}).pop();
 check(swapped.status===0&&swappedLine&&swappedLine.status==='flip-valid'&&swappedLine.sha256===lib.sha256(Buffer.from(validText,'utf8')),'check-flip: the logged hash is the hash of the text it checked, from one read; got '+JSON.stringify(swappedLine&&{s:swappedLine.status,h:swappedLine.sha256&&swappedLine.sha256.slice(0,12)})+' want '+lib.sha256(Buffer.from(validText,'utf8')).slice(0,12));
+// F3 (the Fable read of 10d4ea3): check-answer.js read the answer a second time to hash it for answer.checked. Under
+// the same preload, the logged hash must be the hash of the bytes it checked.
+var caSwapped=cp.spawnSync(process.execPath,['-r',swapStub,path.join(scripts,'check-answer.js'),f3,'--run',run],{cwd:proj,encoding:'utf8',env:Object.assign({},process.env,{CW_SWAP_PATH:f3,CW_SWAP_TEXT:'RATING: 2/10\nNot the bytes checked.\n'})});
+var caLine=logOf(run).filter(function(e){return e.event==='answer.checked'&&e.seat==='seat-3'&&e.round==='02-battle';}).pop();
+check(caSwapped.status===0&&caLine&&caLine.rating===4&&caLine.answer_sha256===lib.sha256(Buffer.from(validText,'utf8')),'check-answer: the logged hash is the hash of the text it checked, from one read; got '+JSON.stringify(caLine&&{r:caLine.rating,h:caLine.answer_sha256}));
 
 // The packet as sent (card 625, the record-integrity plan, item 1): a flip's verdict follows what the seat's
 // packet carried and the earlier rating it stated, never the files as they stand later.

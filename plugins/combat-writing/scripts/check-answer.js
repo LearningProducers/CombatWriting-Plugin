@@ -44,18 +44,22 @@ var runDir=(args.run&&args.run!==true)?path.resolve(args.run):null;
 var rel=runDir?path.relative(runDir,path.resolve(file)).split(path.sep):[];
 var round=rel.length>=3&&rel[0]==='rounds'?rel[1]:null;
 var seatId=path.basename(file).replace(/(\.sn|\.redflag|\.crew)?\.answer\.md$/,'');
-var contract=args.contract&&args.contract!==true?args.contract:(runDir&&round)?lib.contractSent(runDir,round,path.resolve(file)):lib.contractOf(file);
+// The answer is read once (the Fable read of 10d4ea3, F3): the contract it was sent is found by these bytes' hash, the
+// check reads them, and answer.checked binds them (or the cut written from them), so a writer between two reads is
+// never checked against one version and logged as another.
+var bytes=fs.readFileSync(file), readSha=lib.sha256(bytes);
+var contract=args.contract&&args.contract!==true?args.contract:(runDir&&round)?lib.contractSent(runDir,round,path.resolve(file),undefined,readSha):lib.contractOf(file);
 if(['rating','critique','sn','redflag','crew'].indexOf(contract)<0)lib.die('--contract must be rating, critique, sn, redflag or crew');
 var capSource='default', cap=null;
 if(args['word-cap']&&args['word-cap']!==true){cap=parseInt(args['word-cap'],10);capSource='--word-cap';}
-else if(runDir&&round){var fromRun=lib.capSent(runDir,round,path.resolve(file));if(fromRun!==null){cap=fromRun;capSource='packet';}}
-var text=lib.readText(file);
+else if(runDir&&round){var fromRun=lib.capSent(runDir,round,path.resolve(file),undefined,readSha);if(fromRun!==null){cap=fromRun;capSource='packet';}}
+var text=bytes.toString('utf8');
 var capInForce=cap||(contract==='rating'||contract==='critique'?lib.DEFAULT_WORD_CAP:contract==='crew'?lib.DEFAULT_CREW_WORD_CAP:lib.DEFAULT_FINAL_WORD_CAP);
 var truncated=null, second=false;
 // The two sections (issue 80): held when the packet asked for them (--sections says so without a run).
-var sections=(runDir&&round)?lib.sectionsSent(runDir,round,path.resolve(file)):args.sections===true;
+var sections=(runDir&&round)?lib.sectionsSent(runDir,round,path.resolve(file),undefined,readSha):args.sections===true;
 // The rewrite (issue 103): held when the packet asked for one (--rewrite says so without a run); its faults ride with the section faults.
-var rewrite=(runDir&&round)?lib.rewriteSent(runDir,round,path.resolve(file)):args.rewrite===true;
+var rewrite=(runDir&&round)?lib.rewriteSent(runDir,round,path.resolve(file),undefined,readSha):args.rewrite===true;
 if(runDir&&round){
   var relFile=rel.join('/');
   // A second answer: one whose first check failed, or one the add-on already cut on the seat's second
@@ -63,7 +67,7 @@ if(runDir&&round){
   second=lib.readLog(runDir).some(function(e){return (e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false)||(e.event==='crew.answered'&&e.round===round&&e.seat===seatId&&e.file===relFile&&!!e.truncated);});
   if(second&&lib.wordCount(text)>capInForce){
     var cut=lib.truncateAnswer(text,capInForce,contract==='sn'?'sn':contract==='redflag'?'redflag':contract==='crew'?'crew':'rating',contract);
-    if(cut){text=cut.text+'\n';fs.writeFileSync(file,text);truncated=Object.assign({by:'checker'},cut.truncated);}
+    if(cut){text=cut.text+'\n';bytes=Buffer.from(text,'utf8');fs.writeFileSync(file,bytes);truncated=Object.assign({by:'checker'},cut.truncated);}
   }
 }
 var result=lib.checkAnswer(text,cap,contract,{sections:sections,rewrite:rewrite});
@@ -85,7 +89,7 @@ if(runDir&&fs.existsSync(path.join(runDir,'log.jsonl'))){
   summary.packet_sha256=pk&&fs.existsSync(pk)?lib.sha256(fs.readFileSync(pk)):null;
   // The answer it checked, by its sha256 (after any cut): the check binds those bytes, never the file name, so
   // an answer written again later is not held to this check.
-  summary.answer_sha256=lib.sha256(fs.readFileSync(file));
+  summary.answer_sha256=lib.sha256(bytes);
   lib.appendLog(runDir,Object.assign({event:'answer.checked',round:round,seat:seatId},summary,{file:rel.join('/')}));
 }
 // Each note named by its kind (the record-integrity plan, item 6): a missing or broken rewrite is never called
