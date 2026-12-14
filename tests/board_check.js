@@ -263,6 +263,15 @@ node('render-board.js',['--run',nr]);
 var nrfHtml=fs.readFileSync(path.join(nr,'board.html'),'utf8');
 check(!/class="verdict/.test(nrfHtml)&&!/<p class="word">/.test(nrfHtml),'board (final reads, no rating): no box');
 check(/<p class="round"><b>Round 02-final<\/b> · final reads: S\/N ratio and red flags · 1 of 3 seats answered<\/p>/.test(nrfHtml),'board (final reads): the strip should name the final round');
+// Item 14 (Astra's report on 10d4ea3): a red-flag read with no S/N read beside it was "0 of 1 seat answered" next to
+// "1 red flag". When the two reads differ, the line counts each.
+write(path.join(nr,'rounds','02-final','seat-2.redflag.answer.md'),'RED FLAGS FOUND: 1\n- The event date is wrong.\n');
+node('check-answer.js',[path.join(nr,'rounds','02-final','seat-2.redflag.answer.md'),'--run',nr]);
+node('render-board.js',['--run',nr]);
+var nrf2=fs.readFileSync(path.join(nr,'board.html'),'utf8');
+var st14=require(path.join(scripts,'lib.js')).runState(nr).rounds.filter(function(r){return r.round==='02-final';})[0];
+check(st14&&st14.answered.join()==='seat-1'&&st14.answered_redflag.join()==='seat-1,seat-2','item 14: the state names who gave each final read; got '+JSON.stringify(st14&&{sn:st14.answered,rf:st14.answered_redflag}));
+check(/<p class="round"><b>Round 02-final<\/b> · final reads: S\/N ratio and red flags · S\/N from 1 of 3 seats, red flags from 2 of 3 seats<\/p>/.test(nrf2),'item 14: the two final reads are counted apart when they differ; got '+JSON.stringify((nrf2.match(/<p class="round">[^\n]*?<\/p>/)||[''])[0]));
 check(!/<figure class="frame/.test(freshHtml)&&!/<table/.test(freshHtml)&&/<main class="board norounds">/.test(freshHtml),'board (no rounds): no frames, no table, the frame without a hand');
 check(/<h2>The draft<\/h2>/.test(freshHtml)&&/<div class="paper"><p>Dear board, buy the company\.<\/p><\/div>/.test(freshHtml),'board (no rounds): the draft is still on the page');
 

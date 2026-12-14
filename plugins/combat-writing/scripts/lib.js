@@ -2881,7 +2881,8 @@ function runState(runDir){
     var cells={}; seats.forEach(function(s){ cells[s.id]=fin?finals[s.id][r]:grid[s.id][r]; });
     return {round:r,n:parseInt(r.slice(0,2),10),kind:roundKind(r),final:fin,task:task,task_line:taskLine(task),rating_line:ratingLine(task,r),
       announced:ann?{kind:ann.kind,to:ann.to||[],rerate:!!ann.rerate,line:ann.line?oneLine(ann.line,600):null,ts:ann.ts}:null,
-      put_to:put.map(function(s){return s.id;}),answered:done.map(function(s){return s.id;}),all_seats:!asked||put.length===seats.length,packets:packets,cells:cells};
+      put_to:put.map(function(s){return s.id;}),answered:done.map(function(s){return s.id;}),
+      answered_redflag:fin?put.filter(function(s){return fs.existsSync(path.join(runDir,'rounds',r,s.id+'.redflag.answer.md'));}).map(function(s){return s.id;}):null,all_seats:!asked||put.length===seats.length,packets:packets,cells:cells};
   });
   var latest={}, latestTurn={};
   seats.forEach(function(s){

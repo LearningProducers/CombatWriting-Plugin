@@ -246,9 +246,13 @@ html.push('</style></head><body>');
 function answeredIn(round){
   var asked=lib.askedIn(runDir,round,log);
   var put=seats.filter(function(s){return !asked||asked[s.id];});
-  var done=put.filter(function(s){return fs.existsSync(path.join(runDir,'rounds',round,s.id+(lib.isFinalRound(round)?'.sn':'')+'.answer.md'));});
-  return {put:put,done:done,all:!asked||put.length===seats.length};
+  var has=function(suffix){return put.filter(function(s){return fs.existsSync(path.join(runDir,'rounds',round,s.id+suffix+'.answer.md'));});};
+  // A final round's two reads are counted apart (Astra's 14 on 10d4ea3): a seat that gave one and not the other is not
+  // "answered" for one read and silent on the other.
+  var fin=lib.isFinalRound(round), sn=fin?has('.sn'):null, rf=fin?has('.redflag'):null;
+  return {put:put,done:fin?sn:has(''),redflag:rf,all:!asked||put.length===seats.length};
 }
+function seatsWord(n){ return n===1?'seat':'seats'; }
 function seatNote(round,seatId){ var q=path.join(runDir,'rounds',round,seatId+'.question.md'); return fs.existsSync(q)?lib.readText(q).trim():null; }
 // A long text condensed for the strip and the side column (Part 117, issue 180): verbatim when it fits
 // the cap, else cut at the last sentence end before the cap (or the last space) with an ellipsis.
@@ -270,7 +274,8 @@ function roundLine(round,condensed){
     parts[0]=(task.kind==='seat'?'seat lines to ':esc(lib.taskLine(task))+' · put to ')+a.put.map(function(s){var n=seatNote(round,s.id);return esc(s.id)+(n?' (“'+esc(n)+'”)':'');}).join(', ');
   }
   var r=lib.ratingLine(task,round); if(r)parts.push(esc(r));
-  parts.push(a.done.length+' of '+a.put.length+' seat'+(a.put.length===1?'':'s')+' answered');
+  if(a.redflag&&a.redflag.length!==a.done.length)parts.push('S/N from '+a.done.length+' of '+a.put.length+' '+seatsWord(a.put.length)+', red flags from '+a.redflag.length+' of '+a.put.length+' '+seatsWord(a.put.length));
+  else parts.push(a.done.length+' of '+a.put.length+' '+seatsWord(a.put.length)+' answered');
   return '<b>Round '+esc(round)+'</b> · '+parts.join(' · ');
 }
 
