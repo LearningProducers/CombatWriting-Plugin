@@ -111,6 +111,16 @@ expectPass('8 quoting do not send cash','RATING: 8/10\nClear and concise. Keep \
 expectPass('8 quoting "do not send" in straight quotes','RATING: 8/10\nClear. The line "do not send this to the press" is the draft\'s own rule.\n');
 expectPass('8 with a quoted draft line','RATING: 8/10\nClear and concise.\n> Do not send cash.\n');
 expectPass('8 with a rewrite holding do not send','RATING: 8/10\nThe draft works; the rewrite only trims.\n=== REWRITE BEGIN ===\nDo not send cash. Mail a check.\n=== REWRITE END ===\nOne cut.\n');
+// F1 (the Fable read of 10d4ea3, 2026-12-14): a would-not-send phrase whose object is not the piece is advice, not a
+// verdict ("You should not publish the phone number"); a phrase in single quotes is quoted words. The piece, a pronoun
+// for it, or nothing after the verb is still the verdict.
+expectPass('F1: 8 advising not to publish a detail','RATING: 8/10\nStrong letter. You should not publish the phone number beside it.\n');
+expectPass('F1: 8 advising not to send cash','RATING: 8/10\nClear and concise. Tell her plainly: do not send cash with the form.\n');
+expectPass('F1: 8 quoting in single quotes','RATING: 8/10\nClear and concise. Keep \'Do not send cash\' in the last line.\n');
+expectFail('F1 keeps: 8 over not sending the letter','RATING: 8/10\nI would not send the letter yet.\n',/rating 8\/10 calls the draft a working document/);
+expectFail('F1 keeps: 9 over do not send it','RATING: 9/10\nDo not send it until the date is fixed.\n',/rating 9\/10 calls the draft a working document/);
+expectFail('F1 keeps: 8 over not publishing this','RATING: 8/10\nI should not publish this as it stands.\n',/rating 8\/10 calls the draft a working document/);
+expectFail('F1 keeps: apostrophes are no quotes','RATING: 8/10\nIt\'s clear, but I wouldn\'t send it; the date\'s wrong.\n',/rating 8\/10 calls the draft a working document/);
 // A critique answer is never held to the agreement rule: it has no number.
 var critTmp=path.join(tmp,'crit.answer.md'); fs.writeFileSync(critTmp,'Not send-ready. Put his name in the greeting.\n');
 var critR=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),critTmp,'--contract','critique'],{encoding:'utf8'});

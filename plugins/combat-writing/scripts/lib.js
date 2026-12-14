@@ -2114,6 +2114,12 @@ function truncateAnswer(text,cap,read,contract){
 var NOT_READY_RE=/\b(?:would|should|could|will)\s+not\s+(?:send|ship|publish)\b|\b(?:wouldn[’']t|shouldn[’']t|couldn[’']t|won[’']t|can[’']t|cannot)\s+(?:send|ship|publish)\b|\b(?:not|isn[’']t|never|nowhere near)\s+(?:yet\s+)?send[- ]ready\b|\bnot\s+(?:yet\s+)?ready\s+(?:to\s+(?:send|ship|publish|go)|as\s+(?:it\s+)?is)\b|\b(?:do\s+not|don[’']t)\s+(?:send|ship|publish)\b|\bback\s+to\s+the\s+drawing\s+board\b/i;
 var READY_RE=/\bships?\s+as[- ](?:it\s+)?is\b|\b(?:send|ship|publish)\s+(?:it\s+)?as[- ](?:it\s+)?is\b|\bready\s+to\s+(?:send|ship|publish)\b|\b(?:is|it[’']s|is\s+now|now)\s+send[- ]ready\b|\bsend[- ]ready\s+as[- ](?:it\s+)?is\b|\bships\s+(?:today|now)\b/i;
 var NEGATION_RE=/\b(?:not|n[’']t|never|nor|far\s+from|hardly|without|isn[’']t|aren[’']t|wasn[’']t)\b|n[’']t\b/i;
+// A would-not-send phrase whose verb takes an object that is not the piece is advice about a detail, not a verdict
+// (the Fable read of 10d4ea3, F1: "You should not publish the phone number beside it." failed an 8). The verdict stands
+// when nothing follows the verb in its clause, when a comma or a dash does, or when what follows names the piece: a
+// pronoun for it, a time word, a place it goes, or a noun for the piece itself.
+var PIECE_OBJECT_RE=/^\s*(?:$|[,\u2014\u2013-]|(?:it|this|that|these|them|yet|now|today|out|anywhere|to|as|in\s+its|until|before|without|unless|like\s+this)\b|(?:the|your|this|that|my)\s+(?:\w+\s+)?(?:draft|letter|e-?mail|note|post|piece|message|version|pitch|memo|text|reply|copy|page|rewrite|revision)s?\b)/i;
+var VERB_PHRASE_RE=/(?:send|ship|publish)$/i;
 var CONDITIONAL_RE=/\b(?:make|makes|making|made|until|before|once|if|unless|would\s+be|to\s+be|to\s+get|get|gets|become|becomes|becoming|so\s+(?:that\s+)?it|needs?\s+to\s+be|should\s+be|could\s+be|must\s+be|what\s+would)\b/i;
 function verdictPhrases(text){
   var found=[];
@@ -2128,6 +2134,10 @@ function verdictPhrases(text){
     var phrase=m[0];
     var notReady=NOT_READY_RE.test(phrase);
     NOT_READY_RE.lastIndex=0;
+    if(notReady&&VERB_PHRASE_RE.test(phrase)){
+      var rest=flat.slice(m.index+phrase.length), stop=rest.search(/[.!?;:\n]/);
+      if(!PIECE_OBJECT_RE.test(stop<0?rest:rest.slice(0,stop)))continue;
+    }
     var before=clauseBefore(m.index);
     if(!notReady){
       if(NEGATION_RE.test(before))notReady=true;
@@ -2158,7 +2168,8 @@ var STRAY_RATING_RE=/^\s*(?:\*\*|__)?\s*RATING\s*:\s*\d{1,2}\s*\/\s*10\s*(?:\*\*
 // words (the draft's or another seat's, in quotation marks or a > line) and the rewrite are never the seat's verdict.
 function ratedVerdict(text){
   var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/), own=ownLines(lines);
-  var mine=lines.filter(function(l,i){ return i>0&&own[i]&&!/^\s*>/.test(l); }).join('\n').replace(/“[^”\n]*”|"[^"\n]*"|‘[^’\n]*’/g,' ');
+  // Single quotes count when they open after no letter or digit and close before none, so an apostrophe ("it's") never opens one.
+  var mine=lines.filter(function(l,i){ return i>0&&own[i]&&!/^\s*>/.test(l); }).join('\n').replace(/“[^”\n]*”|"[^"\n]*"|‘[^’\n]*’/g,' ').replace(/(^|[^\p{L}\p{N}])'[^'\n]*[^\s'\n]'(?![\p{L}\p{N}])/gu,'$1 ');
   return verdictOf(verdictLine('RATING\n'+mine,'rating'))||verdictOf(mine);
 }
 
