@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
 # Evals for Combat Writing™
 
-Eight cases for `claude plugin eval`. Each puts one draft through the plugin and grades the result. Each case runs once (`runs: 1`), is capped at 40 turns and 15 minutes, and has no model pinned; the host session's model applies.
+Eight cases for `claude plugin eval`. Each puts one draft through the plugin and grades the result. Each case runs once (`runs: 1`), is capped at 40 turns and 15 minutes (`date-after-cutoff` at 60 turns, since it runs a round and then the final reads), and has no model pinned; the host session's model applies.
 
 | Case | The draft | A pass |
 |---|---|---|

@@ -103,6 +103,13 @@ var evalLine=seven.filter(function(l){ return l.indexOf('eval cases')>=0; })[0]|
 var evalNames=[], er=/`([a-z0-9-]+)`/g;
 while((m=er.exec(evalLine)))evalNames.push(m[1]);
 compare('evals',evalNames,evals);
+// Item 18c (Astra's report on 10d4ea3): the evals README said every case is capped at 40 turns while date-after-cutoff
+// allows 60. Every case whose max_turns is not the README's stated cap is named beside its own number.
+var evReadme=fs.readFileSync(path.join(evalsDir,'README.md'),'utf8'), capM=/capped at (\d+) turns/.exec(evReadme), cap=capM?parseInt(capM[1],10):null;
+evals.forEach(function(e){
+  var pm=/^max_turns:\s*(\d+)/m.exec(fs.readFileSync(path.join(evalsDir,e,'prompt.md'),'utf8')), t=pm?parseInt(pm[1],10):null;
+  if(t!==null&&t!==cap&&!new RegExp('`'+e+'`[^.|]*\\b'+t+' turns|'+t+' turns[^.|]*`'+e+'`').test(evReadme))fail('item 18c: evals/'+e+' allows '+t+' turns and the evals README says '+cap+' without naming it');
+});
 // Item 18b (Astra's report on 10d4ea3): a second count of the eval cases, "six cases", sat beside the list of eight.
 // A number written next to the word cases anywhere in the map must be the count of the folders.
 var NUMS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
