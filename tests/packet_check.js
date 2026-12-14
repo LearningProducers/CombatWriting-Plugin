@@ -113,8 +113,11 @@ check(seats.seats.length===3,'fixture crew: expected 3 seats, got '+seats.seats.
 check(seats.seats[0].model==='Test Model 1.0'&&seats.seats[0].company==='Anthropic'&&/agent configuration/.test(seats.seats[0].source)&&/not read from an API field/.test(seats.seats[0].source),'new-run: seat fields wrong: '+JSON.stringify(seats.seats[0]));
 check(seats.seats.map(function(s){return s.id;}).join(',')==='seat-1,seat-2,seat-3','new-run: seat ids wrong');
 var log=logOf(run);
-// Two lines since issue 72: run.created, then brief.kept (the brief given became the project's).
-check(log.length===2&&log[0].event==='run.created'&&log[1].event==='brief.kept','new-run: expected run.created then brief.kept, got '+log.map(function(e){return e.event;}).join(','));
+// Two lines since issue 72: run.created, then brief.kept (the brief given became the project's). A temporary folder inside
+// a git repository adds gitignore.written between them, which is the ignore file doing its job (Astra's 20 on 10d4ea3:
+// the check failed there and passed outside git), so that line is read past and nothing else is.
+var core=log.filter(function(e){return e.event!=='gitignore.written';});
+check(core.length===2&&core[0].event==='run.created'&&core[1].event==='brief.kept','new-run: expected run.created then brief.kept, got '+log.map(function(e){return e.event;}).join(','));
 check(Object.keys(log[0])[0]==='ts'&&!('credit' in log[0]),'new-run: the first log line should open with its timestamp and carry no credit line');
 check(log[0].draft&&log[0].draft.sha256===require('crypto').createHash('sha256').update(draftText).digest('hex'),'new-run: draft sha256 missing or wrong');
 check(log[0].brief&&log[0].brief.file==='brief.md','new-run: brief not logged');
