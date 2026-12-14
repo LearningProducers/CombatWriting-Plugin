@@ -101,6 +101,16 @@ expectPass('3 over until send-ready','RATING: 3/10\nUntil it is send-ready, hold
 expectPass('9 with no verdict phrase','RATING: 9/10\nThe ask lands and the evidence holds.\n');
 check(lib.verdictOf('Not send-ready. Ready to send after one fix.').verdict==='not-ready','verdictOf: the first phrase in reading order is the verdict');
 check(lib.verdictOf('Nothing here.')===null,'verdictOf: no phrase, no verdict');
+// The verdict is the seat's own (Astra's rating of e447d34, finding 8): an 8 over "I would not send this." passed, and a
+// positive 8 that quoted the draft's "Do not send cash" failed. Would-not-send phrases are not ready; quoted words, a
+// > line and the rewrite are never the seat's verdict; the designated verdict line is read before the rest.
+expectFail('8 over I would not send this','RATING: 8/10\nI would not send this.\n',/rating 8\/10 calls the draft a working document/);
+expectFail('9 over I wouldn\'t send it','RATING: 9/10\nI wouldn\u2019t send it yet.\n',/rating 9\/10 calls the draft a working document/);
+expectFail('4 over should ship as is','RATING: 4/10\nIt ships as is.\nI would not send it without the date.\n',/rating 4\/10 calls the draft a problem document/);
+expectPass('8 quoting do not send cash','RATING: 8/10\nClear and concise. Keep \u201cDo not send cash\u201d in the last line.\n');
+expectPass('8 quoting "do not send" in straight quotes','RATING: 8/10\nClear. The line "do not send this to the press" is the draft\'s own rule.\n');
+expectPass('8 with a quoted draft line','RATING: 8/10\nClear and concise.\n> Do not send cash.\n');
+expectPass('8 with a rewrite holding do not send','RATING: 8/10\nThe draft works; the rewrite only trims.\n=== REWRITE BEGIN ===\nDo not send cash. Mail a check.\n=== REWRITE END ===\nOne cut.\n');
 // A critique answer is never held to the agreement rule: it has no number.
 var critTmp=path.join(tmp,'crit.answer.md'); fs.writeFileSync(critTmp,'Not send-ready. Put his name in the greeting.\n');
 var critR=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),critTmp,'--contract','critique'],{encoding:'utf8'});
@@ -185,7 +195,27 @@ check(named('seat-1.redflag.answer.md','No red flags\nx\n').code===1,'redflag: l
 check(named('seat-1.redflag.answer.md','RED FLAGS FOUND: 2 — see below\nx\n').code===1,'redflag: trailing text must fail');
 check(named('seat-1.redflag.answer.md','NO RED FLAGS  \nx\n').code===0,'redflag: two trailing spaces must pass');
 check(named('seat-1.redflag.answer.md','RED FLAGS FOUND: 2 \nx\n').code===0,'redflag: a trailing space on the count line must pass');
-check(named('seat-1.redflag.answer.md','NO RED FLAGS\n').code===1,'redflag: no reasoning must fail');
+// NO RED FLAGS stands alone (Astra's rating of e447d34, finding 4): the packet carries the app's clause, "No analysis,
+// no suggestions, no summaries beyond the flags. It is completely acceptable to return NO RED FLAGS", and the checker
+// failed that answer for "no reasoning". This line pinned the old failure since Part 3; a count still needs its flags.
+var bareRf=named('seat-1.redflag.answer.md','NO RED FLAGS\n');
+check(bareRf.code===0&&bareRf.summary&&bareRf.summary.value===0,'redflag: a bare NO RED FLAGS must pass, as the packet allows; got '+bareRf.code+' '+bareRf.first);
+var bareFound=named('seat-1.redflag.answer.md','RED FLAGS FOUND: 2\n');
+check(bareFound.code===1&&/no flag after the count line/.test(bareFound.first),'redflag: a count with no flag after it must fail, naming the flags; got '+bareFound.first);
+// A rating line past the first (finding 3): a critique, a second pass, a final read or a second rating line in a rated
+// answer fails, so the next packet never carries a number the round did not ask for. A rewrite's own lines, a code
+// fence and a quoted line are not the seat's rating.
+function crit(t,c){ var f=path.join(tmp,'crit-'+(passes+failures.length)+'.answer.md'); fs.writeFileSync(f,t); var r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract',c],{encoding:'utf8'}); return {code:r.status,first:(r.stdout.split('\n')[0]||'')}; }
+var c3=crit('The ask is weak.\nRATING: 7/10\n','critique');
+check(c3.code===1&&/this round asked for no rating, and a RATING line stands on line 2; remove it/.test(c3.first),'critique: a RATING line on line 2 must fail; got '+c3.first);
+check(crit('The ask is weak.\n\n**RATING: 6/10**\n','critique').code===1,'critique: a bold RATING line must fail');
+check(/second pass asks for no rating, and a RATING line stands on line 3/.test(crit('I agree with Test Beta.\n\nRATING: 8/10\n','crew').first),'crew: a RATING line in the second pass must fail');
+check(/this read is not a rating, and a RATING line stands on line 3/.test(crit('NO RED FLAGS\nNone.\nRATING: 9/10\n','redflag').first),'redflag: a RATING line in a final read must fail');
+check(/a second rating line stands on line 3; the one rating is the first line/.test(crit('RATING: 8/10\nThe ask lands.\nRATING: 7/10\n','rating').first),'rating: a second rating line must fail');
+check(crit('The ask is weak.\n> RATING: 6/10 was Test Beta\'s number.\n','critique').code===0,'critique: a quoted line holding a rating is not the seat\'s rating');
+check(crit('The ask is weak.\n```\nRATING: 6/10\n```\n','critique').code===0,'critique: a rating inside a code fence is not the seat\'s rating');
+check(crit('=== REWRITE BEGIN ===\nRATING: 6/10\n=== REWRITE END ===\nThe rewrite puts the ask first.\n','critique').code===0,'critique: a rating line inside the rewrite\'s fence is the rewrite\'s text');
+check(crit('My rating would be 6 of 10 here.\n','critique').code===0,'critique: a number in a sentence is no rating line');
 var ov=named('seat-1.answer.md','S/N RATIO: 70%\nx\n',['--contract','sn']);
 check(ov.code===0&&ov.summary.contract==='sn','--contract sn on a plain answer file should apply the sn contract');
 check(named('seat-1.answer.md','S/N RATIO: 70%\nx\n').code===1,'a plain answer file holds the rating contract');
