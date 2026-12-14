@@ -565,16 +565,23 @@ function ordersFrom(before){
     if(before===''||/[^A-Za-z0-9'’]$/.test(before))return true;
     var w=lastWord(before);
     if(!w||REWRITE_REFUSALS.indexOf(w.word)>=0)return false;
+    // An adverb between the lead words and the verb leaves the order standing ("can you completely rewrite this").
+    if(/^[a-z]{2,}ly$/.test(w.word)){ before=w.before; continue; }
     if(REWRITE_LEADS.indexOf(w.word)<0)return led;
     led=true; before=w.before;
   }
 }
+// A refusal anywhere in the verb's own clause asks for none (Astra's rating of e447d34, finding 5): "do not try to
+// rewrite this" and "I do not want you to rewrite it" read as orders, the refusal standing behind words that lead into
+// the verb. A clause starts at the prompt's start, a punctuation mark, or and, but, then, so or or.
+var CLAUSE_REFUSAL=/\b(?:not|never|no|don[’']?t|cannot|can[’']t|won[’']t|shouldn[’']t|needn[’']t|mustn[’']t)\b/i;
+function clauseOf(before){ var parts=String(before).split(/[.!?;:\n,]|\b(?:and|but|then|so|or)\b/i); return parts[parts.length-1]; }
 function asksRewrite(text){
   text=String(text||''); var m;
   REWRITE_VERBS.lastIndex=0;
-  while((m=REWRITE_VERBS.exec(text))){ if(ordersFrom(text.slice(0,m.index)))return true; }
+  while((m=REWRITE_VERBS.exec(text))){ var before=text.slice(0,m.index); if(!CLAUSE_REFUSAL.test(clauseOf(before))&&ordersFrom(before))return true; }
   REWRITE_NOUN_ASKS.lastIndex=0;
-  while((m=REWRITE_NOUN_ASKS.exec(text))){ var w=lastWord(text.slice(0,m.index)); if(!w||REWRITE_REFUSALS.indexOf(w.word)<0)return true; }
+  while((m=REWRITE_NOUN_ASKS.exec(text))){ var nb=text.slice(0,m.index), w=lastWord(nb); if(CLAUSE_REFUSAL.test(clauseOf(nb)))continue; if(!w||REWRITE_REFUSALS.indexOf(w.word)<0)return true; }
   return false;
 }
 // The rewrite in an answer: the text between the fence lines (each line holding only its fence, markdown
