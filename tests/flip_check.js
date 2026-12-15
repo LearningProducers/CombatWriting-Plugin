@@ -1143,7 +1143,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
       rows.forEach(function(row){
         [A1,A2].forEach(function(words,k){
           var want=row[1].split('/')[k]; if(!want)return;
-          var got=lib.checkFlip('RATING: 6/10\n'+row[0].replace('%','"'+words+'."')+'\n',self,'RATING: 8/10\nMine.\n',carried,roster);
+          var got=lib.checkFlip('RATING: 6/10\n'+row[0].split('%').join('"'+words+'."')+'\n',self,'RATING: 8/10\nMine.\n',carried,roster);
           check(got.status===(want==='valid'?'flip-valid':'flip-invalid'),tag+': '+JSON.stringify(row[0])+' over the '+(k?'second':'first')+' writer\'s line must be '+want+'; got '+got.status+' '+(got.reason||''));
           if(want==='invalid'&&row[2])check(row[2].test(got.reason||''),tag+': the reason for '+JSON.stringify(row[0])+' names the fault; got '+JSON.stringify(got.reason));
         });
@@ -1174,7 +1174,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
      ['seat-3, not qwen, wrote %','invalid',OTHER],['Claude (seat-3) wrote %','invalid',OWN],['Opus 5.5 (seat-3) wrote %','invalid',OWN],['Alibaba (seat-3) wrote %','invalid',NONE],
      ['gpt-oss (seat-3) wrote %','valid'],['seat-3 gpt-oss wrote %','valid'],['GPT-OSS (seat-3) wrote %','valid'],['openai/gpt-oss-120b (seat-3) wrote %','valid'],['gpt-oss-120b, seat-3, wrote %','valid'],
      ['openai/gpt-oss-120b (OpenAI, served by Groq), seat-3 wrote %','valid'],['OpenAI (seat-3) wrote %','valid'],['seat-3 (served by Groq) wrote %','valid'],['seat-3 wrote %','valid'],['openai/gpt-oss-120b wrote %','valid']].forEach(function(row){
-      var got=lib.checkFlip('RATING: 6/10\n'+row[0].replace('%','"'+G+'"')+'\n',g1,'RATING: 8/10\nMine.\n',groq,[g1,g2,g3]);
+      var got=lib.checkFlip('RATING: 6/10\n'+row[0].split('%').join('"'+G+'"')+'\n',g1,'RATING: 8/10\nMine.\n',groq,[g1,g2,g3]);
       check(got.status===(row[1]==='valid'?'flip-valid':'flip-invalid')&&(!row[2]||row[2].test(got.reason||'')),'another seat\'s name beside the id: '+JSON.stringify(row[0])+' must be '+row[1]+'; got '+got.status+' '+(got.reason||''));
     });
     // Two fresh readers and no model change: the reader's own short name over the other reader's line, and a
