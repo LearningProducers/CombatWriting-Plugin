@@ -22,6 +22,10 @@
 //     count in the summary and the spoken text carries it; a failed second pass is printed in the record with its
 //     status and left out of the other two, and a cut one is marked "truncated at 300 words" in the record.
 //   - The skills and docs: battle's step 7b, its SN bullet, the rules skill, the help, CLAUDE.md, the agent.
+//   - A second pass with no first pass over it (no answer, or a failed one): the record prints it under the
+//     Missing line, the board holds it under the card's fold, the next packet carries it alone under the seat's
+//     heading and lib.crewOnlyLine (second_pass_only on the packet.built line), a quote from it backs a flip,
+//     and a second-pass packet built again carries none.
 //
 // Run from the repo root:   node tests/two_pass_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -167,6 +171,50 @@ check(mtask.text==='Who is the reader?'&&lib.taskLine(mtask)==='SFQ: “Who is t
   node('render-record.js',['--run',r15]);
   var rec15=read(path.join(r15,'record.md'));
   check(c.status===0&&/truncated at 300/.test(c.stdout)&&/\*To the crew \(second pass\), truncated at 300 words[^*]*\*/.test(rec15),'item 15: a cut second pass is marked "truncated at 300 words" beside it in the record; got '+JSON.stringify((rec15.match(/\*To the crew[^\n]*/)||[''])[0]));
+})();
+// A second pass with no first pass over it (the outside audit of 06e091e): a seat that gave no first-pass answer,
+// or a failed one, and then a sound second pass. Its words were in no record, no board and no next packet. Now
+// the record prints it under the Missing line, the board holds it under the card's fold, and the next round's
+// packet carries it alone under the seat's heading, so a quote from it counts.
+(function(){
+  var r=node('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--stage','battle','--name','alone','--model','Test Model']).stdout.trim();
+  var sj=JSON.parse(read(path.join(r,'seats.json')));
+  sj.seats.push({id:'seat-2',model:'Model Two',company:'Two Inc.',provider:'test-fixture',source:'test fixture: an outside seat'},{id:'seat-3',model:'Model Three',company:'Three Inc.',provider:'test-fixture',source:'test fixture: an outside seat'});
+  fs.writeFileSync(path.join(r,'seats.json'),JSON.stringify(sj,null,2)+'\n');
+  var R1='01-battle', d1=path.join(r,'rounds',R1), R2='02-battle', d2=path.join(r,'rounds',R2), all=['seat-1','seat-2','seat-3'];
+  var BURIED='the ask is buried under the greeting', LATE='the vote is asked for too late';
+  all.forEach(function(s){ node('packet.js',['--run',r,'--round',R1,'--seat',s,'--sn','sn.md','--rerate']); });
+  fs.writeFileSync(path.join(d1,'seat-1.answer.md'),'RATING: 8/10\nShips as is: the ask is the last line.\n');
+  fs.writeFileSync(path.join(d1,'seat-3.answer.md'),'RATING: 7/10\nA seven is no rating.\n');   // a failed first pass
+  ['seat-1','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(d1,s+'.answer.md'),'--run',r]); });
+  all.forEach(function(s){ node('packet.js',['--run',r,'--round',R1,'--seat',s,'--crew']); });
+  fs.writeFileSync(path.join(d1,'seat-1.crew.answer.md'),'I hold my read; no other answer came.\n');
+  fs.writeFileSync(path.join(d1,'seat-2.crew.answer.md'),'I disagree with Test Model: '+BURIED+'.\n');
+  fs.writeFileSync(path.join(d1,'seat-3.crew.answer.md'),'I add one thing: '+LATE+'.\n');
+  all.forEach(function(s){ var c=node('check-answer.js',[path.join(d1,s+'.crew.answer.md'),'--run',r]); check(c.status===0,'alone, the ground: '+s+'\'s second pass checks OK, got '+c.stdout.split('\n')[0]); });
+  node('render-record.js',['--run',r]); node('render-board.js',['--run',r]);
+  var rec=read(path.join(r,'record.md')), html=read(path.join(r,'board.html'));
+  check(/#### Model Two \(Two Inc\.\), seat-2\n\n\*Missing: no answer file\.\*[^\n]*\n\n\*To the crew \(second pass\):\*\n\nI disagree with Test Model: the ask is buried under the greeting\./.test(rec),'alone: the record prints the second pass under the Missing line; got '+JSON.stringify((/#### Model Two[^#]*/.exec(rec)||['(none)'])[0].slice(0,200)));
+  var card=(/<figure class="frame missing[^"]*" data-seat="seat-2"[^]*?<\/figure>/.exec(html)||[''])[0];
+  check(/The seat's second pass is under the fold\./.test(card)&&/<strong>To the crew \(second pass\)<\/strong>/.test(card)&&card.indexOf(BURIED)>=0&&/\+ The second pass \(\d+ words\)/.test(card),'alone: the board holds the second pass under the missing card\'s fold; got '+JSON.stringify(card.slice(0,300)));
+  var card3=(/<figure class="frame failed[^"]*" data-seat="seat-3"[^]*?<\/figure>/.exec(html)||[''])[0];
+  check(card3.indexOf(LATE)>=0&&/then \d+ to the crew\)/.test(card3),'alone: the board holds the second pass under a failed read too; got '+JSON.stringify(card3.slice(0,300)));
+  all.forEach(function(s){ node('packet.js',['--run',r,'--round',R2,'--seat',s,'--sn','sn.md','--rerate']); });
+  var p=read(path.join(d2,'seat-1.packet.md'));
+  var only2=typeof lib.crewOnlyLine==='function'?lib.crewOnlyLine(R1,false):'(lib.crewOnlyLine is missing)', only3=typeof lib.crewOnlyLine==='function'?lib.crewOnlyLine(R1,true):'(missing)';
+  check(new RegExp('### Model Two \\(Two Inc\\.\\), seat-2\\n\\n'+only2.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\n\\n=== ANSWER BEGIN [0-9a-f]{12} ===\\nI disagree with Test Model: the ask is buried under the greeting\\.\\n=== ANSWER END').test(p),'alone: the next packet carries seat-2\'s second pass alone, under its heading and the line that says so; got '+JSON.stringify((/### Model Two[^]*?(?=###|$)/.exec(p)||['(none)'])[0].slice(0,300)));
+  check(p.indexOf('### Model Three (Three Inc.), seat-3\n\n'+only3+'\n\n=== ANSWER BEGIN ')>=0&&p.indexOf('A seven is no rating')<0,'alone: a failed first pass is still not carried, and its sound second pass is');
+  var pl=packetLine(r,R2,'seat-1');
+  check(pl&&JSON.stringify(pl.second_pass_only)==='["seat-2","seat-3"]'&&JSON.stringify(pl.missing)==='["seat-2","seat-3"]'&&JSON.stringify(pl.failed)==='["seat-3"]'&&JSON.stringify(pl.carried)==='[]','alone: the log line names the seats carried by their second pass alone, still missing and failed; got '+JSON.stringify(pl&&{s:pl.second_pass_only,m:pl.missing,f:pl.failed,c:pl.carried}));
+  var ev=lib.packetCarried(p).carried;
+  check(ev.length===2&&ev[0].id==='seat-2'&&ev[0].crewOnly===true&&ev[1].id==='seat-3'&&ev[1].crewOnly===true,'alone: packetCarried reads both back as second passes alone, got '+JSON.stringify(ev.map(function(c){return [c.id,c.crewOnly];})));
+  fs.writeFileSync(path.join(d2,'seat-1.answer.md'),'RATING: 6/10\nAnswer\n\nNot ready after all.\n\nTo the crew\n\nModel Two wrote "'+BURIED+'" and that moved me from 8 to 6.\n');
+  node('check-answer.js',[path.join(d2,'seat-1.answer.md'),'--run',r]);
+  var cf=node('check-flip.js',['--run',r,'--round',R2,'--seat','seat-1']);
+  check(cf.status===0&&/"status":"flip-valid"/.test(cf.stdout)&&/"cited":"seat-2"/.test(cf.stdout),'alone: a quote from a second pass that stands alone backs a flip, got '+cf.stdout.split('\n')[0]);
+  // A second-pass packet built again carries first passes only: no seat reads another's second pass in its own.
+  node('packet.js',['--run',r,'--round',R1,'--seat','seat-1','--crew']);
+  check(read(path.join(d1,'seat-1.crew.packet.md')).indexOf(BURIED)<0,'alone: a second-pass packet built again carries no other seat\'s second pass');
 })();
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});

@@ -274,7 +274,11 @@ function roundLine(round,condensed){
     parts[0]=(task.kind==='seat'?'seat lines to ':esc(lib.taskLine(task))+' · put to ')+a.put.map(function(s){var n=seatNote(round,s.id);return esc(s.id)+(n?' (“'+esc(n)+'”)':'');}).join(', ');
   }
   var r=lib.ratingLine(task,round); if(r)parts.push(esc(r));
-  if(a.redflag&&a.redflag.length!==a.done.length)parts.push('S/N from '+a.done.length+' of '+a.put.length+' '+seatsWord(a.put.length)+', red flags from '+a.redflag.length+' of '+a.put.length+' '+seatsWord(a.put.length));
+  // The two final reads are one count only when the same seats gave both: two equal totals from different seats
+  // are counted apart, each with its seats named, since the numbers alone would read as one group.
+  var ids=function(l){ return l.map(function(s){return s.id;}).join(', '); };
+  var apart=a.redflag&&ids(a.redflag)!==ids(a.done), who=apart&&a.redflag.length===a.done.length;
+  if(apart)parts.push('S/N from '+a.done.length+' of '+a.put.length+' '+seatsWord(a.put.length)+(who?' ('+esc(ids(a.done))+')':'')+', red flags from '+a.redflag.length+' of '+a.put.length+' '+seatsWord(a.put.length)+(who?' ('+esc(ids(a.redflag))+')':''));
   else parts.push(a.done.length+' of '+a.put.length+' '+seatsWord(a.put.length)+' answered');
   return '<b>Round '+esc(round)+'</b> · '+parts.join(' · ');
 }
@@ -447,11 +451,21 @@ if(tableRounds.length){
     var kind=c?c.kind:'unread';
     var badge, quote, fold='', ix='', whyLine='';
     if(!c){ badge='<span class="badge missing">Not yet read</span>'; quote='This seat has not been put to the draft yet.'; }
-    else if(c.kind==='missing'){ badge='<span class="badge missing">Missing</span>'; quote='No answer this round. Nothing stands in for it.'; if(c.why)whyLine='<p class="final why">'+esc(c.why)+'</p>'; }
+    else if(c.kind==='missing'){
+      badge='<span class="badge missing">Missing</span>'; quote='No answer this round. Nothing stands in for it.'; if(c.why)whyLine='<p class="final why">'+esc(c.why)+'</p>';
+      // A sound second pass with no first pass over it is still the seat's words: under the fold, with its heading.
+      var only=lib.crewPassOf(runDir,t.round,s.id,log);
+      if(only){
+        quote='No first-pass answer this round; nothing stands in for it. The seat\'s second pass is under the fold.';
+        fold='<div class="full"><div class="read"><p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(only.text)+'</div><button type="button" class="fold" aria-expanded="false">+ The second pass ('+only.words+' words)</button></div>';
+      }
+    }
     else if(c.kind==='failed'){
       badge='<span class="badge failed">Failed read'+(c.mark?'<span class="mark">'+esc(c.mark)+'</span>':'')+'</span>';
       quote='Failed read: '+c.reasons[0]+'.';
-      fold='<div class="full"><div class="read failed">'+read(c.answer)+'</div><button type="button" class="fold" aria-expanded="false">+ The failed read ('+c.words+' words)</button></div>';
+      // The failed read in full, and the seat's sound second pass under it when it gave one.
+      var after=lib.crewPassOf(runDir,t.round,s.id,log);
+      fold='<div class="full"><div class="read failed">'+read(c.answer)+(after?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(after.text):'')+'</div><button type="button" class="fold" aria-expanded="false">+ The failed read ('+c.words+' words'+(after?', then '+after.words+' to the crew':'')+')</button></div>';
     }else{
       badge=c.kind==='critique'
         ?'<span class="badge critique">'+(c.rewrite?(c.copy?'Rewrite · a copy of '+esc(c.copy.model)+'\'s':'Rewrite'):'Critique')+(c.mark&&!c.copy?'<span class="mark">'+esc(c.mark)+'</span>':c.mark&&c.copy&&c.mark!==lib.copyMark(c.copy)?'<span class="mark">'+esc(c.mark.replace(lib.copyMark(c.copy),'').replace(/^ · | · $/g,''))+'</span>':'')+'</span>'
@@ -463,7 +477,7 @@ if(tableRounds.length){
       quote=lib.verdictLine(c.answer,c.contract)||'(no words after the first line)';
       // The second pass of a first round (issue 88): under the read and in the spoken text.
       var crew=t?lib.crewPassOf(runDir,t.round,s.id,log):null;
-      var crewHtml=crew?'<p><strong>'+esc(lib.CREW_PASS_HEADING)+'</strong></p>'+read(crew.text):'';
+      var crewHtml=crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(crew.text):'';
       var spoken=lib.spokenPlain(c.answer,crew?crew.text:null);
       // Read aloud (issue 82): the answer as plain text in the page, the controls on the card; the
       // script below wires every card to the browser's speech synthesis, one seat at a time.

@@ -154,6 +154,10 @@ var carried=others.filter(function(a){return !a.missing;});
 // Each carried answer is named by the seat that gave it (lib.seatAt), never by the seat's record as it stands now.
 var builtLog=lib.readLog(runDir);
 var missing=others.filter(function(a){return a.missing;});
+// A seat with no first-pass answer, or a failed one, whose second pass is sound: the second pass is carried
+// alone, so the next round reads it (lib.crewOnlyLine). Never in a second-pass packet, which carries first passes.
+var secondOnly={};
+if(!crewPass)missing.forEach(function(o){ if(!o.notAsked){ var cp=lib.crewPassOf(runDir,o.round,o.seat.id,builtLog); if(cp)secondOnly[o.seat.id]=cp; } });
 var synthesis=shares&&!crewPass;
 // The two sections (issue 80): a battle packet that carries the other seats' answers asks for an
 // Answer section and a To the crew section; debate (sparring's sharing round) keeps the rating-first read.
@@ -326,14 +330,28 @@ if(shares){
   out.push(crewPass?'## The other seats\' answers (this round, first pass)':'## The other seats\' answers (round '+prev+')');
   carried.forEach(function(o){
     out.push('');
-    out.push('### '+lib.seatLabel(lib.seatAt(runDir,o.round,o.seat,null,builtLog)));
+    var wrote=lib.seatAt(runDir,o.round,o.seat,null,builtLog);
+    out.push('### '+lib.seatLabel(wrote));
     out.push('');
+    // The second pass under the answer, when another model wrote it (a fallback between the two passes).
+    var wroteCrew=o.crew_pass&&!crewPass?lib.seatAt(runDir,o.round,o.seat,o.seat.id+'.crew.answer.md',builtLog):null;
+    if(wroteCrew&&(wroteCrew.model||lib.MODEL_UNREPORTED)!==(wrote.model||lib.MODEL_UNREPORTED)){ out.push(lib.crewPassByLine(wroteCrew)); out.push(''); }
     out.push(lib.fenceLine(lib.FENCES.answer,'BEGIN',mark));
     out.push(o.text.trimEnd());
     out.push(lib.fenceLine(lib.FENCES.answer,'END',mark));
   });
   missing.forEach(function(o){
     out.push('');
+    if(secondOnly[o.seat.id]){
+      out.push('### '+lib.seatLabel(lib.seatAt(runDir,o.round,o.seat,o.seat.id+'.crew.answer.md',builtLog)));
+      out.push('');
+      out.push(lib.crewOnlyLine(prev,!!o.failed));
+      out.push('');
+      out.push(lib.fenceLine(lib.FENCES.answer,'BEGIN',mark));
+      out.push(secondOnly[o.seat.id].text.trimEnd());
+      out.push(lib.fenceLine(lib.FENCES.answer,'END',mark));
+      return;
+    }
     out.push('### '+lib.seatLabel(lib.seatAt(runDir,o.round,o.seat,null,builtLog))+' — '+(o.failed?'failed read':o.notAsked?'not asked':'missing'));
     out.push('');
     out.push(o.failed?'This seat\'s answer in round '+prev+' failed the '+(o.contract==='critique'?'critique':'rating')+' contract ('+o.reasons.join('; ')+') and is not carried. Nothing stands in for it.'
@@ -373,6 +391,8 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   question:question?path.basename(question.file):null,sfq:sfq?path.basename(sfq.file):null,sn:sn?path.basename(sn.file):null,n:nav?path.basename(nav.file):null,fq:fq?path.basename(fq.file):null,
   reads_round:shares?prev:null,own_previous:own?own.round:null,own_rating:ownRated?ownRated.round:null,
   carried:carried.map(function(o){return {seat:o.seat.id,round:o.round};}),
+  // The seats carried by their second pass alone: each is still in `missing` (its first pass), and `failed` when that failed.
+  second_pass_only:Object.keys(secondOnly),
   // The seats as this packet named them: a flip in this round names a seat against these labels, so a later
   // fallback that rewrites seats.json never renames a seat in a round already built (lib.flipInputs).
   roster:seats.map(function(s){return {seat:s.id,model:s.model,company:s.company};}),

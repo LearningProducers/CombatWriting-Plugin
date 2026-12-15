@@ -35,6 +35,9 @@
 //   - The script carries the Shield header, requires fs, path and lib.js alone, names no model;
 //     the sparring and battle skills carry the fallback sentence and the command; the rules
 //     skill's script table has its row.
+//   - An outside seat whose provider returned another model id later: each answer is named by the id its own
+//     crew.answered line holds (the line that holds the answer's hash), in lib.seatAt and the record; an answer
+//     that line does not hold is named by the seat as it stands.
 // Run from the repository root:   node tests/fallback_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
 
@@ -235,6 +238,37 @@ check(/^\| Test Beta, then Test Delta \(Anthropic\), seat-2 \|/.test(rowH),'hist
 check(/^\| Test Alpha \(Anthropic\), seat-1 \|/.test(recH.split('\n').filter(function(l){ return /^\| [^|]*seat-1 \|/.test(l); })[0]||''),'history: a seat that never fell back keeps its plain label');
 node('render-board.js',['--run',runH]);
 check(/<tr><td>Test Beta, then Test Delta \(Anthropic\), seat-2<\/td>/.test(read(path.join(runH,'board.html'))),'history: the board\'s scoreboard row names Beta, then Delta');
+
+// An outside seat whose provider returned another model id later (the outside audit of 06e091e): the add-on
+// rewrites the seat's record to the id each call returned, so every earlier answer read as the later id's. An
+// outside seat's answer is named by the id its own crew.answered line holds, the line that holds the answer's hash.
+(function(){
+  var cr=require('crypto');
+  var runO=newRun('outside-id',['--session-model',SM,'--readers','1']);
+  var sf=path.join(runO,'seats.json'), sj=JSON.parse(read(sf));
+  sj.seats.push({id:'seat-2',model:'vendor/model-a',company:'Vendor',provider:'test-fixture',source:'test fixture: an outside seat'});
+  fs.writeFileSync(sf,JSON.stringify(sj,null,2)+'\n');
+  function answered(round,returned,text){
+    var rel='rounds/'+round+'/seat-2.answer.md';
+    node('packet.js',['--run',runO,'--round',round,'--seat','seat-1']); node('packet.js',['--run',runO,'--round',round,'--seat','seat-2']);
+    fs.writeFileSync(path.join(runO,'rounds',round,'seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+    fs.writeFileSync(path.join(runO,rel),text);
+    // What the add-on does on an answer: the seat's record follows the id returned, and the line holds both.
+    var now=JSON.parse(read(sf)), requested=now.seats[1].model; now.seats[1].model=returned; fs.writeFileSync(sf,JSON.stringify(now,null,2)+'\n');
+    fs.appendFileSync(path.join(runO,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'crew.answered',round:round,seat:'seat-2',company:'Vendor',model_requested:requested,model_returned:returned,model_changed:returned!==requested,file:rel,answer_sha256:cr.createHash('sha256').update(fs.readFileSync(path.join(runO,rel))).digest('hex'),read:'rating'})+'\n');
+  }
+  answered('01-sparring','vendor/model-a','RATING: 4/10\nRound one, written by model a.\n');
+  answered('02-sparring','vendor/model-b','RATING: 4/10\nRound two, written by model b.\n');
+  var seatO=JSON.parse(read(sf)).seats[1];
+  check(seatO.model==='vendor/model-b','outside id, the ground: the seat\'s record follows the id returned last, got '+seatO.model);
+  check(lib.seatAt(runO,'01-sparring',seatO).model==='vendor/model-a'&&lib.seatAt(runO,'02-sparring',seatO).model==='vendor/model-b','outside id: each answer is named by the id returned with it, got '+lib.seatAt(runO,'01-sparring',seatO).model+' and '+lib.seatAt(runO,'02-sparring',seatO).model);
+  node('render-record.js',['--run',runO]);
+  var recO=read(path.join(runO,'record.md'));
+  check(/#### vendor\/model-a \(Vendor\), seat-2\n\nRATING: 4\/10\nRound one/.test(recO)&&/#### vendor\/model-b \(Vendor\), seat-2\n\nRATING: 4\/10\nRound two/.test(recO),'outside id: the record names model-a over round one and model-b over round two; got '+JSON.stringify(recO.match(/#### vendor[^\n]*/g)));
+  // An answer written over after the line (another hash) is not that line's answer: the seat stands as it is.
+  fs.writeFileSync(path.join(runO,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nWritten over by hand.\n');
+  check(lib.seatAt(runO,'01-sparring',seatO).model==='vendor/model-b','outside id: an answer the line does not hold is named by the seat as it stands');
+})();
 
 // The script itself; the skills.
 if(have){

@@ -49,6 +49,11 @@
 //     Beacon is not named inside Beacon-Pro, nor seat-2 inside seat-2β (9); every view holds an
 //     answer to the cap its packet sent when no check of it is logged (13); a literal asterisk or
 //     underscore stays and a grade keeps its sign (14). Findings 6 and 14 on the canon match too.
+//   - Two models wrote for one seat (a fallback between the two passes of a first round): the next packet heads
+//     the answer with the model that wrote it and says under the heading who wrote the second pass
+//     (lib.crewPassByLine); a quote is credited to the model that wrote its passage or to the seat by its id, and
+//     a credit to the seat's other model is invalid with the reason "did not write: misattributed"; a seat one
+//     model wrote for is as before; the line inside an answer fence names no model.
 //
 // Run from the repo root:   node tests/flip_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -807,6 +812,70 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   node('check-answer.js',[b,'--run',r13]);
   var cf2=node('check-flip.js',['--run',r13,'--round','02-battle','--seat','seat-1']);
   check(/STAND/.test(cf2.stdout),'item 13: after its second check the section fault is a note and the seat stands; got '+JSON.stringify(cf2.stdout.split('\n')[0]));
+})();
+
+// Two models wrote for one seat (the outside audit of 06e091e, its first blocker): a fresh reader gave the first
+// pass, hit a limit in the second pass and fell to another model, which wrote the second pass. The next round's
+// packet heads the answer with the model that wrote it and says under the heading who wrote the second pass.
+// A quote is credited to the model that wrote its passage, or to the seat by its id: before the cure the name
+// the packet printed over the answer read INVALID and the model that never wrote the words read valid.
+(function(){
+  var r=astraRun('astra-two-models',['Atlas','Beacon']);
+  fs.writeFileSync(path.join(proj,'sn-two.md'),'Is this ready to send?\n');
+  var R1='01-battle', d1=path.join(r,'rounds',R1), R2='02-battle', d2=path.join(r,'rounds',R2);
+  var DRIFT='The middle of the letter still drifts off the ask';
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',r,'--round',R1,'--seat',s,'--sn','sn-two.md','--rerate']); });
+  fs.writeFileSync(path.join(d1,'seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+  fs.writeFileSync(path.join(d1,'seat-2.answer.md'),'RATING: 4/10\n'+BUDGET+'.\n');
+  ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(d1,s+'.answer.md'),'--run',r]); });
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',r,'--round',R1,'--seat',s,'--crew']); });
+  var fb2=node('seat-fallback.js',['--run',r,'--round',R1,'--seat','seat-2','--to','Cedar','--reason','usage limit hit']);
+  check(fb2.status===0,'two models, the ground: the fallback in the second pass is recorded, got '+fb2.status+' '+fb2.stderr);
+  fs.writeFileSync(path.join(d1,'seat-1.crew.answer.md'),'I hold my read of the ask.\n');
+  fs.writeFileSync(path.join(d1,'seat-2.crew.answer.md'),DRIFT+'.\n');
+  ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(d1,s+'.crew.answer.md'),'--run',r]); });
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',r,'--round',R2,'--seat',s,'--rerate']); });
+  var p=fs.readFileSync(path.join(d2,'seat-1.packet.md'),'utf8');
+  var byLine=typeof lib.crewPassByLine==='function'?lib.crewPassByLine({model:'Cedar',company:'Company B'}):'(lib.crewPassByLine is missing)';
+  check(p.indexOf('### Beacon (Company B), seat-2\n\n'+byLine+'\n\n=== ANSWER BEGIN ')>=0,'two models: the packet heads the answer with Beacon, which wrote it, and says under the heading that Cedar wrote the second pass; got '+JSON.stringify((/### [^\n]*seat-2\n\n[^\n]*/.exec(p)||['(no heading)'])[0]));
+  var ev=lib.packetCarried(p).carried.filter(function(c){return c.id==='seat-2';})[0];
+  check(!!ev&&!!ev.crewBy&&ev.crewBy.model==='Cedar'&&ev.crewBy.company==='Company B','two models: packetCarried reads the second pass\'s model back from the packet, got '+JSON.stringify(ev&&ev.crewBy));
+  function credit(who,quote){
+    fs.writeFileSync(path.join(d2,'seat-1.answer.md'),sect('RATING: 6/10\n'+who+' wrote "'+quote+'" and that moved me.\n'));
+    return flipOf(r,R2,'seat-1');
+  }
+  var a=credit('Beacon',BUDGET);
+  check(a.sum&&a.sum.status==='flip-valid'&&a.sum.cited==='seat-2','two models: Beacon wrote the answer, and a quote from it credited to Beacon is valid; got '+a.line);
+  check(stateCell(r,R2,'seat-1').kind!=='flip-invalid','two models: the state agrees for Beacon, got '+stateCell(r,R2,'seat-1').kind);
+  var b=credit('Cedar',BUDGET);
+  check(b.sum&&b.sum.status==='flip-invalid'&&/did not write: misattributed/.test(b.sum.reason||''),'two models: Cedar did not write the answer, and a quote from it credited to Cedar is invalid, the reason saying so; got '+b.line);
+  var c=credit('Cedar',DRIFT);
+  check(c.sum&&c.sum.status==='flip-valid'&&c.sum.cited==='seat-2','two models: Cedar wrote the second pass, and a quote from it credited to Cedar is valid; got '+c.line);
+  var d=credit('Beacon',DRIFT);
+  check(d.sum&&d.sum.status==='flip-invalid','two models: a quote from the second pass credited to Beacon is invalid; got '+d.line);
+  var e1=credit('seat-2',BUDGET), e2=credit('seat-2',DRIFT);
+  check(e1.sum&&e1.sum.status==='flip-valid'&&e2.sum&&e2.sum.status==='flip-valid','two models: the seat\'s id stands for either passage; got '+e1.line+' / '+e2.line);
+  var f=credit('Beacon and Cedar',BUDGET);
+  check(f.sum&&f.sum.status==='flip-valid','two models: both names of the one seat in a sentence name that seat, either passage; got '+f.line);
+  node('render-record.js',['--run',r]);
+  var rec=fs.readFileSync(path.join(r,'record.md'),'utf8');
+  check(/#### Beacon \(Company B\), seat-2\n\nRATING: 4\/10\n[^\n]*\n\n\*To the crew \(second pass\), written by Cedar \(Company B\):\*\n/.test(rec),'two models: the record names Beacon over the answer and Cedar over the second pass; got '+JSON.stringify((/#### Beacon[^]*?second pass[^\n]*/.exec(rec)||['(none)'])[0]));
+  // A seat one model wrote for keeps its packet and its record as they were: no line under the heading.
+  var q=astraRun('astra-one-model',['Atlas','Beacon']);
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',q,'--round',R1,'--seat',s,'--sn','sn-two.md','--rerate']); });
+  fs.writeFileSync(path.join(q,'rounds',R1,'seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+  fs.writeFileSync(path.join(q,'rounds',R1,'seat-2.answer.md'),'RATING: 4/10\n'+BUDGET+'.\n');
+  ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(q,'rounds',R1,s+'.answer.md'),'--run',q]); node('packet.js',['--run',q,'--round',R1,'--seat',s,'--crew']); });
+  fs.writeFileSync(path.join(q,'rounds',R1,'seat-2.crew.answer.md'),DRIFT+'.\n');
+  node('check-answer.js',[path.join(q,'rounds',R1,'seat-2.crew.answer.md'),'--run',q]);
+  node('packet.js',['--run',q,'--round',R2,'--seat','seat-1','--rerate']);
+  var pq=fs.readFileSync(path.join(q,'rounds',R2,'seat-1.packet.md'),'utf8');
+  check(pq.indexOf('### Beacon (Company B), seat-2\n\n=== ANSWER BEGIN ')>=0&&!/The second pass under this answer was written by/.test(pq),'one model: no line stands under the heading when one model wrote both passes');
+  fs.writeFileSync(path.join(q,'rounds',R2,'seat-1.answer.md'),sect('RATING: 6/10\nBeacon wrote "'+DRIFT+'" and that moved me.\n'));
+  var g=flipOf(q,R2,'seat-1');
+  check(g.sum&&g.sum.status==='flip-valid','one model: Beacon names both of its passages, as before; got '+g.line);
+  // A line inside a carried answer that copies the packet's own line is text, never the packet's word.
+  check(lib.packetCarried(['=== DRAFT BEGIN abc ===','d','=== DRAFT END abc ===',"## The other seats' answers (round 01-battle)",'','### Beacon (Company B), seat-2','','=== ANSWER BEGIN abc ===',byLine,'=== ANSWER END abc ==='].join('\n')).carried[0].crewBy==null,'two models: the line inside the answer fence names no second model');
 })();
 
 fs.rmSync(proj,{recursive:true,force:true});

@@ -15,6 +15,10 @@
 // against the cited seat's answer and its second pass, each apart (lib.quotePassages), starting
 // and ending on a word edge (lib.holdsWords names the edges). A quote that does not match there
 // marks the flip invalid. A seat that holds its rating should say Stand.
+// A carried answer is named by the heading its packet printed over it, the model that wrote it. When
+// another model wrote the second pass under it (a fallback between the two passes; the packet says so
+// in one line under the heading), each model's name stands for the passage that model wrote, and the
+// seat's id for either: a quote credited to the model that did not write its passage is invalid.
 //
 // Statuses: first (no earlier rating of its own), stand, held (held without saying Stand),
 // flip-valid, flip-invalid, unrated (the first line is not a rating line), missing (no

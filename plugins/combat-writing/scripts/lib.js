@@ -35,6 +35,22 @@ var DEFAULT_CREW_WORD_CAP=300;       // the second pass of a first-round SN or S
 // carry it with the answer it belongs to (roundAnswers appends it), so a quote from it counts.
 var CREW_PASS_LINE='This is the second pass of this round. Every seat answered on the draft alone first; those answers are below. Write To the crew alone: where you agree or disagree with the other seats, each named by its model as the packet labels it (never by seat number alone), quoted word for word, or put a question to them. No new critique of the draft and no rating.';
 var CREW_PASS_HEADING='To the crew (second pass)';
+// Who wrote which passage of a carried answer. A fresh reader that fell to another model between the two passes
+// of a round wrote the answer as one model and the second pass as another: the packet heads the answer with the
+// model that wrote it and says under the heading who wrote the second pass, so a seat credits each line to the
+// model that wrote it. A seat with no first-pass answer and a sound second pass is carried by that second pass
+// alone, under the model that wrote it. packetCarried reads both lines back; the flip check holds a credit to them.
+function nameOfModel(seat){ return !seat.model||seat.model===MODEL_UNREPORTED?'a model not reported':seat.model; }
+function crewPassByLine(seat){ return 'The second pass under this answer was written by '+nameOfModel(seat)+' ('+seat.company+'): the seat changed models between the two passes. Credit a line to the model that wrote it, or to the seat by its id.'; }
+var CREW_PASS_BY_RE=/^The second pass under this answer was written by (.+) \(([^()]+)\): the seat changed models between the two passes\./;
+function crewOnlyLine(round,failed){ return 'This seat\'s first pass in round '+round+(failed?' failed its contract and is not carried':' gave no answer')+'. Nothing stands in for it. What follows is its second pass alone, written after it read the other seats.'; }
+var CREW_ONLY_RE=/^This seat's first pass in round \d\d-[a-z][a-z0-9-]* (?:failed its contract and is not carried|gave no answer)\. Nothing stands in for it\. What follows is its second pass alone/;
+// The heading over a second pass in the record and on the board: the model named when it is not the one that
+// wrote the answer over it.
+function crewPassTitle(runDir,round,seat,log){
+  var first=seatAt(runDir,round,seat,null,log), second=seatAt(runDir,round,seat,seat.id+'.crew.answer.md',log);
+  return CREW_PASS_HEADING+(second&&first&&nameOfModel(second)!==nameOfModel(first)?', written by '+nameOfModel(second)+' ('+second.company+')':'');
+}
 var DEFAULT_COMPANY='Anthropic';
 var MODEL_UNREPORTED='model unreported';
 
@@ -410,7 +426,7 @@ function shippedLine(e){
   var st=typeof e.status==='number'?e.status:null;
   var mark=liveMark(e);
   var gone=st===304?'the address said not modified and gave no page':st!==null&&st>=300&&st<400?'the address gave a redirect, not the page':'the address gave no page';
-  var live=!e.url?'no page to check':e.digest&&mark!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':mark===true&&st===206?'live (HTTP 206): part of the page came back; not measured':mark===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):mark===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:'not checked: no page text reached the script';
+  var live=!e.url?'no page to check':e.digest&&mark!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':mark===true&&st===206?'live (HTTP 206): part of the page came back; not measured':mark===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):mark===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:e.reached===false?'not checked: no response came from the address':'not checked: no page text reached the script';
   return 'Shipped '+whenUtc(e.at)+' · '+channel+' · '+canon+' · '+live;
 }
 function championEvents(log){ return log.filter(function(e){return /^champion\./.test(e.event||'');}); }
@@ -1412,7 +1428,8 @@ function packetLine(runDir,round,answerFile,log,answerSha){
 // (model and company as the packet named them), then from a seat.fallback logged for this seat after that line and
 // before the answer's check, in this round or with no round: the host starts the seat again on the same packet
 // after a fallback, so the answer is the new model's. The seat as it stands where no packet line names it, and for an
-// outside seat, which never falls back and is named by the model id its provider returns with the answer.
+// outside seat with no line of the add-on for that answer; an outside seat never falls back, and is named by the
+// model id its provider returned with each answer.
 // A scoreboard row's label (lpi-ops-17's cross-read of #288, note 1): a row holds a seat's answers across rounds, so a
 // fresh reader that answered under more than one model is named by each, in order, then the model it starts on now
 // when that is another ("Test Beta, then Test Delta (Anthropic), seat-2"); a seat that answered under one keeps its
@@ -1434,8 +1451,19 @@ function seatRowLabel(runDir,seat,rounds,log){
   return names.map(function(m){ return m===MODEL_UNREPORTED?'a model not reported':m; }).join(', then ')+' ('+seat.company+'), '+seat.id;
 }
 function seatAt(runDir,round,seat,answerFile,log){
-  if(!seat||!round||!isFreshReader(seat))return seat;
+  if(!seat||!round)return seat;
   log=log||readLog(runDir);
+  // An outside seat is named by the id its provider returned with this answer (the add-on's crew.answered line,
+  // which holds the answer by its hash): the add-on rewrites seats.json when a later call returns another id,
+  // and that id did not write the earlier answers. With no such line the seat stands as it is.
+  if(!isFreshReader(seat)){
+    var orel='rounds/'+round+'/'+path.basename(answerFile||seat.id+'.answer.md'), op=path.join(runDir,orel);
+    var osha=fs.existsSync(op)&&fs.statSync(op).isFile()?sha256(fs.readFileSync(op)):null, said=null;
+    if(osha)log.forEach(function(e){ if(e.event==='crew.answered'&&e.round===round&&e.seat===seat.id&&e.file===orel&&e.answer_sha256===osha)said=e; });
+    var om=said&&(isModelId(said.model_returned)?said.model_returned:isModelId(said.model_requested)?said.model_requested:null);
+    if(!om||(om===seat.model&&(!said.company||said.company===seat.company)))return seat;
+    return Object.assign({},seat,{model:om,company:typeof said.company==='string'&&said.company?said.company:seat.company});
+  }
   var line=packetLine(runDir,round,answerFile||seat.id+'.answer.md',log);
   if(!line||typeof line.model!=='string')return seat;
   var at={model:line.model,company:line.company||seat.company};
@@ -1791,20 +1819,27 @@ function packetCarried(text){
   for(var i=0;i<lines.length&&!mark;i++){ if((m=/^=== DRAFT BEGIN (\S+) ===$/.exec(lines[i])))mark=m[1]; }
   if(!mark)return null;
   var out={shares:false,readsRound:null,carried:[],earlier:null};
-  var inFence=false, inCarried=false, label=null, capture=null;
+  var inFence=false, inCarried=false, label=null, capture=null, crewBy=null, crewOnly=false;
   var fence=new RegExp('^=== (?:'+Object.keys(FENCES).map(function(k){return FENCES[k];}).join('|')+') (BEGIN|END) '+mark.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' ===$');
   lines.forEach(function(l){
     var f=fence.exec(l);
     if(f){
       if(f[1]==='BEGIN'){ inFence=true; if(inCarried&&label&&l.indexOf('=== '+FENCES.answer+' BEGIN ')===0)capture=[]; }
-      else{ inFence=false; if(capture){ out.carried.push({label:label,id:(/, (seat-\d+)$/.exec(label)||[])[1]||null,text:capture.join('\n')}); capture=null; label=null; } }
+      else{ inFence=false; if(capture){ out.carried.push({label:label,id:(/, (seat-\d+)$/.exec(label)||[])[1]||null,text:capture.join('\n'),crewBy:crewBy,crewOnly:crewOnly}); capture=null; label=null; crewBy=null; crewOnly=false; } }
       return;
     }
     if(inFence){ if(capture)capture.push(l); return; }
+    // The packet's own two lines under a heading (crewPassByLine, crewOnlyLine): outside every fence, so no
+    // carried text can write one.
+    if(inCarried&&label){
+      var by=CREW_PASS_BY_RE.exec(l);
+      if(by){ crewBy={model:by[1]==='a model not reported'?MODEL_UNREPORTED:by[1],company:by[2]}; return; }
+      if(CREW_ONLY_RE.test(l)){ crewOnly=true; return; }
+    }
     var h=CARRIED_HEADING_RE.exec(l);
     if(h){ inCarried=true; out.shares=true; out.readsRound=h[1]||null; return; }
-    if(/^## /.test(l)){ inCarried=false; label=null; return; }
-    if(inCarried&&/^### /.test(l)){ label=/ — (failed read|not asked|missing)$/.test(l)?null:l.slice(4); return; }
+    if(/^## /.test(l)){ inCarried=false; label=null; crewBy=null; crewOnly=false; return; }
+    if(inCarried&&/^### /.test(l)){ label=/ — (failed read|not asked|missing)$/.test(l)?null:l.slice(4); crewBy=null; crewOnly=false; return; }
     var r=/^Your latest rating was (\d+)\/10, in round (\d\d-[a-z][a-z0-9-]*)\./.exec(l);
     if(r)out.earlier={rating:parseInt(r[1],10),round:r[2]};
   });
@@ -1843,12 +1878,20 @@ function flipInputs(runDir,seat,round,seats){
   var pv=packetFor(runDir,round,seat.id,log);
   var ev=pv&&!pv.unverified?packetCarried(pv.text):null;
   if(ev){
+    // A carried answer is named by the heading the packet printed over it, the model that wrote it (lib.seatAt at
+    // the build): the round's roster holds the seat as it starts now, and a seat that fell to another model
+    // since is not the model that wrote these words. The second pass under it is named by the packet's own line
+    // when another model wrote it. A name is read against these, as the seat that read the packet saw them.
+    var heads={};
     var prev=ev.carried.filter(function(c){return c.id;}).map(function(c){
-      var cut=c.text.indexOf('\n\n'+CREW_PASS_HEADING+'\n\n');
-      var label=c.label.replace(/, seat-\d+$/,''), pm=/^(.*) \(([^,)]+)/.exec(label);
-      var st=named[c.id]||{id:c.id,model:pm?pm[1]:label,company:pm?pm[2]:DEFAULT_COMPANY};
-      return {seat:st,round:ev.readsRound||round,text:c.text,answer_text:cut>=0?c.text.slice(0,cut):c.text,crew_pass:cut>=0?c.text.slice(cut+CREW_PASS_HEADING.length+4):null};
+      var cut=c.crewOnly?-1:c.text.indexOf('\n\n'+CREW_PASS_HEADING+'\n\n');
+      var label=c.label.replace(/, seat-\d+$/,''), pm=/^(.*) \(([^,)]+)/.exec(label), un=/^(.*) model, name not reported$/.exec(label);
+      var st=Object.assign({},named[c.id]||{id:c.id,company:DEFAULT_COMPANY},un?{model:MODEL_UNREPORTED,company:un[1]}:pm?{model:pm[1],company:pm[2]}:named[c.id]?{}:{model:label});
+      heads[c.id]=st;
+      var crewSeat=c.crewBy&&cut>=0?Object.assign({},st,{model:c.crewBy.model,company:c.crewBy.company}):null;
+      return {seat:st,crew_seat:crewSeat,round:ev.readsRound||round,text:c.text,answer_text:cut>=0?c.text.slice(0,cut):c.text,crew_pass:cut>=0?c.text.slice(cut+CREW_PASS_HEADING.length+4):null};
     });
+    roster=roster.map(function(r){ return heads[r.id]||r; });
     var stated=ev.earlier?{seat:seat,round:ev.earlier.round,text:'RATING: '+ev.earlier.rating+'/10\n',contract:'rating',rating:ev.earlier.rating}:null;
     return {readsRound:ev.shares?(ev.readsRound||round):null,own:own,ownRated:stated,prevAnswers:prev,roster:roster,evidence:'packet',packet:pv.file};
   }
@@ -2632,7 +2675,9 @@ function attributedQuotes(text,self,others){
       });
     });
     hits=hits.filter(function(h){ return !hits.some(function(o){ return o!==h&&o.at<=h.at&&o.end>=h.end&&(o.end-o.at)>(h.end-h.at); }); });
-    var ids={}; hits.forEach(function(h){ ids[h.seat.id]=h.seat; });
+    // A seat two models wrote for (checkFlip's `wrote`): a model's name stands for the passage that model wrote;
+    // the seat's id, or both names in one sentence, stands for either.
+    var ids={}; hits.forEach(function(h){ var w=h.model&&h.seat.wrote?h.seat.wrote:'any', cur=ids[h.seat.id]; ids[h.seat.id]={seat:h.seat,wrote:!cur||cur.wrote===w?w:'any'}; });
     return Object.keys(ids).map(function(k){return ids[k];});
   }
   var parsed=lines.map(function(line){
@@ -2654,7 +2699,7 @@ function attributedQuotes(text,self,others){
       // The writer counts among the seats named: a sentence that names it and one other seat names two, and
       // its quote is credited to neither.
       var named=namedIn(scope);
-      if(named.length===1&&named[0].id!==self.id)out.push({quote:q,seat:named[0],line:i+1});
+      if(named.length===1&&named[0].seat.id!==self.id)out.push({quote:q,seat:named[0].seat,wrote:named[0].wrote==='any'?null:named[0].wrote,line:i+1});
     });
   });
   return out;
@@ -2662,8 +2707,8 @@ function attributedQuotes(text,self,others){
 // The passages of a carried answer a quote may be found in: the answer and its second pass apart, each
 // cut at the lines the plugin's contract or its own record puts there (the section labels, the rewrite's
 // fence lines, the heading over the second pass), so no quote is found in a heading or across two passages.
-function quotePassages(c){
-  var parts=c.answer_text!==undefined?[c.answer_text,c.crew_pass]:[c.text], out=[];
+function quotePassages(c,wrote){
+  var parts=c.answer_text!==undefined?(wrote==='answer'?[c.answer_text]:wrote==='crew'?[c.crew_pass]:[c.answer_text,c.crew_pass]):[c.text], out=[];
   parts.filter(Boolean).forEach(function(t){
     var block=[];
     String(t).split(/\r?\n/).forEach(function(l){
@@ -2704,16 +2749,26 @@ function checkFlip(text,self,previousText,carried,roster){
   var me=named.filter(function(s){return s.id===self.id;})[0]||self;
   // A name is read against the whole roster, so a name two seats carry names neither even when one of them
   // was not carried; a quote then counts only when the seat it names was carried.
-  var quotes=attributedQuotes(text,me,named.filter(function(s){return s.id!==self.id;})).filter(function(q){
+  // A carried seat two models wrote for (flipInputs' crew_seat) has two names: the one over its answer and the
+  // one that wrote its second pass. Each stands for its own passage.
+  var two={}; carried.forEach(function(c){ if(c.crew_seat&&!c.missing&&c.seat.id!==self.id&&c.crew_seat.model!==c.seat.model)two[c.seat.id]=c.crew_seat; });
+  var others=named.filter(function(s){return s.id!==self.id;}).map(function(s){ return two[s.id]?Object.assign({},s,{wrote:'answer'}):s; });
+  Object.keys(two).forEach(function(id){ others.push(Object.assign({},two[id],{wrote:'crew'})); });
+  var quotes=attributedQuotes(text,me,others).filter(function(q){
     return carried.some(function(c){return c.seat.id===q.seat.id&&!c.missing;});
   });
   if(!quotes.length)return {status:'flip-invalid',from:from,to:to,reason:'rating changed with no quote attributed to another seat'};
   for(var i=0;i<quotes.length;i++){
     var q=quotes[i];
     var cited=carried.filter(function(c){return c.seat.id===q.seat.id&&!c.missing;})[0];
-    var held=quotePassages(cited).filter(function(p){return holdsQuote(normalizeQuote(p),q.quote);})[0];
+    var held=quotePassages(cited,q.wrote).filter(function(p){return holdsQuote(normalizeQuote(p),q.quote);})[0];
     if(held!==undefined)return {status:'flip-valid',from:from,to:to,quote:q.quote,cited:q.seat.id,source:quoteSource(held,q.quote)};
   }
+  // The words are the seat's, in the passage another of its models wrote: the credit names the wrong model.
+  var q0=quotes[0], c0=carried.filter(function(c){return c.seat.id===q0.seat.id&&!c.missing;})[0];
+  if(q0.wrote&&quotePassages(c0).some(function(p){return holdsQuote(normalizeQuote(p),q0.quote);}))
+    return {status:'flip-invalid',from:from,to:to,quote:q0.quote,cited:q0.seat.id,
+      reason:'the quote is in the passage of '+q0.seat.id+' that '+nameOfModel(q0.seat)+' did not write: misattributed'};
   return {status:'flip-invalid',from:from,to:to,quote:quotes[0].quote,cited:quotes[0].seat.id,
     reason:'the quote attributed to '+quotes[0].seat.id+' is not in that seat\'s answer: altered or misattributed'};
 }
@@ -2944,7 +2999,7 @@ module.exports={
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
-  DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
+  DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,crewPassByLine:crewPassByLine,crewOnlyLine:crewOnlyLine,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,
   DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
   SIGNAL_LINE:SIGNAL_LINE,VERDICT_SENTENCE_LINE:VERDICT_SENTENCE_LINE,VERDICT_SENTENCE_LINE_CRITIQUE:VERDICT_SENTENCE_LINE_CRITIQUE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictPhrases:verdictPhrases,verdictOf:verdictOf,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,

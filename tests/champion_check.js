@@ -53,6 +53,10 @@
 //   - The source: champion.js builds its address pattern from lib.URL_RE and holds no https?:
 //     literal, comments included (the network, fetch and child_process bans for every script are
 //     pinned by marketplace_check.js and open_board_check.js).
+//   - --live unreached (no response came at all): the line says "not checked: no response came from the
+//     address", the log holds live null and reached false; refused beside --status or --page; any word but no
+//     or unreached is refused; --status 000 points at it; the record, the board and the state carry it; the
+//     skill sends curl's 000 there and keeps --live no for an address that answered.
 //
 // Run from the repo root:   node tests/champion_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -225,9 +229,9 @@ check(typeof sl==='function'&&sl(200)&&sl(299)&&sl(206)&&!sl(204)&&!sl(205)&&!sl
 var nBefore=champLines(run).length;
 var sEq=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--live','no','--status=404']);
 check(sEq.status!==0&&/--status 404/.test(sEq.stderr)&&champLines(run).length===nBefore,'shipped (--status=404): refused, naming the form "--status 404", nothing logged; got exit '+sEq.status+' '+sEq.stderr.trim());
-// curl prints 000 when no response came at all (item 3): the refusal names the route, --live no with no status.
+// curl prints 000 when no response came at all (item 3): the refusal names the route, --live unreached with no status.
 var s000=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--live','no','--status','000']);
-check(s000.status!==0&&/000/.test(s000.stderr)&&/--live no/.test(s000.stderr)&&/no --status|without --status/.test(s000.stderr)&&champLines(run).length===nBefore,'shipped (--status 000): refused, naming --live no without --status; got '+s000.stderr.trim());
+check(s000.status!==0&&/000/.test(s000.stderr)&&/--live unreached/.test(s000.stderr)&&/no --status|without --status/.test(s000.stderr)&&champLines(run).length===nBefore,'shipped (--status 000): refused, naming --live unreached without --status; got '+s000.stderr.trim());
 check(champLines(run).filter(function(e){return e.page==='site.page.md';}).pop().page_kind==='text','shipped (text page): page_kind must be text');
 // Table cells stay apart (Astra's read of 0228f96, finding 15, card 625): a page whose two cells hold "The price
 // is 2" and "3 per seat" does not hold the canon "The price is 23 per seat".
@@ -402,7 +406,7 @@ check(/Three lines on screen after a `shipped`: the Shipped line, the opener's l
 check(/\.paste\.md/.test(skill)&&/Parse only after that file exists/.test(skill)&&/<slug>\.shipped\.md/.test(skill)&&/<slug>\.result\.md/.test(skill)&&/<slug>\.insight\.md/.test(skill)&&/<slug>\.page\.md/.test(skill),'champion skill: the inbox cut');
 check(/One fetch: never a second, never any other address, never a fetch for `result` or `insight`, never by a script\./.test(skill),'champion skill: one fetch, by the host, for shipped alone');
 // The route (issue 40): a shell fetch when there is a shell, the web tool when there is none, --digest for a digest.
-check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --fail --globoff --proto =http,https --proto-redir =http,https --max-time 30 -w '%{http_code}' -o combat-writing/inbox/<slug>.page.md -- '<address>'`")>=0&&/add `--digest`/.test(skill)&&/pass them as `--status <code>` beside `--page` or `--live no`/.test(skill)&&/`000`[^.]*no response[^.]*pass `--live no` and no `--status`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
+check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --fail --globoff --proto =http,https --proto-redir =http,https --max-time 30 -w '%{http_code}' -o combat-writing/inbox/<slug>.page.md -- '<address>'`")>=0&&/add `--digest`/.test(skill)&&/pass them as `--status <code>` beside `--page` or `--live no`/.test(skill)&&/`000`[^.]*no response[^.]*pass `--live unreached` and no `--status`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
 // An error status is no page (card 625): --fail makes curl exit with an error on a 404 or a 500 and keep the
 // error page out of the file, and the skill names that exit among the cases for --live no.
 check(/an HTTP error status, which `--fail` turns into an error exit/.test(skill),'champion skill: must say an HTTP error status is a fetch that exits with an error, so --live no');
@@ -449,6 +453,38 @@ check(champLines(run).length===before&&read(vault)===vaultBefore&&!fs.existsSync
 var src=read(path.join(scripts,'champion.js'));
 check(/lib\.URL_RE/.test(src)&&!/https?:/.test(src)&&!/www\./.test(src),'champion.js: must build its address pattern from lib.URL_RE and hold no address literal, comments included');
 check(!/require\(['"](https?|net|dgram|child_process)['"]\)/.test(src)&&!/\bfetch\(/.test(src),'champion.js: must fetch nothing and spawn nothing');
+
+// No response at all is not "not live" (the outside audit of 06e091e, its second blocker): a fetch that reached
+// nothing (curl's 000: a timeout, a refused connection, a certificate that did not verify, a sandbox that refused
+// the address) proves nothing about the page. --live unreached records it as not checked, live null, reached
+// false; --live no stays the word for an address that answered with no page.
+(function(){
+  var r=node('new-run.js',['--readers','1','--draft','draft.md','--name','unreached','--stage','sparring','--model','Test Model']).stdout.trim();
+  write(path.join(proj,'unreached.shipped.md'),'https://example.com/post\n');
+  var u=node('champion.js',['--run',r,'--kind','shipped','--file','unreached.shipped.md','--live','unreached','--at','2026-10-19T14:02:00Z']);
+  check(u.status===0&&u.stdout.trim()==='Shipped 2026-10-19 14:02 UTC · example.com · canon.md froze draft.md · not checked: no response came from the address','unreached: the line says not checked, never not live; got '+u.status+' '+JSON.stringify(u.stdout.trim())+' '+u.stderr.trim());
+  var e=logOf(r).filter(function(x){return x.event==='champion.shipped';}).pop()||{};
+  check(e.live===null&&e.reached===false&&e.status===null&&e.match===null,'unreached: the log holds live null and reached false, got '+JSON.stringify({live:e.live,reached:e.reached,status:e.status,match:e.match}));
+  var n=node('champion.js',['--run',r,'--kind','shipped','--file','unreached.shipped.md','--live','no','--status','404','--at','2026-10-19T14:03:00Z']);
+  check(n.status===0&&/ · not live: HTTP 404, the address gave no page$/.test(n.stdout.trim()),'unreached: --live no with a status is still not live, got '+JSON.stringify(n.stdout.trim()));
+  var before=logOf(r).length;
+  var x1=node('champion.js',['--run',r,'--kind','shipped','--file','unreached.shipped.md','--live','unreached','--status','404']);
+  check(x1.status===2&&/a status is a response/.test(x1.stderr),'unreached: refused beside a status, got '+x1.status+' '+x1.stderr.trim());
+  write(path.join(proj,'unreached.page.md'),'Dear board,\n');
+  var x2=node('champion.js',['--run',r,'--kind','shipped','--file','unreached.shipped.md','--live','unreached','--page','unreached.page.md']);
+  check(x2.status===2&&/together say two things/.test(x2.stderr),'unreached: refused beside --page, got '+x2.status+' '+x2.stderr.trim());
+  var x3=node('champion.js',['--run',r,'--kind','shipped','--file','unreached.shipped.md','--live','maybe']);
+  check(x3.status===2&&/"no"[^\n]*"unreached"/.test(x3.stderr),'unreached: any other word is refused and both words are named, got '+x3.status+' '+x3.stderr.trim());
+  var x4=node('champion.js',['--run',r,'--kind','shipped','--file','unreached.shipped.md','--live','no','--status','000']);
+  check(x4.status===2&&/--live unreached without --status/.test(x4.stderr),'unreached: --status 000 is refused and points at --live unreached, got '+x4.status+' '+x4.stderr.trim());
+  check(logOf(r).length===before,'unreached: a refusal records nothing');
+  node('render-record.js',['--run',r]); node('render-board.js',['--run',r]);
+  check(/not checked: no response came from the address/.test(read(path.join(r,'record.md')))&&/not checked: no response came from the address/.test(read(path.join(r,'board.html'))),'unreached: the record and the board carry the line');
+  var st=require(path.join(scripts,'lib.js')).runState(r).champion.shipped;
+  check(st.length===2&&st[0].live===null&&st[1].live===false,'unreached: the state holds live null for it and false for the 404, got '+JSON.stringify(st.map(function(s){return s.live;})));
+  var sk=read(path.join(plugin,'skills','champion','SKILL.md'));
+  check(/When curl prints `000`, no response came at all[^.]*, so pass `--live unreached` and no `--status`/.test(sk)&&!/so pass `--live no` and no `--status`/.test(sk)&&/not live is said only of an address that answered/.test(sk)&&/\| --live no \| --live unreached\]/.test(sk),'unreached: the champion skill sends curl\'s 000 to --live unreached and keeps --live no for an address that answered');
+})();
 
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});

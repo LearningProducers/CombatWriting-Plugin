@@ -188,9 +188,19 @@ rounds.forEach(function(r){
       out.push('');
       var readName=f.indexOf('.sn.')>=0?'sn':f.indexOf('.redflag.')>=0?'redflag':'rating';
       // A missing seat says why when the add-on logged a reason for it (lib.missingReason).
+      // The second pass of a first round (issue 88), under the answer it belongs to, or under the Missing line
+      // when the seat gave no first pass. A failed second pass is printed with its status, and a cut one marked
+      // beside it: every answer in full. Its heading names the model that wrote it when that is not the
+      // model named above (lib.crewPassTitle).
+      function secondPass(){
+        var crew=lib.crewPassRead(runDir,r,s.id,log);
+        if(crew){out.push('');out.push('*'+lib.crewPassTitle(runDir,r,s,log)+(crew.ok?'':', a failed read: '+crew.reasons.join('; '))+(crew.truncated?', truncated at '+crew.truncated.at+' words':'')+':*');out.push('');out.push(crew.text);}
+      }
       if(!fs.existsSync(p)){
         var why=lib.missingWhy(lib.missingReason(log,s.id,r,readName));
-        out.push(lib.isFinalRound(r)||lib.wasAsked(runDir,r,s.id,log)?'*Missing: no answer file.*'+(why?' '+why:''):'*Not asked this round.*');return;
+        out.push(lib.isFinalRound(r)||lib.wasAsked(runDir,r,s.id,log)?'*Missing: no answer file.*'+(why?' '+why:''):'*Not asked this round.*');
+        if(f===s.id+'.answer.md')secondPass();
+        return;
       }
       var q=path.join(runDir,'rounds',r,s.id+'.question.md');
       if(fs.existsSync(q)&&f===s.id+'.answer.md'){out.push('*Question to this seat:* '+lib.readText(q).trim());out.push('');}
@@ -199,9 +209,7 @@ rounds.forEach(function(r){
       var st=lib.stoppedOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));
       if(st){out.push('*'+lib.stoppedLine(st)+'*');out.push('');}
       out.push(lib.readText(p).trimEnd());
-      // The second pass of a first round (issue 88), under the answer it belongs to.
-      // A failed second pass is printed with its status, and a cut one marked beside it: every answer in full.
-      if(f===s.id+'.answer.md'){ var crew=lib.crewPassRead(runDir,r,s.id,log); if(crew){out.push('');out.push('*'+lib.CREW_PASS_HEADING+(crew.ok?'':', a failed read: '+crew.reasons.join('; '))+(crew.truncated?', truncated at '+crew.truncated.at+' words':'')+':*');out.push('');out.push(crew.text);} }
+      if(f===s.id+'.answer.md')secondPass();
     });
   });
 });

@@ -272,6 +272,13 @@ var nrf2=fs.readFileSync(path.join(nr,'board.html'),'utf8');
 var st14=require(path.join(scripts,'lib.js')).runState(nr).rounds.filter(function(r){return r.round==='02-final';})[0];
 check(st14&&st14.answered.join()==='seat-1'&&st14.answered_redflag.join()==='seat-1,seat-2','item 14: the state names who gave each final read; got '+JSON.stringify(st14&&{sn:st14.answered,rf:st14.answered_redflag}));
 check(/<p class="round"><b>Round 02-final<\/b> · final reads: S\/N ratio and red flags · S\/N from 1 of 3 seats, red flags from 2 of 3 seats<\/p>/.test(nrf2),'item 14: the two final reads are counted apart when they differ; got '+JSON.stringify((nrf2.match(/<p class="round">[^\n]*?<\/p>/)||[''])[0]));
+// Equal totals from different seats (the outside audit of 06e091e): S/N from seat-1 and seat-3, red flags from
+// seat-1 and seat-2 read "2 of 3 seats answered", as if one group gave both. Counted apart, the seats named.
+write(path.join(nr,'rounds','02-final','seat-3.sn.answer.md'),'S/N RATIO: 80%\nMost of it carries weight.\n');
+node('check-answer.js',[path.join(nr,'rounds','02-final','seat-3.sn.answer.md'),'--run',nr]);
+node('render-board.js',['--run',nr]);
+var nrf3=fs.readFileSync(path.join(nr,'board.html'),'utf8');
+check(/<p class="round"><b>Round 02-final<\/b> · final reads: S\/N ratio and red flags · S\/N from 2 of 3 seats \(seat-1, seat-3\), red flags from 2 of 3 seats \(seat-1, seat-2\)<\/p>/.test(nrf3),'final reads: equal totals from different seats are counted apart with the seats named; got '+JSON.stringify((nrf3.match(/<p class="round">[^\n]*?<\/p>/)||[''])[0]));
 check(!/<figure class="frame/.test(freshHtml)&&!/<table/.test(freshHtml)&&/<main class="board norounds">/.test(freshHtml),'board (no rounds): no frames, no table, the frame without a hand');
 check(/<h2>The draft<\/h2>/.test(freshHtml)&&/<div class="paper"><p>Dear board, buy the company\.<\/p><\/div>/.test(freshHtml),'board (no rounds): the draft is still on the page');
 
