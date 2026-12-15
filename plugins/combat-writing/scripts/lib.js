@@ -2709,16 +2709,237 @@ function quoteSpans(line){
 // That moved me.` is two sentences.
 // A point that closes one of six abbreviations ends no sentence ("Cedar, i.e. seat-2, wrote" is one sentence).
 var ABBREV_END=/(?:^|[^\p{L}])(?:i\.e|e\.g|a\.k\.a|viz|cf|vs)$/iu;
+// Nor does the point of "No." before a number ("seat No. 2").
+var NUMBER_ABBREV=/(?:^|[^\p{L}])No$/iu;
 function sentencesOf(outside,spans){
   var ends={};
   (spans||[]).forEach(function(q){ if(/[.!?…]["'”’]*\s*$/.test(q.text)&&(q.close===outside.length||/\s/.test(outside[q.close])))ends[q.close-1]=true; });
   var out=[], from=0;
   for(var i=0;i<outside.length;i++){
     if(outside[i]==='.'&&!ends[i]&&ABBREV_END.test(outside.slice(Math.max(0,i-6),i)))continue;
+    if(outside[i]==='.'&&!ends[i]&&NUMBER_ABBREV.test(outside.slice(Math.max(0,i-3),i))&&/^\s?\p{N}/u.test(outside.slice(i+1,i+3)))continue;
     if((ends[i]||/[.!?…]/.test(outside[i]))&&(i+1===outside.length||/\s/.test(outside[i+1]))){out.push({from:from,to:i+1});from=i+1;}
   }
   if(from<outside.length)out.push({from:from,to:outside.length});
   return out;
+}
+// What else a credit sentence holds, and what it leaves of the credit (the rule is stated in check-flip.js's
+// header). attributedQuotes finds the one seat a sentence credits; this reading runs after it and only takes
+// away: it names no seat and widens no passage, so no quote counts with it that did not count without it.
+// `scope` is the credit sentence with the quote's place (quoteAt to quoteEnd) and, from coreEnd on, the sentence
+// after it, of which only what stands with the quote is read. Names are read by their words (lib.nameWords): a
+// run counts when it is a whole name or a seat key's name, when it holds two words (one of three letters, or a
+// word first), one word of three letters that is not common (NAME_COMMON), or when it is glued to the id.
+// Returns {bits, by} (1 the answer, 2 the second pass) or {unresolved, other}.
+var NAME_COMMON=['model','models','seat','seats','the','and','for','with','latest','large','small','medium','mini','max','pro','plus','fast','flash','open','local','code','chat','instruct','preview','turbo','nano','lite','ultra','deep','think','thinking','reasoning','vision','free','new','base','tiny','instant','high','low','beta','alpha','editor','writer','reader','text'];
+var SAY_WORDS=['wrote','writes','said','says','noted','notes','argued','argues','observed','observes','flagged','flags','stated','states','put','puts','called','calls','pointed','points','out','that','it','this','is','was','right','line','point','words','here','written','came','comes','belongs','credited','author','did','i','think','believe'];
+var SAY_VERBS=SAY_WORDS.slice(0,20).concat(['is','was','did','came','comes','belongs']);
+var LINK_WORDS=['i.e','e.g','a.k.a','aka','viz','cf','as','on','at','in','by','of','is','was','the','a','an','running','runs','now','formerly','known','called','labelled','labeled','which','that','model','llm','seat','reader','read','answer','critique','point','line','pass','from','for','with','via','using','per','to','c/o','h/t','re','credit','courtesy','source','according','what'];
+// The joining words that set a name against an id; past any other, the sentence's first word may be a plain one ("Sharp point from seat-2").
+var NAME_LINKS=['i.e','e.g','a.k.a','aka','viz','cf','as','on','at','in','is','was','running','runs','now','formerly','known','called','labelled','labeled','model','llm','seat','reader','using','via'];
+var OPENERS=['yes','no','agreed','true','right','fair','indeed','overall','however','instead','rather','first','second','third','next','still','again','here','now','then','thus','also','so','well','okay','correct','note','see','per','and','but','this','it','what','my','we','they','there','one','both','all','each','everyone','someone','nobody'];
+var PLAIN_CAPS=['i','round','stand','rating','sn','sfq','fq','draft','brief','answer','crew','contract','seat','monday','tuesday','wednesday','thursday','friday','saturday','sunday','january','february','march','april','may','june','july','august','september','october','november','december'];
+var COUNT_WORDS=['round','draft','point','paragraph','line','pass','item','step','option','sentence','section','part','page','version','number','rating','score','about','from','than','under','over','all','both','top','last','first','next','and','not'];
+var DENY_WORDS=['not','never','no','nor','neither','cannot','unlike','versus','vs','than','instead','without','except','contrary'];
+var NAME_CHUNK='[\\p{L}\\p{N}][\\p{L}\\p{N}._\\-\\/:@\'’]*';
+var CHUNK_ALL=new RegExp(NAME_CHUNK,'gu');
+function passBits(wrote){ return wrote==='answer'?1:wrote==='crew'?2:wrote==='none'?0:3; }
+function creditLeft(scope,quoteAt,quoteEnd,coreEnd,citedId,everyone){
+  scope=scope.replace(/[*`]/g,' ');
+  // `tail`: the names and ids of the sentence after; one of them counts when the walk from the quote meets it.
+  var idents=[], company={served:true,by:true}, ids=[], tail=[], m, seen={}, foreign=null;
+  everyone.forEach(function(s){
+    if(seen[s.id])return; seen[s.id]=true;
+    var re=seatIdPattern(s.id); re.lastIndex=0;
+    while((m=re.exec(scope))){
+      var pl=s.id===citedId?{at:m.index,end:m.index+m[0].length,bits:3,id:true}:{at:m.index,end:m.index+m[0].length,other:s.id};
+      if(pl.at>=coreEnd)tail.push(pl); else if(pl.other)foreign=pl.other; else ids.push(pl);
+    }
+  });
+  if(foreign)return {unresolved:'other',other:foreign};
+  everyone.forEach(function(s){
+    if(s.id===citedId)nameWords((s.company||'')+' '+(s.served_by||'')).forEach(function(t){ company[t.w]=true; });
+    if(!s.model||s.model===MODEL_UNREPORTED)return;
+    var seq=nameWords(s.model).map(function(t){return t.w;});
+    if(seq.length)idents.push({seat:s,seq:seq,short:nameWords(seatShortName(s)||'').map(function(t){return t.w;}).join(' '),bits:s.id===citedId?passBits(s.wrote):null});
+  });
+  var starts={}; idents.forEach(function(n,ni){ n.seq.forEach(function(w,k){ (starts[w]=starts[w]||[]).push([ni,k]); }); });
+  // A gap that glues two places: marks alone, or the credited seat's company in its parentheses, and short.
+  function glue(from,to){
+    if(to<from||to-from>80)return false;
+    var gap=scope.slice(from,to).replace(/^['\u2019]s(?!\p{L})/u,'');
+    return gap.indexOf(';')<0&&nameWords(gap).every(function(t){ return company[t.w]||LINK_WORDS.indexOf(t.w)>=0; });
+  }
+  var toks=nameWords(scope), mentions=[], i=0, nextId=0;
+  while(i<toks.length){
+    var cands=starts[toks[i].w];
+    if(!cands){ i++; continue; }
+    var best=0, span=0, hold=[];
+    cands.forEach(function(c){
+      // `len` words of the name over `ti` of the text: a "v" set against a number is the number's ("Sonnet v4.5").
+      var n=idents[c[0]], len=0, ti=0, tk;
+      while(c[1]+len<n.seq.length&&(tk=toks[i+ti])){
+        if(len&&!/^[^\p{L}\p{N},;()"]{0,3}$/u.test(scope.slice(toks[i+ti-1].end,tk.at)))break;
+        if(len&&tk.w==='v'&&n.seq[c[1]+len]!=='v'&&toks[i+ti+1]&&toks[i+ti+1].at===tk.end){ ti++; continue; }
+        if(tk.w!==n.seq[c[1]+len])break;
+        len++; ti++;
+      }
+      if(len>best){ best=len; span=ti; hold=[{n:n,k:c[1]}]; } else if(len&&len===best){ hold.push({n:n,k:c[1]}); span=Math.max(span,ti); }
+    });
+    var run=toks.slice(i,i+span), at=run[0].at, end=run[span-1].end, words=run.map(function(t){return t.w;}).join(' ');
+    // A run that is one name whole is that name, and no longer name that holds it.
+    var whole=hold.filter(function(h){ return h.k===0&&h.n.seq.length===best; });
+    if(whole.length)hold=whole;
+    while(nextId<ids.length&&ids[nextId].at<end)nextId++;
+    var glued=(nextId<ids.length&&glue(end,ids[nextId].at))||(nextId>0&&ids[nextId-1].end<=at&&glue(ids[nextId-1].end,at));
+    var letter=function(t){ return /\p{L}/u.test(t.w); };
+    var counts=whole.length>0||hold.some(function(h){ return h.n.short===words; })
+      ||(best>=2&&(letter(run[0])||run.some(function(t){ return letter(t)&&t.w.length>=3; })))
+      ||(best===1&&letter(run[0])&&run[0].w.length>=3&&NAME_COMMON.indexOf(run[0].w)<0)
+      ||(glued&&(best>=2||(letter(run[0])&&run[0].w.length>=2)));
+    // A number that runs on past the name ("Sonnet 4.7" where the seat holds 4.6 and 4.5) is no model of the round.
+    // A version that is no model's of the round: a number that runs on past the name ("Sonnet 4.7"), a letter set
+    // against it ("4.6b"), a version cut short ("Sonnet 4" for 4.6), a number the name does not hold ("Claude 3").
+    var nx=toks[i+span], gap=nx?scope.slice(end,nx.at):null, lastNum=!letter(run[span-1]), short=function(w){ return w!==undefined&&/^\p{N}{1,3}$/u.test(w); };
+    var odd=nx&&lastNum&&((short(nx.w)&&/^[.\-_]$/.test(gap))||(letter(nx)&&nx.at===end));
+    if(!odd&&!whole.length&&lastNum)odd=hold.every(function(h){ return short(h.n.seq[h.k+best]); });
+    if(!odd&&!whole.length&&!lastNum&&nx&&short(nx.w)&&/^[\s.\-_]?$/.test(gap)){
+      var num=[nx.w]; for(var j=i+span+1;toks[j]&&!letter(toks[j])&&/^[.\-_]$/.test(scope.slice(toks[j-1].end,toks[j].at));j++)num.push(toks[j].w);
+      var fits=hold.filter(function(h){ var q=h.n.seq; for(var a=0;a+num.length<=q.length;a++){ if(num.every(function(w,b){ return q[a+b]===w; })&&!(a&&!/\p{L}/u.test(q[a-1]))&&!short(q[a+num.length]))return true; } return false; });
+      if(fits.length){ hold=fits; span+=num.length; end=toks[i+span-1].end; } else odd=true;
+    }
+    if(counts){
+      var mine=hold.filter(function(h){ return h.n.bits!==null; }), bits=0; mine.forEach(function(h){ bits|=h.n.bits; });
+      var place=!mine.length?{at:at,end:end,other:hold[0].n.seat.id}:odd?{at:at,end:end,fault:{unresolved:'unknown'}}:{at:at,end:end,bits:bits,by:mine.length===1?mine[0].n.seat:null};
+      if(at>=coreEnd)tail.push(place); else if(place.fault)return place.fault; else if(place.other)return {unresolved:'other',other:place.other}; else mentions.push(place);
+    }
+    i+=span;
+  }
+  // Rules 4 and 5. Every chunk of the sentence is judged where a credit is read: before the quote, beside the id,
+  // just after the quote.
+  function over(list,c){
+    var lo=0, hi=list.length-1;
+    while(lo<=hi){ var mid=(lo+hi)>>1; if(list[mid].end<=c.at)lo=mid+1; else if(list[mid].at>=c.end)hi=mid-1; else return true; }
+    return false;
+  }
+  var chunks=[], cm; CHUNK_ALL.lastIndex=0;
+  while((cm=CHUNK_ALL.exec(scope))){
+    if(/^s$/i.test(cm[0])&&/['’]/.test(scope.charAt(cm.index-1)))continue;
+    var bare=cm[0].replace(/['’]s$/,'');
+    chunks.push({at:cm.index,end:cm.index+cm[0].length,text:bare.replace(/[._\-:\/@'’]+$/,''),poss:bare!==cm[0],n:chunks.length});
+  }
+  function chunkLeft(pos){ var lo=0, hi=chunks.length-1, k=-1; while(lo<=hi){ var mid=(lo+hi)>>1; if(chunks[mid].end<=pos){ k=mid; lo=mid+1; } else hi=mid-1; } return k<0?null:chunks[k]; }
+  function chunkRight(pos){ var c=chunkLeft(pos), k=c?c.n+1:0; while(k<chunks.length&&chunks[k].at<pos)k++; return chunks[k]||null; }
+  tail.sort(function(x,y){ return x.at-y.at; });
+  var extras=[], fault=null, tailFirst=chunkRight(coreEnd), took=false;
+  function numberNo(c){ return /^no$/i.test(c.text)&&/^\.?\s?\p{N}/u.test(scope.slice(c.at+2,c.at+5)); }
+  // One chunk: 'stop' for a name of the seat, its id or its company; 'link' for a word that joins a name to an id;
+  // 'num' for a number; 'word' for a plain word; else a fault is set. `lax` lets the sentence's first word be a
+  // plain word when a space and no word of saying follows it ("Reading seat-2", never "Gemini wrote").
+  function judge(c,lax){
+    if(over(mentions,c)||over(ids,c))return 'name';
+    var t=c.text, low=t.toLowerCase();
+    if(LINK_WORDS.indexOf(low)>=0||numberNo(c))return 'link';
+    if(!/\p{L}/u.test(t))return 'num';
+    if(!(/\p{Lu}/u.test(t)||/\p{N}/u.test(t))||PLAIN_CAPS.indexOf(low)>=0||/^(?:i['’]\p{L}+|\p{N}+(?:st|nd|rd|th))$/u.test(low))return 'word';
+    if((c.n===0||c===tailFirst)&&!c.poss&&/^\p{Lu}\p{Ll}+$/u.test(t)){
+      var nx=chunks[c.n+1];
+      if(/ly$/.test(t)||OPENERS.indexOf(low)>=0||(lax&&(!nx||(!scope.slice(c.end,nx.at).trim()&&SAY_VERBS.indexOf(nx.text.toLowerCase())<0&&(/^\p{Ll}/u.test(nx.text)||over(mentions,nx)||over(ids,nx))))))return 'word';
+    }
+    if(nameWords(t).every(function(w){ return company[w.w]; }))return 'stop';
+    // A name written with no space ("ClaudeSonnet4.6") is read by its letters and digits run together.
+    var squash=low.replace(/[^\p{L}\p{N}]/gu,''), held=squash.length>=4?idents.filter(function(n){ return n.seq.join('').indexOf(squash)>=0; }):[];
+    if(!held.length){ fault={unresolved:'unknown'}; return 'stop'; }
+    var mine=held.filter(function(n){ return n.bits!==null; });
+    if(!mine.length){ fault={unresolved:'other',other:held[0].seat.id}; return 'stop'; }
+    var bits=0; mine.forEach(function(n){ bits|=n.bits; });
+    extras.push({at:c.at,end:c.end,bits:bits,by:mine.length===1?mine[0].seat:null});
+    return 'stop';
+  }
+  // Before the quote every chunk is judged; with no credit before the quote, every chunk from the quote to the last credit after it.
+  var places=mentions.concat(ids).sort(function(x,y){ return x.at-y.at; });
+  var lastAfter=places.length&&places[0].at>=quoteEnd?places[places.length-1].end:-1;
+  for(var k=0;k<chunks.length&&!fault;k++)if(chunks[k].end<=quoteAt||(chunks[k].at>=quoteEnd&&chunks[k].end<=lastAfter))judge(chunks[k],true);
+  // Beside the id, and just after the quote: up to three chunks out, over marks and joining words.
+  function walk(from,right,say){
+    var pos=from, num=false, named=false;
+    for(var step=0;step<(say?6:5)&&!fault;step++){
+      var c=right?chunkRight(pos):chunkLeft(pos);
+      if(!c||(right&&from<=quoteAt&&c.at>=quoteAt)||(!right&&from>=quoteEnd&&c.end<=quoteAt)||(!say&&c.at>=coreEnd))return;
+      var gap=(right?scope.slice(pos,c.at):scope.slice(c.end,pos)).replace(/^\s*['\u2019]s(?!\p{L})/u,'');
+      if(gap.length>12||/[\p{L}\p{N};]/u.test(gap))return;
+      var low=c.text.toLowerCase(), r=null, c2=right&&chunks[c.n+1];
+      // The walk from the quote: a word of denial takes the credit before it away, and a name or an id of the
+      // sentence after is the credit that trails the quote.
+      if(say&&DENY_WORDS.indexOf(low)>=0&&!numberNo(c)){ fault={unresolved:'two'}; return; }
+      if(c.at>=coreEnd)tail.forEach(function(tp){
+        if(tp.end<=c.at||tp.at>=c.end||r)return;
+        if(tp.fault||tp.other){ fault=tp.fault||{unresolved:'other',other:tp.other}; return; }
+        if(!tp.used){ tp.used=true; (tp.id?ids:mentions).push(tp); took=true; }
+        r='name';
+      });
+      if(fault)return;
+      if(!r)r=say&&(SAY_WORDS.indexOf(low)>=0||/^\p{L}{3,}ly$/u.test(low))?'link':judge(c,(!step&&!gap.trim())||c===tailFirst||named);
+      if(r==='link'&&NAME_LINKS.indexOf(low)<0)named=true;
+      if(r==='word'&&NAME_COMMON.indexOf(low)>=0&&low!=='the')r='link';
+      if(r==='word'&&right&&gap.indexOf('(')>=0&&c2&&/^\p{N}/u.test(c2.text)&&!scope.slice(c.end,c2.at).trim())num=true;
+      else if(right)num=false;
+      // A plain word and a number beside the id ("gemini 3 (seat-2)") is a name's shape; a word that counts is none.
+      if(r==='word'&&num&&low.length>=3&&COUNT_WORDS.indexOf(low)<0)fault={unresolved:'unknown'};
+      if(r!=='link'&&r!=='num'&&r!=='name')return;
+      num=r==='num'; named=named||r==='name'; pos=right?c.end:c.at;
+    }
+  }
+  for(var d=0;d<ids.length&&!fault;d++){ walk(ids[d].at,false,false); walk(ids[d].end,true,false); }
+  if(!fault&&quoteEnd<scope.length)walk(quoteEnd,true,true);
+  if(took){ mentions.sort(function(x,y){ return x.at-y.at; }); ids.sort(function(x,y){ return x.at-y.at; }); }
+  if(fault)return fault;
+  // A credit after the quote stands with it when only words of saying and joining words lie between ("..." says Cedar).
+  function trails(){
+    var pos=quoteEnd, c;
+    for(var step=0;step<6&&(c=chunkRight(pos))&&!/[\p{L}\p{N};]/u.test(scope.slice(pos,c.at));step++){
+      if(over(mentions,c)||over(ids,c))return true;
+      if(SAY_WORDS.indexOf(c.text.toLowerCase())<0&&LINK_WORDS.indexOf(c.text.toLowerCase())<0)return false;
+      pos=c.end;
+    }
+    return false;
+  }
+  if(lastAfter>=0&&!trails())return {unresolved:'apart'};
+  if(extras.length){ mentions=mentions.concat(extras).sort(function(x,y){ return x.at-y.at; }); places=mentions.concat(ids).sort(function(x,y){ return x.at-y.at; }); }
+  // Rule 5: a name or an id denied in its own clause, a word of denial within two chunks of it.
+  var denied=false;
+  places.forEach(function(pl){
+    [false,true].forEach(function(right){
+      var pos=right?pl.end:pl.at;
+      for(var step=0;step<2;step++){
+        var c=right?chunkRight(pos):chunkLeft(pos);
+        if(!c||/[,;:()–—]/.test(right?scope.slice(pos,c.at):scope.slice(c.end,pos))||(right?pos<=quoteAt&&c.at>=quoteAt:pos>=quoteEnd&&c.end<=quoteAt))return;
+        var low=c.text.toLowerCase();
+        if((DENY_WORDS.indexOf(low)>=0&&!numberNo(c))||/n['’]t$/.test(low)){ pl.denied=true; denied=true; return; }
+        pos=right?c.end:c.at;
+      }
+    });
+  });
+  var all=3, kinds={}; mentions.forEach(function(x){ all&=x.bits; kinds[x.bits]=true; });
+  var by=null; mentions.forEach(function(x){ if(x.by&&x.bits===all)by=x.by; });
+  if(!denied&&(all!==0||Object.keys(kinds).length<2))return {bits:all,by:by};
+  // Rule 3: two names that share no passage, or a name denied. The credit is the group tied to the quote, or it is unresolved.
+  // A comma glues a name to the id, never one name to another ("Unlike Beacon, Cedar (seat-2) wrote" is two groups).
+  var group=null, groups=[], prev=null;
+  places.forEach(function(p){
+    if(group&&glue(group.end,p.at)&&(prev.id||p.id||scope.slice(group.end,p.at).indexOf(',')<0)){ group.end=Math.max(group.end,p.end); group.bits&=p.bits; if(p.by)group.by=p.by; group.denied=group.denied||p.denied; }
+    else groups.push(group={at:p.at,end:p.end,bits:p.bits,by:p.by||null,denied:p.denied});
+    prev=p;
+  });
+  var tied=null; groups.forEach(function(g){ if(g.end<=quoteAt)tied=g; });
+  if(!tied||tied.bits===0||tied.denied||trails())return {unresolved:'two'};
+  // A joining word before the name opens the clause with it ("the Cedar model").
+  var open=tied.at, lw; while((lw=chunkLeft(open))&&!scope.slice(lw.end,open).trim()&&LINK_WORDS.indexOf(lw.text.toLowerCase())>=0)open=lw.at;
+  var lead=scope.slice(Math.max(0,open-8),open).trimEnd();
+  var bridge=/^\)?(?:['’]s)?([^,;:()–—]*)[:,]?\s*$/.exec(scope.slice(tied.end,quoteAt));
+  var said=bridge?nameWords(bridge[1]):null;
+  if((open>0&&lead!==''&&!/(?:[,;:–—]|\s-|--)$/.test(lead))||!said||said.length>5||!said.every(function(t){ return SAY_WORDS.indexOf(t.w)>=0; }))return {unresolved:'two'};
+  return {bits:tied.bits,by:tied.by};
 }
 function attributedQuotes(text,self,others){
   var lines=String(text).split(/\r?\n/), out=[];
@@ -2786,7 +3007,7 @@ function attributedQuotes(text,self,others){
     // for that seat (checkFlip's `wrote`: 'answer', 'crew', 'all', or 'none' for a model that wrote nothing carried):
     // the id never widens a credit a model's name narrowed. A name that fits a passage of a seat named by its id
     // is read there and names no other seat; with no id, a model's name names a seat only when it is one seat's.
-    // The seat's id alone, or the names of both its writers, stands for either passage.
+    // The seat's id alone stands for either passage; what the names of both its writers leave is creditLeft's to say.
     var byId={}; hits.forEach(function(h){ if(!h.model)byId[h.seat.id]=true; });
     var inIdSeat={}; hits.forEach(function(h){ if(h.model&&byId[h.seat.id]&&h.seat.id!==self.id)inIdSeat[h.at+':'+h.end]=true; });
     var ids={};
@@ -2815,15 +3036,34 @@ function attributedQuotes(text,self,others){
       var q=normalizeQuote(span.text);
       if(q.length<8||q.split(' ').length<3)return;
       var si=0; while(si<p.sentences.length-1&&p.sentences[si].to<=span.open)si++;
-      var scope=p.outside.slice(p.sentences[si].from,p.sentences[si].to);
+      var sent=p.sentences[si], from=sent.from, to=sent.to, head='', scope=p.outside.slice(from,to);
       if(!hasWords(scope)){
-        if(si>0)scope=p.outside.slice(p.sentences[si-1].from,p.sentences[si-1].to);
-        else if(i>0&&!hasWords(p.outside.slice(0,span.open))){ var pl=parsed[i-1], ls=pl.sentences[pl.sentences.length-1]; scope=ls?pl.outside.slice(ls.from,ls.to):''; }
+        if(si>0){ from=p.sentences[si-1].from; scope=p.outside.slice(from,p.sentences[si-1].to); }
+        else if(i>0&&!hasWords(p.outside.slice(0,span.open))){ var pl=parsed[i-1], ls=pl.sentences[pl.sentences.length-1]; scope=ls?pl.outside.slice(ls.from,ls.to):''; head=scope+' '; from=0; }
       }
+      // What creditLeft reads: the sentence that credits, the quote's place in it, and a credit that trails a quote
+      // which ends its sentence, after a dash or in a parenthesis ("..." -- Cedar (seat-2)).
+      var after=p.sentences[si+1];
+      if(sent.to===span.close&&after&&/^\s*(?:[\u2014\u2013\-(\[]|(?:says|said|wrote|writes|per|from|by|according)(?!\p{L}))/iu.test(p.outside.slice(after.from,after.to)))to=after.to;
+      var next=null; p.sentences.forEach(function(x){ if(!next&&x.from>=to)next=x; });
+      var read=head+p.outside.slice(from,next?next.to:to), quoteAt=head.length+span.open-from, quoteEnd=head.length+span.close-from;
       // The writer counts among the seats named: a sentence that names it and one other seat names two, and
       // its quote is credited to neither.
       var named=namedIn(scope);
-      if(named.length===1&&named[0].seat.id!==self.id)out.push({quote:q,seat:named[0].seat,wrote:named[0].wrote,line:i+1});
+      if(named.length!==1||named[0].seat.id===self.id)return;
+      // What the sentence's other names leave of that credit (creditLeft): less, or the same, never more.
+      var cite=named[0], left=creditLeft(read,quoteAt,quoteEnd,head.length+to-from,cite.seat.id,everyone), id=cite.seat.id;
+      if(left.unresolved){
+        var why=left.unresolved==='other'?'the quote is credited to '+id+' beside a name of '+(left.other===self.id?'the writer\'s own model':left.other+'\'s model')
+          :left.unresolved==='unknown'?'the quote is credited to '+id+' beside a name that is none of its models'
+          :left.unresolved==='apart'?'the name that credits '+id+' stands apart from the quote'
+          :'the sentence names two models for '+id+' and ties the quote to neither alone';
+        out.push({quote:q,seat:cite.seat,wrote:cite.wrote,unresolved:why+': the credit is unresolved',line:i+1});
+        return;
+      }
+      var was=cite.wrote?cite.wrote.reduce(function(b,w){ return b|passBits(w); },0):3, now=was&left.bits;
+      if(now===was)out.push({quote:q,seat:cite.seat,wrote:cite.wrote,line:i+1});
+      else out.push({quote:q,seat:left.by||cite.seat,wrote:now===1?['answer']:now===2?['crew']:['none'],line:i+1});
     });
   });
   return out;
@@ -2892,6 +3132,10 @@ function checkFlip(text,self,previousText,carried,roster){
     return carried.some(function(c){return c.seat.id===q.seat.id&&!c.missing;});
   });
   if(!quotes.length)return {status:'flip-invalid',from:from,to:to,reason:'rating changed with no quote attributed to another seat'};
+  // A credit the sentence leaves unresolved backs no flip; with no other credit, its reason is the flip's.
+  var open=quotes.filter(function(q){ return q.unresolved; });
+  quotes=quotes.filter(function(q){ return !q.unresolved; });
+  if(!quotes.length)return {status:'flip-invalid',from:from,to:to,quote:open[0].quote,cited:open[0].seat.id,reason:open[0].unresolved};
   for(var i=0;i<quotes.length;i++){
     var q=quotes[i];
     var cited=carried.filter(function(c){return c.seat.id===q.seat.id&&!c.missing;})[0];

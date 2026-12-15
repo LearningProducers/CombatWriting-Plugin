@@ -3,7 +3,7 @@
 
 **Reading is Peace. Writing is War.**
 
-Combat Writing is a method for drafts that make decisions, move money, and have consequences for actual people. This plugin is built for Claude Code. A crew of AI model seats attacks your draft: two fresh readers, plus, with the add-on, one seat per outside model you hold a key for, which take the second chair. In sparring each seat rates the draft 1 to 10 on its first line; 7 is forbidden, so no seat can hedge.
+Combat Writing is a method for drafts that make decisions, move money, and have consequences for actual people. This plugin is built for Claude Code. A crew of AI seats attacks your draft: two fresh readers, plus, with the add-on, one seat per outside model you hold a key for, which take a fresh run's second chair. In sparring each seat rates the draft 1 to 10 on its first line; 7 is forbidden: no seat can hedge.
 
 ![The board after the first round of the run below: the draft, the round's prompt, one card per reader with its rating and its verdict](images/board.png)
 
@@ -135,15 +135,15 @@ Combat Writing — Learning Producers Inc., Israel Hernandez, founder · combatw
 ```
 <!-- THE CARD END -->
 
-One command per stage, with `/cw:help`, and `/cw:briefs` and `/cw:runs`, which list your briefs and your runs. The first three stages run in any order.
+One command per stage, with `/cw:help`, and `/cw:briefs` and `/cw:runs`, which list your briefs and your runs. The first three run in any order.
 
 - `/cw:help` prints the card, then one keypress picks a stage. `/cw:help all` is the guide; `/cw:help <topic>` one section.
 - `/cw:strategy` stores your draft and your brief (`brief:`). A brief you type is the project's from then on; `brief update:` adds a line.
-- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No seat rates without `rerate`; a rewrite the forming line marks as asked comes first, in full, framed on the board under a Rewrite badge.
+- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No rating is asked or recorded without `rerate`; a rewrite the forming line marks as asked comes first, in full, framed on the board under a Rewrite badge.
 - `/cw:briefs` lists your briefs.
 - `/cw:runs` lists every run in the project, OPEN or SHIPPED.
 
-The pieces of a paste go in any order; with no keyword, a one-keypress picker asks. Every word a command reads and every picker is on [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md).
+The pieces of a paste go in any order; with no keyword, a one-keypress picker asks. Every command word and every picker is on [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md).
 
 ## Where files land
 

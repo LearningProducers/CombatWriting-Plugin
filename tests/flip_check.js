@@ -57,7 +57,8 @@
 //   - The matrix for such a seat: each way of naming it (a model, the id, a model beside the id in five orders,
 //     both models, another seat's name) against each passage, for a fall to a named model, a fall to the
 //     session's own model, a fall after the answers and three seats with one name twice; the id never widens a
-//     credit a model's name narrowed. Beside the id a name is read by its words: spellings of a model id
+//     credit a model's name narrowed; the names of both of the seat's models leave the credit unresolved unless
+//     the quote is tied to one of them. Beside the id a name is read by its words: spellings of a model id
 //     ("Opus-4.5", "CLAUDE-OPUS-4-5"), a dated id, names apart by a number, one name inside the other, a word
 //     joined to the name, an unreported first writer, another seat's name in another case; with no id a name is
 //     read whole. An abbreviation's point ends no sentence; a no-break space and U+2010 or U+2011 are a space
@@ -66,6 +67,18 @@
 //     provider each hold a parenthesis, is credited by its model's name; 100 names with parentheses and commas
 //     come back as written, from the heading and from the line that names a second pass's writer, and a long
 //     run of parentheses is read at once.
+//   - The second recheck of the outside audit (on 27df800), lib.creditLeft: a second name in the sentence never
+//     makes a wrong credit valid (a comparison with "vs.", a negation, a list: the credit is the name tied to the
+//     quote, or it is unresolved), each row both ways, on the real scripts and in the record and the state; a
+//     name of another seat's model or of the reader's own beside the right id is unresolved, by the short name
+//     the seat key prints, a run of a name's words or another case; the version tells two writers of one family
+//     apart; a name-like word that is no name of the seat, linked to its id, is unresolved, and a version that
+//     runs past every name; "No." before a number ends no sentence; the true credits beside each stay valid;
+//     four lines of 200,000 characters of a roster's names are read in under three seconds. What two readers
+//     outside the build found before the push: an unknown name in any shape beside the id, before the quote or
+//     trailing it; a name with no space; a "v" before a version; the true writer denied or set apart while
+//     another is credited; a credit that trails the quote outranks one before it; a third reader: the credit in
+//     the sentence after the quote ("..." is GPT-5's.), a version cut short or not the round's.
 //
 // Run from the repo root:   node tests/flip_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -868,7 +881,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   var e1=credit('seat-2',BUDGET), e2=credit('seat-2',DRIFT);
   check(e1.sum&&e1.sum.status==='flip-valid'&&e2.sum&&e2.sum.status==='flip-valid','two models: the seat\'s id stands for either passage; got '+e1.line+' / '+e2.line);
   var f=credit('Beacon and Cedar',BUDGET);
-  check(f.sum&&f.sum.status==='flip-valid','two models: both names of the one seat in a sentence name that seat, either passage; got '+f.line);
+  check(f.sum&&f.sum.status==='flip-invalid'&&/the credit is unresolved/.test(f.sum.reason||''),'two models: both names of the one seat in a sentence tie the quote to neither, and the credit is unresolved; got '+f.line);
   // The matrix (the outside audit of 0667c74, its blocker): every way the seat is named, against both passages.
   // The seat's id names the seat; a model's name beside it holds the credit to the passage that model wrote.
   // Before the cure "Cedar (seat-2)" over Beacon's words read valid: the id widened the credit to either passage.
@@ -883,14 +896,14 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
       });
     });
   }
-  var MIS=/did not write: misattributed/;
+  var MIS=/did not write: misattributed/, UNRES=/the credit is unresolved/;
   matrix('two models, the matrix',r,R2,'seat-1',[
     ['Beacon',['answer'],MIS],['Cedar',['crew'],MIS],['seat-2',['answer','crew']],
     ['Beacon (seat-2)',['answer'],MIS],['Cedar (seat-2)',['crew'],MIS],
     ['seat-2 (Beacon)',['answer'],MIS],['seat-2 (Cedar)',['crew'],MIS],
     ['Beacon, seat-2,',['answer'],MIS],['Cedar, seat-2,',['crew'],MIS],
     ['Seat 2, running Cedar,',['crew'],MIS],['Cedar as seat2',['crew'],MIS],
-    ['Beacon and Cedar',['answer','crew']],['Beacon and Cedar (seat-2)',['answer','crew']],
+    ['Beacon and Cedar',[],UNRES],['Beacon and Cedar (seat-2)',[],UNRES],
     ['Atlas',[]],['Atlas (seat-2)',[]],['Cedar (seat-1)',[]],['seat-1',[]]
   ],{answer:BUDGET,crew:DRIFT});
   // A part of a model's name beside the seat's id: with two writers in the seat, a word only one name holds is
@@ -901,7 +914,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     function f(who,quote){ return lib.checkFlip('RATING: 6/10\n'+who+' wrote "'+quote+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',carriedW,[s1,s2]); }
     [['Sonata (seat-2)',BUDGET,'flip-valid'],['Sonata (seat-2)',DRIFT,'flip-invalid'],['Opal (seat-2)',DRIFT,'flip-valid'],['Opal (seat-2)',BUDGET,'flip-invalid'],
      ['seat-2, the opal model,',BUDGET,'flip-invalid'],['seat-2 on SONATA',DRIFT,'flip-invalid'],['Maker (seat-2)',BUDGET,'flip-valid'],['Maker (seat-2)',DRIFT,'flip-valid'],
-     ['Sonata and Opal (seat-2)',DRIFT,'flip-valid'],['Sonatas (seat-2)',DRIFT,'flip-valid'],['Opal',DRIFT,'flip-invalid'],['Sonata',BUDGET,'flip-invalid'],
+     ['Sonata and Opal (seat-2)',DRIFT,'flip-invalid'],['Sonatas (seat-2)',DRIFT,'flip-invalid'],['Opal',DRIFT,'flip-invalid'],['Sonata',BUDGET,'flip-invalid'],
      ['Maker Sonata 4.5',BUDGET,'flip-valid'],['maker-opal-4-6',DRIFT,'flip-valid'],['maker-opal-4-6 (seat-2)',BUDGET,'flip-invalid'],['seat-2',BUDGET,'flip-valid'],['seat-2',DRIFT,'flip-valid']].forEach(function(c){
       var got=f(c[0],c[1]);
       check(got.status===c[2],'a part of a name: "'+c[0]+'" over the '+(c[1]===BUDGET?'answer':'second pass')+' must be '+c[2]+'; got '+got.status+' '+(got.reason||''));
@@ -909,7 +922,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     // A fall after the answers: one model wrote both passages, and the seat starts the round on another.
     var late=[{seat:s2,now_seat:{id:'seat-2',model:'maker-opal-4-6',company:'Company B'},text:'x',answer_text:'RATING: 4/10\n'+BUDGET+'.\n',crew_pass:DRIFT+'.\n'}];
     [['Opal (seat-2)',BUDGET,'flip-invalid'],['Opal (seat-2)',DRIFT,'flip-invalid'],['maker-opal-4-6 (seat-2)',BUDGET,'flip-invalid'],['Sonata (seat-2)',BUDGET,'flip-valid'],['Sonata (seat-2)',DRIFT,'flip-valid'],
-     ['Maker Sonata 4.5 (seat-2)',DRIFT,'flip-valid'],['Maker Sonata 4.5',BUDGET,'flip-valid'],['seat-2',BUDGET,'flip-valid'],['seat-2',DRIFT,'flip-valid'],['maker-opal-4-6',BUDGET,'flip-invalid'],['Opal',BUDGET,'flip-invalid'],['Sonata and Opal (seat-2)',BUDGET,'flip-valid']].forEach(function(c){
+     ['Maker Sonata 4.5 (seat-2)',DRIFT,'flip-valid'],['Maker Sonata 4.5',BUDGET,'flip-valid'],['seat-2',BUDGET,'flip-valid'],['seat-2',DRIFT,'flip-valid'],['maker-opal-4-6',BUDGET,'flip-invalid'],['Opal',BUDGET,'flip-invalid'],['Sonata and Opal (seat-2)',BUDGET,'flip-invalid']].forEach(function(c){
       var got=lib.checkFlip('RATING: 6/10\n'+c[0]+' wrote "'+c[1]+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',late,[s1,s2]);
       check(got.status===c[2],'a part of a name, a fall after the answers: "'+c[0]+'" over the '+(c[1]===BUDGET?'answer':'second pass')+' must be '+c[2]+'; got '+got.status+' '+(got.reason||''));
     });
@@ -932,7 +945,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     grid('spellings of an id','claude-sonnet-4-5','claude-opus-4-5',[
       ['Opus-4.5',['crew']],['opus-4-5',['crew']],['Opus4.5',['crew']],['Claude-Opus-4.5',['crew']],['Claude Opus 4.5',['crew']],['CLAUDE-OPUS-4-5',['crew']],['Opus_4_5',['crew']],
       ['the Opus-run pass of',['crew']],['anthropic/claude-opus-4.5',['crew']],['Sonnet 4.5',['answer']],['claude-sonnet-4.5',['answer']],['Sonnet-written',['answer']],
-      ['Claude',['answer','crew']],['Claude 4.5',['answer','crew']],['Sonnet and Opus',['answer','crew']]]);
+      ['Claude',['answer','crew']],['Claude 4.5',['answer','crew']],['Sonnet and Opus',[]]]);
     grid('a dated id','claude-sonnet-4-5','claude-opus-4-5-20251101',[['claude-opus-4-5',['crew']],['Opus',['crew']],['claude-sonnet-4-5',['answer']]]);
     grid('names apart by a number','Model 5','Model 5.5',[['model 5.5',['crew']],['Model 5.5',['crew']],['MODEL 5',['answer']],['Model 5',['answer']],['Model',['answer','crew']]]);
     grid('a word joined to the name','Model 5','Model 5.5',[['Model 5.5-written',['crew']],['Model 5-written',['answer']],['the Model 5.5-run pass of',['crew']]]);
@@ -952,7 +965,8 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
         ['Cedar, '+ab+' seat-2,','Cedar ('+ab+' seat-2)'].forEach(function(who){
           var bad=lib.checkFlip('RATING: 6/10\n'+who+' wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]);
           var good=lib.checkFlip('RATING: 6/10\n'+who+' wrote "'+DRIFT+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]);
-          check(bad.status==='flip-invalid'&&good.status==='flip-valid','an abbreviation: "'+who+'" is one sentence, Cedar\'s passage alone; got '+bad.status+' and '+good.status);
+          // "vs." sets the name against the id: one sentence still, and since the second recheck no credit at all.
+          check(bad.status==='flip-invalid'&&good.status===(ab==='vs.'?'flip-invalid':'flip-valid'),'an abbreviation: "'+who+'" is one sentence, Cedar\'s passage alone; got '+bad.status+' and '+good.status);
         });
       });
       var two=lib.checkFlip('RATING: 6/10\nI read Cedar first. seat-2 wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]);
@@ -999,11 +1013,14 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
       ['seat-2,','opus,sonnet,seat-2,','claude-opus-4-5,seat-2,','Opus-4.5 (seat-2), '].forEach(function(u){
         got.push(lib.checkFlip('RATING: 6/10\n'+u.repeat(Math.ceil(200000/u.length))+' wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]).status);
       });
-      check(Date.now()-t0<3000&&got.join(',')==='flip-valid,flip-valid,flip-invalid,flip-invalid','a line of many names: four lines of 200,000 characters are read in under three seconds, each by the rule; took '+(Date.now()-t0)+' ms, got '+got.join(','));
+      check(Date.now()-t0<3000&&got.join(',')==='flip-valid,flip-invalid,flip-invalid,flip-invalid','a line of many names: four lines of 200,000 characters are read in under three seconds, each by the rule; took '+(Date.now()-t0)+' ms, got '+got.join(','));
     })();
-    // One writer in the seat: a word of its name beside the id narrows nothing.
-    var one=lib.checkFlip('RATING: 6/10\nOpal (seat-2) wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[{seat:s2,text:'RATING: 4/10\n'+BUDGET+'.\n'}],[s1,s2]);
-    check(one.status==='flip-valid','a part of a name: a seat one model wrote for is named by its id as before; got '+one.status);
+    // One writer in the seat: a word of its name beside the id narrows nothing, and a name that is none of the
+    // seat's models beside the id leaves the credit unresolved (it read valid, by the id, before the second recheck).
+    var one=lib.checkFlip('RATING: 6/10\nSonata (seat-2) wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[{seat:s2,text:'RATING: 4/10\n'+BUDGET+'.\n'}],[s1,s2]);
+    check(one.status==='flip-valid','a part of a name: a seat one model wrote for is named by a word of its name beside its id; got '+one.status);
+    var none=lib.checkFlip('RATING: 6/10\nOpal (seat-2) wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[{seat:s2,text:'RATING: 4/10\n'+BUDGET+'.\n'}],[s1,s2]);
+    check(none.status==='flip-invalid'&&/none of its models: the credit is unresolved/.test(none.reason||''),'a name the seat never held beside its id: "Opal (seat-2)" is unresolved; got '+none.status+' '+(none.reason||''));
   })();
   // The fall to the session's own model, the reader's: seat-2's second pass is by Atlas, and seat-1 is Atlas.
   (function(){
@@ -1099,6 +1116,129 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     check(typeof lib.nameAndCompany==='function'&&lib.nameAndCompany('no parenthesis here')===null&&lib.nameAndCompany('x (unclosed')===null&&lib.nameAndCompany(')')===null,'the label reader: a text of another shape is no name');
     var t0=Date.now(); if(typeof lib.nameAndCompany==='function'){ lib.nameAndCompany('a '+'('.repeat(100000)+')'.repeat(100000)); lib.nameAndCompany('a ('+', served by '.repeat(20000)+')'); lib.packetCarried('=== DRAFT BEGIN abc ===\n'+"## The other seats' answers (round 01-battle)\n### X (Y), seat-2\nThe second pass under this answer was written by "+'x: the seat changed'.repeat(20000)+'\n'); }
     check(Date.now()-t0<2000,'the label reader: 200,000 parentheses and a long by-line are read in under two seconds, took '+(Date.now()-t0)+' ms');
+  })();
+  // The second recheck of the outside audit (on 27df800): three ways a wrong credit still read valid.
+  // A. A second name in the sentence. The cure before this one read the names of both writers as either passage,
+  //    so a comparison ("vs.", whose point no longer ends the sentence), a negation or a list made the wrong
+  //    credit valid. The credit is the name tied to the quote, or it is unresolved. Each row both ways.
+  matrix('a comparison',r,R2,'seat-1',[
+    ['In the Beacon vs. Cedar debate, Cedar',['crew'],MIS],['In the Beacon vs. Cedar debate, Beacon',['answer'],MIS],
+    ['In the Beacon vs. Cedar debate, Cedar (seat-2)',['crew'],MIS],['In the Beacon vs. Cedar debate, seat-2',['answer','crew']],
+    ['Unlike Beacon, Cedar (seat-2)',['crew'],MIS],['Unlike Cedar, Beacon',['answer'],MIS],['Beacon said one thing; Cedar',['crew'],MIS],
+    ['Cedar (seat-2), not Beacon,',[],UNRES],['Cedar, not Beacon,',[],UNRES],['Not Beacon but Cedar',[],UNRES],['Beacon or Cedar',[],UNRES],
+    ['Beacon/Cedar (seat-2)',[],UNRES],['Beacon, Cedar (seat-2)',['crew'],MIS],['Cedar rather than Beacon',[],UNRES]
+  ],{answer:BUDGET,crew:DRIFT});
+  (function(){
+    // The wrong credit of the comparison in the record and the state: INVALID, the rating shown, never "valid".
+    fs.writeFileSync(path.join(d2,'seat-1.answer.md'),sect('RATING: 6/10\nIn the Beacon vs. Cedar debate, Cedar wrote "'+BUDGET+'" and that moved me.\n'));
+    node('check-answer.js',[path.join(d2,'seat-1.answer.md'),'--run',r]);
+    var bad=flipOf(r,R2,'seat-1'), cell=stateCell(r,R2,'seat-1');
+    node('render-record.js',['--run',r]);
+    var row=(/\| Atlas \(Company A\), seat-1 \|[^\n]*/.exec(fs.readFileSync(path.join(r,'record.md'),'utf8'))||[''])[0];
+    check(bad.exit===1&&cell&&cell.kind==='flip-invalid'&&/flip from 8, INVALID/.test(row)&&!/flip from 8, valid/.test(row)&&/6\/10/.test(row),'a comparison: the record and the state mark the change INVALID and show the 6; got '+bad.line+' | '+(cell&&cell.kind)+' | '+row);
+  })();
+  (function(){
+    var A1='The draft lacks a time', A2='Keep the specific day';
+    function table(tag,self,carried,roster,rows){
+      rows.forEach(function(row){
+        [A1,A2].forEach(function(words,k){
+          var want=row[1].split('/')[k]; if(!want)return;
+          var got=lib.checkFlip('RATING: 6/10\n'+row[0].replace('%','"'+words+'."')+'\n',self,'RATING: 8/10\nMine.\n',carried,roster);
+          check(got.status===(want==='valid'?'flip-valid':'flip-invalid'),tag+': '+JSON.stringify(row[0])+' over the '+(k?'second':'first')+' writer\'s line must be '+want+'; got '+got.status+' '+(got.reason||''));
+          if(want==='invalid'&&row[2])check(row[2].test(got.reason||''),tag+': the reason for '+JSON.stringify(row[0])+' names the fault; got '+JSON.stringify(got.reason));
+        });
+      });
+    }
+    // The audit's own ground: seat-2's first pass by Claude Sonnet 4.6, its second by Claude Opus 5.5, the reader's model.
+    var o1={id:'seat-1',model:'Claude Opus 5.5',company:'Anthropic'}, o2={id:'seat-2',model:'Claude Sonnet 4.6',company:'Anthropic'};
+    var fall=[{seat:o2,crew_seat:{id:'seat-2',model:'Claude Opus 5.5',company:'Anthropic'},text:'x',answer_text:'RATING: 6/10\n'+A1+'.\n',crew_pass:A2+'.\n'}];
+    table('the audit\'s comparison',o1,fall,[o1,o2],[
+      ['In the Claude Sonnet 4.6 vs. Claude Opus 5.5 debate, Claude Opus 5.5 wrote %','invalid/valid',MIS],
+      ['In the Claude Sonnet 4.6 vs. Claude Opus 5.5 debate, Claude Sonnet 4.6 wrote %','valid/invalid',MIS],
+      ['In the Claude Sonnet 4.6 vs. Claude Opus 5.5 debate, Claude Opus 5.5 (seat-2) wrote %','invalid/valid',MIS],
+      ['Claude Opus 5.5 (seat-2), not Claude Sonnet 4.6, wrote %','invalid/invalid',UNRES],
+      ['Unlike Claude Sonnet 4.6, Claude Opus 5.5 (seat-2) wrote %','invalid/valid',MIS],
+      ['I read Claude Sonnet 4.6. Claude Opus 5.5 (seat-2) wrote %','invalid/valid',MIS],
+      ['Claude Opus 5.5 wrote % while Claude Sonnet 4.6 nodded.','invalid/valid',MIS],
+      // "No." before a number ends no sentence: the name before it is read with the id after it.
+      ['Claude Opus 5.5, seat No. 2 (seat-2), wrote %','invalid/valid',MIS],['Claude Sonnet 4.6, seat No. 2 (seat-2), wrote %','valid/invalid',MIS],
+      ["Seat-2 agrees. % is Claude Opus 5.5's.",'invalid/valid',MIS],["Seat-2 agrees. % is Claude Sonnet 4.6's.",'valid/invalid',MIS],['seat-2, Claude 5.5, wrote %','invalid/valid',MIS],
+      ['seat-2 wrote %','valid/valid'],['Claude (seat-2) wrote %','valid/valid']]);
+    // B. A name of another seat's model, or of the reader's own, beside the right id: the name was read past and
+    //    the id stood. Every name of the roster is read, by its words: the short name the seat key prints
+    //    ("seat-2 qwen · seat-3 gpt-oss"), a run of a name's words, a name in another case.
+    var g1={id:'seat-1',model:'Claude Opus 5.5',company:'Anthropic'}, g2={id:'seat-2',model:'qwen/qwen3.8-27b',company:'Alibaba',served_by:'Groq'}, g3={id:'seat-3',model:'openai/gpt-oss-120b',company:'OpenAI',served_by:'Groq'};
+    var G='All brief rules are satisfied', OTHER=/beside a name of seat-2's model: the credit is unresolved/, OWN=/beside a name of the writer's own model: the credit is unresolved/, NONE=/beside a name that is none of its models: the credit is unresolved/;
+    var groq=[{seat:g2,text:'RATING: 9/10\nThe opening is short and plain.\n'},{seat:g3,text:'RATING: 9/10\n'+G+', making this a ready-to-send email.\n'}];
+    [['qwen (seat-3) wrote %','invalid',OTHER],['seat-3 qwen wrote %','invalid',OTHER],['Qwen, seat-3, wrote %','invalid',OTHER],['Qwen 3.8 (seat-3) wrote %','invalid',OTHER],['QWEN3.8-27B as seat-3 wrote %','invalid',OTHER],
+     ['seat-3, not qwen, wrote %','invalid',OTHER],['Claude (seat-3) wrote %','invalid',OWN],['Opus 5.5 (seat-3) wrote %','invalid',OWN],['Alibaba (seat-3) wrote %','invalid',NONE],
+     ['gpt-oss (seat-3) wrote %','valid'],['seat-3 gpt-oss wrote %','valid'],['GPT-OSS (seat-3) wrote %','valid'],['openai/gpt-oss-120b (seat-3) wrote %','valid'],['gpt-oss-120b, seat-3, wrote %','valid'],
+     ['openai/gpt-oss-120b (OpenAI, served by Groq), seat-3 wrote %','valid'],['OpenAI (seat-3) wrote %','valid'],['seat-3 (served by Groq) wrote %','valid'],['seat-3 wrote %','valid'],['openai/gpt-oss-120b wrote %','valid']].forEach(function(row){
+      var got=lib.checkFlip('RATING: 6/10\n'+row[0].replace('%','"'+G+'"')+'\n',g1,'RATING: 8/10\nMine.\n',groq,[g1,g2,g3]);
+      check(got.status===(row[1]==='valid'?'flip-valid':'flip-invalid')&&(!row[2]||row[2].test(got.reason||'')),'another seat\'s name beside the id: '+JSON.stringify(row[0])+' must be '+row[1]+'; got '+got.status+' '+(got.reason||''));
+    });
+    // Two fresh readers and no model change: the reader's own short name over the other reader's line, and a
+    // name the round never held, glued to the id four ways. A name-like word is one with a capital or a digit.
+    var plain=[{seat:o2,text:'RATING: 6/10\n'+A1+'.\n'}];
+    table('two fresh readers',o1,plain,[o1,o2],[
+      ['Opus 5.5 (seat-2) wrote %','invalid',OWN],['Opus (seat-2) wrote %','invalid',OWN],['Claude Opus (seat-2) wrote %','invalid',OWN],['seat-2 Opus wrote %','invalid',OWN],
+      ['GPT (seat-2) wrote %','invalid',NONE],['seat-2 (GPT) wrote %','invalid',NONE],['seat-2 GPT wrote %','invalid',NONE],['GPT, seat-2, wrote %','invalid',NONE],['The GPT model (seat-2) wrote %','invalid',NONE],
+      ['Sonnet 4.7 (seat-2) wrote %','invalid',NONE],['Claude Sonnet 4.6.1 (seat-2) wrote %','invalid',NONE],['Sonnet 9 (seat-2) wrote %','invalid',NONE],
+      ['Claude Sonnet 4.6 (seat-2) wrote %','valid'],['Sonnet 4.6 (seat-2) wrote %','valid'],['Sonnet (seat-2) wrote %','valid'],['Claude (seat-2) wrote %','valid'],['seat-2 wrote %','valid'],
+      ['Claude Sonnet 4.6 (Anthropic), seat-2 wrote %','valid'],['seat-2 (Claude Sonnet 4.6) wrote %','valid'],['seat-2 (Anthropic) wrote %','valid'],['The second reader (seat-2) wrote %','valid'],
+      ['I agree with seat-2: %','valid'],['As seat-2 put it in round 1, %','valid'],['seat-2 I think wrote %','valid'],['Claude Sonnet 4.6 wrote %','valid']]);
+    // C. Two writers of one family, apart by a version: the number is a word of the name and tells them apart,
+    //    with or without the vendor's word before it.
+    var v2={id:'seat-2',model:'claude-sonnet-4-6',company:'Anthropic'};
+    var vers=[{seat:v2,crew_seat:{id:'seat-2',model:'claude-sonnet-4-5',company:'Anthropic'},text:'x',answer_text:'RATING: 6/10\n'+A1+'.\n',crew_pass:A2+'.\n'}];
+    table('a version apart',o1,vers,[o1,v2],[
+      ['Sonnet 4.5 (seat-2) wrote %','invalid/valid',MIS],['Sonnet 4.6 (seat-2) wrote %','valid/invalid',MIS],['Sonnet-4-5 (seat-2) wrote %','invalid/valid',MIS],['Sonnet4.5 (seat-2) wrote %','invalid/valid',MIS],
+      ['sonnet 4.6 (seat-2) wrote %','valid/invalid',MIS],['seat-2 (4.5) wrote %','invalid/valid',MIS],['Claude Sonnet 4.5 (seat-2) wrote %','invalid/valid',MIS],['Claude Sonnet 4.5 (Anthropic) (seat-2) wrote %','invalid/valid',MIS],
+      ['Sonnet 4.7 (seat-2) wrote %','invalid/invalid',NONE],['Sonnet (seat-2) wrote %','valid/valid'],['Sonnet 4 (seat-2) wrote %','invalid/invalid',NONE],['Claude 3 (seat-2) wrote %','invalid/invalid',NONE],['Claude Sonnet 4.6b (seat-2) wrote %','invalid/invalid',NONE],['seat-2 wrote %','valid/valid']]);
+    // What KNOWN LIMITS 14 held of wrong credits read valid: another seat's name with a word joined to it, and a
+    // longer name read as the shorter one inside it.
+    var k1={id:'seat-1',model:'Atlas',company:'Company A'}, k2={id:'seat-2',model:'Claude Sonnet',company:'Anthropic'}, k3={id:'seat-3',model:'Haiku',company:'Anthropic'};
+    var lim=[{seat:k2,crew_seat:{id:'seat-2',model:'Claude Opus',company:'Anthropic'},text:'x',answer_text:'RATING: 6/10\n'+A1+'.\n',crew_pass:A2+'.\n'},{seat:k3,text:'RATING: 5/10\nThe close is soft and long.\n'}];
+    table('the limits',k1,lim,[k1,k2,k3],[['Haiku-written advice (seat-2): %','invalid/invalid',/beside a name of seat-3's model/],['GPT (seat-2) wrote %','invalid/invalid',NONE],['As atlas I say seat-2 wrote %','invalid/invalid'],
+      ['Claude Opus (seat-2) wrote %','invalid/valid',MIS],['Claude (seat-2) wrote %','valid/valid']]);
+    var m2={id:'seat-2',model:'Mistral Large',company:'Mistral'};
+    table('one name inside the other',k1,[{seat:m2,crew_seat:{id:'seat-2',model:'Mistral Large 2',company:'Mistral'},text:'x',answer_text:'RATING: 6/10\n'+A1+'.\n',crew_pass:A2+'.\n'}],[k1,m2],
+      [['Mistral Large 2-written advice: %','invalid/',MIS],['Mistral Large wrote %','valid/invalid',MIS],['Mistral Large 2 wrote %','invalid/valid',MIS]]);
+    // What two readers outside the build found in the first forms of this cure, each run before the push (3 million
+    // generated cells): the name was looked for in a few shapes beside the id, and every other shape read valid.
+    // Now every chunk before the quote is judged, the id is walked out from both ways, a credit that trails the
+    // quote is read, and a name denied in its clause is no credit.
+    table('an unknown name, any shape',o1,plain,[o1,o2],[
+      ['GPT / seat 2: %','invalid',NONE],['seat-2 / GPT: %','invalid',NONE],['seat 2, i.e. GPT, wrote %','invalid',NONE],['seat-2 aka GPT wrote %','invalid',NONE],['GPT, seat-2: %','invalid',NONE],
+      ['GPT - seat-2 - wrote %','invalid',NONE],["GPT's read (seat 2) says %",'invalid',NONE],['**GPT** (Seat-2) wrote %','invalid',NONE],['`GPT` (seat-2) wrote %','invalid',NONE],["**GPT**'s read (seat2) says %",'invalid',NONE],
+      ['GPT 5 (seat-2) wrote %','invalid',NONE],['Gemini 3 (seat-2) wrote %','invalid',NONE],['gemini 3 pro (seat-2) wrote %','invalid',NONE],['seat-2 (gemini 3 pro) wrote %','invalid',NONE],['Claude Haiku 4.5 (seat-2) wrote %','invalid',NONE],
+      ['GPT {seat-2} wrote %','invalid',NONE],['GPT \u2192 seat-2: %','invalid',NONE],['seat-2, known as GPT, wrote %','invalid',NONE],['seat-2, now running GPT, wrote %','invalid',NONE],['In the Claude Sonnet 4.6 vs. GPT debate, GPT wrote %','invalid',NONE],
+      ['Unlike GPT, Claude Sonnet 4.6 (seat-2) wrote %','invalid',NONE],['seat-2 wrote % (per GPT-5)','invalid',NONE],['% \u2014 GPT (seat-2)','invalid'],['Unlike Claude Sonnet 4.6, % \u2014 GPT (seat-2)','invalid',NONE],
+      // The reader's own model, written with no space, in a shape of its own.
+      ['ClaudeOpus5.5 {seat-2} wrote %','invalid',OWN],['seat-2, known as ClaudeOpus5.5, wrote %','invalid',OWN],['seat 2, i.e. claudeopus55, wrote %','invalid',OWN],['seat-2 (Claude Opus v5.5) wrote %','invalid',OWN],
+      // The true writer, named where it credits nothing: denied, or apart from the quote, or outranked by a trailing credit.
+      ['Claude Sonnet 4.6 did not write %','invalid',UNRES],['%; Claude Sonnet 4.6 did not.','invalid',UNRES],['Not Claude Sonnet 4.6: %','invalid',UNRES],['%, while Claude Sonnet 4.6 wrote nothing like it.','invalid',UNRES],
+      ['Unlike Claude Sonnet 4.6, % \u2014 Claude Opus 5.5 (seat-2)','invalid',UNRES],['Whereas Claude Sonnet 4.6 stayed silent, % says Claude Opus 5.5.','invalid',UNRES],
+      // A third reader's find: the credit in the sentence after the quote, standing with it by a word of saying.
+      ["Seat-2 agrees. % is GPT-5's.",'invalid',NONE],['Seat-2 was thorough, yet % is the line Claude Opus 5.5 wrote.','invalid',OWN],['Seat-2 was thorough; % was written by GPT-5.','invalid',NONE],
+      ['Claude Sonnet 4.6 quoted %. GPT-5 wrote it.','invalid',NONE],['Did seat-2 write %? No, GPT-5 did.','invalid',UNRES],['Seat-2 said %. Kimi K2 said it first.','invalid',NONE],['Seat-2 said %. Actually GPT-5 said it.','invalid',NONE],
+      ['Grok 4 wrote in seat-2: %','invalid',NONE],['seat-2 wrote % That moved me.','valid'],['seat-2 wrote % Agreed.','valid'],['seat-2 wrote % I had missed it.','valid'],['seat-2 wrote % Friday matters to this reader.','valid'],['Sharp point from seat-2: %','valid'],['Rereading seat-2, I see it: %','valid'],['Gemini model (seat-2) wrote %','invalid',NONE],
+      // The true credits beside them stay.
+      ['ClaudeSonnet4.6 (seat-2) wrote %','valid'],['seat-2, known as Claude Sonnet 4.6, wrote %','valid'],['Claude Sonnet v4.6 (seat-2) wrote %','valid'],['**Claude Sonnet 4.6** (seat-2) wrote %','valid'],['Reading seat-2 again: %','valid'],
+      ['Claude Sonnet 4.6 is right about Friday: %','valid'],['In the SN round, seat-2 wrote %','valid'],['seat-2 wrote % and I had not weighed it.','valid'],
+      ['The line that moved me, from Claude Sonnet 4.6 (seat-2): %','valid'],['As Claude Sonnet 4.6 put it, %','valid'],['Per seat-2, %','valid'],['On reflection, seat-2 wrote %','valid'],['seat-2 wrote % and that changes my read of the CTA.','valid']]);
+    table('a version apart, any shape',o1,vers,[o1,v2],[
+      ['seat-2 (claude-sonnet-v4-5) wrote %','invalid/valid',MIS],['seat-2 (Sonnet v4.5) wrote %','invalid/valid',MIS],['claudesonnet45 {seat-2} wrote %','invalid/valid',MIS],['ClaudeSonnet46 \u2192 seat-2: %','valid/invalid',MIS],
+      ['The claude-sonnet-4-5 model (seat-2) wrote %; claude-sonnet-4-6 did not.','invalid/valid',MIS],['Unlike claude-sonnet-4-6, the claude-sonnet-4-5 model (seat-2) wrote %','invalid/valid',MIS],
+      ['claude-sonnet-4-6, % \u2014 claude-sonnet-4-5 (seat-2)','invalid/invalid',UNRES],['claude-sonnet-4-6 / % (c/o claude-sonnet-4-5, seat-2)','invalid/invalid',UNRES]]);
+    // A credit after a quote that ends no sentence stands with it.
+    ['"'+A1+'" is what seat-2 wrote.','"'+A1+'" says Claude Sonnet 4.6 (seat-2).'].forEach(function(tx){ var got=lib.checkFlip('RATING: 6/10\n'+tx+'\n',o1,'RATING: 8/10\nMine.\n',plain,[o1,o2]); check(got.status==='flip-valid','a credit after the quote: '+JSON.stringify(tx)+' must be valid; got '+got.status+' '+(got.reason||'')); });
+    // The reading takes away and never gives: over the rows above and their kin, no sentence reads valid here that
+    // holds a name the credited seat's passage was not written under. A line of 200,000 characters of names of
+    // three seats, ids and commas is read at once.
+    var t0=Date.now(), long=['qwen, seat-3, ','Opus 5.5 (seat-3), gpt-oss (seat-3) ','Gemini (seat-3) and seat-3 ','seat-3, seat-3, '].map(function(u){
+      return lib.checkFlip('RATING: 6/10\n'+u.repeat(Math.ceil(200000/u.length))+' wrote "'+G+'" and that moved me.\n',g1,'RATING: 8/10\nMine.\n',groq,[g1,g2,g3]).status; });
+    check(Date.now()-t0<3000&&long.join(',')==='flip-invalid,flip-invalid,flip-invalid,flip-valid','the names of a roster on one long line: read in under three seconds, each by the rule; took '+(Date.now()-t0)+' ms, got '+long.join(','));
   })();
   node('render-record.js',['--run',r]);
   var rec=fs.readFileSync(path.join(r,'record.md'),'utf8');

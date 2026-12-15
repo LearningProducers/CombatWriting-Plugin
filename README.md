@@ -52,11 +52,11 @@ The credit line is "Combat Writing — Learning Producers Inc., Israel Hernandez
 
 `plugins/combat-writing-crew/` is a local MCP server that sends each seat's packet to other companies' models on your own API keys. Each key goes only to its own provider and is never stored in a file by the add-on. It is not in the Claude plugin directory: its work is to reach model providers that Learning Producers does not own or control, and the directory's policy asks a developer to own or control each address their software connects to.
 
-Without it the crew is two fresh readers, seat-2 on the second most capable model the host's agent tool offers, ranked by the host and never by the order of the list; with it, the outside seats take the second chair. See [its README](plugins/combat-writing-crew/README.md).
+Without it the crew is two fresh readers, seat-2 on the second most capable model the host's agent tool offers, ranked by the host and never by the order of the list; with it, outside seats take a fresh run's second chair. See [its README](plugins/combat-writing-crew/README.md).
 
 ## Privacy and support
 
-Privacy: https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/PRIVACY.md. Support: https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/SUPPORT.md. Never send an API key in a mail or an issue.
+Privacy: https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/PRIVACY.md. Support: https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/SUPPORT.md. Never send an API key in mail or an issue.
 
 ## Run the checks
 

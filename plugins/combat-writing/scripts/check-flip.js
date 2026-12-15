@@ -23,7 +23,20 @@
 // the id a name is read by its words, in any case and whatever joins them ("Opus-4.5 (seat-2)" for
 // claude-opus-4-5): whole, or by a word that not every name of that seat holds. The model the seat starts on
 // now, when it wrote nothing the packet carried, is the wrong model beside the id. With no id in the sentence
-// a name is read whole and as written. The point of i.e., e.g., a.k.a., viz., cf. and vs. ends no sentence.
+// a name is read whole and as written. The point of i.e., e.g., a.k.a., viz., cf. and vs. ends no sentence, nor
+// does the point of "No." before a number.
+// What else the credit sentence holds can only take the credit away (lib.creditLeft): an unresolved credit
+// backs no flip, the rating is shown, and the reason ends "the credit is unresolved". It is unresolved when the
+// sentence holds a name of another seat's model or of the writer's own; when it names both of the seat's models
+// and the quote is tied to neither alone (a comparison, a list); when the name or the id that credits is denied
+// in its own clause ("X did not", "not X", "unlike X"); when a name-like word (a capital or a digit) that is no
+// name of the seat's model or company stands before the quote, beside the id, or just after the quote ("GPT
+// (seat-2)", "seat-2, i.e. GPT,", "..., GPT wrote"); when the credit stands only after the quote and apart from
+// it. A run of a name's words that only one of the seat's models holds is that model ("Sonnet 4.5 (seat-2)" is
+// never the 4.6 writer's passage), a name with no space is read by its letters ("ClaudeSonnet4.6"), and a version
+// the round does not hold is no model of it ("Sonnet 4.7", "Sonnet 4" for 4.6, "Claude 3"). In the sentence after
+// the quote, a name or an id that stands with the quote by words of saying is read as its credit ("..." is
+// Cedar's.), and a word of denial there takes the credit before it away ("...? No, Cedar did.").
 //
 // Statuses: first (no earlier rating of its own), stand, held (held without saying Stand),
 // flip-valid, flip-invalid, unrated (the first line is not a rating line), missing (no
