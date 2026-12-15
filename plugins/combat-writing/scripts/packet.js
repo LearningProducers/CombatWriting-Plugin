@@ -158,6 +158,8 @@ var missing=others.filter(function(a){return a.missing;});
 // alone, so the next round reads it (lib.crewOnlyLine). Never in a second-pass packet, which carries first passes.
 var secondOnly={};
 if(!crewPass)missing.forEach(function(o){ if(!o.notAsked){ var cp=lib.crewPassOf(runDir,o.round,o.seat.id,builtLog); if(cp)secondOnly[o.seat.id]=cp; } });
+// A seat is carried when its answer is, or its second pass alone: the task's lines and the fence mark count both.
+var carriedAny=carried.length+Object.keys(secondOnly).length;
 var synthesis=shares&&!crewPass;
 // The two sections (issue 80): a battle packet that carries the other seats' answers asks for an
 // Answer section and a To the crew section; debate (sparring's sharing round) keeps the rating-first read.
@@ -228,14 +230,14 @@ else{
   else if(synthesisTerm){out.push('Answer the '+(sn?'synthesis navigation':'synthesis focus question')+' above on the draft below'+(rated?', then rate the draft.':'.'));}
   else if(synthesis){out.push(rated?lib.DEFAULT_SYNTHESIS_RERATE_PROMPT:lib.DEFAULT_SYNTHESIS_PROMPT);}
   else out.push(rated?lib.DEFAULT_READ_PROMPT:lib.DEFAULT_FIRST_CRITIQUE_PROMPT);
-  // A sharing round that carries nobody (a crew of one, or every other seat missing or failed) asks for no
-  // other seat's quote: the line below for a round with nothing carried says so.
-  if(synthesis&&carried.length){
+  // A sharing round that carries nobody (a crew of one, or every other seat missing or failed with no second
+  // pass of its own) asks for no other seat's quote: the line below for a round with nothing carried says so.
+  if(synthesis&&carriedAny){
     out.push('');
     out.push('Read your own earlier turn and the other seats\' answers below before you write. Quote the other seats by model name as the packet labels them (never by seat number alone), in double quotes, word for word, where you agree or disagree.'
       +(rated?' If your new rating differs from your latest one, quote the line that moved you in double quotes, word for word, on one line, at least three words and eight characters, and name the seat it came from, and no other seat, outside the quotes in the same sentence, or in the sentence just before when the quote stands alone; then say why. If you hold your rating, say Stand and why.':''));
     if(prevDraft&&prevDraft!==draftName)out.push('The draft below is '+draftName+'. The answers below were written about '+prevDraft+'. '+(rated?'Rate':'Read')+' the draft below.');
-  }else if((nav||fq||seatAlone||!shares||!carried.length)&&own){
+  }else if((nav||fq||seatAlone||!shares||!carriedAny)&&own){
     out.push('');
     out.push('Read your own earlier turn below before you write.'+(rated?' If your new rating differs from your latest one, say why; no other seat is carried here, so a changed rating has no quote to rest on and is recorded as a flip without one. If you hold your rating, say Stand and why.':''));
   }
@@ -269,7 +271,7 @@ out.push('');
 // brief, the reader, the draft, the seat's earlier answer and each carried answer. It is drawn
 // before the brief's fence and stated once, above the first fence, so a seat meets the packet's
 // own statement of the mark before any text that could state another.
-var mark=lib.fenceMark([brief,reader,draft,own&&own.text].concat(shares?carried.map(function(o){return o.text;}):[]));
+var mark=lib.fenceMark([brief,reader,draft,own&&own.text].concat(shares?carried.map(function(o){return o.text;}):[],Object.keys(secondOnly).map(function(k){return secondOnly[k].text;})));
 out.push(lib.fenceMarkLine(mark));
 out.push('');
 if(brief){

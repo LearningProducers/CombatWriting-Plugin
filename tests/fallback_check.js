@@ -37,7 +37,8 @@
 //     skill's script table has its row.
 //   - An outside seat whose provider returned another model id later: each answer is named by the id its own
 //     crew.answered line holds (the line that holds the answer's hash), in lib.seatAt and the record; an answer
-//     that line does not hold is named by the seat as it stands.
+//     that line does not hold is named by the seat as it stands; the scoreboard row over the seat's ratings
+//     names each id in order, in the record and on the board.
 // Run from the repository root:   node tests/fallback_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
 
@@ -265,6 +266,11 @@ check(/<tr><td>Test Beta, then Test Delta \(Anthropic\), seat-2<\/td>/.test(read
   node('render-record.js',['--run',runO]);
   var recO=read(path.join(runO,'record.md'));
   check(/#### vendor\/model-a \(Vendor\), seat-2\n\nRATING: 4\/10\nRound one/.test(recO)&&/#### vendor\/model-b \(Vendor\), seat-2\n\nRATING: 4\/10\nRound two/.test(recO),'outside id: the record names model-a over round one and model-b over round two; got '+JSON.stringify(recO.match(/#### vendor[^\n]*/g)));
+  // The scoreboard row (the outside audit of 0667c74): the row holds the seat's ratings across rounds, and it read
+  // the later id alone, so model-a's rating stood under model-b's name. The row names each id, in order.
+  check(recO.indexOf('| vendor/model-a, then vendor/model-b (Vendor), seat-2 |')>=0,'outside id: the record\'s scoreboard row names model-a, then model-b; got '+JSON.stringify(recO.split('\n').filter(function(l){return /^\| .*seat-2 \|/.test(l);})));
+  node('render-board.js',['--run',runO]);
+  check(/<tr><td>vendor\/model-a, then vendor\/model-b \(Vendor\), seat-2<\/td>/.test(read(path.join(runO,'board.html'))),'outside id: the board\'s scoreboard row names model-a, then model-b');
   // An answer written over after the line (another hash) is not that line's answer: the seat stands as it is.
   fs.writeFileSync(path.join(runO,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nWritten over by hand.\n');
   check(lib.seatAt(runO,'01-sparring',seatO).model==='vendor/model-b','outside id: an answer the line does not hold is named by the seat as it stands');

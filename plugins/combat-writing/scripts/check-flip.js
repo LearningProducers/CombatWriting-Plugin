@@ -18,7 +18,12 @@
 // A carried answer is named by the heading its packet printed over it, the model that wrote it. When
 // another model wrote the second pass under it (a fallback between the two passes; the packet says so
 // in one line under the heading), each model's name stands for the passage that model wrote, and the
-// seat's id for either: a quote credited to the model that did not write its passage is invalid.
+// seat's id for either: a quote credited to the model that did not write its passage is invalid. A model's
+// name beside the seat's id holds the credit to the passage that model wrote; the id never widens it. Beside
+// the id a name is read by its words, in any case and whatever joins them ("Opus-4.5 (seat-2)" for
+// claude-opus-4-5): whole, or by a word that not every name of that seat holds. The model the seat starts on
+// now, when it wrote nothing the packet carried, is the wrong model beside the id. With no id in the sentence
+// a name is read whole and as written. The point of i.e., e.g., a.k.a., viz., cf. and vs. ends no sentence.
 //
 // Statuses: first (no earlier rating of its own), stand, held (held without saying Stand),
 // flip-valid, flip-invalid, unrated (the first line is not a rating line), missing (no

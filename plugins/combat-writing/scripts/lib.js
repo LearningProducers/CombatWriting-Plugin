@@ -42,7 +42,31 @@ var CREW_PASS_HEADING='To the crew (second pass)';
 // alone, under the model that wrote it. packetCarried reads both lines back; the flip check holds a credit to them.
 function nameOfModel(seat){ return !seat.model||seat.model===MODEL_UNREPORTED?'a model not reported':seat.model; }
 function crewPassByLine(seat){ return 'The second pass under this answer was written by '+nameOfModel(seat)+' ('+seat.company+'): the seat changed models between the two passes. Credit a line to the model that wrote it, or to the seat by its id.'; }
-var CREW_PASS_BY_RE=/^The second pass under this answer was written by (.+) \(([^()]+)\): the seat changed models between the two passes\./;
+var CREW_PASS_BY_RE=/^The second pass under this answer was written by (.+): the seat changed models between the two passes\./;
+// A name as seatLabel and crewPassByLine write it, read back: "<model> (<company>)" or "<model> (<company>, served by
+// <provider>)". The closing parenthesis is matched to its opening by count, from the end, so a parenthesis inside
+// the model's name, the company or the provider ("Ollama (local)") stays inside its own part; the provider is cut
+// at the last ", served by " outside every inner parenthesis. Null for a text of another shape.
+function nameAndCompany(text){
+  var t=String(text||'');
+  if(t.charAt(t.length-1)!==')')return null;
+  var depth=0, open=-1;
+  for(var i=t.length-1;i>=0;i--){
+    var ch=t.charAt(i);
+    if(ch===')')depth++;
+    else if(ch==='('){ depth--; if(depth===0){ open=i; break; } }
+  }
+  if(open<2||t.charAt(open-1)!==' ')return null;
+  var inside=t.slice(open+1,t.length-1), cut=-1, d=0, mark=', served by ';
+  for(var k=0;k<inside.length;k++){
+    var c=inside.charAt(k);
+    if(c==='(')d++; else if(c===')')d--;
+    else if(d===0&&c===','&&inside.substr(k,mark.length)===mark)cut=k;
+  }
+  var company=cut>=0?inside.slice(0,cut):inside, served=cut>=0?inside.slice(cut+mark.length):null;
+  if(!company||(cut>=0&&!served))return null;
+  return {model:t.slice(0,open-1),company:company,served_by:served};
+}
 function crewOnlyLine(round,failed){ return 'This seat\'s first pass in round '+round+(failed?' failed its contract and is not carried':' gave no answer')+'. Nothing stands in for it. What follows is its second pass alone, written after it read the other seats.'; }
 var CREW_ONLY_RE=/^This seat's first pass in round \d\d-[a-z][a-z0-9-]* (?:failed its contract and is not carried|gave no answer)\. Nothing stands in for it\. What follows is its second pass alone/;
 // The heading over a second pass in the record and on the board: the model named when it is not the one that
@@ -1431,11 +1455,12 @@ function packetLine(runDir,round,answerFile,log,answerSha){
 // outside seat with no line of the add-on for that answer; an outside seat never falls back, and is named by the
 // model id its provider returned with each answer.
 // A scoreboard row's label (lpi-ops-17's cross-read of #288, note 1): a row holds a seat's answers across rounds, so a
-// fresh reader that answered under more than one model is named by each, in order, then the model it starts on now
+// seat that answered under more than one model is named by each, in order, then the model it starts on now
 // when that is another ("Test Beta, then Test Delta (Anthropic), seat-2"); a seat that answered under one keeps its
-// plain label.
+// plain label. An outside seat whose provider returned another id later is named the same way, by lib.seatAt, with
+// the provider that serves it: a rating in the row is under the name of the model that gave it.
 function seatRowLabel(runDir,seat,rounds,log){
-  if(!seat||!isFreshReader(seat))return seatLabel(seat);
+  if(!seat)return seatLabel(seat);
   log=log||readLog(runDir);
   var names=[];
   (rounds||[]).forEach(function(r){
@@ -1448,7 +1473,7 @@ function seatRowLabel(runDir,seat,rounds,log){
   var now=seat.model||MODEL_UNREPORTED;
   if(names.length&&names[names.length-1]!==now)names.push(now);
   if(names.length<2)return seatLabel(seat);
-  return names.map(function(m){ return m===MODEL_UNREPORTED?'a model not reported':m; }).join(', then ')+' ('+seat.company+'), '+seat.id;
+  return names.map(function(m){ return m===MODEL_UNREPORTED?'a model not reported':m; }).join(', then ')+' ('+seat.company+(seat.served_by?', served by '+seat.served_by:'')+'), '+seat.id;
 }
 function seatAt(runDir,round,seat,answerFile,log){
   if(!seat||!round)return seat;
@@ -1833,7 +1858,8 @@ function packetCarried(text){
     // carried text can write one.
     if(inCarried&&label){
       var by=CREW_PASS_BY_RE.exec(l);
-      if(by){ crewBy={model:by[1]==='a model not reported'?MODEL_UNREPORTED:by[1],company:by[2]}; return; }
+      var byName=by&&nameAndCompany(by[1]);
+      if(byName){ crewBy={model:byName.model==='a model not reported'?MODEL_UNREPORTED:byName.model,company:byName.company}; return; }
       if(CREW_ONLY_RE.test(l)){ crewOnly=true; return; }
     }
     var h=CARRIED_HEADING_RE.exec(l);
@@ -1885,11 +1911,11 @@ function flipInputs(runDir,seat,round,seats){
     var heads={};
     var prev=ev.carried.filter(function(c){return c.id;}).map(function(c){
       var cut=c.crewOnly?-1:c.text.indexOf('\n\n'+CREW_PASS_HEADING+'\n\n');
-      var label=c.label.replace(/, seat-\d+$/,''), pm=/^(.*) \(([^,)]+)/.exec(label), un=/^(.*) model, name not reported$/.exec(label);
-      var st=Object.assign({},named[c.id]||{id:c.id,company:DEFAULT_COMPANY},un?{model:MODEL_UNREPORTED,company:un[1]}:pm?{model:pm[1],company:pm[2]}:named[c.id]?{}:{model:label});
+      var label=c.label.replace(/, seat-\d+$/,''), pm=nameAndCompany(label), un=/^(.*) model, name not reported$/.exec(label);
+      var st=Object.assign({},named[c.id]||{id:c.id,company:DEFAULT_COMPANY},un?{model:MODEL_UNREPORTED,company:un[1]}:pm?{model:pm.model,company:pm.company}:named[c.id]?{}:{model:label});
       heads[c.id]=st;
       var crewSeat=c.crewBy&&cut>=0?Object.assign({},st,{model:c.crewBy.model,company:c.crewBy.company}):null;
-      return {seat:st,crew_seat:crewSeat,round:ev.readsRound||round,text:c.text,answer_text:cut>=0?c.text.slice(0,cut):c.text,crew_pass:cut>=0?c.text.slice(cut+CREW_PASS_HEADING.length+4):null};
+      return {seat:st,crew_seat:crewSeat,now_seat:named[c.id]||null,round:ev.readsRound||round,text:c.text,answer_text:cut>=0?c.text.slice(0,cut):c.text,crew_pass:cut>=0?c.text.slice(cut+CREW_PASS_HEADING.length+4):null};
     });
     roster=roster.map(function(r){ return heads[r.id]||r; });
     var stated=ev.earlier?{seat:seat,round:ev.earlier.round,text:'RATING: '+ev.earlier.rating+'/10\n',contract:'rating',rating:ev.earlier.rating}:null;
@@ -2240,10 +2266,11 @@ function ownLines(lines){
 // A line that is a rating line and nothing else (the Fable read of 10d4ea3, finding 3's spellings; the Fable read of
 // d130d62, the marked ones): with or without a list mark, a dash or a heading mark before it; emphasis marks or a code
 // span around the line or around its label; a colon, a dash, an equals sign or nothing after the label; a closing
-// point; "out of 10" for "/10". A rating inside a sentence, a quoted line and a code fence are not lines of the seat's
-// own rating. Each run of spaces and marks is read by one class with a required character between two runs, so a line
+// point; "out of 10" for "/10"; one or two of the words my, overall, final, new, updated, revised, current before the
+// label ("Overall rating: 7/10"), and no other word. A rating inside a sentence, a quoted line and a code fence are not
+// lines of the seat's own rating. Each run of spaces and marks is read by one class with a required character between two runs, so a line
 // is read once whatever its length (four optional runs side by side reread a long run of spaces from every place in it).
-var STRAY_RATING_RE=/^(?:\s*(?:[-•+–—]|\d{1,3}[.)]|#{1,6})\s)?[\s*_`]*RATING[\s*_`]*(?:[:=–—-][\s*_`]*)?\d{1,2}\s*(?:\/\s*10|out\s+of\s+10)[\s*_`.!]*$/i;
+var STRAY_RATING_RE=/^(?:\s*(?:[-•+–—]|\d{1,3}[.)]|#{1,6})\s)?[\s*_`]*(?:(?:my|overall|final|new|updated|revised|current)[ \t]{1,3}){0,2}RATING[\s*_`]*(?:[:=–—-][\s*_`]*)?\d{1,2}\s*(?:\/\s*10|out\s+of\s+10)[\s*_`.!]*$/i;
 // The verdict a rated answer gives, for its number to agree with (finding 8): the seat's designated verdict line
 // first (the first paragraph after the rating line, or of the Answer section), then the rest of its own words. Quoted
 // words (the draft's or another seat's, in quotation marks or a > line) and the rewrite are never the seat's verdict.
@@ -2596,22 +2623,57 @@ function seatIdPattern(id){
   var m=/^seat-(\d+)$/.exec(id);
   // No identifier character, and no dash, point, slash, colon or at sign joined to one, on either side: a
   // compound such as "seat-2.1" or "crew.seat-2" is another name, as a model's name is read (modelSpans).
-  return new RegExp('(?<!'+ID_EDGE+'|'+ID_EDGE+'[-./:@])'+(m?'seat[-\\s]?'+m[1]:id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))+'(?!'+ID_EDGE+'|[-./:@]'+ID_EDGE+')','giu');
+  return new RegExp('(?<!'+ID_EDGE+'|'+ID_EDGE+'[-./:@])'+(m?'seat[-\u2010\u2011\\s]?'+m[1]:id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))+'(?!'+ID_EDGE+'|[-./:@]'+ID_EDGE+')','giu');
 }
 // Where a model name stands in a line: the name whole, with no identifier character, and no dash,
 // point, slash, colon or at sign joined to one, on either side ("Beacon-Pro" holds no "Beacon").
+function nameEdges(line,at,end){
+  // Two characters each side are read, never the whole line (a line of many names is read once).
+  var before=Array.from(line.slice(Math.max(0,at-4),at)), after=Array.from(line.slice(end,end+4));
+  var b1=before[before.length-1]||'', b2=before[before.length-2]||'', a1=after[0]||'', a2=after[1]||'';
+  var okBefore=!WORD_CHAR.test(b1)&&!(/[-./:@]/.test(b1)&&WORD_CHAR.test(b2));
+  var okAfter=!WORD_CHAR.test(a1)&&!(/[-./:@]/.test(a1)&&WORD_CHAR.test(a2));
+  return okBefore&&okAfter;
+}
 function modelSpans(line,model){
   var out=[], from=0, i;
   while((i=line.indexOf(model,from))>=0){
-    var before=Array.from(line.slice(0,i)), after=Array.from(line.slice(i+model.length));
-    var b1=before[before.length-1]||'', b2=before[before.length-2]||'', a1=after[0]||'', a2=after[1]||'';
-    var okBefore=!WORD_CHAR.test(b1)&&!(/[-./:@]/.test(b1)&&WORD_CHAR.test(b2));
-    var okAfter=!WORD_CHAR.test(a1)&&!(/[-./:@]/.test(a1)&&WORD_CHAR.test(a2));
-    if(okBefore&&okAfter)out.push({at:i,end:i+model.length});
+    if(nameEdges(line,i,i+model.length))out.push({at:i,end:i+model.length});
     from=i+1;
   }
   return out;
 }
+// The words of a name or a sentence: its runs of letters and its runs of digits, in lower case, each with its
+// place. "claude-opus-4-5", "Claude Opus 4.5" and "Opus4.5" hold the same words.
+function nameWords(text){
+  var out=[], re=/\p{L}+|\p{N}+/gu, m;
+  while((m=re.exec(text)))out.push({w:m[0].toLowerCase(),at:m.index,end:m.index+m[0].length});
+  return out;
+}
+// The hits of a line with every hit that lies inside a longer one dropped ("Beacon" inside "Beacon Pro"): one
+// pass over the hits in order of place, so a line of many names is read once.
+function dropInner(hits){
+  var order=hits.slice().sort(function(a,b){ return a.at-b.at||b.end-a.end; }), inner=new Set();
+  var before=-1, at=-1, here=-1;
+  order.forEach(function(h){
+    if(h.at!==at){ if(here>before)before=here; at=h.at; here=-1; }
+    if(before>=h.end||here>h.end)inner.add(h);
+    if(h.end>here)here=h.end;
+  });
+  return hits.filter(function(h){ return !inner.has(h); });
+}
+// Whether one of a list of places covers a place: the list sorted once, then one search for each question.
+function coverOf(places){
+  var sorted=places.slice().sort(function(a,b){ return a.at-b.at; }), far=[], m=-1;
+  sorted.forEach(function(p){ if(p.end>m)m=p.end; far.push(m); });
+  return function(h){
+    var lo=0, hi=sorted.length-1, k=-1;
+    while(lo<=hi){ var mid=(lo+hi)>>1; if(sorted[mid].at<=h.at){ k=mid; lo=mid+1; } else hi=mid-1; }
+    return k>=0&&far[k]>=h.end;
+  };
+}
+// Words too common to stand for one model.
+var NAME_STOP=['model','models','seat','the'];
 // The quoted spans of one line, paired left to right: [{open, close, text}]. A quote mark after a backslash (\") is an
 // inner mark when a later mark closes the quote, so a seat that writes its inner quotes JSON-style keeps them inside;
 // with no later mark it closes the quote, the backslash being the quote's last character. A curly opening closes at its
@@ -2645,11 +2707,14 @@ function quoteSpans(line){
 // whose own words end a sentence (its last mark inside the quotes a point, a question or an exclamation mark,
 // an ellipsis) ends one there too when a space or the line's end follows its closing mark: `"The ask is late."
 // That moved me.` is two sentences.
+// A point that closes one of six abbreviations ends no sentence ("Cedar, i.e. seat-2, wrote" is one sentence).
+var ABBREV_END=/(?:^|[^\p{L}])(?:i\.e|e\.g|a\.k\.a|viz|cf|vs)$/iu;
 function sentencesOf(outside,spans){
   var ends={};
   (spans||[]).forEach(function(q){ if(/[.!?…]["'”’]*\s*$/.test(q.text)&&(q.close===outside.length||/\s/.test(outside[q.close])))ends[q.close-1]=true; });
   var out=[], from=0;
   for(var i=0;i<outside.length;i++){
+    if(outside[i]==='.'&&!ends[i]&&ABBREV_END.test(outside.slice(Math.max(0,i-6),i)))continue;
     if((ends[i]||/[.!?…]/.test(outside[i]))&&(i+1===outside.length||/\s/.test(outside[i+1]))){out.push({from:from,to:i+1});from=i+1;}
   }
   if(from<outside.length)out.push({from:from,to:outside.length});
@@ -2657,7 +2722,8 @@ function sentencesOf(outside,spans){
 }
 function attributedQuotes(text,self,others){
   var lines=String(text).split(/\r?\n/), out=[];
-  var modelCount={}; others.forEach(function(s){ if(s.id!==self.id)modelCount[s.model]=(modelCount[s.model]||0)+1; });
+  // A name that wrote nothing carried (checkFlip's `wrote: 'none'`) is no seat's name on its own and is not counted.
+  var modelCount={}; others.forEach(function(s){ if(s.id!==self.id&&s.wrote!=='none')modelCount[s.model]=(modelCount[s.model]||0)+1; });
   var everyone=[self].concat(others.filter(function(s){return s.id!==self.id;}));
   // The seats a span of text names, longest label first: a label inside a longer label's place does not count.
   function namedIn(span){
@@ -2665,24 +2731,82 @@ function attributedQuotes(text,self,others){
     everyone.forEach(function(s){
       var re=seatIdPattern(s.id), m; re.lastIndex=0;
       while((m=re.exec(span))){hits.push({seat:s,at:m.index,end:m.index+m[0].length});}
+      if(!s.model||s.model===MODEL_UNREPORTED)return;
       // Another seat's model names it when it is the only other seat with that model; the writer's own model
-      // names the writer only when no other seat shares it (a model it shares names the other seat).
-      if(s.id!==self.id&&s.model&&s.model!==MODEL_UNREPORTED&&modelCount[s.model]!==1)return;
-      if(s.id===self.id&&modelCount[s.model])return;
-      if(s.model&&s.model!==MODEL_UNREPORTED)modelSpans(span,s.model).forEach(function(h){
+      // names the writer only when no other seat shares it (a model it shares names the other seat). A model
+      // name that fails this names no seat on its own (`alone` false); beside the id of a seat it wrote for, it
+      // is read inside that seat (below).
+      var alone=s.wrote==='none'?false:s.id!==self.id?modelCount[s.model]===1:!modelCount[s.model];
+      modelSpans(span,s.model).forEach(function(h){
         // A possessive is part of the name ("qwen3-max's line").
-        hits.push({seat:s,at:h.at,end:h.end,model:true});
+        hits.push({seat:s,at:h.at,end:h.end,model:true,alone:alone});
       });
     });
-    hits=hits.filter(function(h){ return !hits.some(function(o){ return o!==h&&o.at<=h.at&&o.end>=h.end&&(o.end-o.at)>(h.end-h.at); }); });
-    // A seat two models wrote for (checkFlip's `wrote`): a model's name stands for the passage that model wrote;
-    // the seat's id, or both names in one sentence, stands for either.
-    var ids={}; hits.forEach(function(h){ var w=h.model&&h.seat.wrote?h.seat.wrote:'any', cur=ids[h.seat.id]; ids[h.seat.id]={seat:h.seat,wrote:!cur||cur.wrote===w?w:'any'}; });
-    return Object.keys(ids).map(function(k){return ids[k];});
+    // Beside a seat's id a name is read by its words (lib.nameWords), in any case and whatever joins them: a reader
+    // does not spell a model's id as the roster holds it ("Opus-4.5 (seat-2)" for claude-opus-4-5). With no id
+    // in the sentence a name is read whole and as written, as above.
+    //   A whole name: its words in a row, at most one joining character between two. A name of another seat
+    //   keeps the edges of a name; a name of the seat the id names is read with a word joined to it too
+    //   ("Model 5.5-written (seat-2)"), the longer of two names at one place standing.
+    //   A word of one name: for a seat with more than one name (two writers, or a model it starts on now that
+    //   wrote nothing carried), a word of letters, three or more, that not every name of that seat holds: it
+    //   stands for each name that holds it.
+    var idSeats={}; hits.forEach(function(h){ if(!h.model&&h.seat.id!==self.id)idSeats[h.seat.id]=true; });
+    if(Object.keys(idSeats).length){
+      var toks=nameWords(span);
+      everyone.forEach(function(s){
+        if(!s.model||s.model===MODEL_UNREPORTED)return;
+        var seq=nameWords(s.model).map(function(t){return t.w;});
+        if(!seq.length)return;
+        var alone=s.wrote==='none'?false:s.id!==self.id?modelCount[s.model]===1:!modelCount[s.model];
+        for(var i=0;i+seq.length<=toks.length;i++){
+          var k=0;
+          while(k<seq.length&&toks[i+k].w===seq[k]&&(k===0||/^[\s\-\u2010\u2011_.\/:]?$/.test(span.slice(toks[i+k-1].end,toks[i+k].at))))k++;
+          if(k===seq.length&&(idSeats[s.id]||nameEdges(span,toks[i].at,toks[i+k-1].end)))hits.push({seat:s,at:toks[i].at,end:toks[i+k-1].end,model:true,alone:alone});
+        }
+      });
+      Object.keys(idSeats).forEach(function(id){
+        var names=everyone.filter(function(s){ return s.id===id&&s.wrote; });
+        if(names.length<2)return;
+        var words=names.map(function(s){ return !s.model||s.model===MODEL_UNREPORTED?[]:nameWords(s.model).map(function(t){return t.w;}).filter(function(w){ return w.length>=3&&/\p{L}/u.test(w)&&NAME_STOP.indexOf(w)<0; }); });
+        names.forEach(function(s,k){
+          words[k].forEach(function(w){
+            if(words.every(function(o){ return o.indexOf(w)>=0; }))return;
+            toks.forEach(function(t){ if(t.w===w)hits.push({seat:s,at:t.at,end:t.end,model:true,alone:false,word:true}); });
+          });
+        });
+      });
+      // A whole name of the seat over a word's place is the name read there: the word stands for no other name.
+      var whole={}; hits.forEach(function(o){ if(o.model&&!o.word)(whole[o.seat.id]=whole[o.seat.id]||[]).push(o); });
+      Object.keys(whole).forEach(function(id){ whole[id]=coverOf(whole[id]); });
+      hits=hits.filter(function(h){ return !h.word||!whole[h.seat.id]||!whole[h.seat.id](h); });
+    }
+    hits=dropInner(hits);
+    // The seat's id names the seat. A model's name beside it holds the credit to the passage that model wrote
+    // for that seat (checkFlip's `wrote`: 'answer', 'crew', 'all', or 'none' for a model that wrote nothing carried):
+    // the id never widens a credit a model's name narrowed. A name that fits a passage of a seat named by its id
+    // is read there and names no other seat; with no id, a model's name names a seat only when it is one seat's.
+    // The seat's id alone, or the names of both its writers, stands for either passage.
+    var byId={}; hits.forEach(function(h){ if(!h.model)byId[h.seat.id]=true; });
+    var inIdSeat={}; hits.forEach(function(h){ if(h.model&&byId[h.seat.id]&&h.seat.id!==self.id)inIdSeat[h.at+':'+h.end]=true; });
+    var ids={};
+    hits.forEach(function(h){
+      var cur=ids[h.seat.id]||(ids[h.seat.id]={seat:h.seat,byModel:false,any:false,wrote:{}});
+      if(!h.model)return;
+      var here=byId[h.seat.id]&&h.seat.id!==self.id;
+      if(!here&&(!h.alone||inIdSeat[h.at+':'+h.end])){ if(!byId[h.seat.id]&&!cur.byModel)delete ids[h.seat.id]; return; }
+      if(!cur.byModel||h.seat.wrote)cur.seat=h.seat;
+      cur.byModel=true;
+      if(h.seat.wrote&&h.seat.wrote!=='all')cur.wrote[h.seat.wrote]=true; else cur.any=true;
+    });
+    return Object.keys(ids).map(function(k){ var x=ids[k]; return {seat:x.seat,wrote:!x.byModel||x.any?null:Object.keys(x.wrote)}; });
   }
   var parsed=lines.map(function(line){
     var spans=quoteSpans(line), outside=line;
     spans.forEach(function(q){ outside=outside.slice(0,q.open)+' '.repeat(q.close-q.open)+outside.slice(q.close); });
+    // A space or a hyphen of another kind (no-break, narrow, figure; U+2010, U+2011) is a space or a hyphen in a
+    // name: one character for one, so every place holds.
+    outside=outside.replace(/[\u00A0\u202F\u2007]/g,' ').replace(/[\u2010\u2011]/g,'-');
     return {line:line,spans:spans,outside:outside,sentences:sentencesOf(outside,spans)};
   });
   function hasWords(s){ return /[\p{L}\p{N}]/u.test(s); }
@@ -2699,7 +2823,7 @@ function attributedQuotes(text,self,others){
       // The writer counts among the seats named: a sentence that names it and one other seat names two, and
       // its quote is credited to neither.
       var named=namedIn(scope);
-      if(named.length===1&&named[0].seat.id!==self.id)out.push({quote:q,seat:named[0].seat,wrote:named[0].wrote==='any'?null:named[0].wrote,line:i+1});
+      if(named.length===1&&named[0].seat.id!==self.id)out.push({quote:q,seat:named[0].seat,wrote:named[0].wrote,line:i+1});
     });
   });
   return out;
@@ -2708,7 +2832,8 @@ function attributedQuotes(text,self,others){
 // cut at the lines the plugin's contract or its own record puts there (the section labels, the rewrite's
 // fence lines, the heading over the second pass), so no quote is found in a heading or across two passages.
 function quotePassages(c,wrote){
-  var parts=c.answer_text!==undefined?(wrote==='answer'?[c.answer_text]:wrote==='crew'?[c.crew_pass]:[c.answer_text,c.crew_pass]):[c.text], out=[];
+  var both=c.answer_text!==undefined?[['answer',c.answer_text],['crew',c.crew_pass]]:[['answer',c.text]];
+  var parts=both.filter(function(p){ return !wrote||wrote.indexOf(p[0])>=0; }).map(function(p){return p[1];}), out=[];
   parts.filter(Boolean).forEach(function(t){
     var block=[];
     String(t).split(/\r?\n/).forEach(function(l){
@@ -2754,6 +2879,15 @@ function checkFlip(text,self,previousText,carried,roster){
   var two={}; carried.forEach(function(c){ if(c.crew_seat&&!c.missing&&c.seat.id!==self.id&&c.crew_seat.model!==c.seat.model)two[c.seat.id]=c.crew_seat; });
   var others=named.filter(function(s){return s.id!==self.id;}).map(function(s){ return two[s.id]?Object.assign({},s,{wrote:'answer'}):s; });
   Object.keys(two).forEach(function(id){ others.push(Object.assign({},two[id],{wrote:'crew'})); });
+  // The model a carried seat starts on in this round, when it wrote nothing the packet carried (a fallback after
+  // the answers): beside the seat's id it is the wrong model for every carried passage. Alone it names no seat.
+  carried.forEach(function(c){
+    var now=c.now_seat, m=now&&now.model;
+    if(!m||m===MODEL_UNREPORTED||c.missing||c.seat.id===self.id||m===c.seat.model||(c.crew_seat&&m===c.crew_seat.model))return;
+    // The seat one model wrote for then has two names: the writer's, for every passage, and this one, for none.
+    others=others.map(function(s){ return s.id===c.seat.id&&!s.wrote?Object.assign({},s,{wrote:'all'}):s; });
+    others.push(Object.assign({},c.seat,{model:m,company:now.company||c.seat.company,wrote:'none'}));
+  });
   var quotes=attributedQuotes(text,me,others).filter(function(q){
     return carried.some(function(c){return c.seat.id===q.seat.id&&!c.missing;});
   });
@@ -2766,7 +2900,7 @@ function checkFlip(text,self,previousText,carried,roster){
   }
   // The words are the seat's, in the passage another of its models wrote: the credit names the wrong model.
   var q0=quotes[0], c0=carried.filter(function(c){return c.seat.id===q0.seat.id&&!c.missing;})[0];
-  if(q0.wrote&&quotePassages(c0).some(function(p){return holdsQuote(normalizeQuote(p),q0.quote);}))
+  if(q0.wrote&&quotePassages(c0,null).some(function(p){return holdsQuote(normalizeQuote(p),q0.quote);}))
     return {status:'flip-invalid',from:from,to:to,quote:q0.quote,cited:q0.seat.id,
       reason:'the quote is in the passage of '+q0.seat.id+' that '+nameOfModel(q0.seat)+' did not write: misattributed'};
   return {status:'flip-invalid',from:from,to:to,quote:quotes[0].quote,cited:quotes[0].seat.id,
@@ -2999,7 +3133,7 @@ module.exports={
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
-  DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,crewPassByLine:crewPassByLine,crewOnlyLine:crewOnlyLine,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
+  DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,crewPassByLine:crewPassByLine,nameAndCompany:nameAndCompany,crewOnlyLine:crewOnlyLine,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,
   DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
   SIGNAL_LINE:SIGNAL_LINE,VERDICT_SENTENCE_LINE:VERDICT_SENTENCE_LINE,VERDICT_SENTENCE_LINE_CRITIQUE:VERDICT_SENTENCE_LINE_CRITIQUE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictPhrases:verdictPhrases,verdictOf:verdictOf,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,

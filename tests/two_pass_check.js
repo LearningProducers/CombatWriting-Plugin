@@ -25,7 +25,8 @@
 //   - A second pass with no first pass over it (no answer, or a failed one): the record prints it under the
 //     Missing line, the board holds it under the card's fold, the next packet carries it alone under the seat's
 //     heading and lib.crewOnlyLine (second_pass_only on the packet.built line), a quote from it backs a flip,
-//     and a second-pass packet built again carries none.
+//     and a second-pass packet built again carries none; the task of a packet that carries a second pass
+//     alone says to read the other seats' answers, never that no other seat is carried.
 //
 // Run from the repo root:   node tests/two_pass_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -201,6 +202,10 @@ check(mtask.text==='Who is the reader?'&&lib.taskLine(mtask)==='SFQ: “Who is t
   check(card3.indexOf(LATE)>=0&&/then \d+ to the crew\)/.test(card3),'alone: the board holds the second pass under a failed read too; got '+JSON.stringify(card3.slice(0,300)));
   all.forEach(function(s){ node('packet.js',['--run',r,'--round',R2,'--seat',s,'--sn','sn.md','--rerate']); });
   var p=read(path.join(d2,'seat-1.packet.md'));
+  // The packet's task agrees with what it carries (the outside audit of 0667c74): with a second pass carried
+  // alone the task said "no other seat is carried here" above another seat's second pass.
+  var head=p.slice(0,p.indexOf('## Contract'));
+  check(!/no other seat is carried here/.test(head)&&/Read your own earlier turn and the other seats' answers below before you write\./.test(head),'alone: a packet that carries a second pass alone says to read the other seats\' answers, never that no other seat is carried; got '+JSON.stringify((/Read your own earlier turn[^\n]*/.exec(head)||['(no line)'])[0].slice(0,200)));
   var only2=typeof lib.crewOnlyLine==='function'?lib.crewOnlyLine(R1,false):'(lib.crewOnlyLine is missing)', only3=typeof lib.crewOnlyLine==='function'?lib.crewOnlyLine(R1,true):'(missing)';
   check(new RegExp('### Model Two \\(Two Inc\\.\\), seat-2\\n\\n'+only2.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\n\\n=== ANSWER BEGIN [0-9a-f]{12} ===\\nI disagree with Test Model: the ask is buried under the greeting\\.\\n=== ANSWER END').test(p),'alone: the next packet carries seat-2\'s second pass alone, under its heading and the line that says so; got '+JSON.stringify((/### Model Two[^]*?(?=###|$)/.exec(p)||['(none)'])[0].slice(0,300)));
   check(p.indexOf('### Model Three (Three Inc.), seat-3\n\n'+only3+'\n\n=== ANSWER BEGIN ')>=0&&p.indexOf('A seven is no rating')<0,'alone: a failed first pass is still not carried, and its sound second pass is');

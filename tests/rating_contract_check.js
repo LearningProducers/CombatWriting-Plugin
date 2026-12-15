@@ -28,6 +28,9 @@
 //   - The second overrun (2026-10-15): a check after a failed check of the same file cuts an answer
 //     over the cap at the last sentence end before the cap with the first line kept, writes it
 //     back, passes it and logs truncated; the first check's reason names the retry target (80%).
+//   - A rating line under one or two label words (my, overall, final, new, updated, revised, current) fails an
+//     unrated read on any line; a word outside the list, or more after the number, is no rating line; the
+//     pattern reads a long line at once.
 //
 // Run from the repo root:   node tests/rating_contract_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -286,6 +289,23 @@ check(crit('The ask is weak.\n- Rating 7/10 for the opening, 9/10 for the close.
   check(crit('I agree with Test Beta.\n'+sp+'\n','crew').code===1,'the marked rating lines: a second pass with "'+sp+'" must fail');
 });
 check(crit('The ask is weak.\nRatings: 7/10 across the crew last round.\n','critique').code===0&&crit('The ask is weak.\n## Rating the close\n','critique').code===0,'the marked rating lines: prose and a heading with no number are no rating line');
+// The label under another word (the outside audit of 0667c74): "Overall rating: 7/10" on a line of its own passed an
+// unrated read, and the next round's packets carried the 7. One or two of the words my, overall, final, new, updated,
+// revised, current before the label are the label still. A word outside that list, a recount of an earlier rating
+// among them, is no rating line of this read.
+['Overall rating: 7/10','Final rating: 7/10','My rating: 7/10','My final rating: 7/10','New rating 7/10','**Overall Rating:** 7/10','- Updated rating: 7 out of 10.','## Revised rating: 7/10','Current rating = 7/10'].forEach(function(sp){
+  check(crit('The ask is weak.\n'+sp+'\n','critique').code===1,'the labeled rating lines: a critique with "'+sp+'" on line 2 must fail');
+  check(crit(sp+'\nThe ask is weak.\n','critique').code===1,'the labeled rating lines: a critique opening with "'+sp+'" must fail');
+  check(crit('I agree with Test Beta.\n'+sp+'\n','crew').code===1,'the labeled rating lines: a second pass with "'+sp+'" must fail');
+});
+['Previous rating: 8/10','Earlier rating: 8/10','Their rating: 8/10','My overall final rating: 8/10','Overall rating: 8/10 for the close alone','Overall, rating: 8/10'].forEach(function(sp){
+  check(crit('The ask is weak.\n'+sp+'\n','critique').code===0,'the labeled rating lines: "'+sp+'" is no rating line of this read');
+});
+(function(){
+  var f=path.join(tmp,'labels.answer.md'); fs.writeFileSync(f,'The ask is weak.\n'+new Array(301).join('my ')+'rating: 7/10\n'+'overall'+new Array(5001).join(' ')+'rating: 7/10\n'+new Array(5001).join(' ')+'final rating: 7/10'+new Array(5001).join(' ')+'x\nMore.\n');
+  var t=Date.now(), r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract','critique'],{encoding:'utf8',timeout:10000});
+  check(r.status===0&&Date.now()-t<5000,'the labeled rating lines: 300 label words before a rating, and a label before and after 5,000 spaces, are read at once as prose; exit '+r.status+' after '+(Date.now()-t)+' ms');
+})();
 // The pattern reads a line once: a rating followed by a long run of spaces and one more character took the checker,
 // and every render after it, minutes on d130d62 (200 spaces 0.2 s, 400 spaces 2.4 s, 800 spaces past 20 s).
 (function(){

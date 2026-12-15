@@ -54,6 +54,18 @@
 //     (lib.crewPassByLine); a quote is credited to the model that wrote its passage or to the seat by its id, and
 //     a credit to the seat's other model is invalid with the reason "did not write: misattributed"; a seat one
 //     model wrote for is as before; the line inside an answer fence names no model.
+//   - The matrix for such a seat: each way of naming it (a model, the id, a model beside the id in five orders,
+//     both models, another seat's name) against each passage, for a fall to a named model, a fall to the
+//     session's own model, a fall after the answers and three seats with one name twice; the id never widens a
+//     credit a model's name narrowed. Beside the id a name is read by its words: spellings of a model id
+//     ("Opus-4.5", "CLAUDE-OPUS-4-5"), a dated id, names apart by a number, one name inside the other, a word
+//     joined to the name, an unreported first writer, another seat's name in another case; with no id a name is
+//     read whole. An abbreviation's point ends no sentence; a no-break space and U+2010 or U+2011 are a space
+//     and a hyphen; four lines of 200,000 characters of names are read in under three seconds.
+//   - The heading a packet prints is read back whole (lib.nameAndCompany): a local seat, whose company and
+//     provider each hold a parenthesis, is credited by its model's name; 100 names with parentheses and commas
+//     come back as written, from the heading and from the line that names a second pass's writer, and a long
+//     run of parentheses is read at once.
 //
 // Run from the repo root:   node tests/flip_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -857,6 +869,237 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   check(e1.sum&&e1.sum.status==='flip-valid'&&e2.sum&&e2.sum.status==='flip-valid','two models: the seat\'s id stands for either passage; got '+e1.line+' / '+e2.line);
   var f=credit('Beacon and Cedar',BUDGET);
   check(f.sum&&f.sum.status==='flip-valid','two models: both names of the one seat in a sentence name that seat, either passage; got '+f.line);
+  // The matrix (the outside audit of 0667c74, its blocker): every way the seat is named, against both passages.
+  // The seat's id names the seat; a model's name beside it holds the credit to the passage that model wrote.
+  // Before the cure "Cedar (seat-2)" over Beacon's words read valid: the id widened the credit to either passage.
+  function matrix(tag,run,round,reader,rows,words){
+    rows.forEach(function(row){
+      ['answer','crew'].forEach(function(passage){
+        if(!words[passage])return;
+        fs.writeFileSync(path.join(run,'rounds',round,reader+'.answer.md'),sect('RATING: 6/10\n'+row[0]+' wrote "'+words[passage]+'" and that moved me.\n'));
+        var got=flipOf(run,round,reader), want=row[1].indexOf(passage)>=0?'flip-valid':'flip-invalid';
+        check(got.sum&&got.sum.status===want,tag+': a quote from the '+(passage==='answer'?'answer':'second pass')+' credited to "'+row[0]+'" must be '+want+'; got '+got.line);
+        if(want==='flip-invalid'&&row[2])check(got.sum&&row[2].test(got.sum.reason||''),tag+': the reason for "'+row[0]+'" over the '+passage+' names the fault; got '+JSON.stringify(got.sum&&got.sum.reason));
+      });
+    });
+  }
+  var MIS=/did not write: misattributed/;
+  matrix('two models, the matrix',r,R2,'seat-1',[
+    ['Beacon',['answer'],MIS],['Cedar',['crew'],MIS],['seat-2',['answer','crew']],
+    ['Beacon (seat-2)',['answer'],MIS],['Cedar (seat-2)',['crew'],MIS],
+    ['seat-2 (Beacon)',['answer'],MIS],['seat-2 (Cedar)',['crew'],MIS],
+    ['Beacon, seat-2,',['answer'],MIS],['Cedar, seat-2,',['crew'],MIS],
+    ['Seat 2, running Cedar,',['crew'],MIS],['Cedar as seat2',['crew'],MIS],
+    ['Beacon and Cedar',['answer','crew']],['Beacon and Cedar (seat-2)',['answer','crew']],
+    ['Atlas',[]],['Atlas (seat-2)',[]],['Cedar (seat-1)',[]],['seat-1',[]]
+  ],{answer:BUDGET,crew:DRIFT});
+  // A part of a model's name beside the seat's id: with two writers in the seat, a word only one name holds is
+  // that name. Alone, with no id, a part of a name names no seat: a name is read whole.
+  (function(){
+    var s1={id:'seat-1',model:'Atlas',company:'Company A'}, s2={id:'seat-2',model:'Maker Sonata 4.5',company:'Company B'};
+    var carriedW=[{seat:s2,crew_seat:{id:'seat-2',model:'maker-opal-4-6',company:'Company B'},text:'x',answer_text:'RATING: 4/10\n'+BUDGET+'.\n',crew_pass:DRIFT+'.\n'}];
+    function f(who,quote){ return lib.checkFlip('RATING: 6/10\n'+who+' wrote "'+quote+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',carriedW,[s1,s2]); }
+    [['Sonata (seat-2)',BUDGET,'flip-valid'],['Sonata (seat-2)',DRIFT,'flip-invalid'],['Opal (seat-2)',DRIFT,'flip-valid'],['Opal (seat-2)',BUDGET,'flip-invalid'],
+     ['seat-2, the opal model,',BUDGET,'flip-invalid'],['seat-2 on SONATA',DRIFT,'flip-invalid'],['Maker (seat-2)',BUDGET,'flip-valid'],['Maker (seat-2)',DRIFT,'flip-valid'],
+     ['Sonata and Opal (seat-2)',DRIFT,'flip-valid'],['Sonatas (seat-2)',DRIFT,'flip-valid'],['Opal',DRIFT,'flip-invalid'],['Sonata',BUDGET,'flip-invalid'],
+     ['Maker Sonata 4.5',BUDGET,'flip-valid'],['maker-opal-4-6',DRIFT,'flip-valid'],['maker-opal-4-6 (seat-2)',BUDGET,'flip-invalid'],['seat-2',BUDGET,'flip-valid'],['seat-2',DRIFT,'flip-valid']].forEach(function(c){
+      var got=f(c[0],c[1]);
+      check(got.status===c[2],'a part of a name: "'+c[0]+'" over the '+(c[1]===BUDGET?'answer':'second pass')+' must be '+c[2]+'; got '+got.status+' '+(got.reason||''));
+    });
+    // A fall after the answers: one model wrote both passages, and the seat starts the round on another.
+    var late=[{seat:s2,now_seat:{id:'seat-2',model:'maker-opal-4-6',company:'Company B'},text:'x',answer_text:'RATING: 4/10\n'+BUDGET+'.\n',crew_pass:DRIFT+'.\n'}];
+    [['Opal (seat-2)',BUDGET,'flip-invalid'],['Opal (seat-2)',DRIFT,'flip-invalid'],['maker-opal-4-6 (seat-2)',BUDGET,'flip-invalid'],['Sonata (seat-2)',BUDGET,'flip-valid'],['Sonata (seat-2)',DRIFT,'flip-valid'],
+     ['Maker Sonata 4.5 (seat-2)',DRIFT,'flip-valid'],['Maker Sonata 4.5',BUDGET,'flip-valid'],['seat-2',BUDGET,'flip-valid'],['seat-2',DRIFT,'flip-valid'],['maker-opal-4-6',BUDGET,'flip-invalid'],['Opal',BUDGET,'flip-invalid'],['Sonata and Opal (seat-2)',BUDGET,'flip-valid']].forEach(function(c){
+      var got=lib.checkFlip('RATING: 6/10\n'+c[0]+' wrote "'+c[1]+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',late,[s1,s2]);
+      check(got.status===c[2],'a part of a name, a fall after the answers: "'+c[0]+'" over the '+(c[1]===BUDGET?'answer':'second pass')+' must be '+c[2]+'; got '+got.status+' '+(got.reason||''));
+    });
+    // The builder's independent probe of this cure (11 million cells): a model id is not spelled by a reader as
+    // the roster holds it. Beside the seat's id a name is read by its words, in any case, whatever joins them:
+    // "Opus-4.5 (seat-2)" for claude-opus-4-5 read as the id alone and passed over the other model's words.
+    function grid(tag,A,B,rows,extra){
+      var c2={seat:{id:'seat-2',model:A,company:'Company B'},crew_seat:{id:'seat-2',model:B,company:'Company B'},text:'x',answer_text:'RATING: 4/10\n'+BUDGET+'.\n',crew_pass:DRIFT+'.\n'};
+      var car=[c2].concat(extra||[]), ros=[s1,c2.seat].concat((extra||[]).map(function(e){return e.seat;}));
+      rows.forEach(function(row){
+        [['answer',BUDGET],['crew',DRIFT]].forEach(function(pw){
+          ['M (seat-2)','seat-2 (M)','M, seat 2,'].forEach(function(tpl){
+            var who=tpl.replace('M',row[0]);
+            var got=lib.checkFlip('RATING: 6/10\n'+who+' wrote "'+pw[1]+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',car,ros), want=row[1].indexOf(pw[0])>=0?'flip-valid':'flip-invalid';
+            check(got.status===want,tag+': "'+who+'" over the '+(pw[0]==='answer'?'answer':'second pass')+' must be '+want+'; got '+got.status+' '+(got.reason||''));
+          });
+        });
+      });
+    }
+    grid('spellings of an id','claude-sonnet-4-5','claude-opus-4-5',[
+      ['Opus-4.5',['crew']],['opus-4-5',['crew']],['Opus4.5',['crew']],['Claude-Opus-4.5',['crew']],['Claude Opus 4.5',['crew']],['CLAUDE-OPUS-4-5',['crew']],['Opus_4_5',['crew']],
+      ['the Opus-run pass of',['crew']],['anthropic/claude-opus-4.5',['crew']],['Sonnet 4.5',['answer']],['claude-sonnet-4.5',['answer']],['Sonnet-written',['answer']],
+      ['Claude',['answer','crew']],['Claude 4.5',['answer','crew']],['Sonnet and Opus',['answer','crew']]]);
+    grid('a dated id','claude-sonnet-4-5','claude-opus-4-5-20251101',[['claude-opus-4-5',['crew']],['Opus',['crew']],['claude-sonnet-4-5',['answer']]]);
+    grid('names apart by a number','Model 5','Model 5.5',[['model 5.5',['crew']],['Model 5.5',['crew']],['MODEL 5',['answer']],['Model 5',['answer']],['Model',['answer','crew']]]);
+    grid('a word joined to the name','Model 5','Model 5.5',[['Model 5.5-written',['crew']],['Model 5-written',['answer']],['the Model 5.5-run pass of',['crew']]]);
+    grid('a word joined to the name, one name inside the other','Mistral Large','Mistral Large 2',[['Mistral Large 2-written',['crew']],['Mistral Large-written',['answer']],['mistral-large-2',['crew']]]);
+    grid('one name not reported',lib.MODEL_UNREPORTED,'Claude Opus',[['Opus',['crew']],['claude',['crew']],['Claude Opus',['crew']],['the model',['answer','crew']]]);
+    // Another seat's name in another case beside seat-2's id names two seats, and credits neither.
+    grid('another seat in lower case','claude-sonnet-4-5','claude-opus-4-5',[['qwen3-max',[]],['Qwen3 Max',[]],['QWEN3-MAX',[]]],[{seat:{id:'seat-3',model:'qwen3-max',company:'Alibaba'},text:'RATING: 4/10\nThe opening is fine and short.\n'}]);
+    // With no id a name is read whole, as it was: a part of a name, or the name in another case, names no seat.
+    ['Opus-4.5','opus','CLAUDE-OPUS-4-5','Claude Opus 4.5'].forEach(function(n){
+      var got=lib.checkFlip('RATING: 6/10\n'+n+' wrote "'+DRIFT+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[{seat:{id:'seat-2',model:'claude-sonnet-4-5',company:'Company B'},crew_seat:{id:'seat-2',model:'claude-opus-4-5',company:'Company B'},text:'x',answer_text:'RATING: 4/10\n'+BUDGET+'.\n',crew_pass:DRIFT+'.\n'}],[s1,{id:'seat-2',model:'claude-sonnet-4-5',company:'Company B'}]);
+      check(got.status==='flip-invalid','with no id a name is read whole: "'+n+'" names no seat; got '+got.status);
+    });
+    // An abbreviation's point is no sentence end: "Cedar, i.e. seat-2, wrote" is one sentence, and names the model.
+    (function(){
+      var c2={seat:{id:'seat-2',model:'Beacon',company:'Company B'},crew_seat:{id:'seat-2',model:'Cedar',company:'Company B'},text:'x',answer_text:'RATING: 4/10\n'+BUDGET+'.\n',crew_pass:DRIFT+'.\n'};
+      ['i.e.','e.g.','a.k.a.','viz.','cf.','vs.','I.e.'].forEach(function(ab){
+        ['Cedar, '+ab+' seat-2,','Cedar ('+ab+' seat-2)'].forEach(function(who){
+          var bad=lib.checkFlip('RATING: 6/10\n'+who+' wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]);
+          var good=lib.checkFlip('RATING: 6/10\n'+who+' wrote "'+DRIFT+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]);
+          check(bad.status==='flip-invalid'&&good.status==='flip-valid','an abbreviation: "'+who+'" is one sentence, Cedar\'s passage alone; got '+bad.status+' and '+good.status);
+        });
+      });
+      var two=lib.checkFlip('RATING: 6/10\nI read Cedar first. seat-2 wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]);
+      check(two.status==='flip-valid','an abbreviation: a true sentence end still ends the sentence; got '+two.status);
+    })();
+    // The seat's id with the hyphen a model writes (U+2010, U+2011) is the id.
+    ['seat\u2011'+'2','seat\u2010'+'2','Seat\u2011'+'2'].forEach(function(id){
+      var got=lib.checkFlip('RATING: 6/10\n'+id+' wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[{seat:s2,text:'RATING: 4/10\n'+BUDGET+'.\n'}],[s1,s2]);
+      check(got.status==='flip-valid'&&got.cited==='seat-2','the id with another hyphen: '+JSON.stringify(id)+' names seat-2; got '+got.status);
+    });
+    // A word two of three names hold stands for those two: the unreported writer's passage is neither's.
+    (function(){
+      var c2={seat:{id:'seat-2',model:lib.MODEL_UNREPORTED,company:'Company B'},crew_seat:{id:'seat-2',model:'Claude Opus',company:'Company B'},now_seat:{id:'seat-2',model:'Claude Haiku',company:'Company B'},text:'x',answer_text:'RATING: 4/10\n'+BUDGET+'.\n',crew_pass:DRIFT+'.\n'};
+      var a=lib.checkFlip('RATING: 6/10\nClaude (seat-2) wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]);
+      var b=lib.checkFlip('RATING: 6/10\nClaude (seat-2) wrote "'+DRIFT+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]);
+      check(a.status==='flip-invalid'&&b.status==='flip-valid','a word two names hold: "Claude (seat-2)" stands for the two Claude names, never the unreported writer; got '+a.status+' and '+b.status);
+    })();
+    // One name inside the other, and a third name beside them: the whole name read at a place is the name there.
+    (function(){
+      [['Opus','Claude Opus','Haiku'],['Beacon','Beacon-Pro','Lantern'],['Opus','Claude Opus',null]].forEach(function(n){
+        var c2={seat:{id:'seat-2',model:n[0],company:'Company B'},crew_seat:{id:'seat-2',model:n[1],company:'Company B'},text:'x',answer_text:'RATING: 4/10\n'+BUDGET+'.\n',crew_pass:DRIFT+'.\n'};
+        if(n[2])c2.now_seat={id:'seat-2',model:n[2],company:'Company B'};
+        [[n[0],BUDGET,'flip-valid'],[n[0],DRIFT,'flip-invalid'],[n[1],DRIFT,'flip-valid'],[n[1],BUDGET,'flip-invalid']].forEach(function(c){
+          ['The seat-2 model M','seat-2\'s M','M (seat-2)'].forEach(function(tpl){
+            var who=tpl.replace('M',c[0]);
+            var got=lib.checkFlip('RATING: 6/10\n'+who+' wrote "'+c[1]+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]);
+            check(got.status===c[2],'one name inside the other ('+n.join(', ')+'): "'+who+'" over the '+(c[1]===BUDGET?'answer':'second pass')+' must be '+c[2]+'; got '+got.status);
+          });
+        });
+      });
+    })();
+    // A no-break space inside a name is a space: the longer name is read, not the shorter one inside it.
+    (function(){
+      var c2={seat:{id:'seat-2',model:'Opus',company:'Company B'},crew_seat:{id:'seat-2',model:'Claude Opus',company:'Company B'},text:'x',answer_text:'RATING: 4/10\n'+BUDGET+'.\n',crew_pass:DRIFT+'.\n'};
+      var a=lib.checkFlip('RATING: 6/10\nClaude\u00A0Opus wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]);
+      var b=lib.checkFlip('RATING: 6/10\nClaude\u00A0Opus wrote "'+DRIFT+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]);
+      check(a.status==='flip-invalid'&&b.status==='flip-valid','a no-break space in a name: "Claude Opus" is the longer name; got '+a.status+' and '+b.status);
+    })();
+    // A line of many names is read once: 200,000 characters of ids and names with no space took the pushed
+    // head 4 to 10 seconds (each name was held against every other).
+    (function(){
+      var c2={seat:{id:'seat-2',model:'claude-sonnet-4-5',company:'Company B'},crew_seat:{id:'seat-2',model:'claude-opus-4-5',company:'Company B'},now_seat:{id:'seat-2',model:'claude-haiku-4-5',company:'Company B'},text:'x',answer_text:'RATING: 4/10\n'+BUDGET+'.\n',crew_pass:DRIFT+'.\n'};
+      var t0=Date.now(), got=[];
+      ['seat-2,','opus,sonnet,seat-2,','claude-opus-4-5,seat-2,','Opus-4.5 (seat-2), '].forEach(function(u){
+        got.push(lib.checkFlip('RATING: 6/10\n'+u.repeat(Math.ceil(200000/u.length))+' wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[c2],[s1,c2.seat]).status);
+      });
+      check(Date.now()-t0<3000&&got.join(',')==='flip-valid,flip-valid,flip-invalid,flip-invalid','a line of many names: four lines of 200,000 characters are read in under three seconds, each by the rule; took '+(Date.now()-t0)+' ms, got '+got.join(','));
+    })();
+    // One writer in the seat: a word of its name beside the id narrows nothing.
+    var one=lib.checkFlip('RATING: 6/10\nOpal (seat-2) wrote "'+BUDGET+'" and that moved me.\n',s1,'RATING: 8/10\nMine.\n',[{seat:s2,text:'RATING: 4/10\n'+BUDGET+'.\n'}],[s1,s2]);
+    check(one.status==='flip-valid','a part of a name: a seat one model wrote for is named by its id as before; got '+one.status);
+  })();
+  // The fall to the session's own model, the reader's: seat-2's second pass is by Atlas, and seat-1 is Atlas.
+  (function(){
+    var s=astraRun('astra-two-models-session',['Atlas','Beacon']);
+    var sd1=path.join(s,'rounds',R1);
+    ['seat-1','seat-2'].forEach(function(x){ node('packet.js',['--run',s,'--round',R1,'--seat',x,'--sn','sn-two.md','--rerate']); });
+    fs.writeFileSync(path.join(sd1,'seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+    fs.writeFileSync(path.join(sd1,'seat-2.answer.md'),'RATING: 4/10\n'+BUDGET+'.\n');
+    ['seat-1','seat-2'].forEach(function(x){ node('check-answer.js',[path.join(sd1,x+'.answer.md'),'--run',s]); });
+    ['seat-1','seat-2'].forEach(function(x){ node('packet.js',['--run',s,'--round',R1,'--seat',x,'--crew']); });
+    var log=path.join(s,'log.jsonl');
+    // The fallback as seat-fallback.js writes it for the session's model (the run's created line names none here).
+    var sj=JSON.parse(fs.readFileSync(path.join(s,'seats.json'),'utf8')); sj.seats[1].model='Atlas'; sj.seats[1].company='Company B';
+    fs.appendFileSync(log,JSON.stringify({ts:new Date().toISOString(),event:'seat.fallback',seat:'seat-2',round:R1,from:'Beacon',to:'Atlas',start:'session',reason:'usage limit hit.'})+'\n');
+    fs.writeFileSync(path.join(s,'seats.json'),JSON.stringify(sj,null,2)+'\n');
+    fs.writeFileSync(path.join(sd1,'seat-1.crew.answer.md'),'I hold my read of the ask.\n');
+    fs.writeFileSync(path.join(sd1,'seat-2.crew.answer.md'),DRIFT+'.\n');
+    ['seat-1','seat-2'].forEach(function(x){ node('check-answer.js',[path.join(sd1,x+'.crew.answer.md'),'--run',s]); });
+    ['seat-1','seat-2'].forEach(function(x){ node('packet.js',['--run',s,'--round',R2,'--seat',x,'--rerate']); });
+    var sp=fs.readFileSync(path.join(s,'rounds',R2,'seat-1.packet.md'),'utf8');
+    check(sp.indexOf('### Beacon (Company B), seat-2\n\n'+lib.crewPassByLine({model:'Atlas',company:'Company B'}))>=0,'session fall, the ground: the packet heads the answer with Beacon and says Atlas wrote the second pass; got '+JSON.stringify((/### [^\n]*seat-2\n\n[^\n]*/.exec(sp)||['(none)'])[0]));
+    matrix('session fall',s,R2,'seat-1',[
+      ['Beacon',['answer'],MIS],['Atlas',['crew'],MIS],['seat-2',['answer','crew']],
+      ['Beacon (seat-2)',['answer'],MIS],['Atlas (seat-2)',['crew'],MIS],['seat-2 (Atlas)',['crew'],MIS]
+    ],{answer:BUDGET,crew:DRIFT});
+  })();
+  // A fallback after the answers: seat-2 starts round 02 on Cedar, and the one answer carried is Beacon's. Cedar
+  // wrote nothing the packet carries: beside the seat's id it is the wrong model, and alone it names no seat.
+  (function(){
+    var s=astraRun('astra-late-fall',['Atlas','Beacon']);
+    ['seat-1','seat-2'].forEach(function(x){ node('packet.js',['--run',s,'--round','01-sparring','--seat',x]); });
+    fs.writeFileSync(path.join(s,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+    fs.writeFileSync(path.join(s,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\n'+BUDGET+'.\n');
+    ['seat-1','seat-2'].forEach(function(x){ node('check-answer.js',[path.join(s,'rounds','01-sparring',x+'.answer.md'),'--run',s]); });
+    var fb=node('seat-fallback.js',['--run',s,'--seat','seat-2','--to','Cedar','--reason','model unavailable']);
+    check(fb.status===0,'late fall, the ground: the fallback is recorded, got '+fb.status+' '+fb.stderr);
+    ['seat-1','seat-2'].forEach(function(x){ node('packet.js',['--run',s,'--round',R2,'--seat',x,'--rerate']); });
+    check(fs.readFileSync(path.join(s,'rounds',R2,'seat-1.packet.md'),'utf8').indexOf('### Beacon (Company B), seat-2\n\n=== ANSWER BEGIN ')>=0,'late fall, the ground: the packet heads the answer with Beacon, which wrote it');
+    matrix('late fall',s,R2,'seat-1',[
+      ['Beacon',['answer']],['seat-2',['answer']],['Beacon (seat-2)',['answer']],
+      ['Cedar',[]],['Cedar (seat-2)',[],MIS],['seat-2 (Cedar)',[],MIS]
+    ],{answer:BUDGET});
+  })();
+  // Three seats, two of them on one name: seat-3 reads; seat-1 is Atlas and seat-2's second pass is by Atlas.
+  // "Atlas" alone names two seats and credits neither; beside seat-2's id it is seat-2's second pass.
+  (function(){
+    var mk=function(m,c,wrote){ return {id:m[0],model:m[1],company:c,wrote:wrote}; };
+    var s1={id:'seat-1',model:'Atlas',company:'Company A'}, s2={id:'seat-2',model:'Beacon',company:'Company B'}, s3={id:'seat-3',model:'Dune',company:'Company C'};
+    var carried3=[{seat:s1,text:'RATING: 8/10\nThe ask lands in the first line.\n',answer_text:'RATING: 8/10\nThe ask lands in the first line.\n',crew_pass:null},
+      {seat:s2,crew_seat:{id:'seat-2',model:'Atlas',company:'Company B'},text:'x',answer_text:'RATING: 4/10\n'+BUDGET+'.\n',crew_pass:DRIFT+'.\n'}];
+    function f(who,quote){ return lib.checkFlip('RATING: 6/10\n'+who+' wrote "'+quote+'" and that moved me.\n',s3,'RATING: 8/10\nMine.\n',carried3,[s1,s2,s3]); }
+    [['Atlas',BUDGET,'flip-invalid'],['Atlas',DRIFT,'flip-invalid'],['Atlas','The ask lands in the first line','flip-invalid'],
+     ['Atlas (seat-2)',DRIFT,'flip-valid'],['Atlas (seat-2)',BUDGET,'flip-invalid'],['Atlas (seat-1)','The ask lands in the first line','flip-valid'],
+     ['Atlas (seat-1)',DRIFT,'flip-invalid'],['Beacon',BUDGET,'flip-valid'],['Beacon (seat-2)',DRIFT,'flip-invalid'],['seat-2',DRIFT,'flip-valid'],['seat-1','The ask lands in the first line','flip-valid']].forEach(function(c){
+      var got=f(c[0],c[1]);
+      check(got.status===c[2],'three seats, one name twice: "'+c[0]+'" over "'+c[1].slice(0,24)+'" must be '+c[2]+'; got '+got.status+' '+(got.reason||''));
+    });
+  })();
+  // An outside seat served by a provider whose name holds a parenthesis (the outside audit of 0667c74, a
+  // regression of the cure before it): the packet's heading is read back whole, the model's name cut at the
+  // parenthesis that opens the company, so a quote credited to the model is valid as it was on 06e091e.
+  (function(){
+    var s=astraRun('astra-local-seat',['Atlas']);
+    var sf=path.join(s,'seats.json'), sj=JSON.parse(fs.readFileSync(sf,'utf8'));
+    sj.seats=sj.seats.slice(0,1);
+    sj.seats.push({id:'seat-2',model:'llama3.2',company:'the maker of llama3.2 (local, not reported by the server)',served_by:'Ollama (local)',provider:'ollama',source:'test fixture: the local seat as the add-on registers it'});
+    fs.writeFileSync(sf,JSON.stringify(sj,null,2)+'\n');
+    ['seat-1','seat-2'].forEach(function(x){ node('packet.js',['--run',s,'--round','01-sparring','--seat',x]); });
+    fs.writeFileSync(path.join(s,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+    fs.writeFileSync(path.join(s,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\n'+BUDGET+'.\n');
+    ['seat-1','seat-2'].forEach(function(x){ node('packet.js',['--run',s,'--round',R2,'--seat',x,'--rerate']); });
+    var lp=fs.readFileSync(path.join(s,'rounds',R2,'seat-1.packet.md'),'utf8');
+    check(lp.indexOf('### llama3.2 (the maker of llama3.2 (local, not reported by the server), served by Ollama (local)), seat-2')>=0,'local seat, the ground: the heading the packet prints; got '+JSON.stringify((/### [^\n]*seat-2/.exec(lp)||['(none)'])[0]));
+    var named=lib.flipInputs(s,sj.seats[0],R2,sj.seats).prevAnswers[0];
+    check(named&&named.seat.model==='llama3.2'&&named.seat.company==='the maker of llama3.2 (local, not reported by the server)','local seat: the heading is read back as the model and its company; got '+JSON.stringify(named&&named.seat));
+    matrix('local seat',s,R2,'seat-1',[['llama3.2',['answer']],['seat-2',['answer']],['llama3.2 (seat-2)',['answer']],['Ollama',[]]],{answer:BUDGET});
+  })();
+  // The label reader holds every name the label writer can print: the model, the company and the provider come
+  // back as they went in, whatever parentheses and commas each holds.
+  (function(){
+    var models=['Atlas','vendor/model-a','Model 4.6 (1M context)','llama3.2:latest','a (b) c'];
+    var companies=['Company B','Two Inc.','the maker of llama3.2 (local, not reported by the server)','A, B and C','Maker (unit, team)'];
+    var served=[null,'Groq','Ollama (local)','Host (east, zone 2)'];
+    var bad=[];
+    models.forEach(function(m){ companies.forEach(function(c){ served.forEach(function(sv){
+      var seat={id:'seat-2',model:m,company:c}; if(sv)seat.served_by=sv;
+      var back=typeof lib.nameAndCompany==='function'?lib.nameAndCompany(lib.seatLabel(seat).replace(/, seat-2$/,'')):null;
+      if(!back||back.model!==m||back.company!==c||(back.served_by||null)!==sv)bad.push(lib.seatLabel(seat)+' -> '+JSON.stringify(back));
+      var line=lib.crewPassByLine(seat), ev=lib.packetCarried(['=== DRAFT BEGIN abc ===','d','=== DRAFT END abc ===',"## The other seats' answers (round 01-battle)",'','### X (Y), seat-2','',line,'','=== ANSWER BEGIN abc ===','t','=== ANSWER END abc ==='].join('\n')).carried[0];
+      if(!ev||!ev.crewBy||ev.crewBy.model!==m||ev.crewBy.company!==c)bad.push('by line: '+line.slice(0,90)+' -> '+JSON.stringify(ev&&ev.crewBy));
+    }); }); });
+    check(!bad.length,'the label reader: '+bad.length+' of '+(models.length*companies.length*served.length*2)+' names did not come back as written; first: '+bad[0]);
+    check(typeof lib.nameAndCompany==='function'&&lib.nameAndCompany('no parenthesis here')===null&&lib.nameAndCompany('x (unclosed')===null&&lib.nameAndCompany(')')===null,'the label reader: a text of another shape is no name');
+    var t0=Date.now(); if(typeof lib.nameAndCompany==='function'){ lib.nameAndCompany('a '+'('.repeat(100000)+')'.repeat(100000)); lib.nameAndCompany('a ('+', served by '.repeat(20000)+')'); lib.packetCarried('=== DRAFT BEGIN abc ===\n'+"## The other seats' answers (round 01-battle)\n### X (Y), seat-2\nThe second pass under this answer was written by "+'x: the seat changed'.repeat(20000)+'\n'); }
+    check(Date.now()-t0<2000,'the label reader: 200,000 parentheses and a long by-line are read in under two seconds, took '+(Date.now()-t0)+' ms');
+  })();
   node('render-record.js',['--run',r]);
   var rec=fs.readFileSync(path.join(r,'record.md'),'utf8');
   check(/#### Beacon \(Company B\), seat-2\n\nRATING: 4\/10\n[^\n]*\n\n\*To the crew \(second pass\), written by Cedar \(Company B\):\*\n/.test(rec),'two models: the record names Beacon over the answer and Cedar over the second pass; got '+JSON.stringify((/#### Beacon[^]*?second pass[^\n]*/.exec(rec)||['(none)'])[0]));
