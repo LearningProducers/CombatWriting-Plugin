@@ -201,6 +201,18 @@ check(/voice file for seat-2 not rendered: fake say: refused Ava \(Premium\); th
 check(J(Object.keys(vj3.renders['seat-1']))===J(['Allison (Enhanced)','Zoe (Premium)','Nathan (Enhanced)'])&&vj3.renders_failed['seat-1']['Ava (Premium)']==='fake say: refused Ava (Premium)'&&!vj3.renders['seat-2']&&!fs.existsSync(path.join(rd,'seat-1.ava-premium.m4a')),'a failed extra voice: recorded in renders_failed and skipped, the seat keeps its other voices; a seat whose own voice failed gets no extras: '+J([vj3.renders['seat-1']&&Object.keys(vj3.renders['seat-1']),vj3.renders_failed]));
 check(logOf(run).some(function(e){return e.event==='voices.rendered'&&e.failed&&e.failed['seat-2'];}),'a failed seat: on the log line');
 
+// 3b. The reason is the engine's own, whatever the pipe did (the review of 1908b99: under load the reason read
+// EPIPE). An engine that refuses a voice exits before it has read its text; with a text longer than a pipe holds,
+// the call carries a pipe error beside the engine's exit every time, and the reason recorded is still the
+// engine's words. One word of 300,000 letters is one word to every cap.
+var shortAnswer=read(path.join(rd,'seat-2.answer.md'));
+write(path.join(rd,'seat-2.answer.md'),'RATING: 6/10\nNot send-ready: '+'a'.repeat(300000)+'.\n');
+var r3b=speak(['--run',run,'--round','01-battle'],{FAKE_SAY_FAIL_VOICE:'Ava (Premium)'},fake);
+var vj3b=JSON.parse(read(path.join(rd,'voices.json')));
+check(r3b.status===0&&vj3b.failed['seat-2']==='fake say: refused Ava (Premium)','a refusal before the text is read: the reason is the engine\'s words, never the pipe\'s error: '+J(vj3b.failed));
+check(/voice file for seat-2 not rendered: fake say: refused Ava \(Premium\);/.test(r3b.stderr)&&!/EPIPE/.test(r3b.stderr),'a refusal before the text is read: stderr names the engine\'s words: '+J(r3b.stderr.slice(0,300)));
+write(path.join(rd,'seat-2.answer.md'),shortAnswer);
+
 // 4. No quality voice installed
 var r4=speak(['--run',run,'--round','01-battle'],{FAKE_SAY_NONE:'1'},fake);
 var sk=logOf(run).filter(function(e){return e.event==='voices.skipped';});

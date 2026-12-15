@@ -224,7 +224,7 @@ node('render-board.js',['--run',runH]);
 var fig=(/<figure [^>]*data-seat="seat-2"[^]*?<\/figure>/.exec(read(path.join(runH,'board.html')))||[''])[0];
 check(/<figcaption>— Test Beta \(Anthropic\), seat-2 <span class="seat">· round 01-sparring/.test(fig),'history: the board names seat-2\'s round-01 read by Test Beta, who gave it; got '+(/<figcaption>[^]*?<\/figcaption>/.exec(fig)||[''])[0]);
 var pk1=read(node('packet.js',['--run',runH,'--seat','seat-1','--round','02-battle','--sn','sn.md']).stdout.trim());
-check(/### Test Beta \(Anthropic\), seat-2\n\n[^\n]*\nRATING: 6\/10\nBeta saw no specific ask\./.test(pk1),'history: a packet built after the fallback labels seat-2\'s round-01 answer Test Beta; got '+JSON.stringify((/### [^\n]*seat-2[^\n]*/.exec(pk1)||[''])[0]));
+check(/### Test Beta \(Anthropic\), seat-2\n\nPassage \[2A\]: this seat's answer\.\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 6\/10\nBeta saw no specific ask\./.test(pk1),'history: a packet built after the fallback labels seat-2\'s round-01 answer Test Beta; got '+JSON.stringify((/### [^\n]*seat-2[^\n]*/.exec(pk1)||[''])[0]));
 node('packet.js',['--run',runH,'--seat','seat-2','--round','02-battle','--sn','sn.md']);
 check(fb(runH,['--seat','seat-2','--to','Test Delta','--reason','Gamma did not start','--round','02-battle']).status===0,'history, the ground: the second fallback, to Test Delta, should be recorded');
 ans('02-battle','seat-2','Delta read the ask in the second line.\n');

@@ -3,52 +3,42 @@
 //
 //   node check-flip.js --run <run folder> --round <nn-kind> --seat <seat id>
 //
-// Reads the seat's answer in the round, the seat's latest earlier rating (from the
-// packet.built log line, else looked up; an earlier turn that carried no rating is not a
-// number to flip from, nor is one that fails the rating contract), and the other seats' answers
-// the packet carried, in the round it read. A seat
-// whose rating changed must quote a line from another seat's answer, in double quotes,
-// attributed to that seat, outside the quotes and in the quote's own sentence (lib.attributedQuotes
-// says where else), by id ("seat-2", "seat 2" or "seat2", any case) or, when the name belongs to
-// exactly one other seat of the roster the packet named (its packet.built line), by model name;
-// the quote is matched word for word, whitespace, quote marks and emphasis marks normalized,
-// against the cited seat's answer and its second pass, each apart (lib.quotePassages), starting
-// and ending on a word edge (lib.holdsWords names the edges). A quote that does not match there
-// marks the flip invalid. A seat that holds its rating should say Stand.
-// A carried answer is named by the heading its packet printed over it, the model that wrote it. When
-// another model wrote the second pass under it (a fallback between the two passes; the packet says so
-// in one line under the heading), each model's name stands for the passage that model wrote, and the
-// seat's id for either: a quote credited to the model that did not write its passage is invalid. A model's
-// name beside the seat's id holds the credit to the passage that model wrote; the id never widens it. Beside
-// the id a name is read by its words, in any case and whatever joins them ("Opus-4.5 (seat-2)" for
-// claude-opus-4-5): whole, or by a word that not every name of that seat holds. The model the seat starts on
-// now, when it wrote nothing the packet carried, is the wrong model beside the id. With no id in the sentence
-// a name is read whole and as written. The point of i.e., e.g., a.k.a., viz., cf. and vs. ends no sentence, nor
-// does the point of "No." before a number.
-// What else the credit sentence holds can only take the credit away (credit.js, loaded by lib.js): an unresolved
-// credit backs no flip, the rating is shown, and the reason ends "the credit is unresolved". Where a name can be
-// the writer it is read: in the clause of the name or the id that credits, in the clause that leads into the
-// quote up to its word of saying, beside the id, and just after the quote. The credit is unresolved when
-//   - a name of another seat's model, or of the writer's own, stands there, by a whole name, the seat key's short
-//     name, a run of a name's words or a name with no space ("ClaudeSonnet4.6"), in quote marks or out of them
-//     (a model's name in quote marks is a name: `seat-2 ("Cedar") wrote` names Cedar);
-//   - a name-like word (a capital or a digit) that is no name of the seat's model or company stands there ("GPT
-//     (seat-2)", "seat-2, i.e. GPT,", "..., GPT wrote"), or a version the round does not hold ("Sonnet 4.7",
-//     "Sonnet 4" for 4.6, "Claude 3");
-//   - both of the seat's models are named and the quote is tied to neither alone (a comparison, a list);
-//   - the credit is denied in its own clause: a word of denial before the name ("not Cedar", "unlike Cedar"), or
-//     after it before a word of saying or the clause's end ("Cedar did not write"; "seat-2 did not hedge" denies
-//     nothing);
-//   - the credit stands only after the quote and apart from it.
-// A run of a name's words that only one of the seat's models holds is that model ("Sonnet 4.5 (seat-2)" is never
-// the 4.6 writer's passage). After the quote, in its sentence or the next, a name is the quote's credit only
-// where the words claim it ("..." is Cedar's., "Cedar wrote it.", "(Cedar)", "No, Cedar did."); the writer's own
-// reason is no credit, whatever it holds: a person, a product, an hour, a code word, a negative ("On Dana's
-// request, ...", "... is right about the API:", "Without an hour the buyer cannot book it."). A name on the line
-// above is read with a line that opens on a parenthesised id.
-// A valid flip names what was verified, from the packet: the seat, the passage and the model that wrote it
-// (`cited`, `cited_pass`, `cited_model`), and the record prints them. A fault in the reading of a credit stops
-// no script: the change is marked INVALID with the fault named (lib.flipOf).
+// Reads the seat's answer in the round, the seat's latest earlier rating (the one its packet stated, else
+// looked up; an earlier turn that carried no rating is not a number to flip from, nor is one that fails the
+// rating contract), and the passages of the other seats the packet carried, each under the reference the packet
+// printed over it in square brackets: [2A] is seat-2's answer, [2B] its second pass (lib.passageLine).
+// A seat whose rating changed credits the words that moved it on one line of its own (lib.movedByOf):
+//   MOVED BY [2A]: "the words"
+// The label is in capitals after nothing but a list mark and emphasis marks. The reference stands in square
+// brackets, round ones or bare, its letter in either case, a zero before its number or not; the word "Passage"
+// may stand before the bracket or inside it, as the packet prints it. The words are the whole rest of the line.
+// Quote marks around them are dropped (double, single, or code marks in their place), and so are emphasis marks
+// and the marks of a line wrapped whole in them. What is left is matched against the blocks of that one passage
+// (lib.passageBlocks), at least three words and eight characters, as lib.normalizeQuote and lib.holdsWords match:
+// word for word, a run of whitespace as one space, the punctuation at the two ends of the words dropped, the
+// first letter in either case, starting and ending on a word edge. A hyphen, a point, a slash or an at sign
+// between letters is an edge ("known" stands in "well-known"); a point, a comma, a slash, a colon or a dash
+// between digits is none ("30" does not stand in "3:30"); a character of no width is none. A word of the seat's
+// own on that line, before the words or after them, is part of the words, and they are then found in no passage.
+// The change is valid when the answer holds at least one MOVED BY line and every one of them names a passage
+// the packet carried that holds its words. It is INVALID, the rating shown, when the packet carried no passage
+// of another seat (a round that shares nothing: the reason then is that no quote is attributed to another
+// seat); when the answer holds no such line; when a line opens on the label and holds no reference; when a
+// reference names no carried passage; when the words are too short; or when the words are not in the passage
+// named, and the reason says so when another carried passage holds them.
+// No sentence of the answer is read for a credit: no name, no word of saying and no word of denial, in any
+// place, gives a credit or takes one away. What a valid flip names comes from the packet: the seat, the passage
+// and the model that wrote it (`cited`, `cited_ref`, `cited_pass`, `cited_model`, and `credits`, one for each
+// line), and the record prints them. The seat's reason is its own words and is not read.
+// A line that opens on ">" is quoted material and no line of the seat's own; a line inside the seat's rewrite,
+// between its fence lines, is the rewrite's. "Moved by" in another case is the label only where `[2A]:`
+// follows it, brackets and colon both.
+// The packet is read by the fence mark its own build logged (lib.packetMarkOf), never by a mark its text states:
+// a brief, a reader's page or a prompt stands above the draft and can hold a fence-shaped line. A packet built
+// by a version before the references prints none, and one built before the mark was logged gives none: a
+// changed rating that read either is INVALID with that reason, as is one whose packet is not saved. A fault in
+// the check stops no script: the change is marked INVALID with the fault named (lib.flipOf). A seat that holds
+// its rating should say Stand.
 //
 // Statuses: first (no earlier rating of its own), stand, held (held without saying Stand),
 // flip-valid, flip-invalid, unrated (the first line is not a rating line), missing (no
@@ -99,7 +89,7 @@ var summary=Object.assign({round:args.round,seat:seat.id},result,{sha256:answerB
 lib.appendLog(runDir,Object.assign({event:'flip.checked'},summary));
 var line={first:'FIRST rating '+result.to+'/10, nothing earlier to hold or flip',
   stand:'STAND at '+result.to+'/10',held:'HELD at '+result.to+'/10 without saying Stand',
-  'flip-valid':'FLIP '+result.from+' to '+result.to+', valid: quoted '+result.cited,
+  'flip-valid':'FLIP '+result.from+' to '+result.to+', valid: '+(result.credits||[]).map(function(c){ return lib.creditWords(c,false)+' ['+c.ref+']'; }).join('; '),
   'flip-invalid':'FLIP '+result.from+' to '+result.to+', INVALID: '+result.reason,
   unrated:'UNRATED: the first line is not a rating line',missing:'MISSING: no answer file',
   failed:'FAILED READ: '+result.reason+'; no flip is judged on it',

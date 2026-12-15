@@ -35,7 +35,9 @@
 //     numbers when a final round exists, and the full read open on the card; a missing seat has
 //     no read; a seat's words are escaped, never markup.
 //   - Under the tabs: the scoreboard of every round (one column per round, the legend, a valid flip
-//     with the earlier number kept and the cited seat, an invalid flip marked INVALID, Stand,
+//     with the earlier number kept and the cited seat (the seat's own MOVED BY line names a passage
+//     of its packet, [2A], and holds its words), an invalid flip marked INVALID with the reason in
+//     words (a MOVED BY line whose words are not in the passage it names), Stand,
 //     missing, a failed read, a no-rating round's critique cell and its RATING-line failure,
 //     the final round's S/N and red-flag cells, the Latest column), the final reads table and
 //     their full reads, and the run details (the crew line, the seat key, the drafts, the
@@ -90,13 +92,13 @@ write(path.join(r1,'seat-2.answer.md'),'RATING: 4/10\n'+S2LINE+'\n');
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r1,s+'.answer.md'),'--run',run]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
 var r2=path.join(run,'rounds','02-battle');
-write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n'));
+write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nMOVED BY [2A]: "'+S2LINE+'"\nThat line of seat-2 moved me.\n'));
 write(path.join(r2,'seat-2.answer.md'),sect('RATING: 4/10\nStand. Nothing new.\n'));
 write(path.join(r2,'seat-3.answer.md'),sect('RATING: 7/10\nHedging on purpose.\n'));
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(r2,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','02-battle','--seat',s]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','03-battle','--seat',s,'--rerate']); });
 var r3=path.join(run,'rounds','03-battle');
-write(path.join(r3,'seat-1.answer.md'),sect('RATING: 8/10\nseat-2 wrote "the numbers are all there" so I moved back up.\n'));
+write(path.join(r3,'seat-1.answer.md'),sect('RATING: 8/10\nMOVED BY [2A]: "the numbers are all there"\nSo I moved back up.\n'));
 write(path.join(r3,'seat-2.answer.md'),sect('RATING: 4/10\nStand.\n'));
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r3,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','03-battle','--seat',s]); });
 // 04-battle without --rerate: a critique round. seat-1 critiques, seat-2 is missing, seat-3 writes a RATING line anyway.
@@ -193,10 +195,12 @@ check(/<th>Latest<\/th>/.test(html),'board: no Latest column');
 check(/<td class="num critique"><span class="critique" title="this round asked for no rating">critique<\/span><\/td>/.test(html),'board: no critique cell for the no-rating round');
 check(/<span class="failed" title="this round asked for no rating[^"]*">failed read<\/span>/.test(html),'board: a RATING line in a no-rating round should be a failed read');
 check(/<td class="num flip-valid">6\/10<br><span class="mark" title="quoted seat-2 from “The board will ask for numbers and find none\.”">flip from 8, valid<\/span><\/td>/.test(html),'board: valid flip cell wrong');
+// The round-3 answer's MOVED BY line names seat-2's answer, [2A], with words that passage does not hold.
+var FLIP_WHY='the words after [2A] on the MOVED BY line are not in that passage word for word: altered or misattributed';
 // An invalid flip (issue 261): the reason stands in words, in the scoreboard's cell under the mark and on the seat's
 // card, where it was a title alone (a hover) and absent.
 var flipWhy=(/<td class="num flip-invalid">8\/10<br><span class="mark" title="([^"]*)">flip from 6, INVALID<\/span><span class="flip-why">([^<]+)<\/span><\/td>/.exec(html)||[]);
-check(!!flipWhy[1]&&flipWhy[1]===flipWhy[2]&&/quote|attributed/.test(flipWhy[2]),'board: the invalid flip\'s cell must carry the mark and, under it, the reason in words (the same words as its title), got '+JSON.stringify((/<td class="num flip-invalid">[\s\S]{0,400}?<\/td>/.exec(html)||[])[0]));
+check(!!flipWhy[1]&&flipWhy[1]===flipWhy[2]&&flipWhy[2]===FLIP_WHY,'board: the invalid flip\'s cell must carry the mark and, under it, the reason in words (the same words as its title), got '+JSON.stringify((/<td class="num flip-invalid">[\s\S]{0,400}?<\/td>/.exec(html)||[])[0]));
 var flipCard=(/<figure class="frame flip-invalid[^>]*>[\s\S]*?<\/figure>/.exec(html)||[])[0]||'';
 check(!flipCard||flipCard.indexOf('<p class="final flip-why">The change from 6 is marked INVALID: '+flipWhy[2]+'. The new number is the seat\'s own and is shown; no quote backs the change.</p>')>=0,'board: a card whose latest turn is an invalid flip must say so in words with the reason, got '+JSON.stringify(flipCard.slice(0,600)));
 check((html.match(/class="final flip-why"/g)||[]).length===(html.match(/<figure class="frame flip-invalid/g)||[]).length,'board: one reason line per card whose latest turn is an invalid flip, and none on any other card');

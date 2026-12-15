@@ -235,7 +235,7 @@ else{
   if(synthesis&&carriedAny){
     out.push('');
     out.push('Read your own earlier turn and the other seats\' answers below before you write. Quote the other seats by model name as the packet labels them (never by seat number alone), in double quotes, word for word, where you agree or disagree.'
-      +(rated?' If your new rating differs from your latest one, quote the line that moved you in double quotes, word for word, on one line, at least three words and eight characters, and name the seat it came from, and no other seat, outside the quotes in the same sentence, or in the sentence just before when the quote stands alone; then say why. If you hold your rating, say Stand and why.':''));
+      +(rated?' '+lib.MOVED_BY_LINE:''));
     if(prevDraft&&prevDraft!==draftName)out.push('The draft below is '+draftName+'. The answers below were written about '+prevDraft+'. '+(rated?'Rate':'Read')+' the draft below.');
   }else if((nav||fq||seatAlone||!shares||!carriedAny)&&own){
     out.push('');
@@ -330,17 +330,29 @@ if(shares){
   marks.carried=out.length;
   out.push('');
   out.push(crewPass?'## The other seats\' answers (this round, first pass)':'## The other seats\' answers (round '+prev+')');
+  // Each passage stands in its own fence under its own reference line (lib.passageLine), outside every fence: a
+  // changed rating credits a passage by that reference (lib.MOVED_BY_LINE), and the flip check reads the lines back.
+  function passage(seatId,pass,text,by){
+    var ref=lib.passageRef(seatId,pass);
+    if(ref){ out.push(lib.passageLine(ref,pass,by)); out.push(''); }
+    out.push(lib.fenceLine(lib.FENCES.answer,'BEGIN',mark));
+    out.push(text.trimEnd());
+    out.push(lib.fenceLine(lib.FENCES.answer,'END',mark));
+  }
   carried.forEach(function(o){
     out.push('');
     var wrote=lib.seatAt(runDir,o.round,o.seat,null,builtLog);
     out.push('### '+lib.seatLabel(wrote));
     out.push('');
-    // The second pass under the answer, when another model wrote it (a fallback between the two passes).
-    var wroteCrew=o.crew_pass&&!crewPass?lib.seatAt(runDir,o.round,o.seat,o.seat.id+'.crew.answer.md',builtLog):null;
-    if(wroteCrew&&(wroteCrew.model||lib.MODEL_UNREPORTED)!==(wrote.model||lib.MODEL_UNREPORTED)){ out.push(lib.crewPassByLine(wroteCrew)); out.push(''); }
-    out.push(lib.fenceLine(lib.FENCES.answer,'BEGIN',mark));
-    out.push(o.text.trimEnd());
-    out.push(lib.fenceLine(lib.FENCES.answer,'END',mark));
+    // A second-pass packet carries first passes alone; every other packet carries the second pass under the
+    // answer, named by the model that wrote it when that is another (a fallback between the two passes).
+    var second=o.crew_pass&&!crewPass;
+    passage(o.seat.id,'answer',second?o.answer_text:o.text,null);
+    if(second){
+      var wroteCrew=lib.seatAt(runDir,o.round,o.seat,o.seat.id+'.crew.answer.md',builtLog);
+      out.push('');
+      passage(o.seat.id,'crew',o.crew_pass,(wroteCrew.model||lib.MODEL_UNREPORTED)!==(wrote.model||lib.MODEL_UNREPORTED)?wroteCrew:null);
+    }
   });
   missing.forEach(function(o){
     out.push('');
@@ -349,9 +361,7 @@ if(shares){
       out.push('');
       out.push(lib.crewOnlyLine(prev,!!o.failed));
       out.push('');
-      out.push(lib.fenceLine(lib.FENCES.answer,'BEGIN',mark));
-      out.push(secondOnly[o.seat.id].text.trimEnd());
-      out.push(lib.fenceLine(lib.FENCES.answer,'END',mark));
+      passage(o.seat.id,'crew',secondOnly[o.seat.id].text,null);
       return;
     }
     out.push('### '+lib.seatLabel(lib.seatAt(runDir,o.round,o.seat,null,builtLog))+' — '+(o.failed?'failed read':o.notAsked?'not asked':'missing'));
@@ -385,7 +395,9 @@ var size=lib.packetSize(out,marks);
 lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:seat.model,company:seat.company,
   mode:finalMode?'final-'+finalMode:crewPass?'crew':cold?'cold':nav?'navigation':fq?'focus':seatAlone?'seat':(synthesis||synthesisTerm)?'synthesis':'read',
   contract:contract,rerate:rerate,shares:shares,sections:sections,prompted:prompted,rewrite:rewrite,first_round:firstRound,pass:crewPass?'crew':null,links_unread:linked,
-  file:path.relative(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),kept:kept,
+  // The fence mark of this build, beside the hash of the bytes it wrote: the flip check reads the mark here and never
+  // from the packet's text, where a brief, a reader's page or a prompt can state another (lib.packetMarkOf).
+  file:path.relative(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),mark:mark,kept:kept,
   answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,draft:draftName,draft_sha256:lib.sha256(fs.readFileSync(path.join(runDir,draftName))),draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
   // The person's whole text for the round (Astra's rating of e447d34, finding 2): the second pass carries it whole;
   // the round line on the board and the record shows its first paragraph.

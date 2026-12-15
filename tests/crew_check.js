@@ -113,7 +113,8 @@
 //   - The window arithmetic (crew-lib makeWindow) waits when the next call would cross the wall or
 //     the request limit, and not otherwise.
 //   - The listed plugin's checker, flip check and record then read the outside seat's answer as
-//     any seat's, and the record's crew line names two companies and both name sources.
+//     any seat's (the next packet carries it under its reference line, Passage [2A], and a
+//     MOVED BY line on [2A] that holds its words backs a changed rating), and the record's crew line names two companies and both name sources.
 //   - The crew (Part 87, 2026-11-02) is never padded: new-run.js seats two fresh readers, the add-on drops the second when it seats one, and with
 //     the Groq key alone crew_register makes the crew three (seat-1 fresh, seat-2 and seat-3
 //     from Groq); with a second provider's key present it is four. A dry run prints the seats.
@@ -369,12 +370,12 @@ fake.listen(0,'127.0.0.1',function(){
     node('check-answer.js',[path.join(run,'rounds','01-sparring','seat-3.answer.md'),'--run',run]);
     ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
     var p1=fs.readFileSync(path.join(run,'rounds','02-battle','seat-1.packet.md'),'utf8');
-    check(/### qwen\/qwen3\.6-27b-0725 \(Alibaba, served by Groq\), seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 8\/10/.test(p1),'battle packet: the outside seat\'s answer is not carried under its returned id');
+    check(/### qwen\/qwen3\.6-27b-0725 \(Alibaba, served by Groq\), seat-2\n\nPassage \[2A\]: this seat's answer\.\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 8\/10/.test(p1),'battle packet: the outside seat\'s answer is not carried under its returned id');
     // In the two sections the packet asks for: a sharing round's answer without them is a failed read to check-flip,
     // as it is to the scoreboard (Astra's 13 on 10d4ea3).
-    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-1.answer.md'),'RATING: 8/10\n\nAnswer\n\nseat-2 wrote "The ask lands." and that moved me from 6 to 8.\n\nTo the crew\n\nNothing more to the crew.\n');
+    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-1.answer.md'),'RATING: 8/10\n\nAnswer\n\nMOVED BY [2A]: "The ask lands."\nThat line of seat-2 moved me from 6 to 8.\n\nTo the crew\n\nNothing more to the crew.\n');
     var cf=node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-1']);
-    check(cf.status===0&&/"status":"flip-valid"/.test(cf.stdout)&&/"cited":"seat-2"/.test(cf.stdout),'check-flip: a quote of the outside seat should validate, got '+cf.stdout.split('\n')[0]);
+    check(cf.status===0&&/"status":"flip-valid"/.test(cf.stdout)&&/"cited":"seat-2"/.test(cf.stdout)&&/"cited_ref":"2A"/.test(cf.stdout)&&/"cited_pass":"answer"/.test(cf.stdout),'check-flip: a quote of the outside seat should validate, got '+cf.stdout.split('\n')[0]);
     var rr=node('render-record.js',['--run',run]);
     var rec=fs.readFileSync(path.join(run,'record.md'),'utf8');
     check(rr.status===0&&/\*\*Crew:\*\*.*3 companies: Anthropic, Alibaba, OpenAI\. Fresh readers are named from the agent configuration; outside seats from the model field their provider's API returned, when it is a model id\./.test(rec),'record: crew line should name three companies and both name sources');
@@ -567,7 +568,7 @@ fake.listen(0,'127.0.0.1',function(){
       // only seat-2 answered): seat-2 carried from there, seat-3 listed as missing, nothing standing in.
       ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','09-battle','--seat',s]); });
       var p3=fs.readFileSync(path.join(run,'rounds','09-battle','seat-1.packet.md'),'utf8');
-      check(/## The other seats' answers \(round 07-battle\)/.test(p3)&&/seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===/.test(p3)&&/seat-3 — missing/.test(p3),'after failures: the next packet should read the latest round with a sound answer and list seat-3 as missing');
+      check(/## The other seats' answers \(round 07-battle\)/.test(p3)&&/seat-2\n\nPassage \[2A\]: this seat's answer\.\n\n=== ANSWER BEGIN [0-9a-f]{12} ===/.test(p3)&&/seat-3 — missing/.test(p3),'after failures: the next packet should read the latest round with a sound answer and list seat-3 as missing');
     });
   }).then(function(){
     // A refusal on the per-minute output limit (issue 56): it is answered by one resend at once with max_tokens

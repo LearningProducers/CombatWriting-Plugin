@@ -80,7 +80,7 @@ function cell(seat,round){
   // The sentence a quote was cut from rides in the full record only: the short form on the terminal holds no answer text.
   // In the table cell its backslashes are escaped first and its pipes after, so a backslash in it never unescapes a pipe.
   var mark={first:'',stand:' · Stand','held':' · held, no Stand',
-    'flip-valid':' · flip from '+c.from+', valid (quoted '+c.cited+(c.flip_by&&args.short!==true?', '+(c.flip_pass==='crew'?'the second pass by ':'written by ')+c.flip_by.replace(/\\/g,'\\\\').replace(/\|/g,'\\|'):'')+(c.flip_source&&args.short!==true?' from “'+c.flip_source.replace(/\\/g,'\\\\').replace(/\|/g,'\\|')+'”':'')+(c.flip_evidence==='files'?'; '+(c.flip_evidence_note||lib.EVIDENCE_FILES):'')+')',
+    'flip-valid':' · flip from '+c.from+', valid ('+(c.flip_credits||[]).map(function(x){ return lib.creditWords(x,args.short!==true,true); }).join('; ')+')',
     'flip-invalid':' · flip from '+c.from+', INVALID ('+(c.flip_reason||'quote not found')+')'}[c.kind]||'';
   return {text:c.rating+'/10'+mark+tail,rating:c.rating,flip:c.flip,truncated:c.truncated,copy:c.copy};
 }

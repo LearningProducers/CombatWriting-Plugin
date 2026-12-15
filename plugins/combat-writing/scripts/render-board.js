@@ -74,11 +74,11 @@ function paras(text){
 // The fence lines (issue 108) stay in the
 // file for the checker and leave the page: the fold's full read and the spoken text drop them, and the
 // spoken text drops the bare Answer label too, so a reading opens on the seat's words.
-function isFence(l){ var s=String(l).trim().replace(/^[`*_]+|[`*_]+$/g,'').trim(); return s===lib.REWRITE_BEGIN||s===lib.REWRITE_END; }
+function isFence(l){ var s=lib.bareLine(l); return s===lib.REWRITE_BEGIN||s===lib.REWRITE_END; }
 function foldText(t){ return String(t||'').split(/\r?\n/).filter(function(l){return !isFence(l);}).join('\n'); }
 // The read on the card drops its own RATING line (the number is the corner index, Part 106); the file keeps it.
 // The rewrite block (the fences and the lines between them) leaves the read on the card when the card shows it above (Part 118): one copy.
-function withoutRewrite(t){ var out=[], inside=false; String(t||'').split(/\r?\n/).forEach(function(l){ var s=String(l).trim().replace(/^[`*_]+|[`*_]+$/g,'').trim(); if(s===lib.REWRITE_BEGIN){inside=true;return;} if(s===lib.REWRITE_END){inside=false;return;} if(!inside)out.push(l); }); return out.join('\n'); }
+function withoutRewrite(t){ var out=[], inside=false; String(t||'').split(/\r?\n/).forEach(function(l){ var s=lib.bareLine(l); if(s===lib.REWRITE_BEGIN){inside=true;return;} if(s===lib.REWRITE_END){inside=false;return;} if(!inside)out.push(l); }); return out.join('\n'); }
 function cardText(t,dropRewrite){ var lines=foldText(dropRewrite?withoutRewrite(t):t).split('\n'); if(lines.length&&/^RATING: \d+\/10\s*$/.test(lines[0].trim()))lines.shift(); return lines.join('\n').replace(/^\s*\n+/,''); }
 // The spoken text is lib.spokenPlain (Part 81): the board and speak.js read one rule.
 // THE MAC SPEAKS THE FILES (Part 81, issue 121): speak.js writes rounds/<round>/voices.json and one

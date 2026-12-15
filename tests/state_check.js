@@ -19,8 +19,9 @@
 //     fresh_reader; the seat key equals lib.seatKey.
 //   - Every round in order with its kind, task line and rating line, who it was put to and who
 //     answered, the packets built; a final round is marked final with S/N and red-flag cells.
-//   - The cells: a sound rating, a missing seat, a valid flip with the earlier number and the
-//     cited seat, an invalid flip, Stand, a critique, a failed read with its reasons, a 7
+//   - The cells: a sound rating, a missing seat, a valid flip with the earlier number, the
+//     cited seat and the passage its MOVED BY line names (flip_ref, flip_pass, flip_by,
+//     flip_source, flip_credits), an invalid flip with its reason, Stand, a critique, a failed read with its reasons, a 7
 //     rendered as a failed read with rating null (never a rating anywhere), a not-asked seat.
 //   - latest is each seat's own newest sound rating; there is no band field on any run
 //     (issue 175), measured on four fixtures.
@@ -57,13 +58,13 @@ write(path.join(r1,'seat-2.answer.md'),'RATING: 4/10\n'+S2LINE+'\n');
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r1,s+'.answer.md'),'--run',run]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
 var r2=path.join(run,'rounds','02-battle');
-write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n'));
+write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nMOVED BY [2A]: "'+S2LINE+'"\nThat line of seat-2 moved me.\n'));
 write(path.join(r2,'seat-2.answer.md'),sect('RATING: 4/10\nStand. Nothing new.\n'));
 write(path.join(r2,'seat-3.answer.md'),sect('RATING: 7/10\nHedging on purpose.\n'));
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(r2,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','02-battle','--seat',s]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','03-battle','--seat',s,'--rerate']); });
 var r3=path.join(run,'rounds','03-battle');
-write(path.join(r3,'seat-1.answer.md'),sect('RATING: 8/10\nseat-2 wrote "the numbers are all there" so I moved back up.\n'));
+write(path.join(r3,'seat-1.answer.md'),sect('RATING: 8/10\nMOVED BY [2A]: "the numbers are all there"\nSo I moved back up.\n'));
 write(path.join(r3,'seat-2.answer.md'),sect('RATING: 4/10\nStand.\n'));
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r3,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','03-battle','--seat',s]); });
 // 04-battle without --rerate: a critique round; seat-3 alone gets a seat line.
@@ -127,11 +128,11 @@ check(R['02-battle']&&R['02-battle'].announced===null,'state: no announce.js ran
 var c=function(r,s){ return (R[r]&&R[r].cells&&R[r].cells[s])||{}; };
 check(c('01-sparring','seat-1').kind==='first'&&c('01-sparring','seat-1').rating===8&&c('01-sparring','seat-1').text==='8/10'&&c('01-sparring','seat-1').verdict_line==='The ask lands in the first line.'&&c('01-sparring','seat-1').words===9&&c('01-sparring','seat-1').file===path.join('rounds','01-sparring','seat-1.answer.md')&&c('01-sparring','seat-1').answer.indexOf('RATING: 8/10')===0,'state: 01-sparring seat-1 cell wrong: '+JSON.stringify(c('01-sparring','seat-1')));
 check(c('01-sparring','seat-3').kind==='missing'&&c('01-sparring','seat-3').text==='missing'&&c('01-sparring','seat-3').rating===null,'state: 01-sparring seat-3 should be missing');
-check(c('02-battle','seat-1').kind==='flip-valid'&&c('02-battle','seat-1').rating===6&&c('02-battle','seat-1').from===8&&c('02-battle','seat-1').cited==='seat-2'&&c('02-battle','seat-1').mark==='flip from 8, valid'&&c('02-battle','seat-1').title==='quoted seat-2 from “'+S2LINE+'”','state: 02-battle seat-1 should be a valid flip from 8: '+JSON.stringify(c('02-battle','seat-1')));
+check(c('02-battle','seat-1').kind==='flip-valid'&&c('02-battle','seat-1').rating===6&&c('02-battle','seat-1').from===8&&c('02-battle','seat-1').cited==='seat-2'&&c('02-battle','seat-1').mark==='flip from 8, valid'&&c('02-battle','seat-1').title==='quoted seat-2 from “'+S2LINE+'”'&&c('02-battle','seat-1').flip_ref==='2A'&&c('02-battle','seat-1').flip_pass==='answer'&&c('02-battle','seat-1').flip_by==='Test Model'&&c('02-battle','seat-1').flip_source===S2LINE&&c('02-battle','seat-1').flip_evidence==='packet'&&JSON.stringify(c('02-battle','seat-1').flip_credits)===JSON.stringify([{ref:'2A',cited:'seat-2',pass:'answer',model:'Test Model',quote:S2LINE.replace(/\.$/,''),source:S2LINE}]),'state: 02-battle seat-1 should be a valid flip from 8, credited to passage [2A]: '+JSON.stringify(c('02-battle','seat-1')));
 check(c('02-battle','seat-2').kind==='stand'&&c('02-battle','seat-2').rating===4&&c('02-battle','seat-2').mark==='Stand','state: 02-battle seat-2 should Stand');
 var seven=c('02-battle','seat-3');
 check(seven.kind==='failed'&&seven.rating===null&&seven.text==='failed read'&&seven.wrote===7&&/7 is forbidden/.test(seven.title)&&seven.reasons.length>=1,'state: the 7/10 answer must be a failed read with rating null: '+JSON.stringify(seven));
-check(c('03-battle','seat-1').kind==='flip-invalid'&&c('03-battle','seat-1').rating===8&&c('03-battle','seat-1').from===6&&c('03-battle','seat-1').mark==='flip from 6, INVALID','state: 03-battle seat-1 should be an invalid flip from 6');
+check(c('03-battle','seat-1').kind==='flip-invalid'&&c('03-battle','seat-1').rating===8&&c('03-battle','seat-1').from===6&&c('03-battle','seat-1').mark==='flip from 6, INVALID'&&c('03-battle','seat-1').flip_reason==='the words after [2A] on the MOVED BY line are not in that passage word for word: altered or misattributed'&&c('03-battle','seat-1').title===c('03-battle','seat-1').flip_reason&&c('03-battle','seat-1').flip_ref==='2A'&&JSON.stringify(c('03-battle','seat-1').flip_credits)==='[]','state: 03-battle seat-1 should be an invalid flip from 6, its MOVED BY words not in passage [2A]: '+JSON.stringify(c('03-battle','seat-1')));
 check(c('03-battle','seat-3').kind==='missing','state: 03-battle seat-3 should be missing');
 check(c('04-battle','seat-1').kind==='critique'&&c('04-battle','seat-1').rating===null&&c('04-battle','seat-1').contract==='critique'&&c('04-battle','seat-1').verdict_line==='The close is the problem, as seat-2 said.','state: 04-battle seat-1 should be a critique with its verdict line');
 check(c('04-battle','seat-3').kind==='failed'&&/asked for no rating/.test(c('04-battle','seat-3').title),'state: a RATING line in a no-rating round should be a failed read');

@@ -16,7 +16,9 @@
 //     answer, a failed read for one that wrote a RATING line anyway, and missing for none;
 //     the round line says no rating was asked; the Latest bar keeps the latest rating.
 //   - A valid flip shows the new number with the earlier number beside it and the cited
-//     seat; an invalid flip shows INVALID with the rating still shown; Stand is marked;
+//     seat, the model that wrote the passage and the sentence the words came from (the
+//     credit is the seat's own MOVED BY line, which names a passage of its packet, [2A]);
+//     an invalid flip shows INVALID with the rating still shown; Stand is marked;
 //     a seat with no answer in a round reads "missing"; a failed read says so.
 //   - The final round's cell carries each seat's S/N percentage and red-flag count.
 //   - No averaged number anywhere: no "average", "mean", "overall", "consensus" or
@@ -65,9 +67,9 @@ write(path.join(r1,'seat-2.answer.md'),'RATING: 4/10\n'+S2LINE+'\n');
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r1,s+'.answer.md'),'--run',run]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
 var r2=path.join(run,'rounds','02-battle');
-write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n'));
+write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nMOVED BY [2A]: "'+S2LINE+'"\nThat line of seat-2 moved me.\n'));
 write(path.join(r2,'seat-2.answer.md'),sect('RATING: 4/10\nStand. Nothing new.\n'));
-write(path.join(r2,'seat-3.answer.md'),sect('RATING: 9/10\nseat-2 wrote "the numbers are all there" so I moved up.\n'));
+write(path.join(r2,'seat-3.answer.md'),sect('RATING: 9/10\nMOVED BY [2A]: "the numbers are all there"\nSo I moved up.\n'));
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(r2,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','02-battle','--seat',s]); });
 // 03-battle without --rerate: a critique round. seat-1 critiques; seat-2 writes a RATING line anyway (a failed read); seat-3 never answers.
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','03-battle','--seat',s]); });
@@ -144,7 +146,7 @@ check(r2idx>0&&rcidx>r2idx&&r3idx>rcidx,'record: round sections out of order');
 var r2sec=rec.slice(r2idx,rcidx);
 var rcsec=rec.slice(rcidx,r3idx);
 check(/Draft read: draft\.md\. Answers carried from round 02-battle\. No rating this round\./.test(rcsec)&&rcsec.indexOf('The close still reads like an apology.')>=0,'record: the critique round should say no rating was asked and hold the critique in full');
-check(r2sec.indexOf('#### Test Model (Anthropic), seat-1')>=0&&r2sec.indexOf('seat-2 wrote "'+S2LINE+'" and that moved me.')>=0,'record: seat-1 round 2 answer not in full');
+check(r2sec.indexOf('#### Test Model (Anthropic), seat-1')>=0&&r2sec.indexOf('MOVED BY [2A]: "'+S2LINE+'"\nThat line of seat-2 moved me.')>=0,'record: seat-1 round 2 answer not in full');
 check(/Draft read: draft\.md\. Answers carried from round 01-sparring\. Rerate: a new rating asked\./.test(r2sec),'record: round 2 does not say what it read');
 // The draft's counts (2026-10-15, Part 21): the record carries the line every packet carries.
 check(/\*\*Measured by code \(facts, not a judgment\):\*\* 8 words · 1 paragraph · 1 line · \d+ sentences? · 0 em dashes, 0 en dashes, 0 double hyphens · no link\. Every packet carries this line\./.test(rec),'record: the measured-by-code line is missing or wrong; got '+((rec.match(/\*\*Measured by code[^\n]*/)||[''])[0]));
@@ -254,7 +256,7 @@ fs.rmSync(proj,{recursive:true,force:true});
   write(path.join(brun,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\n'+LINE+'\n');
   ['seat-1','seat-2'].forEach(function(s){ nb('check-answer.js',[path.join(brun,'rounds','01-sparring',s+'.answer.md'),'--run',brun]); });
   ['seat-1','seat-2'].forEach(function(s){ nb('packet.js',['--run',brun,'--round','02-battle','--seat',s,'--rerate']); });
-  write(path.join(brun,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+LINE+'" and that moved me.\n'));
+  write(path.join(brun,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 6/10\nMOVED BY [2A]: "'+LINE+'"\nThat line of seat-2 moved me.\n'));
   write(path.join(brun,'rounds','02-battle','seat-2.answer.md'),sect('RATING: 4/10\nStand.\n'));
   ['seat-1','seat-2'].forEach(function(s){ nb('check-answer.js',[path.join(brun,'rounds','02-battle',s+'.answer.md'),'--run',brun]); nb('check-flip.js',['--run',brun,'--round','02-battle','--seat',s]); });
   nb('render-record.js',['--run',brun]);

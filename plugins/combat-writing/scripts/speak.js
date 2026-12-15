@@ -221,13 +221,21 @@ function writeRecord(){
   fs.writeFileSync(path.join(roundDir,VOICES_FILE),JSON.stringify(record,null,2)+'\n');
   return record;
 }
+// Why a run of the speech command did not render. A command that exits before it has read its text leaves a
+// pipe error on the call beside its own exit (EPIPE): its own words are the reason then, or its exit code when
+// it said none; the call's error is the reason only when the command gave no exit of its own.
+function whyNot(r){
+  var said=String(r.stderr||'').trim().split('\n')[0];
+  if(typeof r.status==='number'&&r.status!==0)return said||('exit '+r.status);
+  return r.error?(r.error.code||r.error.message):said||('exit '+r.status);
+}
 // One render: the voice, the output, the spoken text. AAC first when the engine lists it; a refusal
 // of the AAC flags (a non-zero exit) is retried once in the engine's default format and recorded.
 function renderOne(voice,outPath,text){
   var format=aac?AAC_FORMAT:'lpcm';
   var r=runSay(['-v',voice,'-o',outPath].concat(aac?AAC_ARGS:[]),{input:text});
   if(aac&&(r.error||r.status!==0)){
-    if(!aacRefused)aacRefused=r.error?(r.error.code||r.error.message):String(r.stderr||'').trim().split('\n')[0]||('exit '+r.status);
+    if(!aacRefused)aacRefused=whyNot(r);
     try{ fs.unlinkSync(outPath); }catch(err){}
     r=runSay(['-v',voice,'-o',outPath],{input:text}); format='lpcm';
   }
@@ -235,7 +243,7 @@ function renderOne(voice,outPath,text){
   var snd=ran?soundIn(outPath):null;
   if(ran&&snd.ok)return {ok:true,seconds:snd.seconds,bytes:fs.statSync(outPath).size,format:format};
   try{ fs.unlinkSync(outPath); }catch(err){}
-  return {ok:false,silenced:ran,reason:ran?'no sound':(r.error?(r.error.code||r.error.message):String(r.stderr||'').trim().split('\n')[0]||('exit '+r.status))};
+  return {ok:false,silenced:ran,reason:ran?'no sound':whyNot(r)};
 }
 // What an earlier version left in the system's temporary folder when its render was stopped: a
 // plain file of this script's own old name, STALE_MS old or more, is removed; nothing else there
