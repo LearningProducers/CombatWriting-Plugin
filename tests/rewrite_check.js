@@ -309,6 +309,11 @@ check(nk2.status===0&&nkLine.indexOf('without its two sections')<0&&/accepted wi
 // punctuation mark or and, but, then, so or or is a clause of its own.
 ['Do not try to rewrite this.','I do not want you to rewrite it.',"Please don't rewrite anything; just rate it.",'Never rewrite the greeting.','I do not want a rewrite.'].forEach(function(t){ check(lib.asksRewrite(t)===false,'finding 5: "'+t+'" asks for no rewrite; asksRewrite said '+lib.asksRewrite(t)); });
 ['Can you completely rewrite this?','Please fully rewrite the close.','Only rewrite the close.','Do not cut the ask; rewrite the close.','Keep the facts, and rewrite the opening.','Do not cut the ask and rewrite the close.'].forEach(function(t){ check(lib.asksRewrite(t)===true,'finding 5: "'+t+'" asks for a rewrite; asksRewrite said '+lib.asksRewrite(t)); });
+// An order with no punctuation before it (the outside audit's N10, three rechecks open): "please" opens the order's
+// own clause when a statement stands before it, so the statement's "not" refuses nothing; after a word that leads
+// into the verb or refuses it, "please" opens nothing.
+['It is not working please rewrite it','This is not good please rewrite the opening','not sure it works please rewrite it','It does not land, so please rewrite it'].forEach(function(t){ check(lib.asksRewrite(t)===true,'an order after a statement: "'+t+'" asks for a rewrite'); });
+['do not please rewrite it','Please do not rewrite this','I do not want you to please rewrite it','Never rewrite it please','No please rewrite nothing'].forEach(function(t){ check(lib.asksRewrite(t)===false,'a refusal with please: "'+t+'" asks for no rewrite'); });
 fs.writeFileSync(path.join(proj,'norw.md'),'Do not try to rewrite this.\n');
 var nr=node('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name','norewrite','--model','Test Model']).stdout.trim();
 node('packet.js',['--run',nr,'--seat','seat-1','--round','01-battle','--n','norw.md']);

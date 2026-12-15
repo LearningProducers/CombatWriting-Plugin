@@ -25,18 +25,30 @@
 // now, when it wrote nothing the packet carried, is the wrong model beside the id. With no id in the sentence
 // a name is read whole and as written. The point of i.e., e.g., a.k.a., viz., cf. and vs. ends no sentence, nor
 // does the point of "No." before a number.
-// What else the credit sentence holds can only take the credit away (lib.creditLeft): an unresolved credit
-// backs no flip, the rating is shown, and the reason ends "the credit is unresolved". It is unresolved when the
-// sentence holds a name of another seat's model or of the writer's own; when it names both of the seat's models
-// and the quote is tied to neither alone (a comparison, a list); when the name or the id that credits is denied
-// in its own clause ("X did not", "not X", "unlike X"); when a name-like word (a capital or a digit) that is no
-// name of the seat's model or company stands before the quote, beside the id, or just after the quote ("GPT
-// (seat-2)", "seat-2, i.e. GPT,", "..., GPT wrote"); when the credit stands only after the quote and apart from
-// it. A run of a name's words that only one of the seat's models holds is that model ("Sonnet 4.5 (seat-2)" is
-// never the 4.6 writer's passage), a name with no space is read by its letters ("ClaudeSonnet4.6"), and a version
-// the round does not hold is no model of it ("Sonnet 4.7", "Sonnet 4" for 4.6, "Claude 3"). In the sentence after
-// the quote, a name or an id that stands with the quote by words of saying is read as its credit ("..." is
-// Cedar's.), and a word of denial there takes the credit before it away ("...? No, Cedar did.").
+// What else the credit sentence holds can only take the credit away (credit.js, loaded by lib.js): an unresolved
+// credit backs no flip, the rating is shown, and the reason ends "the credit is unresolved". Where a name can be
+// the writer it is read: in the clause of the name or the id that credits, in the clause that leads into the
+// quote up to its word of saying, beside the id, and just after the quote. The credit is unresolved when
+//   - a name of another seat's model, or of the writer's own, stands there, by a whole name, the seat key's short
+//     name, a run of a name's words or a name with no space ("ClaudeSonnet4.6"), in quote marks or out of them
+//     (a model's name in quote marks is a name: `seat-2 ("Cedar") wrote` names Cedar);
+//   - a name-like word (a capital or a digit) that is no name of the seat's model or company stands there ("GPT
+//     (seat-2)", "seat-2, i.e. GPT,", "..., GPT wrote"), or a version the round does not hold ("Sonnet 4.7",
+//     "Sonnet 4" for 4.6, "Claude 3");
+//   - both of the seat's models are named and the quote is tied to neither alone (a comparison, a list);
+//   - the credit is denied in its own clause: a word of denial before the name ("not Cedar", "unlike Cedar"), or
+//     after it before a word of saying or the clause's end ("Cedar did not write"; "seat-2 did not hedge" denies
+//     nothing);
+//   - the credit stands only after the quote and apart from it.
+// A run of a name's words that only one of the seat's models holds is that model ("Sonnet 4.5 (seat-2)" is never
+// the 4.6 writer's passage). After the quote, in its sentence or the next, a name is the quote's credit only
+// where the words claim it ("..." is Cedar's., "Cedar wrote it.", "(Cedar)", "No, Cedar did."); the writer's own
+// reason is no credit, whatever it holds: a person, a product, an hour, a code word, a negative ("On Dana's
+// request, ...", "... is right about the API:", "Without an hour the buyer cannot book it."). A name on the line
+// above is read with a line that opens on a parenthesised id.
+// A valid flip names what was verified, from the packet: the seat, the passage and the model that wrote it
+// (`cited`, `cited_pass`, `cited_model`), and the record prints them. A fault in the reading of a credit stops
+// no script: the change is marked INVALID with the fault named (lib.flipOf).
 //
 // Statuses: first (no earlier rating of its own), stand, held (held without saying Stand),
 // flip-valid, flip-invalid, unrated (the first line is not a rating line), missing (no

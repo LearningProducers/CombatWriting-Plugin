@@ -66,7 +66,8 @@
 //     no note.
 //   - A packet over the provider's budget is refused with "Too long to send" before any request,
 //     logged as crew.refused, and the seat is missing.
-//   - The per-minute window is honored: the fake Groq keeps the real 8,000-token wall with a
+//   - The per-minute window is honored (the server's clock is held between this test's calls by a stand-in of
+//     the test's own, so the scripts run between two calls age no window on a slow machine): the fake Groq keeps the real 8,000-token wall with a
 //     1.5-second window, and the third call inside it (which would cross the wall) waits for the
 //     window to age out before it is sent; the wait is in the result and the log. The second call
 //     carries a packet of the test's own, asking what the round's packet asks, and the window is
@@ -258,7 +259,20 @@ fake.listen(0,'127.0.0.1',function(){
   // check that crew.answered carries the sha256 of the file on disk then holds only when the hash is of the bytes written.
   var swapStub=path.join(proj,'swap-reads.js');
   fs.writeFileSync(swapStub,"var fs=require('fs'),real=fs.readFileSync;fs.readFileSync=function(p,o){if(String(p)===process.env.CW_SWAP_PATH){var t='RATING: 2/10\\nNot the bytes written.\\n';return (o==='utf8'||(o&&o.encoding))?t:Buffer.from(t,'utf8');}return real.apply(fs,arguments);};\n");
-  var s1=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'gsk_FROM_THE_PROMPT',GROQ_API_KEY:'gsk_FROM_THE_ENVIRONMENT',NODE_OPTIONS:'-r '+swapStub,CW_SWAP_PATH:path.join(run,'rounds','04-battle','seat-2.answer.md')}));
+  // The server's clock, held by the test over the window legs (the outside audit of 963088c: on a slow machine
+  // the scripts this test runs between two calls took longer than the 1.5-second window, the earlier calls aged
+  // out and three checks failed on timing alone). A second stand-in, in the test's folder, sets the server's
+  // Date back by the number in a file of the test's own; while `clock.hold` is set, the time this test spends
+  // between two calls is added to it before the next call, so the window ages only while a call is in flight.
+  var clockStub=path.join(proj,'held-clock.js'), clockFile=path.join(proj,'held-clock.txt'), clock={skew:0,last:0,hold:false};
+  fs.writeFileSync(clockFile,'0');
+  fs.writeFileSync(clockStub,"var fs=require('fs'),Real=Date,file=process.env.CW_CLOCK_FILE;function skew(){try{return Number(fs.readFileSync(file,'utf8'))||0;}catch(e){return 0;}}function Held(){if(!(this instanceof Held))return Real();var a=Array.prototype.slice.call(arguments);return a.length?new (Function.prototype.bind.apply(Real,[null].concat(a)))():new Real(Real.now()-skew());}Held.now=function(){return Real.now()-skew();};Held.parse=Real.parse;Held.UTC=Real.UTC;Held.prototype=Real.prototype;global.Date=Held;\n");
+  var s1=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'gsk_FROM_THE_PROMPT',GROQ_API_KEY:'gsk_FROM_THE_ENVIRONMENT',NODE_OPTIONS:'-r '+swapStub+' -r '+clockStub,CW_SWAP_PATH:path.join(run,'rounds','04-battle','seat-2.answer.md'),CW_CLOCK_FILE:clockFile}));
+  var call1=s1.call;
+  s1.call=function(){
+    if(clock.hold&&clock.last){ clock.skew+=Date.now()-clock.last; fs.writeFileSync(clockFile,String(clock.skew)); }
+    return call1.apply(s1,arguments).then(function(r){ clock.last=Date.now(); return r; });
+  };
   s1.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'crew_check',version:'1'}}).then(function(m){
     check(m.result&&m.result.protocolVersion==='2025-06-18'&&m.result.serverInfo&&m.result.serverInfo.name==='combat-writing-crew'&&m.result.capabilities&&m.result.capabilities.tools,'initialize: wrong result '+JSON.stringify(m.result||m.error));
     check(m.result&&/^Outside seats for Combat Writing/.test(m.result.instructions||'')&&(m.result.instructions||'').indexOf(CREDIT)<0,'initialize: instructions should open with the tool guide and carry no credit line');
@@ -307,6 +321,7 @@ fake.listen(0,'127.0.0.1',function(){
     fs.writeFileSync(path.join(run,'rounds','01-sparring','seat-1.answer.md'),'RATING: 6/10\nThe ask lands in the first line. The close is weak.\n');
     var p2=fs.readFileSync(path.join(run,'rounds','01-sparring','seat-2.packet.md'),'utf8');
     check(/Packet for qwen\/qwen3\.6-27b \(Alibaba, served by Groq\), seat-2/.test(p2),'packet: the outside seat is not labeled by model, maker and provider');
+    clock.hold=true;
     return s1.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'});
   }).then(function(r){
     check(!r.isError&&r.data.ok===true,'crew_answer: '+JSON.stringify(r.data));
@@ -390,7 +405,7 @@ fake.listen(0,'127.0.0.1',function(){
     win.sum=function(a){ return a.reduce(function(n,x){ return n+win.spend(x); },0); };
     win.calls=logOf(run).filter(function(e){return e.event==='crew.answered'&&e.seat==='seat-2';});
     var b=win.calls[win.calls.length-1], inB=win.at(b);
-    check(inB.length>=1,'window: another seat-2 call should sit in the window when the second is sent; the window held none (a machine slower than its '+win.ms+' ms)');
+    check(inB.length>=1,'window: another seat-2 call should sit in the window when the second is sent; the window held none (the held clock let '+win.ms+' ms pass)');
     check(win.sum(inB)+win.spend(b)<=win.wall,'window: the two seat-2 calls should fit the wall, '+inB.map(win.spend).concat(win.spend(b)).join(' + ')+' of '+win.wall);
     check(!r.isError&&r.data.ok&&r.data.waited_ms===0,'window: the second seat-2 call inside its window should go at once, got '+JSON.stringify(r.data).slice(0,200));
     check(b.word_cap===win.asked.cap&&b.contract===win.asked.contract,'window: the test\'s packet should ask the round\'s cap and contract, '+JSON.stringify({sent:[b.word_cap,b.contract],round:[win.asked.cap,win.asked.contract]}));
@@ -399,6 +414,7 @@ fake.listen(0,'127.0.0.1',function(){
     node('packet.js',['--run',run,'--round','03-final','--seat','seat-2','--final','redflag']);
     return s1.call('crew_answer',{run:run,round:'03-final',seat:'seat-2',read:'sn'});
   }).then(function(r){
+    clock.hold=false;
     var f=path.join(run,'rounds','03-final','seat-2.sn.answer.md');
     check(!r.isError&&r.data.ok&&r.data.file===f&&/^S\/N RATIO: 70%/.test(fs.readFileSync(f,'utf8')),'final sn through the add-on: '+JSON.stringify(r.data));
     // Two seat-2 calls already sit in its window; this third call would cross the wall, so the server

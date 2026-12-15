@@ -79,6 +79,17 @@
 //     trailing it; a name with no space; a "v" before a version; the true writer denied or set apart while
 //     another is credited; a credit that trails the quote outranks one before it; a third reader: the credit in
 //     the sentence after the quote ("..." is GPT-5's.), a version cut short or not the round's.
+//   - The third recheck (on 963088c): a reply that holds "constructor" finishes its round, with the real scripts,
+//     and the record and the board hold round two; no word a table could inherit throws, as a word of a reply
+//     or as a model's name; a fault planted in the reading of a credit stops no render and is named on the
+//     INVALID mark; a model's name in quote marks is read as a name, straight or curly, known or not, while
+//     the evidence stays masked; a word of denial in the writer's own reason after the quote takes nothing
+//     away, and one before a claimed name does; a name or a time from the draft in a clause of its own, and
+//     "did not hedge", leave a right credit valid; a name on the line above a line that opens on its id is read
+//     with it; the record names the model that wrote the quoted line. A fourth reader: a label in quote marks
+//     wherever it stands, a name claimed after the quote in other words, a seat with an odd id (nothing thrown,
+//     nothing that never ends), a line of 200,000 characters of ids in under three seconds; the writer's own
+//     reason ("Not OAuth2.", "Given Dana, ...") leaves a right credit valid.
 //
 // Run from the repo root:   node tests/flip_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -369,7 +380,7 @@ var s2File=path.join(r1,'seat-2.answer.md'), s2Before=fs.readFileSync(s2File,'ut
 fs.writeFileSync(s2File,'RATING: 4/10\nThere is no evidence at all.\n');
 check(cellOf('seat-3').kind==='flip-valid','the packet as sent: with the cited line gone from seat-2\'s file, the packet still carried it, got '+cellOf('seat-3').kind);
 node('render-board.js',['--run',run]); node('render-record.js',['--run',run]);
-check(/flip from 6, valid/.test(fs.readFileSync(path.join(run,'board.html'),'utf8'))&&/\| 4\/10 · flip from 6, valid \(quoted seat-2 from “The board will ask for numbers and find none\.”\)/.test(fs.readFileSync(path.join(run,'record.md'),'utf8')),'the packet as sent: the board and the record keep the flip valid once the file changed');
+check(/flip from 6, valid/.test(fs.readFileSync(path.join(run,'board.html'),'utf8'))&&/\| 4\/10 · flip from 6, valid \(quoted seat-2, written by [^“]* from “The board will ask for numbers and find none\.”\)/.test(fs.readFileSync(path.join(run,'record.md'),'utf8')),'the packet as sent: the board and the record keep the flip valid once the file changed');
 fs.writeFileSync(s2File,s2Before);
 // seat-3's earlier rating moved from 6 to 4 in its file: the packet stated 6, so the 4 still flips from 6.
 var s3File=path.join(r1,'seat-3.answer.md'), s3Before=fs.readFileSync(s3File,'utf8');
@@ -730,7 +741,7 @@ ans(ri9,'02-battle','seat-1',MOVED);
 var c9=stateCell(ri9,'02-battle','seat-1');
 check(c9.kind==='flip-valid'&&c9.flip_evidence==='files'&&/no packet/.test(c9.title),'record integrity (no-packet): a flip read from the files, no packet saved, says so; got '+JSON.stringify(c9&&{kind:c9.kind,evidence:c9.flip_evidence,title:c9.title}));
 node('render-record.js',['--run',ri9]);
-check(/flip from 8, valid \(quoted seat-2 from “[^”]*”; read from the files, no packet saved\)/.test(fs.readFileSync(path.join(ri9,'record.md'),'utf8')),'record integrity (no-packet): the record says the flip was read from the files');
+check(/flip from 8, valid \(quoted seat-2, written by [^“]* from “[^”]*”; read from the files, no packet saved\)/.test(fs.readFileSync(path.join(ri9,'record.md'),'utf8')),'record integrity (no-packet): the record says the flip was read from the files');
 // unfenced: a packet saved before the fence lines is read from the files, and says that, never "no packet saved"
 // (the cross-read of 30ecf22).
 var ri9u=riRun('unfenced');
@@ -743,7 +754,7 @@ ans(ri9u,'02-battle','seat-1',MOVED);
 var c9u=stateCell(ri9u,'02-battle','seat-1');
 check(c9u.kind==='flip-valid'&&c9u.flip_evidence==='files'&&/no packet with fence lines saved/.test(c9u.title)&&!/no packet saved/.test(c9u.title),'record integrity (unfenced): a packet with no fence lines says so, never "no packet saved"; got '+JSON.stringify(c9u&&{kind:c9u.kind,evidence:c9u.flip_evidence,title:c9u.title}));
 node('render-record.js',['--run',ri9u]);
-check(/flip from 8, valid \(quoted seat-2 from “[^”]*”; read from the files, no packet with fence lines saved\)/.test(fs.readFileSync(path.join(ri9u,'record.md'),'utf8')),'record integrity (unfenced): the record says the packet saved has no fence lines');
+check(/flip from 8, valid \(quoted seat-2, written by [^“]* from “[^”]*”; read from the files, no packet with fence lines saved\)/.test(fs.readFileSync(path.join(ri9u,'record.md'),'utf8')),'record integrity (unfenced): the record says the packet saved has no fence lines');
 // unasked: an answer from a seat the round was not put to is no evidence.
 var ri10=riRun('unasked');
 pk(ri10,'01-sparring','seat-1'); ans(ri10,'01-sparring','seat-1','RATING: 8/10\nThe ask lands.\n');
@@ -792,7 +803,7 @@ var c13=stateCell(ri13,'02-battle','seat-1'), f13=flipOf(ri13,'02-battle','seat-
 check(c13.kind==='flip-valid'&&f13.sum.source==='It is not safe to publish as it stands.','record integrity (source): check-flip names the sentence that holds the quote; got '+JSON.stringify(f13.sum&&f13.sum.source));
 check(c13.flip_source==='It is not safe to publish as it stands.'&&c13.title.indexOf('It is not safe to publish as it stands.')>=0,'record integrity (source): the state carries the sentence and its title shows it; got '+JSON.stringify({s:c13.flip_source,t:c13.title}));
 node('render-record.js',['--run',ri13]); node('render-board.js',['--run',ri13]);
-check(/flip from 8, valid \(quoted seat-2 from “It is not safe to publish as it stands\.”\)/.test(fs.readFileSync(path.join(ri13,'record.md'),'utf8')),'record integrity (source): the record prints the sentence after the flip');
+check(/flip from 8, valid \(quoted seat-2, written by [^“]* from “It is not safe to publish as it stands\.”\)/.test(fs.readFileSync(path.join(ri13,'record.md'),'utf8')),'record integrity (source): the record prints the sentence after the flip');
 check(fs.readFileSync(path.join(ri13,'board.html'),'utf8').indexOf('title="quoted seat-2 from “It is not safe to publish as it stands.”"')>=0,'record integrity (source): the board\'s title shows the sentence');
 
 // The installed run of cw 0.9.44 (2026-12-14, release candidate item 1a): an outside seat wrote the inner quotes of a
@@ -1213,7 +1224,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
       ['GPT - seat-2 - wrote %','invalid',NONE],["GPT's read (seat 2) says %",'invalid',NONE],['**GPT** (Seat-2) wrote %','invalid',NONE],['`GPT` (seat-2) wrote %','invalid',NONE],["**GPT**'s read (seat2) says %",'invalid',NONE],
       ['GPT 5 (seat-2) wrote %','invalid',NONE],['Gemini 3 (seat-2) wrote %','invalid',NONE],['gemini 3 pro (seat-2) wrote %','invalid',NONE],['seat-2 (gemini 3 pro) wrote %','invalid',NONE],['Claude Haiku 4.5 (seat-2) wrote %','invalid',NONE],
       ['GPT {seat-2} wrote %','invalid',NONE],['GPT \u2192 seat-2: %','invalid',NONE],['seat-2, known as GPT, wrote %','invalid',NONE],['seat-2, now running GPT, wrote %','invalid',NONE],['In the Claude Sonnet 4.6 vs. GPT debate, GPT wrote %','invalid',NONE],
-      ['Unlike GPT, Claude Sonnet 4.6 (seat-2) wrote %','invalid',NONE],['seat-2 wrote % (per GPT-5)','invalid',NONE],['% \u2014 GPT (seat-2)','invalid'],['Unlike Claude Sonnet 4.6, % \u2014 GPT (seat-2)','invalid',NONE],
+      ['seat-2 wrote % (per GPT-5)','invalid',NONE],['% \u2014 GPT (seat-2)','invalid'],['Unlike Claude Sonnet 4.6, % \u2014 GPT (seat-2)','invalid',NONE],
       // The reader's own model, written with no space, in a shape of its own.
       ['ClaudeOpus5.5 {seat-2} wrote %','invalid',OWN],['seat-2, known as ClaudeOpus5.5, wrote %','invalid',OWN],['seat 2, i.e. claudeopus55, wrote %','invalid',OWN],['seat-2 (Claude Opus v5.5) wrote %','invalid',OWN],
       // The true writer, named where it credits nothing: denied, or apart from the quote, or outranked by a trailing credit.
@@ -1259,6 +1270,134 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   check(g.sum&&g.sum.status==='flip-valid','one model: Beacon names both of its passages, as before; got '+g.line);
   // A line inside a carried answer that copies the packet's own line is text, never the packet's word.
   check(lib.packetCarried(['=== DRAFT BEGIN abc ===','d','=== DRAFT END abc ===',"## The other seats' answers (round 01-battle)",'','### Beacon (Company B), seat-2','','=== ANSWER BEGIN abc ===',byLine,'=== ANSWER END abc ==='].join('\n')).carried[0].crewBy==null,'two models: the line inside the answer fence names no second model');
+})();
+
+// The third recheck of the outside audit (on 963088c): a crash, a hidden name and a false reason.
+// E. The word "constructor" in a reply stopped the check, and with it the state, the record and the board: the
+//    table of a name's words was a plain object, and the word found an inherited function in it. The tables have no
+//    inherited key, and a fault in the reading of a credit stops no render (lib.flipOf). The whole round, with the
+//    real scripts: the record and the board hold round two.
+// F. A model's name in quote marks was masked with the evidence, so `seat-2 ("Cedar") wrote` read by the id alone.
+//    A quoted label is a name and is read; the evidence alone is masked.
+// G. A word of denial in the writer's own reason after the quote ("Without an hour ...") read as a second model.
+//    It takes a credit away only when a name follows it and is claimed; the reason names what was found.
+(function(){
+  var tr=astraRun('astra-technical',['Atlas','Beacon']);
+  var TIMEOUT='The default timeout is missing';
+  ['seat-1','seat-2'].forEach(function(x){ node('packet.js',['--run',tr,'--round','01-sparring','--seat',x]); });
+  fs.writeFileSync(path.join(tr,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+  fs.writeFileSync(path.join(tr,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\n'+TIMEOUT+'.\n');
+  ['seat-1','seat-2'].forEach(function(x){ node('check-answer.js',[path.join(tr,'rounds','01-sparring',x+'.answer.md'),'--run',tr]); });
+  ['seat-1','seat-2'].forEach(function(x){ node('packet.js',['--run',tr,'--round','02-battle','--seat',x,'--rerate']); });
+  function finish(reason,env){
+    fs.writeFileSync(path.join(tr,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 6/10\nBeacon (seat-2) wrote "'+TIMEOUT+'." '+reason+'\n'));
+    fs.writeFileSync(path.join(tr,'rounds','02-battle','seat-2.answer.md'),sect('RATING: 4/10\nStand. The gap is still there.\n'));
+    var opt={cwd:proj,encoding:'utf8',env:Object.assign({},process.env,env||{})};
+    var run1=function(sc,args){ return cp.spawnSync(process.execPath,[path.join(scripts,sc)].concat(args),opt); };
+    ['seat-1','seat-2'].forEach(function(x){ run1('check-answer.js',[path.join(tr,'rounds','02-battle',x+'.answer.md'),'--run',tr]); });
+    var cf=run1('check-flip.js',['--run',tr,'--round','02-battle','--seat','seat-1']);
+    var st=run1('render-state.js',['--run',tr]), rr=run1('render-record.js',['--run',tr]), rb=run1('render-board.js',['--run',tr]);
+    var rec=fs.readFileSync(path.join(tr,'record.md'),'utf8'), board=fs.readFileSync(path.join(tr,'board.html'),'utf8');
+    return {flip:cf.stdout.split('\n')[0],exits:[cf.status,st.status,rr.status,rb.status].join(','),two:/02-battle/.test(rec)&&/02-battle/.test(board),row:(/\| Atlas \(Company A\), seat-1 \|[^\n]*/.exec(rec)||[''])[0],err:(cf.stderr+rr.stderr).split('\n').filter(function(l){ return /Error/.test(l); })[0]||''};
+  }
+  var m=finish('The method needs a documented default.'), c=finish('The constructor needs a documented default.');
+  check(m.exits==='0,0,0,0'&&m.two&&/valid: quoted seat-2/.test(m.flip),'a technical draft, the control: "method" in the reason finishes the round; got '+JSON.stringify(m));
+  check(c.exits==='0,0,0,0'&&c.two&&/valid: quoted seat-2/.test(c.flip),'a technical draft: "constructor" in the reason finishes the round, and the record and the board hold round two; got '+JSON.stringify(c));
+  check(/flip from 8, valid \(quoted seat-2, written by Beacon from /.test(c.row),'what was verified: the record names the seat and the model that wrote the line, from the packet; got '+c.row);
+  // The net: a fault planted in the reading of a credit (a preload that throws inside credit.js for one word)
+  // stops no script. The rating is shown and the change is marked INVALID with the fault named.
+  var pre=path.join(proj,'plant-fault.js');
+  fs.writeFileSync(pre,"var x=RegExp.prototype.exec;RegExp.prototype.exec=function(s){ if(typeof s==='string'&&s.indexOf('ZZFAULT')>=0&&/credit\\.js/.test(new Error().stack||''))throw new Error('planted fault'); return x.apply(this,arguments); };\n");
+  var f=finish('The ZZFAULT word is here.',{NODE_OPTIONS:((process.env.NODE_OPTIONS||'')+' --require '+JSON.stringify(pre)).trim()});
+  check(f.exits==='1,0,0,0'&&f.two&&/INVALID: the flip check failed on this answer and no credit was read: planted fault/.test(f.flip)&&/6\/10 · flip from 8, INVALID \(the flip check failed/.test(f.row),'the net: a fault in the reading of a credit stops no render, and the change is marked INVALID with the fault named; got '+JSON.stringify(f));
+  var o1={id:'seat-1',model:'Claude Opus 5.5',company:'Anthropic'}, o2={id:'seat-2',model:'Claude Sonnet 4.6',company:'Anthropic'};
+  var Q='"The draft lacks a time."', plain=[{seat:o2,text:'RATING: 6/10\nThe draft lacks a time.\nThe default timeout is missing.\n'}];
+  var g2={id:'seat-2',model:'qwen/qwen3.8-27b',company:'Alibaba',served_by:'Groq'}, g3={id:'seat-3',model:'openai/gpt-oss-120b',company:'OpenAI',served_by:'Groq'};
+  var groq=[{seat:g2,text:'RATING: 9/10\nThe opening is short and plain.\n'},{seat:g3,text:'RATING: 9/10\nAll brief rules are satisfied, making this a ready-to-send email.\n'}], G='"All brief rules are satisfied"';
+  var v2={id:'seat-2',model:'claude-sonnet-4-6',company:'Anthropic'}, vers=[{seat:v2,crew_seat:{id:'seat-2',model:'claude-sonnet-4-5',company:'Anthropic'},text:'x',answer_text:'RATING: 6/10\nThe draft lacks a time.\n',crew_pass:'Keep the specific day.\n'}];
+  function row(tag,want,text,carried,roster){
+      var got; try{ got=lib.checkFlip('RATING: 4/10\n'+text+'\n',o1,'RATING: 8/10\nMine.\n',carried,roster); }catch(e){ got={status:'THROWN '+e.message}; }
+      var st=got.status==='flip-valid'?'valid':got.status==='flip-invalid'?'invalid':got.status;
+      check(st===want,'the third recheck, '+tag+': '+JSON.stringify(text)+' must be '+want+'; got '+st+' '+(got.reason||''));
+      return got;
+    }
+  var P=[o1,o2], T=[o1,g2,g3], V=[o1,v2];
+  row('E','valid','Claude Sonnet 4.6 (seat-2) wrote "The default timeout is missing." The constructor needs a documented default.',plain,P);
+  ['constructor','__proto__','toString','valueOf','hasOwnProperty','prototype','isPrototypeOf','propertyIsEnumerable','toLocaleString','__defineGetter__','length','watch'].forEach(function(w){
+    row('E word','valid','Claude Sonnet 4.6 (seat-2) wrote '+Q+' The '+w+' needs a documented default.',plain,P);
+    row('E lead','valid','On the '+w+', Claude Sonnet 4.6 (seat-2) wrote '+Q,plain,P);
+    row('E beside','valid','Claude Sonnet 4.6 (seat-2), on the '+w+', wrote '+Q,plain,P);
+  });
+  row('F plain','invalid','seat-2 (Claude Opus 5.5) wrote '+Q+' The buyer needs an hour to book the meeting.',plain,P);
+  row('F quoted','invalid','seat-2 ("Claude Opus 5.5") wrote '+Q+' The buyer needs an hour to book the meeting.',plain,P);
+  row('F curly','invalid','“Claude Opus 5.5” (seat-2) wrote '+Q+' The buyer needs an hour to book the meeting.',plain,P);
+  row('F quoted_ok','valid','seat-2 ("Claude Sonnet 4.6") wrote '+Q+' The buyer needs an hour to book the meeting.',plain,P);
+  row('F curly_ok','valid','“Claude Sonnet 4.6” (seat-2) wrote '+Q,plain,P);
+  row('F label no id','valid','"Claude Sonnet 4.6" wrote '+Q,plain,P);
+  row('F unknown quoted','invalid','"GPT" (seat-2) wrote '+Q,plain,P);
+  row('F unknown quoted 3','invalid','seat-2 ("GPT 5 Turbo") wrote '+Q,plain,P);
+  row('F own short quoted','invalid','"Opus 5.5" (seat-2) wrote '+Q,plain,P);
+  row('F outside quoted','invalid','“qwen” (seat-3) wrote '+G+'. I missed the fact that every requirement was covered.',groq,T);
+  row('F outside fullquoted','invalid','seat-3 ("qwen/qwen3.8-27b") wrote '+G+'. I missed the fact that every requirement was covered.',groq,T);
+  row('F outside quotedok','valid','“gpt-oss” (seat-3) wrote '+G+'. I missed the fact that every requirement was covered.',groq,T);
+  row('F cquoted','invalid','"Sonnet 4.5" (seat-2) wrote '+Q+' The buyer needs an hour to book the meeting.',vers,V);
+  row('F cquoted_ok','valid','"Sonnet 4.6" (seat-2) wrote '+Q,vers,V);
+  row('F scare word','valid','Claude Sonnet 4.6 (seat-2) is right about the "time": '+Q,plain,P);
+  row('F scare caps','valid','Claude Sonnet 4.6 (seat-2) flagged the "RSVP" line: '+Q,plain,P);
+  ['The buyer needs an hour to book the meeting.','Without an hour the buyer cannot book it.','No time means no booking.','With no hour, the buyer cannot book it.','Not giving an hour makes it impossible to book.','It is not clear when they should arrive.','Nobody can plan without it.','Never send it this way.','That is not a small gap.'].forEach(function(r){
+    row('G reason','valid','Claude Sonnet 4.6 (seat-2) wrote '+Q+' '+r,plain,P); });
+  row('G retract','invalid','Did seat-2 write '+Q+'? No, GPT-5 did.',plain,P);
+  row('G retract own','invalid','seat-2 wrote '+Q+' No, Claude Opus 5.5 did.',plain,P);
+  row('L Dana','valid','On Dana’s deadline, Claude Sonnet 4.6 (seat-2) wrote '+Q,plain,P);
+  row('L Dana request','valid','On Dana’s request, Claude Sonnet 4.6 (seat-2) wrote '+Q+' The buyer needs an hour to book the meeting.',plain,P);
+  row('L 7am','valid','On the 7am deadline, Claude Sonnet 4.6 (seat-2) wrote '+Q,plain,P);
+  row('L Friday','valid','On Friday, Claude Sonnet 4.6 (seat-2) wrote '+Q,plain,P);
+  row('L hedge id','valid','seat-2 did not hedge: '+Q,plain,P);
+  row('L hedge name','valid','Claude Sonnet 4.6 (seat-2) did not hedge: '+Q+' The buyer needs an hour to book the meeting.',plain,P);
+  row('L deny','invalid','Claude Sonnet 4.6 (seat-2) did not write '+Q,plain,P);
+  row('L split own','invalid','Claude Opus 5.5\n(seat-2) wrote '+Q+' The buyer needs an hour to book the meeting.',plain,P);
+  row('L split ok','valid','Claude Sonnet 4.6\n(seat-2) wrote '+Q,plain,P);
+  row('L split outside','invalid','qwen\n(seat-3) wrote '+G+'. I missed the fact that every requirement was covered.',groq,T);
+  row('L capital unknown','invalid','Gemini (seat-2) wrote '+Q,plain,P);
+  row('L unknown clause apart','valid','Unlike GPT, Claude Sonnet 4.6 (seat-2) wrote '+Q,plain,P);
+  row('L unknown subject','invalid','In the Claude Sonnet 4.6 and GPT debate, GPT wrote '+Q,plain,P);
+  row('A wrong','invalid','In the claude-sonnet-4-6 vs. claude-sonnet-4-5 debate, claude-sonnet-4-5 wrote '+Q+' The buyer needs an hour to book the meeting.',vers,V);
+  row('A right','valid','In the claude-sonnet-4-6 vs. claude-sonnet-4-5 debate, claude-sonnet-4-6 wrote '+Q+' The buyer needs an hour to book the meeting.',vers,V);
+  row('A right Without','valid','In the claude-sonnet-4-6 vs. claude-sonnet-4-5 debate, claude-sonnet-4-6 wrote '+Q+' Without an hour the buyer cannot book it.',vers,V);
+  row('C wrong','invalid','Sonnet 4.5 (seat-2) wrote '+Q+' Without an hour the buyer cannot book it.',vers,V);
+  row('C right','valid','Sonnet 4.6 (seat-2) wrote '+Q+' Without an hour the buyer cannot book it.',vers,V);
+  row('B wrong','invalid','qwen (seat-3) wrote '+G+'. I missed the fact that every requirement was covered.',groq,T);
+  row('B right','valid','gpt-oss (seat-3) wrote '+G+'. I missed the fact that every requirement was covered.',groq,T);
+  // What a fourth reader outside the build found in this cure before the push.
+  // A label in quote marks wherever it stands; a name claimed after the quote in other words; a name on the line above.
+  ['seat-2 as "GPT-5" wrote '+Q,'"GPT-5", as seat-2, wrote '+Q,'seat-2, i.e. "GPT-5", wrote '+Q,'seat-2 \u2014 "GPT-5" \u2014 wrote '+Q,'seat-2 (the "GPT-5" reader) wrote '+Q,'"GPT-5"\n(seat-2) wrote '+Q,
+   'seat-2 wrote '+Q+' ("GPT-5")','seat-2 wrote '+Q+' It was "GPT-5".','seat-2 wrote '+Q+' per GPT-5','seat-2 wrote '+Q+' Wording by GPT-5.','seat-2 wrote '+Q+' attributed to GPT-5','seat-2 wrote '+Q+' Source: GPT-5.',
+   'seat-2 wrote '+Q+' courtesy of GPT-5','seat-2 wrote '+Q+' attributed to Claude Opus 5.5','seat-2 wrote '+Q+' Thanks, Claude Opus 5.5.','seat-2 wrote '+Q+' GPT-5 deserves the credit.','GPT-5\nseat-2: '+Q,'Claude Opus 5.5\nseat-2: '+Q,
+   '(GPT5, seat-2) wrote '+Q,'(ClaudeOpus55, seat-2) wrote '+Q,'Per Grok 4, seat-2 wrote '+Q,'Per DeepSeek V3.2, seat-2 wrote '+Q,'Not Claude Opus 5.5. (Gemini 3 Pro, seat-2) wrote '+Q].forEach(function(tx){ row('a fourth reader',"invalid",tx,plain,P); });
+  // The writer's own reason, whatever it holds, leaves a right credit valid (the audit's rule for a reason).
+  ['seat-2 wrote '+Q+' Not OAuth2.','seat-2 wrote '+Q+' Not HTTP.','seat-2 wrote '+Q+' No Dana, no deal.','seat-2 wrote '+Q+' No API, no booking.','Claude Sonnet 4.6 (seat-2) wrote '+Q+' Not getUser.','seat-2 wrote '+Q+' That said, OAuth2 is fine.',
+   'seat-2 wrote '+Q+' Dana\u2019s deadline is Friday.','seat-2 wrote '+Q+' (Dana agrees.)','seat-2 wrote '+Q+' The API needs a default.','Given toString, seat-2 wrote '+Q,'Given Dana, seat-2 wrote '+Q,'Since toString is called, seat-2 wrote '+Q,
+   'With toString in mind, seat-2 wrote '+Q,'Claude Sonnet 4.6\nseat-2: '+Q,'seat-2 (Claude Sonnet 4.6) is right about the "RSVP" line: '+Q].forEach(function(tx){ row('a reason of the writer\'s own',"valid",tx,plain,P); });
+  // A seat with no id, or an id that is no text or an inherited word, throws nothing and never ends (an empty id
+  // matched everywhere and filled the memory); a line of 200,000 characters of ids is read at once (the pass over
+  // a clause ran once for each id in it: 39 seconds at 16,000 ids).
+  var odd=[];
+  [{model:'Claude Sonnet 4.6'},{id:'',model:'Claude Sonnet 4.6'},{id:null,model:'X'},{id:7,model:'X'},{id:'constructor',model:'constructor'},{id:'__proto__',model:'__proto__'}].forEach(function(seat){
+    try{ lib.checkFlip('RATING: 4/10\nseat-2: '+Q+' constructor wrote '+Q+'\n',o1,'RATING: 8/10\nMine.\n',[{seat:seat,text:'RATING: 6/10\nThe draft lacks a time.\n'},{seat:o2,crew_seat:seat,text:'x',answer_text:'RATING: 6/10\nThe draft lacks a time.\n',crew_pass:'Keep it.\n'}],[o1,o2,seat]); }catch(e){ odd.push(JSON.stringify(seat.id)+': '+e.message); }
+  });
+  check(!odd.length,'a seat with an odd id: '+odd.length+' of 6 threw; first: '+odd[0]);
+  var t1=Date.now(), longs=['seat-2 wrote ','Claude Sonnet 4.6 (seat-2) wrote ','seat-2 ("Claude Sonnet 4.6") wrote '].map(function(u){ return lib.checkFlip('RATING: 4/10\n'+u.repeat(Math.ceil(200000/u.length))+Q+'\n',o1,'RATING: 8/10\nMine.\n',plain,P).status; });
+  check(Date.now()-t1<3000&&longs.join(',')==='flip-valid,flip-valid,flip-valid','a line of ids: three lines of 200,000 characters are read in under three seconds; took '+(Date.now()-t1)+' ms, got '+longs.join(','));
+  // Every word a table could inherit, as a word of the reply and as a model's name: nothing is thrown.
+  var words=Object.getOwnPropertyNames(Object.prototype).concat(Object.getOwnPropertyNames(Array.prototype),Object.getOwnPropertyNames(Function.prototype),['__proto__','prototype']);
+  var thrown=[];
+  words.forEach(function(w){
+    var named={id:'seat-2',model:w,company:w};
+    [[plain,P,'Claude Sonnet 4.6 (seat-2) wrote '+Q+' The '+w+' needs a default.'],[plain,P,'The '+w+' aside, '+w+' (seat-2) wrote '+Q],[[{seat:named,text:'RATING: 6/10\nThe draft lacks a time.\n'}],[o1,named],w+' (seat-2) wrote '+Q+' The '+w+' is '+w+'.']].forEach(function(x){
+      try{ lib.checkFlip('RATING: 4/10\n'+x[2]+'\n',o1,'RATING: 8/10\nMine.\n',x[0],x[1]); }catch(e){ thrown.push(w+': '+e.message); }
+    });
+  });
+  check(!thrown.length,'inherited words: '+thrown.length+' of '+(words.length*3)+' replies threw; first: '+thrown[0]);
 })();
 
 fs.rmSync(proj,{recursive:true,force:true});

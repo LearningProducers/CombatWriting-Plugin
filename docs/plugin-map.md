@@ -205,11 +205,12 @@ A key comes from the masked prompt (`/plugin configure combat-writing-crew`), el
 
 ## 6. The scripts
 
-Twenty-one files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The host runs them; a person never types them. They are the only writers inside a run folder.
+Twenty-two files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The host runs them; a person never types them. They are the only writers inside a run folder.
 
 | Script | Called when | What it writes |
 |---|---|---|
 | `lib.js` | by every other script | nothing; the shared rules (the contract lines, the paste keywords, the draft's counts, the word caps, the bands) |
+| `credit.js` | by `lib.js`, when a changed rating's quote is checked | nothing; what else a credit sentence holds, and what it leaves of the credit |
 | `new-run.js` | a run starts | the run folder, `draft.md`, `brief.md`, `reader.md`, `seats.json`; the project's brief; the gitignore on the first run; nothing at all for a draft with no words, which it refuses |
 | `add-draft.js` | `draft:` or `reader:` on an existing run | `draft-N.md`, `reader.md`; nothing for a draft with no words, which it refuses |
 | `brief.js` | `brief update:` | one dated line on the project's or the named brief, and on the run's |
