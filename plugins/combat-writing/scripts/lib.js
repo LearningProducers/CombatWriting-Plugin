@@ -2900,12 +2900,14 @@ var MOVED_BY_LINE='If your new rating differs from your latest one, write one li
 // A CREDIT IN FORM: the label in capitals is the format's own word, and a line that shows it to a reader of the
 // board as a credit is one to the check. The line is read folded (creditFold): wide and marked letters as plain
 // ones; every default-ignorable character, assigned or not, and every control character gone; a blank that is a
-// letter by its code as a space; emphasis marks, code marks and the tags HTML gives to text dropped. The label may
+// letter by its code as a space, and so an HTML entity and a written \n; emphasis marks, code marks and the tags
+// HTML gives to text dropped. The label may
 // hold up to three marks that are no letter or digit between its two words (a hyphen, a dash, a bracket) or none,
 // and a reference or the word Passage may be glued to it ("MOVED BY2B"). A reference is a number and a letter
-// standing as a word, in a bracket of any kind or bare.
-//  - The label is the line's first word (after a list mark, a checkbox, a reference, a quote mark, a table mark or
-//    any other character that is no word) and the line holds a reference anywhere: a credit in form.
+// standing as a word, in a bracket of any kind or bare. A terminal's color code is no character, and the label may
+// follow a word in small letters with no space ("AlsoMOVED BY"), never a capital ("REMOVED BY" is prose).
+//  - The label is the line's first word (after a list mark, a checkbox, a bare number, a reference, a quote mark, a
+//    table mark or any other character that is no word): a credit in form, with a reference or without one.
 //  - The label follows other words and a reference stands straight after it, bare or inside a bracket of any kind
 //    with anything else in it ("Also MOVED BY [2A, 2B]: ..."): a credit in form.
 //  - The label follows other words and opens a quotation or a code span ("Seat 2 wrote "MOVED BY [3A]: ...""):
@@ -2914,15 +2916,15 @@ var MOVED_BY_LINE='If your new rating differs from your latest one, write one li
 // A credit in form that movedByOf cannot read marks the change INVALID: no such line is passed over beside a line
 // that holds.
 var ZERO_WIDTH_RE=/[\u200B-\u200D\u2060\uFEFF\u00AD]/g;
-var CREDIT_LABEL_RE=/(?<![\p{L}\p{N}])MOVED[^\p{L}\p{N}\n]{0,3}BY(?!\p{L})/gu, REF_TOKEN='(?<![\\p{L}\\p{N}])\\d{1,4} ?[A-Za-z](?![\\p{L}\\p{N}])';
+var CREDIT_LABEL_RE=/(?<![\p{Lu}\p{N}])MOVED[^\p{L}\p{N}\n]{0,3}BY(?!\p{L})/gu, REF_TOKEN='(?<![\\p{L}\\p{N}])\\d{1,4} ?[A-Za-z](?![\\p{L}\\p{N}])';
 var CREDIT_REF_RE=new RegExp(REF_TOKEN,'u'), CREDIT_REF_ALL=new RegExp(REF_TOKEN,'gu');
-var CREDIT_NEXT_RE=new RegExp('[^\\p{L}\\p{N}\\n]{0,4}(?:passage ?)?(?:\\\\?[\\p{Ps}<][^\\p{Pe}>]{0,40}?)?'+REF_TOKEN,'iuy');
-var LINE_MARK_RE=/\(?(?<![\p{L}\p{N}])(?:\d{1,3}|[A-Za-z])[.)]|\[[ xX]\]|\[(?:\d{1,3}|[A-Za-z])\]/gu;
+var CREDIT_NEXT_RE=new RegExp('[^\\p{L}\\p{N}\\n]{0,6}(?:passage ?)?(?:\\\\?[\\p{Ps}<][^\\p{Pe}>]{0,40}?)?'+REF_TOKEN,'iuy');
+var LINE_MARK_RE=/\(?(?<![\p{L}\p{N}])(?:\d{1,3}|[A-Za-z])[.)]|\[[ xX]\]|\[(?:\d{1,3}|[A-Za-z])\]|(?<![\p{L}\p{N}])\d{1,3}:?(?![\p{L}\p{N}])/gu;
 var CREDIT_UNREADABLE='holds '+'MOVED BY'+' and a passage reference in a form the check cannot read: the line must open on the label and hold only the label, the reference and the words';
 function creditFold(t){
   if(/[^\x00-\x7F]/.test(t))t=t.normalize('NFKD').replace(/[\u115F\u1160\u3164\uFFA0\u2800]/g,' ').replace(/[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}\u{1D159}]/gu,'');
   // A tag of HTML's inline or block names is no word: "<b>MOVED BY</b>" opens on the label. "<MOVED BY>" is no such tag.
-  return t.replace(/[\x00-\x08\x0B-\x1F\x7F-\u009F]/g,'').replace(/<\/?(?:a|abbr|b|big|br|cite|code|del|div|em|font|i|ins|kbd|mark|p|q|s|samp|small|span|strike|strong|sub|sup|tt|u|var)(?:\s[^<>]{0,80})?\/?>/gi,' ').replace(/[*_~]/g,'').replace(/\s+/g,' ');
+  return t.replace(/\x1B\[[0-9;]{0,12}[A-Za-z]/g,'').replace(/[\x00-\x08\x0B-\x1F\x7F-\u009F]/g,'').replace(/<\/?(?:a|abbr|b|big|br|cite|code|del|div|em|font|i|ins|kbd|mark|p|q|s|samp|small|span|strike|strong|sub|sup|tt|u|var)(?:\s[^<>]{0,80})?\/?>/gi,' ').replace(/&(?:#\d{1,7}|#x[0-9A-Fa-f]{1,6}|[A-Za-z]{2,8});|\\[nrt]/g,' ').replace(/[*_~]/g,'').replace(/\s+/g,' ');
 }
 // One walk: whether words stand before the label is asked once, for the first label on the line (they stand before
 // every later one too); each label is then judged by the two characters before it and by what stands straight
@@ -2931,7 +2933,7 @@ function creditInForm(s){
   if(/^ *>/.test(s))return null;
   // A reference glued to the label ("MOVED BY2B", "MOVED BYPassage 2B") is read as one set off by a space.
   var f=creditFold(s).replace(/(MOVED[^\p{L}\p{N}\n]{0,3}BY)(?=\d|[Pp]assage)/gu,'$1 '), g=f.replace(/`/g,''), m, first=true, named=Object.create(null);
-  if(g.indexOf('MOVED')<0||!CREDIT_REF_RE.test(g))return null;
+  if(g.indexOf('MOVED')<0)return null;
   var form={ok:false,form:true,why:CREDIT_UNREADABLE};
   CREDIT_LABEL_RE.lastIndex=0;
   while((m=CREDIT_LABEL_RE.exec(g))){
