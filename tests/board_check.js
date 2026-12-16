@@ -535,6 +535,25 @@ node('render-board.js',['--run',fd]);
 var fdHtml=fs.readFileSync(path.join(fd,'board.html'),'utf8');
 check(fdHtml.indexOf('reads of the newest draft')<0&&fdHtml.indexOf('<p class="note">02-final read draft.md, an earlier draft; the newest is draft-2.md.</p>')>=0,'final draft: the board names the draft the final round read and marks it earlier');
 check(/<p class="final">02-final: S\/N 70% · no red flags · an earlier draft \(draft\.md\)<\/p>/.test(fdHtml),'final draft: the card\'s final line marks the earlier draft');
+// A long run of backticks in a checked answer does not hold the render (the cross-read of a2a59d2: the card's
+// Read aloud text went through a pattern that reread the run once for every character of it and every length
+// under it, so 4,000 backticks held render-board.js 6.3 s and 8,000 about 49 s). The real scripts, each render
+// under a limit of its own so a stall fails here and never holds the suite.
+// A run with no partner opens no span and every backtick is dropped; a run with a later single backtick opens a
+// span on its last backtick, as the pattern read it, and the span's own backticks stay in its words.
+[['8,000 backticks',8000,''],['200,000 backticks',200000,''],['200,000 backticks before a code span',200000,'`']].forEach(function(c){
+  var bt=node('new-run.js',['--readers','1','--draft','draft.md','--name','ticks-'+c[1]+(c[2]?'-span':''),'--model','Test Model']).stdout.trim();
+  node('packet.js',['--run',bt,'--round','01-sparring','--seat','seat-1']);
+  var bf=path.join(bt,'rounds','01-sparring','seat-1.answer.md');
+  write(bf,'RATING: 4/10\nThe board will ask for numbers and find none. '+'`'.repeat(c[1])+'\n\nUse '+c[2]+'the sheet'+c[2]+' first.\n');
+  var ck=node('check-answer.js',[bf,'--run',bt]);
+  check(ck.status===0,'board, '+c[0]+', the ground: the answer checks OK, got '+ck.status+' '+String(ck.stdout).slice(0,200));
+  var t0=Date.now(), rb=cp.spawnSync(process.execPath,[path.join(scripts,'render-board.js'),'--run',bt],{cwd:proj,encoding:'utf8',timeout:30000}), ms=Date.now()-t0;
+  check(rb.status===0&&ms<10000,'board, '+c[0]+': render-board.js must render at once, got status '+rb.status+(rb.error?' '+rb.error.code:'')+' in '+ms+' ms');
+  var page=rb.status===0?fs.readFileSync(path.join(bt,'board.html'),'utf8'):'';
+  var spoken=(/<div class="seat-text" hidden>([\s\S]*?)<\/div>/.exec(page)||[])[1]||'';
+  check(spoken.indexOf('The board will ask for numbers and find none.')>=0&&spoken.indexOf('the sheet first.')>=0&&(spoken.indexOf('`')<0)===!c[2],'board, '+c[0]+': the card\'s Read aloud text holds the words'+(c[2]?'':' with no backtick')+', got '+JSON.stringify(spoken.slice(0,160)));
+});
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'board_check: '+failures.length+' failure(s), ':'board_check: all passed, ')+passes+' checks');

@@ -296,7 +296,9 @@ function hostOf(url){ return stripScheme(url).replace(/^www\./i,'').split(/[\/?#
 function canonMatch(canon,page){
   var paras=String(canon||'').replace(/\r\n/g,'\n').split(/\n\s*\n/).map(function(p){return normalizeQuote(p);}).filter(Boolean);
   var hay=normalizeQuote(String(page||''));
-  var found=paras.filter(function(p){return holdsWords(hay,p);}).length;
+  // A paragraph the canon repeats is looked for once.
+  var seen=new Map();
+  var found=paras.filter(function(p){ if(!seen.has(p))seen.set(p,holdsWords(hay,p)); return seen.get(p); }).length;
   return {found:found,of:paras.length,status:found&&found===paras.length?'matches':found?'partial':'not-found'};
 }
 // The page's text (issue 40): a page the host saved whole is HTML on most
@@ -2094,7 +2096,7 @@ function plainSpoken(text){
   // literal run such as "2**10" or "seat__total" is read as written; a code span is read whole, its backticks
   // dropped and its marks kept. A backtick left over is dropped.
   var held=[];
-  if(out.indexOf(CODE_HOLD)<0)out=out.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g,function(m,ticks,body){ held.push(body); return CODE_HOLD; });
+  if(out.indexOf(CODE_HOLD)<0){ out=holdCodeSpans(out,held); held=held.map(codeBody); }
   out=dropEmphasis(out).replace(/`/g,'');
   var k=0;
   if(held.length)out=out.replace(/\uE000/g,function(){ return held[k++]; });
@@ -2273,20 +2275,27 @@ var CONDITIONAL_RE=/\b(?:make|makes|making|made|until|before|once|if|unless|woul
 function verdictPhrases(text){
   var found=[];
   var flat=String(text||'').replace(/\s+/g,' ');
+  // The clause before a phrase is its last 60 characters at most, so the walk back stops there. The clause after
+  // one is read through places kept from phrase to phrase (ahead): the phrases come in rising order, so the next
+  // clause end, comma or dash, and the next clause word stand until the reading passes them. Each phrase looked
+  // for them again over the rest of the text, so a long text of phrases with no point in it held the checker
+  // (200,000 characters: 16 s).
   function clauseBefore(idx){
-    var start=idx;
-    while(start>0&&!/[.!?;:\n]/.test(flat[start-1]))start--;
-    return flat.slice(Math.max(start,idx-60),idx);
+    var start=idx, floor=Math.max(0,idx-60);
+    while(start>floor&&!/[.!?;:\n]/.test(flat[start-1]))start--;
+    return flat.slice(start,idx);
   }
+  function ahead(re){ var at=-2; return function(from){ if(at!==-1&&at<from){ re.lastIndex=from; var x=re.exec(flat); at=x?x.index:-1; } return at; }; }
+  var nextStop=ahead(/[.!?;:\n]/g), nextCut=ahead(/[,\u2014\u2013]/g), nextPiece=ahead(new RegExp(PIECE_CLAUSE_RE.source,'gi'));
   var re=new RegExp(NOT_READY_RE.source+'|'+READY_RE.source,'gi'), m;
   while((m=re.exec(flat))){
     var phrase=m[0];
     var notReady=NOT_READY_RE.test(phrase);
     NOT_READY_RE.lastIndex=0;
     if(notReady&&VERB_PHRASE_RE.test(phrase)&&!READY_PHRASE_RE.test(phrase)){
-      var rest=flat.slice(m.index+phrase.length), stop=rest.search(/[.!?;:\n]/);
-      var clause=stop<0?rest:rest.slice(0,stop);
-      if(!PIECE_OBJECT_RE.test(clause)&&!PIECE_CLAUSE_RE.test(clause.split(/[,—–]/)[0]))continue;
+      var from=m.index+phrase.length, stop=nextStop(from), end=stop<0?flat.length:stop, cut=nextCut(from), piece=nextPiece(from);
+      // The clause word counts up to the clause's first comma or dash; none of its words can hold one or a clause end.
+      if(!PIECE_OBJECT_RE.test(flat.slice(from,end))&&!(piece>=0&&piece<(cut>=0&&cut<end?cut:end)))continue;
     }
     var before=clauseBefore(m.index);
     if(!notReady){
@@ -2319,13 +2328,28 @@ function ownLines(lines){
 // lines of the seat's own rating. Each run of spaces and marks is read by one class with a required character between two runs, so a line
 // is read once whatever its length (four optional runs side by side reread a long run of spaces from every place in it).
 var STRAY_RATING_RE=/^(?:\s*(?:[-•+–—]|\d{1,3}[.)]|#{1,6})\s)?[\s*_`]*(?:(?:my|overall|final|new|updated|revised|current)[ \t]{1,3}){0,2}RATING[\s*_`]*(?:[:=–—-][\s*_`]*)?\d{1,2}\s*(?:\/\s*10|out\s+of\s+10)[\s*_`.!]*$/i;
+// The quoted stretches of one line, each replaced by a space, in one walk: a curly double quote to the next closing
+// one, a straight double quote to the next, a curly single quote to the next closing one, none across a line's end.
+// A mark with no closer after it on its line is left as written, and that is learned once for the line: a pattern
+// looked for the closer again from every such mark, so a long run of opening marks was reread from each of them.
+function dropQuotedLine(l){
+  var out='', pos=0, i=0, n=l.length, gone={};
+  while(i<n){
+    var c=l.charCodeAt(i), want=c===0x201C?0x201D:c===34?34:c===0x2018?0x2019:0;
+    if(!want||gone[want]){ i++; continue; }
+    var j=l.indexOf(String.fromCharCode(want),i+1);
+    if(j<0){ gone[want]=true; i++; continue; }
+    out+=l.slice(pos,i)+' '; pos=i=j+1;
+  }
+  return pos?out+l.slice(pos):l;
+}
 // The verdict a rated answer gives, for its number to agree with (finding 8): the seat's designated verdict line
 // first (the first paragraph after the rating line, or of the Answer section), then the rest of its own words. Quoted
 // words (the draft's or another seat's, in quotation marks or a > line) and the rewrite are never the seat's verdict.
 function ratedVerdict(text){
   var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/), own=ownLines(lines);
   // Single quotes count when they open after no letter or digit and close before none, so an apostrophe ("it's") never opens one.
-  var mine=lines.filter(function(l,i){ return i>0&&own[i]&&!/^\s*>/.test(l); }).join('\n').replace(/“[^”\n]*”|"[^"\n]*"|‘[^’\n]*’/g,' ').replace(/(^|[^\p{L}\p{N}])'[^'\n]*[^\s'\n]'(?![\p{L}\p{N}])/gu,'$1 ');
+  var mine=lines.filter(function(l,i){ return i>0&&own[i]&&!/^\s*>/.test(l); }).map(dropQuotedLine).join('\n').replace(/(^|[^\p{L}\p{N}])'[^'\n]*[^\s'\n]'(?![\p{L}\p{N}])/gu,'$1 ');
   return verdictOf(verdictLine('RATING\n'+mine,'rating'))||verdictOf(mine);
 }
 
@@ -2545,11 +2569,16 @@ function quoteSource(passage,quote){
   String(passage||'').split(/\n+/).forEach(function(l){ l.split(/(?<=[.!?…])\s+/).forEach(function(x){ x=x.trim(); if(x)sents.push(x); }); });
   function win(i,n){ return sents.slice(i,i+n).join(' ').replace(/\s+/g,' '); }
   // The first window of n sentences that holds the quote, or -1.
-  function first(n){ for(var i=0;i+n<=sents.length;i++)if(holdsQuote(normalizeQuote(win(i,n)),quote))return i; return -1; }
+  var tried={};
+  function first(n){ if(tried[n]!==undefined)return tried[n]; for(var i=0;i+n<=sents.length;i++)if(holdsQuote(normalizeQuote(win(i,n)),quote))return (tried[n]=i); return (tried[n]=-1); }
   // A window that holds the quote still holds it one sentence longer, so the fewest is found by halving (a passage
-  // of 1,200 one-word sentences took 29 s when every window of every size was tried).
+  // of 1,200 one-word sentences took 29 s when every window of every size was tried). The sizes are tried from one
+  // sentence up, doubling, before the halving: a quote stands in a sentence or two, and the halving alone began at
+  // half the passage, where every window is long (440 long sentences: 1 s for each credited line).
   if(!sents.length||first(sents.length)<0)return null;
-  var lo=1, hi=sents.length;
+  var lo=1, hi=sents.length, size=1;
+  while(size<hi&&first(size)<0){ lo=size+1; size*=2; }
+  if(size<hi)hi=size;
   while(lo<hi){ var mid=(lo+hi)>>1; if(first(mid)>=0)hi=mid; else lo=mid+1; }
   var at=first(lo);
   if(at<0)return null;
@@ -2559,12 +2588,19 @@ function quoteSource(passage,quote){
   var a=Math.max(0,Math.min(k-80,w.length-SOURCE_CAP)), b=Math.min(w.length,a+SOURCE_CAP);
   return (a>0?'…':'')+w.slice(a,b).trim()+(b<w.length?'…':'');
 }
+function asciiWord(c){ return (c>=48&&c<=57)||(c>=65&&c<=90)||(c>=97&&c<=122)||c===95; }
 function holdsWords(hay,needle){
   hay=String(hay||''); needle=String(needle||'');
   if(!needle)return false;
   var cps=Array.from(needle), first=cps[0], last=cps[cps.length-1];
   var startsNumber=numberAt(cps,0)||(SIGN_CHAR.test(first)&&numberAt(cps,1));
-  for(var i=hay.indexOf(needle);i>=0;i=hay.indexOf(needle,i+1)){
+  // A needle that opens on a letter, a digit or an underscore cannot stand right after one: the places after a
+  // match that follow such a character are passed in one walk, never matched and judged one by one (a short
+  // needle inside a long run of its own letters was judged at every letter of the run). The walk starts on the
+  // needle's own first character, so it moves for no other needle.
+  for(var i=hay.indexOf(needle), next;i>=0;i=hay.indexOf(needle,next)){
+    next=i+1;
+    while(next<hay.length&&asciiWord(hay.charCodeAt(next-1)))next++;
     var pre=Array.from(hay.slice(Math.max(0,i-64),i)), j=i+needle.length, post=Array.from(hay.slice(j,j+64));
     // An asterisk run joins as one mark ("2**3"): the character past the run is the other side.
     var k=pre.length-1, m=0;
@@ -2663,6 +2699,9 @@ function holdCodeSpans(s,held){
   }
   return out+s.slice(pos);
 }
+// A held code span without the backticks that open and close it: the run that closes it is whole, so its length
+// is counted from the end, and that many go from each end. A longer opening run leaves its extra backticks in.
+function codeBody(span){ var n=span.length, t=0; while(t<n&&span.charCodeAt(n-1-t)===96)t++; return span.slice(t,n-t); }
 function dropEmphasis(s){
   var held=[];
   if(s.indexOf(CODE_HOLD)<0)s=holdCodeSpans(s,held);
@@ -2780,16 +2819,19 @@ function movedByLines(text){
   return out;
 }
 // The blocks of a carried passage a quote may be found in: the passage cut at the lines the plugin's contract
-// or its own record puts there (the section labels, the rewrite's fence lines, the heading over a second pass),
-// so no quote is found in a heading or across two blocks.
+// or its own record puts there (the rating line that opens it, the section labels, the rewrite's fence lines, the
+// heading over a second pass), so no quote is found in a heading or across two blocks. The rating line is a block
+// of its own: words that begin on it would credit the other seat's number, and its two words back no change.
 function passageBlocks(text){
   var out=[], block=[];
-  String(text||'').split(/\r?\n/).forEach(function(l){
+  function close(){ var b=block.join('\n'); block=[]; if(b.trim())out.push(b); }
+  String(text||'').split(/\r?\n/).forEach(function(l,i){
     var bare=l.trim();
-    if(sectionLabelOf(l)||bare===REWRITE_BEGIN||bare===REWRITE_END||bare===CREW_PASS_HEADING){ if(block.length)out.push(block.join('\n')); block=[]; }
+    if(i===0&&parseRating(l)!==null){ out.push(l); return; }
+    if(sectionLabelOf(l)||bare===REWRITE_BEGIN||bare===REWRITE_END||bare===CREW_PASS_HEADING)close();
     else block.push(l);
   });
-  if(block.length)out.push(block.join('\n'));
+  close();
   return out;
 }
 
@@ -3109,6 +3151,6 @@ module.exports={
   BRIEF_UPDATE_RE:BRIEF_UPDATE_RE,BRIEF_UPDATE_SHOWN:BRIEF_UPDATE_SHOWN,briefUpdateParagraph:briefUpdateParagraph,newestBriefUpdate:newestBriefUpdate,briefUpdateWords:briefUpdateWords,
   URL_RE:URL_RE,liveCheck:liveCheck,crewPassRead:crewPassRead,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,pageText:pageText,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
   DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipInputs:flipInputs,flipOf:flipOf,packetPathOf:packetPathOf,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetFor:packetFor,EVIDENCE_UNVERIFIED:EVIDENCE_UNVERIFIED,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
-  normalizeQuote:normalizeQuote,bareLine:bareLine,holdCodeSpans:holdCodeSpans,quoteSource:quoteSource,holdsWords:holdsWords,passageBlocks:passageBlocks,checkFlip:checkFlip,
+  normalizeQuote:normalizeQuote,bareLine:bareLine,dropQuotedLine:dropQuotedLine,holdCodeSpans:holdCodeSpans,codeBody:codeBody,quoteSource:quoteSource,holdsWords:holdsWords,passageBlocks:passageBlocks,checkFlip:checkFlip,
   earlierDraftMark:earlierDraftMark,finalRoundDraft:finalRoundDraft,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
 };

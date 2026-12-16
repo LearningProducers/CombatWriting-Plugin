@@ -31,6 +31,10 @@
 //   - A rating line under one or two label words (my, overall, final, new, updated, revised, current) fails an
 //     unrated read on any line; a word outside the list, or more after the number, is no rating line; the
 //     pattern reads a long line at once.
+//   - The quoted words of a rated answer are put aside in one walk (lib.dropQuotedLine), the same result as the
+//     pattern it replaced, and a long run of opening quote marks is read at once.
+//   - The verdict phrases of an answer are read in one pass: a long answer of phrases with no point in it is
+//     checked at once.
 //
 // Run from the repo root:   node tests/rating_contract_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -312,6 +316,45 @@ check(crit('The ask is weak.\nRatings: 7/10 across the crew last round.\n','crit
   var f=path.join(tmp,'spaces.answer.md'); fs.writeFileSync(f,'The ask is weak.\nRATING: 7/10'+new Array(5001).join(' ')+'x\nMore.\n');
   var t=Date.now(), r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract','critique'],{encoding:'utf8',timeout:10000});
   check(r.status===0&&Date.now()-t<5000,'a rating before 5,000 spaces and a letter: the check must return at once and pass the line as prose; exit '+r.status+' after '+(Date.now()-t)+' ms');
+})();
+// The quoted words of a rated answer are put aside in one walk (lib.dropQuotedLine; the sweep after the cross-read of
+// a2a59d2): a pattern looked for the closing mark again from every opening one, so 20,000 curly opening marks on one
+// line held the checker, and every packet and render after it, 0.7 s each, and 200,000 past a minute. The walk gives
+// the pattern's own result on 20,000 short lines, and the real checker reads a long run at once.
+(function(){
+  var L=String.fromCharCode(0x201C), R=String.fromCharCode(0x201D), l=String.fromCharCode(0x2018), r=String.fromCharCode(0x2019);
+  var re=new RegExp(L+'[^'+R+'\\n]*'+R+'|"[^"\\n]*"|'+l+'[^'+r+'\\n]*'+r,'g'), al=[L,R,l,r,'"','"',"'",'a',' ','b','.',L,l,'\r'];
+  var seed=31, differs=0, first=null;
+  function rnd(k){ seed=(seed*1103515245+12345)&0x7fffffff; return seed%k; }
+  for(var i=0;i<20000;i++){ var s='', n=rnd(22); for(var j=0;j<n;j++)s+=al[rnd(al.length)]; if(s.replace(re,' ')!==lib.dropQuotedLine(s)){ differs++; if(first===null)first=s; } }
+  check(differs===0,'quoted words: the walk and the pattern it replaced differ on '+differs+' of 20,000 lines, the first '+JSON.stringify(first));
+  check(lib.dropQuotedLine('The note reads "ship it" and '+L+'kill it'+R+' and '+l+'hold'+r+' here.')==='The note reads   and   and   here.'&&lib.dropQuotedLine('An opening '+L+' with no closer, and "one more')==='An opening '+L+' with no closer, and "one more'&&lib.dropQuotedLine('')==='','quoted words: each quoted stretch of a line becomes a space, and a mark with no closer on its line stays as written');
+  [['curly double',L],['curly single',l],['curly double and a letter',L+'a'],['straight double and a space','" ']].forEach(function(c){
+    var f=path.join(tmp,'quotes-'+c[0].replace(/ /g,'-')+'.answer.md'); fs.writeFileSync(f,'RATING: 4/10\nNot ready: the ask hides. '+c[1].repeat(Math.ceil(200000/c[1].length)).trimEnd()+'\n');
+    var t=Date.now(), q=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract','rating'],{encoding:'utf8',timeout:20000}), ms=Date.now()-t;
+    check(q.status!==null&&!q.error&&ms<5000,'quoted words, 200,000 characters of '+c[0]+' opening marks: the check must return at once; status '+q.status+(q.error?' '+q.error.code:'')+' after '+ms+' ms');
+  });
+})();
+// The verdict phrases of an answer are read in one pass (the same sweep): each phrase walked back to its clause's start
+// and looked ahead for its clause's end over the rest of the text, so an answer over its cap, a long text of phrases
+// with no point in it, held the checker and every render of that failed read (200,000 characters of "ready to send":
+// 14.7 s on a2a59d2; "not ready to send" 12 s). The real checker returns at once, and names the cap.
+(function(){
+  [['ready to send ','ready'],['not ready to send ','not-ready'],['do not send it ','not-ready'],['I would not send it ','not-ready']].forEach(function(c){
+    var body=c[0].repeat(Math.ceil(400000/c[0].length)).trimEnd();
+    var f=path.join(tmp,'phrases-'+c[0].trim().replace(/ /g,'-')+'.answer.md'); fs.writeFileSync(f,'RATING: 5/10\nFine as it stands\n\n'+body+'\n');
+    var t=Date.now(), q=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract','rating'],{encoding:'utf8',timeout:20000}), ms=Date.now()-t;
+    check(q.status===1&&!q.error&&ms<6000&&/over the cap/.test(String(q.stdout)+String(q.stderr)),'verdict phrases, 400,000 characters of "'+c[0].trim()+'": the check must return at once and name the cap; status '+q.status+(q.error?' '+q.error.code:'')+' after '+ms+' ms: '+(String(q.stdout)+String(q.stderr)).slice(0,160));
+    var found=lib.verdictPhrases(body.slice(0,4000)+'. The close is good');
+    check(found.length>0&&found.every(function(x){ return x.verdict===c[1]; }),'verdict phrases, a run of "'+c[0].trim()+'": each is read as '+c[1]+', got '+JSON.stringify(found.slice(0,2))+' of '+found.length);
+  });
+  // The clause before a phrase is its last 60 characters; the clause after it ends at the next point, and its
+  // clause word counts up to the first comma or dash.
+  var far='not '+'x'.repeat(57)+' ready to send', near='not '+'x'.repeat(40)+' ready to send';
+  check(lib.verdictOf(far).verdict==='ready'&&lib.verdictOf(near).verdict==='not-ready','verdict phrases: a negation more than 60 characters before a ready phrase is out of its clause, one inside them is read; got '+lib.verdictOf(far).verdict+' and '+lib.verdictOf(near).verdict);
+  check(lib.verdictOf('I would not send the pricing. Anything yet is fine.')===null&&lib.verdictOf('I would not send the pricing, yet the close is fine.')===null&&lib.verdictOf('I would not send the pricing yet, the close is fine.').verdict==='not-ready'&&lib.verdictOf('I would not send the pricing. I would not ship the table yet.').index===32&&lib.verdictOf('I would not ship the table \u2014 yet.')===null&&lib.verdictOf('I would not ship the table as written \u2014 fix it.').verdict==='not-ready','verdict phrases: a clause word past the clause\'s end or past its first comma is not the clause\'s, and each phrase is read with its own clause');
+  var two=lib.verdictPhrases('I would not send it. You should not publish the phone number beside it, and I would not ship the table. Fix the close, as written it drags; I would not ship the rest yet.');
+  check(two.length===2&&two[0].index===2&&two[1].phrase==='would not ship'&&two[1].index===142,'verdict phrases: a clause end, a comma and a clause word behind a later phrase are not that phrase\'s; of four phrases the first and the last are verdicts, got '+JSON.stringify(two));
 })();
 var ov=named('seat-1.answer.md','S/N RATIO: 70%\nx\n',['--contract','sn']);
 check(ov.code===0&&ov.summary.contract==='sn','--contract sn on a plain answer file should apply the sn contract');

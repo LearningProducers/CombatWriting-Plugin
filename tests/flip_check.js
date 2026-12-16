@@ -47,7 +47,7 @@
 //     quote inside curly quotes stays inside, the first letter may take either case, and a case
 //     change past it is an alteration.
 //   - one passage, one block: the words are found in one block of the passage named
-//     (lib.passageBlocks), never across a section label, a rewrite's fence line, the heading over
+//     (lib.passageBlocks), never across the rating line that opens it, a section label, a rewrite's fence line, the heading over
 //     a second pass or the two passages of one seat.
 //   - check-flip.js reads the answer once: the logged hash is the checked text's. The verdict
 //     follows the packet the seat was sent: the passages it carried and the earlier rating it stated
@@ -585,6 +585,56 @@ heading('2B','The close feels weak','flip-invalid','the first pass\'s words unde
   [['The close is weak','The close is weak.'],['Dear board, buy it now','Dear board, buy it now.'],['Ship it after that','Ship it after that.'],['Press on the budget','Press on the budget.'],['I hold to all of it','I hold to all of it.']].forEach(function(c){
     var got=lib.checkFlip('RATING: 6/10\n'+mb('2A',c[0])+'\n',A1,'RATING: 8/10\nMine.\n',[psg(B2,text)],null);
     check(got.status==='flip-valid'&&got.source===c[1],'blocks, control: "'+c[0]+'" stands whole in one block, its source the sentence there; got '+got.status+' '+JSON.stringify(got.source));
+  });
+  // The rating line that opens a passage is a block of its own (the cross-read of a2a59d2): words that begin on
+  // it would credit the other seat's number. Only the first line is the contract's; a later line that reads like
+  // one is the seat's own words.
+  var plain='RATING: 4/10\nThe close is weak. Ship it after that.\nRATING: 6/10 is my number after a cut.\nRATING: 6/10\nwould follow the cut.\n';
+  check(JSON.stringify(lib.passageBlocks(plain))===JSON.stringify(['RATING: 4/10','The close is weak. Ship it after that.\nRATING: 6/10 is my number after a cut.\nRATING: 6/10\nwould follow the cut.\n']),'passageBlocks, the rating line: the line that opens the passage is a block of its own and no later line is; got '+JSON.stringify(lib.passageBlocks(plain)));
+  check(JSON.stringify(lib.passageBlocks('The close is weak.\nRATING: 4/10\nShip it.'))===JSON.stringify(['The close is weak.\nRATING: 4/10\nShip it.'])&&JSON.stringify(lib.passageBlocks('RATING: 4/10\n\n\nAnswer\n\n \n'+lib.REWRITE_BEGIN+'\n'))===JSON.stringify(['RATING: 4/10']),'passageBlocks, the rating line: a passage that opens on other words is one block, and a block of blank lines is none');
+  [['RATING: 4/10 The close','the rating line and the words under it'],['4/10 The close is weak','the number and the words under it'],['RATING: 4/10 The close is weak. Ship it after that','the rating line before a whole sentence']].forEach(function(c){
+    var got=lib.checkFlip('RATING: 6/10\n'+mb('2A',c[0])+'\n',A1,'RATING: 8/10\nMine.\n',[psg(B2,plain)],null);
+    check(got.status==='flip-invalid'&&got.reason===notIn('2A'),'blocks, '+c[1]+': "'+c[0]+'" begins on the other seat\'s rating line; got '+got.status+' '+(got.reason||''));
+  });
+  [['The close is weak','The close is weak.'],['The close is weak. Ship it after that','The close is weak. Ship it after that.'],['RATING: 6/10 is my number','RATING: 6/10 is my number after a cut.'],['after a cut. RATING: 6/10 would follow','RATING: 6/10 is my number after a cut. RATING: 6/10 would follow the cut.']].forEach(function(c){
+    var got=lib.checkFlip('RATING: 6/10\n'+mb('2A',c[0])+'\n',A1,'RATING: 8/10\nMine.\n',[psg(B2,plain)],null);
+    check(got.status==='flip-valid'&&got.source===c[1],'blocks, control under a rating line: "'+c[0]+'" stands in the block under it; got '+got.status+' '+JSON.stringify(got.source||got.reason));
+  });
+})();
+// Two stalls found by an outside reader after the cross-read of a2a59d2, and cured.
+// One: the sentence a quote was cut from was looked for by halving from half the passage, where every window is
+// long, once for every line that credited it (440 long sentences: 1 s a line, 40 lines past 40 s, in check-flip.js
+// and in each render). The sizes are tried from one sentence up.
+// Two: a short needle inside a long run of its own letters was judged at every letter (a canon of one-letter
+// paragraphs against a page of 200,000 of that letter: 2.5 s for 20 paragraphs, 12.6 s for 100). Such places
+// are passed in one walk, and a paragraph the canon repeats is looked for once.
+(function(){
+  var A1={id:'seat-1',model:'Atlas',company:'Company A'}, B2={id:'seat-2',model:'Beacon',company:'Company B'};
+  // The fewest sentences, at sizes that are no power of two, in a passage of many sentences.
+  var filler=''; for(var fi=0;fi<300;fi++)filler+='Filler '+fi+' stands here. ';
+  var passage='RATING: 4/10\n'+filler+'The first ask. The second ask. The third ask. The fourth ask. The fifth ask. '+filler;
+  [['The first ask','The first ask.'],['ask. The second ask. The third','The first ask. The second ask. The third ask.'],['first ask. The second ask. The third ask. The fourth ask. The fifth','The first ask. The second ask. The third ask. The fourth ask. The fifth ask.'],['fourth ask. The fifth ask. Filler 0 stands','The fourth ask. The fifth ask. Filler 0 stands here.'],['Filler 299 stands here. The first ask. The second ask. The third ask. The fourth ask. The fifth ask. Filler 0','Filler 299 stands here. The first ask. The second ask. The third ask. The fourth ask. The fifth ask. Filler 0 stands here.']].forEach(function(c){
+    var got=lib.checkFlip('RATING: 6/10\n'+mb('2A',c[0])+'\n',A1,'RATING: 8/10\nMine.\n',[psg(B2,passage)],null);
+    check(got.status==='flip-valid'&&got.source===c[1],'the source, fewest sentences: "'+c[0]+'" was cut from '+JSON.stringify(c[1])+'; got '+got.status+' '+JSON.stringify(got.source));
+  });
+  var twice=lib.checkFlip('RATING: 6/10\n'+mb('2A','The first ask')+'\n'+mb('2A','second ask. The third')+'\n'+mb('2A','The first ask')+'\n',A1,'RATING: 8/10\nMine.\n',[psg(B2,passage)],null);
+  check(twice.status==='flip-valid'&&JSON.stringify(twice.credits.map(function(c){ return c.source; }))===JSON.stringify(['The first ask.','The second ask. The third ask.','The first ask.']),'the source, line by line: three lines, two of them the same words, each carry their own source; got '+JSON.stringify(twice.credits&&twice.credits.map(function(c){ return c.source; })));
+  // Whole words at the edge of a run of the needle's own letters.
+  [['aaaa','a',false],['aaa a aaa','a',true],['aaaa a','a',true],['a aaaa','a',true],['aaaa_a','a',false],['aaaa-a','a',true],['1a a1','a',false],['112 2','2',true],['1122','2',false],['x2 2x','2',false],['aaaéa','a',false],['aaa éa aé','a',false],['aa.a','a',true],['ab ab abab','ab',true],['abab','ab',false],['$5 55','5',false],['$5 5 55','5',true],['55','5',false],['a1 1','1',true],['x(late) a','(late)',true],['a$5 b','$5',false],['a.5 b','.5',false],['ab-a','-a',true],["a-ab a-a","-a",true],["x(late)y x(late)","(late)",true],["a*b*c a*b*","*b*",true],["a\"b c\"d a\"b c\"","\"b c\"",true],['ab*a*','*a*',true],['ab"a b"','"a b"',true]].forEach(function(c){
+    check(lib.holdsWords(c[0],c[1])===c[2],'whole words in a run: '+JSON.stringify(c[1])+' in '+JSON.stringify(c[0])+' should read '+c[2]+', got '+lib.holdsWords(c[0],c[1]));
+  });
+  // A paragraph the canon repeats is looked for once and counted each time it stands in the canon.
+  check(JSON.stringify(lib.canonMatch('Buy it now.\n\nBuy it now.\n\nNot there.','Buy it now. More words.'))==="{\"found\":2,\"of\":3,\"status\":\"partial\"}"&&lib.canonMatch('Buy it now.\n\nBuy it now.','Buy it now. More words.').status==='matches'&&JSON.stringify(lib.canonMatch('Gone.\n\nGone.\n\nGone.','Nothing here.'))==="{\"found\":0,\"of\":3,\"status\":\"not-found\"}",'canon, a repeated paragraph: found twice of three, a match when every paragraph stands, none of three; got '+JSON.stringify(lib.canonMatch('Buy it now.\n\nBuy it now.\n\nNot there.','Buy it now. More words.')));
+  // Timed, each in a process of its own under a limit, so a stall fails here and never holds the suite.
+  var libPath=JSON.stringify(path.join(scripts,'lib.js'));
+  [['40 lines credit a sentence of a passage of 440 long sentences','var long="";for(var i=0;i<440;i++)long+="x".repeat(438)+". ";var lines="";for(var k=0;k<40;k++)lines+="MOVED BY [2A]: \\"The ask hides in the close\\"\\n";var r=lib.checkFlip("RATING: 8/10\\n"+lines,{id:"seat-1"},"RATING: 4/10\\nMine.\\n",[{ref:"2A",pass:"answer",seat:{id:"seat-2",model:"Beacon"},text:"RATING: 4/10\\n"+long+"\\nThe ask hides in the close.\\n"}],null);var out=r.status+" "+r.credits.length+" "+r.credits[39].source;','flip-valid 40 The ask hides in the close.'],
+   ['40 lines credit 40 sentences of that passage','var long="";for(var i=0;i<440;i++)long+="x".repeat(430)+" word "+i+". ";var lines="";for(var k=0;k<40;k++)lines+="MOVED BY [2A]: \\"x word "+(k*11)+". x\\"\\n";var r=lib.checkFlip("RATING: 8/10\\n"+lines.replace(/x word/g,"x".repeat(430)+" word").replace(/\\. x\\"/g,". "+"x".repeat(430)+"\\""),{id:"seat-1"},"RATING: 4/10\\nMine.\\n",[{ref:"2A",pass:"answer",seat:{id:"seat-2",model:"Beacon"},text:"RATING: 4/10\\n"+long}],null);var out=r.status+" "+(r.credits?r.credits.length:r.reason);','flip-valid 40'],
+   ['a canon of 100 one-letter paragraphs against a page of 200,000 of that letter','var r=lib.canonMatch("a\\n\\n".repeat(100),"a".repeat(200000));var out=r.status+" "+r.found+" of "+r.of;','not-found 0 of 100'],
+   ['a canon of 66,666 one-letter paragraphs against that page, each paragraph looked for once','var r=lib.canonMatch("a\\n\\n".repeat(66666),"a".repeat(200000));var out=r.status+" "+r.found+" of "+r.of;','not-found 0 of 66666'],
+   ['a canon of 300 rising runs of one letter against that page','var d="";for(var k=1;k<=300;k++)d+="a".repeat(k)+"\\n\\n";var r=lib.canonMatch(d,"a".repeat(200000)+" a");var out=r.status+" "+r.found+" of "+r.of;','partial 1 of 300']].forEach(function(c){
+    var src='var lib=require('+libPath+');var t=Date.now();'+c[1]+'process.stdout.write(String(Date.now()-t)+"|"+out);';
+    var r=cp.spawnSync(process.execPath,['-e',src],{encoding:'utf8',timeout:20000}), parts=String(r.stdout||'').split('|');
+    check(r.status===0&&parseInt(parts[0],10)<6000&&parts.slice(1).join('|')===c[2],'read at once, '+c[0]+': want '+JSON.stringify(c[2])+' in under 6 s; got status '+r.status+(r.error?' '+r.error.code:'')+', '+JSON.stringify(String(r.stdout).slice(0,200))+' '+String(r.stderr||'').slice(0,200));
   });
 })();
 // 7. check-flip.js judges no flip on an answer the answer check refuses: a 7, a rating out of range, a
@@ -1614,6 +1664,16 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     var t0=process.hrtime.bigint(); lib.normalizeQuote(c[1]); var ms=Number(process.hrtime.bigint()-t0)/1e6;
     check(ms<10000,'code spans: '+c[0]+' must be read at once, took '+Math.round(ms)+' ms');
   });
+  // The voice reads a code span without the backticks around it (lib.codeBody on a held span): the same words as
+  // the pattern it replaced kept, on the same 20,000 texts (the cross-read of a2a59d2: the voice's reader kept
+  // its own copy of the pattern, and 4,000 backticks in an answer held a render of the board 6.3 s).
+  function oldBodies(t){ var b=[]; t.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g,function(mm,ticks,body){ b.push(body); return ''; }); return b.join(String.fromCharCode(1)); }
+  function newBodies(t){ var h=[]; lib.holdCodeSpans(t,h); return h.map(lib.codeBody).join(String.fromCharCode(1)); }
+  var seedC=99, differsC=0, firstC=null;
+  function rndC(k){ seedC=(seedC*1103515245+12345)&0x7fffffff; return seedC%k; }
+  for(var tc=0;tc<20000;tc++){ var sc='', lc=1+rndC(24); for(var uc=0;uc<lc;uc++)sc+=alphabet[rndC(alphabet.length)]; if(oldBodies(sc)!==newBodies(sc)){ differsC++; if(firstC===null)firstC=sc; } }
+  check(differsC===0,'code spans, the voice: the held span without its backticks and the pattern\'s own body differ on '+differsC+' of 20,000 texts, the first '+JSON.stringify(firstC));
+  check(lib.codeBody('`a`')==='a'&&lib.codeBody('``a`b``')==='a`b'&&lib.codeBody('```x``')==='`x'&&lib.codeBody('` `` `')===' `` ','code spans, the voice: as many backticks go from each end as close the span, and the ones inside stay');
   // A line's marks are dropped at its two ends in one walk (lib.bareLine, which the rewrite's fence reader and the
   // board use): the same result as the pattern it replaced on 20,000 short lines, and a long run of marks inside a
   // line, in the seat's words and in the passage both, read at once (200,000 asterisks took 24 s).

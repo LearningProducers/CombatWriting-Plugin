@@ -280,6 +280,19 @@ var slib=require(path.join(scripts,'lib.js'));
 [['Use `2**10` seats.','Use 2**10 seats.'],['Call `__init__` first.','Call __init__ first.'],['The seats are 2**10 in all.','The seats are 2**10 in all.'],['The close is **soft** and *late*.','The close is soft and late.'],['Keep a_snake_case_word.','Keep a_snake_case_word.']].forEach(function(c){
   check(slib.spokenPlain(c[0])===c[1],'spoken text: '+JSON.stringify(c[0])+' should read '+JSON.stringify(c[1])+', got '+JSON.stringify(slib.spokenPlain(c[0])));
 });
+// A code span with backticks inside it keeps them, and a long run of backticks with no partner is read at once
+// (the cross-read of a2a59d2: the voice's reader kept its own copy of a pattern that reread such a run once for
+// every character of it and every length under it; 4,000 backticks took 6.2 s and 8,000 took 49 s). Each run is
+// timed in a process of its own under a limit, so a stall fails here and never holds the suite.
+[['Read ``a`b`` aloud.','Read a`b aloud.'],['Odd ```x`` run.','Odd `x run.'],['A lone ` mark and `one` span.','A lone  mark and one span.'],['Keep `*stars*` and drop *these*.','Keep *stars* and drop these.']].forEach(function(c){
+  check(slib.spokenPlain(c[0])===c[1],'spoken text, code spans: '+JSON.stringify(c[0])+' should read '+JSON.stringify(c[1])+', got '+JSON.stringify(slib.spokenPlain(c[0])));
+});
+[['8,000 backticks',"'`'.repeat(8000)"],['200,000 backticks',"'`'.repeat(200000)"],['200,000 backticks after a letter each',"'a`'.repeat(100000)"],['runs of every length up to 600',"(function(){ var o=''; for(var q=1;q<=600;q++)o+='`'.repeat(q)+'a'; return o; })()"]].forEach(function(c){
+  var src='var lib=require('+JSON.stringify(path.join(scripts,'lib.js'))+'); var t=Date.now(); var out=lib.spokenPlain("RATING: 4/10\\nThe ask hides. "+'+c[1]+',"I hold. "+'+c[1]+'); process.stdout.write(String(Date.now()-t)+" "+(out.indexOf("`")<0?"clean":"backticks left"));';
+  var r=cp.spawnSync(process.execPath,['-e',src],{encoding:'utf8',timeout:20000});
+  var parts=String(r.stdout||'').split(' ');
+  check(r.status===0&&parseInt(parts[0],10)<5000&&parts.slice(1).join(' ')==='clean','spoken text, '+c[0]+': read at once with every backtick dropped; got status '+r.status+(r.error?' '+r.error.code:'')+', '+JSON.stringify(r.stdout)+' '+String(r.stderr||'').slice(0,200));
+});
 if(failures.length){ console.log('speak_check: '+failures.length+' failure(s), '+(passes+failures.length)+' checks'); failures.forEach(function(f){console.log('  FAIL '+f);}); }
 else console.log('speak_check: all passed, '+passes+' checks');
 process.exit(failures.length?1:0);
