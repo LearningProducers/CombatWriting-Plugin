@@ -1768,7 +1768,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   var c1=node('check-answer.js',[path.join(d2,'seat-1.answer.md'),'--run',run]), f1=flip(nested);
   var cell1=lib.runState(run).rounds.filter(function(r){ return r.round===R2; })[0].cells['seat-1'];
   check(c1.status===0&&f1.exit===0&&f1.line===VALID&&cell1.kind==='flip-valid'&&cell1.rating===6,'credit line, a verdict inside the credited words: the read checks OK, the change is valid and the 6 is the seat\'s rating; got check '+c1.status+' '+c1.stdout.split('\n')[0]+', '+f1.line+', state '+cell1.kind+' '+cell1.rating);
-  [['the inner marks escaped','MOVED BY [2A]: "'+V.replace(/"/g,'\\"')+'"'],['curly marks outside','MOVED BY [2A]: '+ch(0x201C)+V+ch(0x201D)],['single marks outside','MOVED BY [2A]: \''+V+'\''],['no marks outside','MOVED BY [2A]: '+V],['the line in bold','**MOVED BY [2A]: "'+V+'"**']].forEach(function(c){
+  [['the inner marks escaped','MOVED BY [2A]: "'+V.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"'],['curly marks outside','MOVED BY [2A]: '+ch(0x201C)+V+ch(0x201D)],['single marks outside','MOVED BY [2A]: \''+V+'\''],['no marks outside','MOVED BY [2A]: '+V],['the line in bold','**MOVED BY [2A]: "'+V+'"**']].forEach(function(c){
     var f=flip(sect(6,'The request is incomplete.',c[1]));
     check(f.exit===0&&f.line===VALID,'credit line, a verdict inside the credited words, '+c[0]+': want '+VALID+'; got '+f.line);
   });
@@ -1941,6 +1941,55 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   var g1=node('check-flip.js',['--run',run2,'--round',R2,'--seat','seat-1']).stdout.split('\n')[0], g2=node('check-flip.js',['--run',run2,'--round',R2,'--seat','seat-2']).stdout.split('\n')[0];
   check(g1==='FIRST rating 6/10, nothing earlier to hold or flip'&&g2==='STAND at 6/10','credit line, a prompt that copies the packet\'s sentence: seat-1\'s 6 is a first rating and seat-2 stands at its own 6; got '+g1+' / '+g2);
   var E={rating:4,round:R1};
+  // 9. Astra's sixth recheck of 2d93e8c, each reproduction. Five feet are not five inches, in a credit and in canon.
+  var C0={id:'seat-3',model:'Test Gamma',company:'OpenAI'}, EN=ch(0x2013), FT='The 5\' panel is too wide.', IN='The 5" panel is too wide.';
+  check(lib.normalizeQuote(FT)!==lib.normalizeQuote(IN)&&lib.normalizeQuote('The 5'+ch(0x2019)+' panel')===lib.normalizeQuote('The 5\' panel')&&lib.holdsWords(lib.normalizeQuote('Seat 3 said "go" and stop.'),lib.normalizeQuote('said \'go\' and stop')),'sixth recheck, a single mark after a digit is a foot mark and stays one; a single-quoted quotation still equals a double-quoted one');
+  var fFt=lib.checkFlip('RATING: 6/10\n\nMOVED BY [2A]: "'+IN+'"\n',A,'RATING: 8/10\n\nIt works.\n',[psg(B,'RATING: 6/10\n\n'+FT),psg(C0,'RATING: 6/10\n\n'+IN)]);
+  check(fFt.status==='flip-invalid'&&/they stand in \[3A\]: misattributed$/.test(fFt.reason)&&lib.canonMatch(FT,IN).status==='not-found','sixth recheck, inches credited to the passage in feet: INVALID, misattributed to [3A]; canon in feet is not found on a page in inches; got '+fFt.status+' '+fFt.reason);
+  // A decorated range is one number: neither end is credited alone; the whole range is.
+  check(unit('Allow $10'+EN+'$20 per day.','MOVED BY [2A]: "$20 per day."')==='flip-invalid'&&unit('Allow 10%'+EN+'20% per day.','MOVED BY [2A]: "20% per day."')==='flip-invalid'&&unit('We allow $10'+EN+'$20 per day.','MOVED BY [2A]: "We allow $10"')==='flip-invalid'&&unit('We allow 10%/20% per day.','MOVED BY [2A]: "We allow 10%"')==='flip-invalid'&&unit('Allow $10'+EN+'$20 per day.','MOVED BY [2A]: "Allow $10'+EN+'$20 per day."')==='flip-valid'&&unit('Allow 10%'+EN+'20% per day.','MOVED BY [2A]: "Allow 10%'+EN+'20% per day."')==='flip-valid'&&unit('Prices'+EN+'20 per day at most.','MOVED BY [2A]: "20 per day at most"')==='flip-valid','sixth recheck, a currency or percent range: an end alone is INVALID, the whole range and a number after a word dash are valid');
+  // Through the scripts: the credited words, found in the passage, are never the seat's verdict, whatever marks they
+  // hold; the record's sentence is the one that holds the words; a credit in a code fence counts for nothing.
+  var BOLD='The button says **"ready to send"** without a date.', DASH='The heading reads'+EM+'"ready to send"'+EM+'without a deadline.', INCH='The label is 5" wide and ready to send.', IDS='Check **case**, **spacing**, **punctuation** and **spelling**. Never use user_id here. Use userid here.';
+  var run3=ground('credit-six'), s1=path.join(run3,'rounds',R1), s2=path.join(run3,'rounds',R2);
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run3,'--round',R1,'--seat',s,'--sn','sn.md','--rerate']); });
+  fs.writeFileSync(path.join(s1,'seat-1.answer.md'),sect(8,'The ask is clear and it works as it stands.'));
+  fs.writeFileSync(path.join(s1,'seat-2.answer.md'),sect(8,'The ask holds. '+BOLD+' '+DASH+' '+INCH+'\n\n'+IDS));
+  ['seat-1','seat-2'].forEach(function(s){ var c=node('check-answer.js',[path.join(s1,s+'.answer.md'),'--run',run3]); check(c.status===0,'sixth recheck, the ground: '+s+'\'s first read checks OK, got '+c.stdout+c.stderr); });
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run3,'--round',R2,'--seat',s,'--rerate']); });
+  function six(text){
+    fs.writeFileSync(path.join(s2,'seat-1.answer.md'),text);
+    var c=node('check-answer.js',[path.join(s2,'seat-1.answer.md'),'--run',run3]), r=node('check-flip.js',['--run',run3,'--round',R2,'--seat','seat-1']), l=r.stdout.split('\n'), sum={};
+    try{ sum=JSON.parse(l[1]); }catch(e){}
+    return {check:c.status,line:l[0],sum:sum,cell:lib.runState(run3).rounds.filter(function(x){ return x.round===R2; })[0].cells['seat-1']};
+  }
+  [['bold',BOLD],['dashes',DASH],['an inch mark',INCH]].forEach(function(c){
+    var g=six(sect(6,'The request is incomplete.','MOVED BY [2A]: "'+c[1]+'"'));
+    check(g.check===0&&g.line===VALID&&g.cell.kind==='flip-valid'&&g.cell.rating===6,'sixth recheck, a verdict in quote marks under '+c[0]+' inside the credited words: the read checks OK, the change is valid and the 6 counts; got check '+g.check+', '+g.line+', state '+g.cell.kind+' '+g.cell.rating);
+  });
+  var gO=six(sect(6,'The request is incomplete.','MOVED BY [2A]: "'+BOLD+'" It ships as it is.'));
+  check(gO.check===1&&/^FAILED READ: .*the answer's words say it ships as it is/.test(gO.line),'sixth recheck, the seat\'s own verdict after such a credit: a failed read; got '+gO.line);
+  var gS=six(sect(6,'The request is incomplete.','MOVED BY [2A]: "Use userid here."'));
+  check(gS.line===VALID&&gS.sum.source==='Use userid here.'&&gS.cell.flip_source==='Use userid here.','sixth recheck, the sentence shown is the one that holds the words, never "Never use user_id here."; got '+JSON.stringify(gS.sum.source)+' / '+JSON.stringify(gS.cell.flip_source));
+  ['~~~','```'].forEach(function(f){
+    var g=six(sect(6,'The request is incomplete.','An example of the line:\n'+f+'\nMOVED BY [2A]: "Use userid here."\n'+f));
+    check(g.line==='FLIP 8 to 6, INVALID: rating changed with no MOVED BY line','sixth recheck, the only credit inside a '+f+' fence counts for nothing, as the rating check reads a fence; got '+g.line);
+  });
+  check(unit(Q,'~~~\nexample\n~~~\n'+good)==='flip-valid','sixth recheck, a credit after a closed fence counts');
+  // The probe of this cure: a closing mark after closing emphasis closes, and marks that nest and never pair close
+  // on the next mark, so the seat's own verdict after them is read, with the passages and without.
+  var PL='the opening is clear and the ask is plain', pPL=[{ref:'2A',text:'RATING: 6/10\n\n'+PL+'.'}];
+  ['"**'+PL+'**"'+EM+'It ships as it is.','"**'+PL+'**""It ships as it is.','"_'+PL+'_"It ships as it is.','"The note says "ready to send" without a date. It ships as it is.','"the ~"x" opening is clear\'**Ready to ship.~Ready to ship.'].forEach(function(c){
+    var t=sect(6,'The request is incomplete.','MOVED BY [2A]: '+c), w=lib.checkAnswer(t,600,'rating',{sections:true,passages:pPL}), wo=lib.checkAnswer(t,600,'rating',{sections:true});
+    check(!w.ok&&!wo.ok,'sixth recheck, the seat\'s own verdict after '+JSON.stringify(c.slice(0,24))+'...: a failed read with the passages and without; got '+w.ok+' / '+wo.ok);
+  });
+  var tH=process.hrtime.bigint(), hl=[]; for(var hi=0;hi<1000;hi++)hl.push('MOVED BY [2A]: "'+new Array(21).join('-"x').slice(hi%3)+'"');
+  var wH=lib.checkAnswer(sect(6,'The request is incomplete.',hl.join('\n')),100000,'rating',{sections:true,passages:[{ref:'2A',text:'RATING: 6/10\n\n'+new Array(66001).join('-"x')}]}), msH=Number(process.hrtime.bigint()-tH)/1e6;
+  check(msH<1000,'sixth recheck, 1,000 credit lines against a passage of 198,000 characters: checked in '+Math.round(msH)+' ms (17 s in the first cure)');
+  // The verdict line keeps the sentence's own end mark at its cut: a question mark, a period inside a quotation.
+  var MORE=' More words follow here and they run on past the limit of the verdict line by a long way, so the cut must fall somewhere near here.';
+  check(lib.verdictLine('RATING: 6/10\n\nIs this the note that asks for the meeting on Friday with enough of a reason to say yes at once?'+MORE,'rating')==='Is this the note that asks for the meeting on Friday with enough of a reason to say yes at once?'&&lib.verdictLine('RATING: 6/10\n\nSeat 2 wrote "the hour is missing and the note cannot go out on Friday as it stands."'+MORE,'rating')==='Seat 2 wrote "the hour is missing and the note cannot go out on Friday as it stands.','sixth recheck, the verdict line cut keeps its question mark, and ends on the period inside a quotation');
+  check(/among what it holds: [^.]*the words a seat quoted where it changed its rating, with the sentences they came from, which can be a short answer whole/.test(fs.readFileSync(path.join(__dirname,'..','PRIVACY.md'),'utf8')),'sixth recheck, PRIVACY.md says the sentences a credit came from can be a short answer whole');
   check(lib.statedRating(null,E)===E&&lib.statedRating({event:'packet.built'},E)===E&&lib.statedRating({own_rating:null,own_rating_was:null},E)===null&&lib.statedRating({own_rating:R1,own_rating_was:null},E)===null&&JSON.stringify(lib.statedRating({own_rating:R1,own_rating_was:8},E))===JSON.stringify({rating:8,round:R1})&&lib.statedRating({own_rating:null},E)===null&&lib.statedRating({own_rating:R1},E)===E&&lib.statedRating({own_rating:'03-battle'},E)===null&&lib.statedRating({own_rating:R1},null)===null,'credit line, the earlier rating by the build line: the logged number, none where none was logged, and the packet\'s sentence only for a build before the number was logged, for the round it logged');
   fs.rmSync(proj,{recursive:true,force:true});
 })();

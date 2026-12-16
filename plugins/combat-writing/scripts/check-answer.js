@@ -70,7 +70,8 @@ if(runDir&&round){
     if(cut){text=cut.text+'\n';bytes=Buffer.from(text,'utf8');fs.writeFileSync(file,bytes);truncated=Object.assign({by:'checker'},cut.truncated);}
   }
 }
-var result=lib.checkAnswer(text,cap,contract,{sections:sections,rewrite:rewrite});
+// A credit's words found in the passage it names are that seat's, never this seat's verdict (lib.ratedVerdict).
+var result=lib.checkAnswer(text,cap,contract,{sections:sections,rewrite:rewrite,passages:runDir&&round?function(){ return lib.carriedPassages(runDir,round,seatId); }:null});
 // The copy check (issue 107): a rewrite measured against the rewrites carried in the seat's packet.
 var copy=(rewrite&&runDir&&round&&result.rewrite)?lib.rewriteCopy(runDir,round,seatId,text,lib.readSeats(runDir).seats||[],lib.readLog(runDir)):null;
 // On the second check a section fault is a note, not a failure (issue 80): the seat was sent back once
