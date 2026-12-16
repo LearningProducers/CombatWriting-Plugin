@@ -304,7 +304,8 @@ function numberTokenEnds(s,p){
   return signedAt(Array.from(s.slice(k,p).replace(/^[(\[{"'\u201C\u2018\u00AB]+/,'')),0);
 }
 // A cut beside a number is refused when it can take part of a quantity (exact or refuse): a credit that opens on a
-// digit, a sign, a currency sign, a unit mark, a range mark or a power after one of them, a point or a comma after a digit, or after a number, across
+// digit, a sign, a currency sign, a unit mark, a range mark or a power after one of them, a point or a comma after a digit, a mark after the same mark or a
+// character after a backslash (the second of "<<" or "\\\\", the one an escape protects), or after a number, across
 // one space at most; a word straight after a number (no identifier) and a space, or after a unit mark (it may be the unit), or inside a pair joined by a slash ("km/h", "and/or"); a
 // credit that ends on a quantity before anything but a clause's closing mark ("The limit is 5" of "5 kg"), a quote
 // mark after a number closing only words quoted whole; a cut inside a hyphenated word ("refundable" of
@@ -339,6 +340,7 @@ function whereWords(hay,needle){
     // ("-10%" in "5%-10%"): no edge.
     var bx=b1===' '?b2:b1, ax=a1===' '?a2:a1;
     var openEdge=!b1?true
+      :b1==='\\'||(!firstWord&&!/\s/.test(first)&&b1===first)?false
       :(first==='.'||first===',')&&DIGIT_CHAR.test(b1)?false
       :startsNumber&&RANGE_WORD_BEFORE.test(hay.slice(Math.max(0,i-16),i))?false
       :(startsNumber||QTY_CHAR.test(first))&&bx&&(QTY_CHAR.test(bx)||numberEnds(hay,b1===' '?i-1:i))&&!(b1===bx&&RANGE_MARK.test(b1)&&/\p{L}$/u.test(b2)&&!/\p{N} ?\p{L}{1,4}$/u.test(hay.slice(Math.max(0,i-12),i-1)))?false

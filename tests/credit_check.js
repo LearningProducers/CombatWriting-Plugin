@@ -306,6 +306,12 @@ check(suggest('MOVED BY [2A] and [3B]: "'+LACKS+'"')==='MOVED BY ['+lib.SUGGEST_
   check(ms<2000,'the third probe: the line to write over 200,000 of '+JSON.stringify(x)+' took '+Math.round(ms)+' ms, the bound 2,000');
 });
 check(credit('One. A second ask is in the room today.','a second ask is in the room today').status==='flip-invalid','the third probe: a one-letter opener written small is another word');
+// The cross-read of 19d37bb: a credit that opens inside a run of marks or after an escape is one mark short.
+var BS=ch(92);
+[['Use '+BS+BS+'server'+BS+'share for backups.',BS+'server'+BS+'share for backups.'],['Run cat <<EOF to start.','<EOF to start.'],['Use a && b to chain them.','& b to chain them.'],[BS+BS+'server is the backup path.',BS+'server is the backup path.'],['One here. '+BS+BS+'server is the backup path.',BS+'server is the backup path.']].concat([BS+'#',BS+'*',BS+'_',BS+'[','##','@@','~~','((','<<','&&'].map(function(m){ return [m+m.charAt(m.length-1)+'x is the backup path.',m.charAt(m.length-1)+'x is the backup path.']; })).forEach(function(c){
+  check(credit(c[0],c[1]).status==='flip-invalid','the cross-read of 19d37bb: '+JSON.stringify(c[1])+' out of '+JSON.stringify(c[0])+' is one mark short, no credit');
+});
+check(lib.canonMatch(BS+'server'+BS+'share for backups.','Use '+BS+BS+'server'+BS+'share for backups.').status==='not-found'&&credit('Use '+BS+BS+'server'+BS+'share for backups.','Use '+BS+BS+'server'+BS+'share for backups.').status==='flip-valid'&&credit('Read "(see below) for the rest" now.','(see below) for the rest').status==='flip-valid'&&credit('Keep it so. #hash tags short.','#hash tags short.').status==='flip-valid','the cross-read of 19d37bb: the canon one mark short is not found; the whole path, a bracket after a quote mark and a mark after a space stand');
 // The page's text drops what a browser never shows, and one character is decoded one way.
 ['<p>Cancelled.</p>\n<template><!-- </template> -->Launch at noon.</template>','<p>Cancelled.</p>\n<template><template data-icon="<b>">Menu</template>Launch at noon.</template>','<p>Cancelled.</p>\n<template><script>var s="</template>";</script>Launch at noon.</template>','<img title="Launch at noon." src="x">','<!-- Launch at noon. -->'].forEach(function(page){
   check(lib.canonMatch('Launch at noon.',lib.pageText(page).text).status!=='matches','the eighth recheck, the shipped check: no match in '+JSON.stringify(page)+'; text '+JSON.stringify(lib.pageText(page).text));
@@ -321,20 +327,21 @@ check(ent[0]===ent[1]&&ent[1]===ent[2]&&ent[0]!=='matches','the eighth recheck, 
 // THE PROPERTIES, across combinations.
 // P1. One character of a unit, a sign, an identifier or code changed: the credit no longer stands, and the true one does.
 var seed=11; function rnd(k){ seed=(seed*1103515245+12345)&0x7fffffff; return seed%k; }
-// Every combination: ten swaps, four heads, four tails, the head plain and in bold, the quantity mid-sentence, at the
-// sentence's end and in bold beside its words: 960 rows.
-var swaps=[['5\'','5"'],['5%','5'+ch(0x2030)],['-10','10'],[ch(0x2212)+'10','+10'],['user_id','userid'],['`a\'b`','`a"b`'],['`x\\y`','`xy`'],['30'+ch(0xB0)+'C','30'+ch(0xB0)+'F'],['$20','20'],['10kg','10g']];
+// Every combination: seventeen swaps (an identifier, a case, code spaces, an escape and a compound among them), four
+// heads, four tails, the head plain and in bold, the quantity mid-sentence, at the sentence's end, in bold beside its
+// words, and the credit opening on it: 2,176 rows.
+var swaps=[['`SELECT _id`','`SELECT id`'],['_token','token'],['mW','MW'],['`a  b`','`a b`'],[BS+'*foo'+BS+'*','*foo*'],[BS+BS+'server',BS+'server'],['non-refundable','refundable'],['5\'','5"'],['5%','5'+ch(0x2030)],['-10','10'],[ch(0x2212)+'10','+10'],['user_id','userid'],['`a\'b`','`a"b`'],['`x\\y`','`xy`'],['30'+ch(0xB0)+'C','30'+ch(0xB0)+'F'],['$20','20'],['10kg','10g']];
 var pBad=0, pTrue=0, rows=0;
 var heads=['We set it at','The draft names','Keep the limit at','The page shows'], tails=['for the launch.','in the second line.','on every box.','before Friday.'];
-swaps.forEach(function(sw){ heads.forEach(function(h){ tails.forEach(function(t){ [0,1].forEach(function(b){ ['mid','end','bold'].forEach(function(at){
+swaps.forEach(function(sw){ heads.forEach(function(h){ tails.forEach(function(t){ [0,1].forEach(function(b){ ['mid','end','bold','open'].forEach(function(at){
   var em=b?'**'+h+'**':h;
   function put(q){ return at==='mid'?em+' '+q+' '+t:at==='end'?t.replace(/\.$/,'')+', '+em+' '+q+'.':em+' **'+q+'** '+t; }
-  var pas=put(sw[0]), right=put(sw[0]), wrong=put(sw[1]);
+  var pas=at==='open'?em+' '+sw[0]+' '+t:put(sw[0]), right=at==='open'?sw[0]+' '+t:put(sw[0]), wrong=at==='open'?sw[1]+' '+t:put(sw[1]);
   rows++;
   if(credit(pas,wrong).status!=='flip-invalid')pBad++;
   if(credit(pas,right).status!=='flip-valid')pTrue++;
 }); }); }); }); });
-check(rows===960&&pBad===0&&pTrue===0,'property, a changed unit, sign, identifier or code character: '+pBad+' of '+rows+' wrong credits stood and '+pTrue+' true ones failed');
+check(rows===2176&&pBad===0&&pTrue===0,'property, a changed unit, sign, identifier or code character: '+pBad+' of '+rows+' wrong credits stood and '+pTrue+' true ones failed');
 // P2. Emphasis on other words moves nothing: the same occurrence is selected, the same sentence shown.
 var moved=0;
 for(var e=0;e<60;e++){

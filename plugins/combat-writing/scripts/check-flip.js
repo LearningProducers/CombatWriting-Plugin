@@ -31,7 +31,7 @@
 // a quantity stands alone ("30" does not stand in "3:30", "-10%" in "5%-10%", nor "20kg" in "10kg-20kg"); a cut
 // that may take part of one is refused (a word straight after a number and a space, a number or a unit before a
 // word, an end of a range in words, the inside of a hyphenated word or a pair joined by a slash), and so is a cut
-// across an emphasis mark.
+// across an emphasis mark, or one that opens on a mark after the same mark or after a backslash ("<EOF" of "<<EOF").
 // The change is valid when the answer holds at least one MOVED BY line and every one of them names a passage the
 // packet carried that holds its words; each credit keeps the place of its words in the passage (`at`), and the
 // sentence shown is cut around that place, never found by a second search. It is INVALID, the rating shown, when
