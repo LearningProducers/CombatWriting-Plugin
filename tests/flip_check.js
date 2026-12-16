@@ -113,6 +113,21 @@
 //     code spans and a line's end marks are read in one walk, equal to the patterns they replaced on 20,000 texts
 //     each, and long runs of marks are judged at once; a colon between digits and a character of no width are no
 //     word edge; the source sentence is found by halving.
+//   - THE CREDIT LINE AND THE CODE AROUND IT, the review of 7a7a5e8: a credit whose words hold a verdict in quote
+//     marks of their own (plain, escaped, curly, under a 6 or a 9) is a sound read and a valid change, through
+//     check-answer.js, check-flip.js and the state; the seat's own verdict in its Answer, after the credit's last
+//     quote mark or on a line the check cannot read is still a failed read; a quotation that holds a quotation in
+//     prose goes whole. Sixteen spellings of the label (each emphasis mark, two spaces, a space of another kind,
+//     a character of no width, a checkbox, a heading) read alone and are each held beside a line that holds;
+//     eleven credits in form the check cannot read (mid-line, a tag, a table row, quote marks, wide letters, a
+//     hyphen or underscore in the label) mark the change INVALID with that reason, and seven lines of prose do
+//     not; the board says INVALID beside the line it shows in bold. No part of a number stands on a mark between
+//     two digits (twelve marks) and the whole range does; a hyphen before a number is its sign, never the dash
+//     after the reference. The sentence shown holds the credited words in either case of their first letter. One
+//     credit of 145 sentences out of 440, ten credits of 38 and a canon of accented letters against 175,000 of
+//     them are each read in under a second. Every complete rewrite fence is the rewrite's; a dash is no word; the
+//     earlier rating is the number the packet's build logged, and a prompt that copies the packet's sentence
+//     states none (lib.statedRating).
 //
 // Run from the repo root:   node tests/flip_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -1286,7 +1301,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
 // The net: a fault inside the flip check stops no record, board or state (lib.flipOf). The rating is shown and the
 //    change is marked INVALID with the fault named.
 // The seat's reason is its own words and is not read: no name, no word of saying and no word of denial in it gives
-//    a credit or takes one away.
+//    a credit or takes one away (a line that shows the label in capitals with a reference is a credit in form).
 (function(){
   var tr=astraRun('astra-technical',['Atlas','Beacon']);
   var TIMEOUT='The default timeout is missing';
@@ -1565,7 +1580,8 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
 
   // 6. The line's form.
   [['bold label','**MOVED BY [2A]:** "'+Q+'"'],['list mark','- MOVED BY [2A]: "'+Q+'"'],['numbered','1. MOVED BY [2A]: "'+Q+'"'],['heading mark','### MOVED BY [2A]: "'+Q+'"'],['bare reference, small letter','MOVED BY 2a: "'+Q+'"'],['round brackets and a dash','MOVED BY (2A) - "'+Q+'"'],['colon after the label','MOVED BY: [2A] "'+Q+'"'],['code marks','`MOVED BY [2A]:` "'+Q+'"'],['a long dash','MOVED BY [2A] — “'+Q+'”'],['a leading zero','MOVED BY [02A]: "'+Q+'"'],['indented, emphasis around the words','   MOVED BY [2A]: *"'+Q+'"*'],['title case with brackets and colon','Moved by [2A]: "'+Q+'"'],['the whole line in bold','**MOVED BY [2A]: "'+Q+'"**'],['the whole line in italics','*MOVED BY [2A]: "'+Q+'"*'],['the whole line in underscores','_MOVED BY [2A]: "'+Q+'"_'],['the whole line in code marks','`MOVED BY [2A]: "'+Q+'"`'],['a list mark and the line in code marks','- `MOVED BY [2A]: "'+Q+'"`'],['code marks for quote marks','MOVED BY [2A]: `'+Q+'`'],['the packet\'s word before the bracket','MOVED BY Passage [2A]: "'+Q+'"'],['the packet\'s word inside the bracket','MOVED BY [Passage 2A]: "'+Q+'"'],['escaped brackets','MOVED BY \\[2A\\]: "'+Q+'"']].forEach(function(c){ valid('form, '+c[0],c[1],'2A','answer','Test Beta'); });
-  [['quoted material','> MOVED BY [2A]: "'+Q+'"'],['the label inside a sentence','I was MOVED BY [2A]: "'+Q+'"'],['a sentence that opens on the words','Moved by [2A]\'s point about the hour, I drop to 6.'],['title case with no brackets','Moved by 2A: "'+Q+'"'],['another word','REMOVED BY [2A]: "'+Q+'"'],['a longer word','MOVED BYE [2A]: "'+Q+'"']].forEach(function(c){ invalid('no line, '+c[0],c[1],NO_LINE); });
+  [['quoted material','> MOVED BY [2A]: "'+Q+'"'],['a sentence that opens on the words','Moved by [2A]\'s point about the hour, I drop to 6.'],['title case with no brackets','Moved by 2A: "'+Q+'"'],['another word','REMOVED BY [2A]: "'+Q+'"'],['a longer word','MOVED BYE [2A]: "'+Q+'"']].forEach(function(c){ invalid('no line, '+c[0],c[1],NO_LINE); });
+  invalid('the label inside a sentence','I was MOVED BY [2A]: "'+Q+'"','line 6 holds MOVED BY and a passage reference in a form the check cannot read: the line must open on the label and hold only the label, the reference and the words');
   [['a seat id for the reference','MOVED BY seat-2: "'+Q+'"','no passage reference follows the label'],['a model for the reference','MOVED BY Test Beta: "'+Q+'"','no passage reference follows the label'],['no reference','MOVED BY "'+Q+'"','no passage reference follows the label'],['the label alone','MOVED BY','no passage reference follows the label'],['letter first','MOVED BY [A2]: "'+Q+'"','no passage reference follows the label'],['two letters','MOVED BY [2AB]: "'+Q+'"','no passage reference follows the label'],['an open bracket','MOVED BY [2A: "'+Q+'"','bracket is not closed']].forEach(function(c){ invalid('a label with no reference, '+c[0],c[1],c[2]); });
   invalid('a passage the packet did not carry','MOVED BY [3A]: "'+Q+'"','MOVED BY names [3A], a passage this packet did not carry');
   invalid('the seat\'s own answer','MOVED BY [1A]: "The ask is clear and it works as it stands."','MOVED BY names [1A], a passage this packet did not carry');
@@ -1700,9 +1716,233 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   function mb(l){ var r=lib.movedByOf(l); return r===null?'none':r.ok?r.ref+'|'+r.words:'bad'; }
   [['MOVED BY [2A]: "x y z"','2A|"x y z"'],['MOVED BY [12b] x y z','12B|x y z'],['MOVED BY [0002A]: x','2A|x'],['MOVED BY [00002A]: x','bad'],['  - **MOVED BY** [2A]: x','2A|x'],['MOVED BY [2A]:','2A|'],['MOVED BY [2A] never wrote: "x"','2A|never wrote: "x"'],['MOVED BY [2A], [3A]: "x"','2A|, [3A]: "x"'],['**MOVED BY [2A]: x y**','2A|x y'],['**MOVED BY [2A]:** x **y**','2A|x **y**'],['`MOVED BY [2A]: x`','2A|x'],['MOVED BY [2A]: ``x``','2A|x'],['MOVED BY passage [2A]: x','2A|x'],['MOVED BY [passage 2a] x','2A|x'],['MOVED BY Passages [2A]: x','bad'],
     ['MOVED BY','bad'],['MOVED BY:','bad'],['MOVED BY [ ]','bad'],['MOVED BY [2]: x','bad'],['MOVED BY 2 A: x','bad'],['MOVED BY [2A): x','bad'],
-    ['moved by 2A: x','none'],['Moved By [2A] x','none'],['MOVED  BY [2A]: x','none'],['XMOVED BY [2A]: x','none'],['> MOVED BY [2A]: x','none'],['"MOVED BY [2A]: x"','none'],['','none']].forEach(function(c){
+    ['moved by 2A: x','none'],['Moved By [2A] x','none'],['MOVED  BY [2A]: x','2A|x'],['__MOVED BY__ [2A]: x','2A|x'],['MOVED BY_ [2A]: x','2A|x'],['MOVED BY_X [2A]: x','none'],['MOVED BY [2A]:-5 x','2A|-5 x'],['MOVED BY [2A]:- x','2A|x'],['- [ ] MOVED BY [2A]: x','2A|x'],['Also MOVED BY [2A]: x','bad'],['Also MOVED BY 2A: x','bad'],['Also MOVED BY the 2A point','none'],['XMOVED BY [2A]: x','none'],['> MOVED BY [2A]: x','none'],['"MOVED BY [2A]: x"','bad'],['Seat 3 wrote "MOVED BY [2A]: x" there.','none'],['','none']].forEach(function(c){
     check(mb(c[0])===c[1],'moved by, one line: '+JSON.stringify(c[0])+' should read '+c[1]+', got '+mb(c[0]));
   });
+})();
+
+// THE CREDIT LINE AND THE CODE AROUND IT (the review of 7a7a5e8)
+// The review held the submission on two results a writer sees. A credit that quoted a passage holding a verdict in
+// quote marks of its own ("ready to send") failed the read, so the seat's old rating stayed in force. And a second
+// credit line whose label was marked in underscores was passed over beside a line that held, while the board showed
+// it in bold beside a change marked valid. Its other findings ride here too: a number cut out of a range, a sign
+// taken for the dash after the reference, the sentence shown for a credit, the time one long credit took, a rewrite
+// fence after the first, a dash counted as a word, and an earlier rating a prompt stated in the packet's own words.
+// Each case of a run goes through the REAL new-run.js, packet.js, check-answer.js and check-flip.js.
+(function(){
+  var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-credit-'));
+  function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+  function sect(rating,answer,crew){ return 'RATING: '+rating+'/10\n\nAnswer\n\n'+answer.trimEnd()+'\n\nTo the crew\n\n'+(crew||'Nothing more to the crew.')+'\n'; }
+  function ch(n){ return String.fromCharCode(n); }
+  var EM=ch(0x2014), V='The close promises "ready to send" without a deadline.', NV='The close is "not ready to send" yet.', X='The "close" line is not ready to send yet.', Q='The draft lacks a time.', W='The budget is wrong.';
+  var LONG='Although the message names the right department and the right person and gives a reason that a busy reader could follow without effort, and although the tone is level and the length is fair for a first note to a stranger who owes the writer nothing at all, the committee will still set it aside on the first pass and move to the next one in the pile, and it will do so for one plain reason, because the note names no hour at all.';
+  fs.writeFileSync(path.join(proj,'draft.md'),'Hi Dana, can we meet on Friday about the rye order?\n');
+  fs.writeFileSync(path.join(proj,'sn.md'),'Is the ask clear?\n');
+  function ground(name){
+    var run=node('new-run.js',['--draft','draft.md','--no-brief','--stage','battle','--name',name,'--model','Test Alpha']).stdout.trim();
+    var f=path.join(run,'seats.json'), sj=JSON.parse(fs.readFileSync(f,'utf8'));
+    sj.seats[1].model='Test Beta'; sj.seats[1].start='named';
+    fs.writeFileSync(f,JSON.stringify(sj,null,2)+'\n');
+    return run;
+  }
+  var run=ground('credit'), R1='01-battle', R2='02-battle', d1=path.join(run,'rounds',R1), d2=path.join(run,'rounds',R2);
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run,'--round',R1,'--seat',s,'--sn','sn.md','--rerate']); });
+  fs.writeFileSync(path.join(d1,'seat-1.answer.md'),sect(8,'The ask is clear and it works as it stands.'));
+  fs.writeFileSync(path.join(d1,'seat-2.answer.md'),sect(6,'The ask is not clear yet. '+V+' '+NV+' '+X+' '+Q+' Allow 10'+EM+'20 working days. 100 per day is more than expected. Budget '+EM+' missing.\n\n'+LONG));
+  ['seat-1','seat-2'].forEach(function(s){ var c=node('check-answer.js',[path.join(d1,s+'.answer.md'),'--run',run]); check(c.status===0,'credit line, the ground: '+s+'\'s first read must check OK, got '+c.stdout+c.stderr); });
+  ['seat-1','seat-2'].forEach(function(s){ var p=node('packet.js',['--run',run,'--round',R2,'--seat',s,'--rerate']); check(p.status===0,'credit line, the ground: the round-two packet for '+s+' must build, got '+p.stderr); });
+  // One case: seat-1's round-two answer whole, through the real check-flip.js (which checks the answer first).
+  function flip(text){
+    fs.writeFileSync(path.join(d2,'seat-1.answer.md'),text);
+    var r=node('check-flip.js',['--run',run,'--round',R2,'--seat','seat-1']), lines=r.stdout.split('\n'), sum={};
+    try{ sum=JSON.parse(lines[1]); }catch(e){ sum={status:'no JSON: '+r.stdout+r.stderr}; }
+    return {exit:r.status,line:lines[0],sum:sum};
+  }
+  var VALID='FLIP 8 to 6, valid: quoted seat-2 [2A]', UNREADABLE=/^FLIP 8 to 6, INVALID: line \d+ holds MOVED BY and a passage reference in a form the check cannot read: the line must open on the label and hold only the label, the reference and the words$/;
+  function notIn(ref){ return 'FLIP 8 to 6, INVALID: the words after ['+ref+'] on the MOVED BY line are not in that passage word for word: altered or misattributed'; }
+
+  // 1. A credit whose words hold a verdict in quote marks of their own: the verdict is the passage's, never the
+  // seat's, so the read is sound and the new rating counts. The first case goes through check-answer.js too.
+  var nested=sect(6,'The request is incomplete.','MOVED BY [2A]: "'+V+'"');
+  fs.writeFileSync(path.join(d2,'seat-1.answer.md'),nested);
+  var c1=node('check-answer.js',[path.join(d2,'seat-1.answer.md'),'--run',run]), f1=flip(nested);
+  var cell1=lib.runState(run).rounds.filter(function(r){ return r.round===R2; })[0].cells['seat-1'];
+  check(c1.status===0&&f1.exit===0&&f1.line===VALID&&cell1.kind==='flip-valid'&&cell1.rating===6,'credit line, a verdict inside the credited words: the read checks OK, the change is valid and the 6 is the seat\'s rating; got check '+c1.status+' '+c1.stdout.split('\n')[0]+', '+f1.line+', state '+cell1.kind+' '+cell1.rating);
+  [['the inner marks escaped','MOVED BY [2A]: "'+V.replace(/"/g,'\\"')+'"'],['curly marks outside','MOVED BY [2A]: '+ch(0x201C)+V+ch(0x201D)],['single marks outside','MOVED BY [2A]: \''+V+'\''],['no marks outside','MOVED BY [2A]: '+V],['the line in bold','**MOVED BY [2A]: "'+V+'"**']].forEach(function(c){
+    var f=flip(sect(6,'The request is incomplete.',c[1]));
+    check(f.exit===0&&f.line===VALID,'credit line, a verdict inside the credited words, '+c[0]+': want '+VALID+'; got '+f.line);
+  });
+  var fI=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "'+V.replace(/"/g,'\'')+'"')), fC=flip(sect(6,'Seat 2 wrote '+ch(0x201C)+Q+ch(0x201D)+' and "'+V+'" I agree with both: the request is incomplete.','MOVED BY [2A]: "'+Q+'"'));
+  var fE=flip(sect(6,'Seat 2 wrote "'+V+'" and \\"the note is ready to send\\" and "no hour". The request is incomplete.','MOVED BY [2A]: "'+Q+'"'));
+  check(fE.exit===0&&fE.line===VALID,'credit line, a plain quotation that holds another beside an escaped pair: a sound read; got '+fE.line);
+  check(fI.exit===0&&fI.line===VALID&&fC.exit===0&&fC.line===VALID,'credit line, the inner marks written as single ones, and a plain quotation that holds another beside a curly one: each a sound read and a valid change; got '+fI.line+' / '+fC.line);
+  check(lib.holdsWords(lib.normalizeQuote('Seat 3 said "go" and don\'t stop.'),lib.normalizeQuote('said \'go\' and don\'t stop'))&&!lib.holdsWords(lib.normalizeQuote('Seat 3 said "go" and dont stop.'),lib.normalizeQuote('and don\'t stop')),'credit line, a single mark and a double one are one mark around words, and an apostrophe inside a word is a letter of it');
+  var tB=process.hrtime.bigint(), fB2=lib.checkFlip('RATING: 6/10\n\nMOVED BY [2A]: "'+new Array(30001).join('x ')+'"\n',{id:'seat-1'},'RATING: 8/10\n\nIt works.\n',[psg({id:'seat-2',model:'Test Beta',company:'Anthropic'},'RATING: 6/10\n\n'+new Array(6001).join('Answer\nx\n'))]), msB=Number(process.hrtime.bigint()-tB)/1e6;
+  check(fB2.status==='flip-invalid'&&msB<1000,'credit line, a credit of 30,000 words against a passage of 6,000 short blocks: INVALID in '+Math.round(msB)+' ms (10.5 s before)');
+  var f9=flip(sect(9,'The request is strong and the note works.','MOVED BY [2A]: "'+NV+'"'));
+  check(f9.exit===0&&f9.line==='FLIP 8 to 9, valid: quoted seat-2 [2A]','credit line, a not-ready verdict inside the credited words under a 9: the change is valid; got '+f9.line);
+  // The credited words are the passage's with no quote mark around them too, and with one that never closes.
+  [['no marks around them','MOVED BY [2A]: '+X],['a mark that never closes','MOVED BY [2A]: "'+X],['in bold','MOVED BY [2A]: **'+X+'**']].forEach(function(c){
+    var f=flip(sect(9,'The request is strong and the note works.',c[1]));
+    check(f.exit===0&&f.line==='FLIP 8 to 9, valid: quoted seat-2 [2A]','credit line, a not-ready verdict in credited words with '+c[0]+', under a 9: the change is valid; got '+f.line);
+  });
+  // The seat's own words are still held to its number: in the Answer, and after the last quote mark of the credit.
+  [['in the Answer',sect(6,'It ships as it is.','MOVED BY [2A]: "'+V+'"')],['after the credited words',sect(6,'The request is incomplete.','MOVED BY [2A]: "'+Q+'" It ships as it is.')],['on a line the check cannot read',sect(6,'The request is incomplete.','It ships as it is, MOVED BY [2A]: "'+Q+'"')],['after an apostrophe on such a line',sect(6,'The request is incomplete.','It\'s a note that ships as it is, MOVED BY [2A]: the draft lacks a time')]].forEach(function(c){
+    var f=flip(c[1]);
+    check(f.exit===1&&f.sum.status==='failed'&&/^FAILED READ: /.test(f.line)&&/the answer's words say it ships as it is/.test(f.line),'credit line, the seat\'s own verdict '+c[0]+' against a 6: a failed read; got '+f.line);
+  });
+  // A quotation in the seat's own prose that holds one of its own: the outer pair goes whole.
+  var fP=flip(sect(6,'Seat 2 wrote "'+V+'" and I agree. The request is incomplete.','MOVED BY [2A]: "'+Q+'"'));
+  check(fP.exit===0&&fP.line===VALID,'credit line, a quotation that holds a quotation in the seat\'s prose: the read is sound; got '+fP.line);
+  [['"The close promises "ready to send" by Friday." is their line.',null],['They wrote \\"it is ready to send\\" and I do not agree.',null],['"The close promises \\"ready to send\\" by Friday." is their line.',null],['They wrote \\"a" and it is ready to send "b\\" there.','ready'],['A "first\\" point: it is ready to send "now".','ready'],['A "first" point and a "second" one: it is ready to send.','ready'],['The note is "ready" and "set" and ready to send.','ready'],['Seat 3 said "no" twice, then "ready to send" twice.',null],['It is 5" wide and "fine" and ready to send.','ready'],['"One "two" three" and it is ready to send.','ready'],['"One "two three and it is ready to send.','ready'],['"One "two" three" and "four" more; "it is ready to send".',null],['Seat 2 wrote "Seat 3 said \\"ready to send\\" and "no hour" too" and I agree.',null],['Seat 2 wrote '+ch(0x201C)+'a 5" margin'+ch(0x201D)+' and "The close promises "ready to send" now." and I agree.',null],['Seat 2 wrote '+ch(0x201C)+'Seat 3 said "x" twice'+ch(0x201D)+' and "The close promises "ready to send" now." and I agree.',null],['They wrote "The close promises ("ready to send") without a date." and I agree.',null]].forEach(function(c){
+    var v=lib.ratedVerdict('RATING: 6/10\n\n'+c[0]);
+    check((v?v.verdict:null)===c[1],'credit line, quoted words on a line of prose: '+JSON.stringify(c[0])+' should give '+c[1]+', got '+(v?v.verdict:null));
+  });
+
+  var A0={id:'seat-1',model:'Test Alpha',company:'Anthropic'}, B0={id:'seat-2',model:'Test Beta',company:'Anthropic'};
+  // 2. Every line that is a credit in form is held: the label marked in any way, and a line the check cannot read.
+  var good='MOVED BY [2A]: "'+Q+'"', forms=['MOVED BY','**MOVED BY**','__MOVED BY__','_MOVED BY_','*MOVED BY*','***MOVED BY***','~~MOVED BY~~','`MOVED BY`','MOVED  BY','MOVED'+ch(0xA0)+'BY',ch(0x200B)+'MOVED BY',ch(0xFEFF)+'MOVED BY','- [x] MOVED BY','1. [ ] **MOVED BY**','## MOVED BY',ch(0x2022)+' __MOVED BY__'];
+  forms.forEach(function(lab){
+    var alone=flip(sect(6,'The request is incomplete.',lab+' [2A]: "'+Q+'"')), false2=flip(sect(6,'The request is incomplete.',good+'\n'+lab+' [2A]: "'+W+'"')), absent=flip(sect(6,'The request is incomplete.',good+'\n'+lab+' [2B]: "'+W+'"'));
+    check(alone.exit===0&&alone.line===VALID,'credit line, the label as '+JSON.stringify(lab)+', alone with true words: valid; got '+alone.line);
+    check(false2.exit===1&&false2.line===notIn('2A'),'credit line, the label as '+JSON.stringify(lab)+', a second line with words the passage does not hold: INVALID; got '+false2.line);
+    check(absent.exit===1&&absent.line==='FLIP 8 to 6, INVALID: MOVED BY names [2B], a passage this packet did not carry','credit line, the label as '+JSON.stringify(lab)+', a second line naming a passage not carried: INVALID; got '+absent.line);
+  });
+  var WIDE='MOVED BY'.split('').map(function(c){ return c===' '?' ':ch(c.charCodeAt(0)+0xFEE0); }).join('');
+  ['Also MOVED BY [2B]: "'+W+'"','<b>MOVED BY</b> [2B]: "'+W+'"','| MOVED BY [2B]: "'+W+'" |','"MOVED BY [2B]: '+W+'"','(MOVED BY [2B]: "'+W+'")',WIDE+' [2B]: "'+W+'"','MOVED-BY [2B]: "'+W+'"','MOVED_BY [2B]: "'+W+'"','**MOVED** **BY** [2B]: "'+W+'"','Credit: MOVED BY (2B) "'+W+'"','I was MOVED BY [Passage 2B] to drop the number.'].forEach(function(l){
+    var f=flip(sect(6,'The request is incomplete.',good+'\n'+l));
+    check(f.exit===1&&UNREADABLE.test(f.line),'credit line, a credit in form the check cannot read beside a line that holds, '+JSON.stringify(l)+': INVALID with that reason; got '+f.line);
+  });
+  // An outside reader's probe of this cure found six more kinds, each passed over beside a line that held: a
+  // character of no width the reading did not drop, a list mark before a credit in quote marks, a label only the
+  // folded reading sees with a bare reference, a bracket that holds more than one reference, a lone quote mark
+  // earlier on the line, and a blank that is a letter by its code.
+  function pt(n){ return String.fromCodePoint(n); }
+  var kinds=[];
+  [0x200E,0x200F,0x34F,0x61C,0x180B,0x202A,0x202C,0x2061,0x2066,0xFE0F,0xFFF9,0xE0001,0xE0100,0x1,0x7F,0x85].forEach(function(n){ kinds.push('MOVED'+pt(n)+' BY [2B]: "'+W+'"','MO'+pt(n)+'VED BY [2A]: "'+W+'"','**MOVED B'+pt(n)+'Y** [2A]: "'+W+'"'); });
+  ['1. ','1) ','12. ','- [x] ','1. [x] ','1. - ','a. ','(1) ','[x] ','B) '].forEach(function(mk){ kinds.push(mk+'"MOVED BY [2B]: '+W+'"',mk+'"MOVED BY" [2A]: "'+W+'"'); });
+  kinds.push('**MOVED** **BY** 2B: "'+W+'"',WIDE+' 2B: "'+W+'"','MOVED-BY 2A: "'+W+'"','MOVED_BY 2A: "'+W+'"','Second credit: MOVED BY 2B: "'+W+'"','| MOVED BY | 2B | '+W+' |','M'+pt(0xD3)+'VED BY [2B]: "'+W+'"');
+  ['[2A, 2B]','[2A/2B]','[2A-2B]','[2A and 3A]','[2A & 3A]','[2A+3A]','[2A; 3A]','[2A 3A]','[seat-2 2A]','[ref 2A]','{2A}','<2A>','\\[2A\\]'].forEach(function(r){ kinds.push('Also MOVED BY '+r+': "'+W+'"'); });
+  kinds.push('**MOVED** **BY** [2A/2B]: "'+W+'"','The margin is 5" wide. MOVED BY [2B]: "'+W+'"','As "x shows, MOVED BY [2A]: '+W+'" ok','[2B]: MOVED BY "'+W+'"','<b>MOVED BY</b> 2B: "'+W+'"','<span class="x">MOVED BY</span> [2B]: "'+W+'"');
+  [0x3164,0x115F,0x1160,0xFFA0,0x2800].forEach(function(n){ kinds.push(pt(n)+'MOVED BY [2B]: "'+W+'"','MOVED'+pt(n)+'BY [2B]: "'+W+'"'); });
+  // The outside reader's scripts rerun on the cure: a default-ignorable character no list named (unassigned, tag
+  // characters), the label in angle brackets, and the reference or the word Passage glued to the label.
+  [0x2065,0xFFF0,0xFFF8,0xE0000,0xE0005,0xE0090,0xE01F5,0x1D159].forEach(function(n){ kinds.push('MOVED'+pt(n)+' BY [2B]: "'+W+'"','MO'+pt(n)+'VED BY [2B]: "'+W+'"'); });
+  kinds.push('<MOVED BY> [2B]: "'+W+'"','MOVED'+pt(0x2010)+'BY [2B]: "'+W+'"','**MOVED - BY** [2B]: "'+W+'"','<MOVED> BY [2B]: "'+W+'"','<b>MOVED</b> <b>BY</b> [2B]: "'+W+'"','Also MOVED BY '+pt(0x3010)+'2B'+pt(0x3011)+': "'+W+'"','Also MOVED BY . [2B]: "'+W+'"','[1] "MOVED BY [2B]: '+W+'"','Also<b>MOVED BY [2B]: "'+W+'"','Also MOVED BY2B: "'+W+'"','MOVED BY'+pt(0xAD)+'2B: "'+W+'"','MOVED BY2A: "'+W+'"','**MOVED** then MOVED BY'+pt(0x200E)+'Passage 2B: "'+W+'"');
+  var passed=kinds.filter(function(l){ var st=lib.checkFlip(sect(6,'The request is incomplete.',good+'\n'+l),A0,'RATING: 8/10\n\nIt works.\n',[psg(B0,'RATING: 6/10\n\n'+Q)]).status; return st!=='flip-invalid'; });
+  check(kinds.length===133&&passed.length===0,'credit line, the outside reader\'s kinds: each of '+kinds.length+' lines marks the change INVALID beside a line that holds; passed over: '+JSON.stringify(passed.slice(0,4)));
+  ['MOVED'+pt(0x200E)+' BY [2B]: "'+W+'"','1. "MOVED BY [2B]: '+W+'"','**MOVED** **BY** 2B: "'+W+'"','Also MOVED BY [2A, 2B]: "'+W+'"','The margin is 5" wide. MOVED BY [2B]: "'+W+'"',pt(0x3164)+'MOVED BY [2B]: "'+W+'"'].forEach(function(l){
+    var f=flip(sect(6,'The request is incomplete.',good+'\n'+l));
+    check(f.exit===1&&UNREADABLE.test(f.line),'credit line, the outside reader\'s kinds through the scripts, '+JSON.stringify(l)+': INVALID; got '+f.line);
+  });
+  // The price of the rule, named: a sentence that writes the label in capitals with a reference straight after it.
+  ['The MOVED BY [2A] credit above is the whole reason for the change.','I was not MOVED BY [3A]; the closer point is second.'].forEach(function(l){
+    var f=flip(sect(6,'The request is incomplete.',good+'\n'+l));
+    check(f.exit===1&&UNREADABLE.test(f.line),'credit line, a sentence with the label and a reference straight after it is a credit in form: '+JSON.stringify(l)+'; got '+f.line);
+  });
+  // What is no credit in form stays the seat's prose beside a line that holds.
+  ['Seat 2 wrote "MOVED BY [3A]: the close is weak" in its own turn, and I do not follow it.','Seat 2 wrote "MOVED BY [3A]: "the close is weak"" in its turn.','Moved by [2A]\'s point about the hour, I drop to 6.','No MOVED BY line of mine names a second passage.','I REMOVED BY hand the [2B] note.','As the task asks, my MOVED BY line cites [2A].','Per the MOVED BY rule, the passage is [2A]:','The `MOVED BY [2A]` line above is my only credit.','The MOVED BY line is above; [2A] holds the words.','It moved me: BY [2A] I mean the hour.','I wrote MOVED BY 2nd hand.','No MOVED BY passage is cited by me.','Per the MOVED BY rule, the passage is [2A]:','The MOVED BY line is above; [2A] holds the words.','> MOVED BY [2B]: "'+W+'"','moved by (2B) and its hour.'].forEach(function(l){
+    var f=flip(sect(6,'The request is incomplete.',good+'\n'+l));
+    check(f.exit===0&&f.line===VALID,'credit line, the seat\'s prose beside a line that holds, '+JSON.stringify(l)+': valid; got '+f.line);
+  });
+  // The board says so in words: the change is INVALID, with the reason, beside the line it shows in bold.
+  flip(sect(6,'The request is incomplete.',good+'\n__MOVED BY__ [2B]: "'+W+'"'));
+  node('render-board.js',['--run',run]);
+  var board=fs.readFileSync(path.join(run,'board.html'),'utf8');
+  check(/flip from 8, INVALID/.test(board)&&board.indexOf('The change from 8 is marked INVALID: MOVED BY names [2B], a passage this packet did not carry.')>=0&&board.indexOf('<strong>MOVED BY</strong> [2B]')>=0,'credit line, the board: the line shown in bold stands beside a change marked INVALID with its reason');
+
+  // 3. A number is whole: no part of it stands on a mark between two digits, whatever the mark.
+  var A=A0, B=B0;
+  function unit(passage,line){ var f=lib.checkFlip('RATING: 6/10\n\n'+line+'\n',A,'RATING: 8/10\n\nIt works.\n',[psg(B,'RATING: 6/10\n\n'+passage)]); return f.status; }
+  [0x2D,0x2010,0x2011,0x2012,0x2013,0x2014,0x2015,0x2212,0x7E,0xD7,0x2F,0x3A].forEach(function(d){
+    var range='Allow 10'+ch(d)+'20 working days.';
+    check(unit(range,'MOVED BY [2A]: "20 working days."')==='flip-invalid'&&unit(range,'MOVED BY [2A]: "Allow 10"')==='flip-invalid'&&unit(range,'MOVED BY [2A]: "'+range+'"')==='flip-valid','credit line, a number on a mark between two digits (U+'+d.toString(16)+'): neither half stands alone, and the whole range does');
+  });
+  check(unit('Allow 10 to 20 working days.','MOVED BY [2A]: "20 working days."')==='flip-valid'&&unit('Meet at 3:30 on Friday for it.','MOVED BY [2A]: "30 on Friday"')==='flip-invalid','credit line, a number after a space stands, a part of an hour does not');
+  var fR=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "20 working days."')), fW=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "Allow 10'+EM+'20 working days."'));
+  check(fR.exit===1&&fR.line===notIn('2A')&&fW.exit===0&&fW.line===VALID,'credit line, the end of a range after an em dash, through the scripts: INVALID, and the whole range valid; got '+fR.line+' / '+fW.line);
+  // A hyphen just before a number is its sign, never the dash after the reference.
+  var POS='100 per day is more than expected.', NEG='A change of -100 per day is more than expected.';
+  [[POS,'MOVED BY [2A]:-100 per day','flip-invalid'],[POS,'MOVED BY [2A]: "-100 per day"','flip-invalid'],[POS,'MOVED BY [2A]--100 per day','flip-invalid'],[POS,'MOVED BY [2A]: 100 per day','flip-valid'],[POS,'MOVED BY [2A] - 100 per day','flip-valid'],[POS,'MOVED BY [2A]-"100 per day"','flip-valid'],[POS,'MOVED BY [2A]:'+EM+'100 per day','flip-valid'],
+   [NEG,'MOVED BY [2A]:-100 per day','flip-valid'],[NEG,'MOVED BY [2A] -100 per day','flip-valid'],[NEG,'MOVED BY [2A]: "-100 per day"','flip-valid'],[NEG,'MOVED BY [2A]: 100 per day','flip-invalid'],[NEG,'MOVED BY [2A] - 100 per day','flip-invalid']].forEach(function(c){
+    check(unit(c[0],c[1])===c[2],'credit line, a sign and the dash after the reference: '+JSON.stringify(c[1])+' against '+JSON.stringify(c[0])+' should be '+c[2]+', got '+unit(c[0],c[1]));
+  });
+  // An outside reader's probe of this cure: a hyphen of another width, a plus-or-minus and a raised sign are signs;
+  // a degree, a prime and a unit in one character close a number; a point of another width opens a decimal.
+  [0x2010,0x2011,0xFF0D,0xFE63,0xB1,0x2213,0x207B,0x208B].forEach(function(d){
+    var p='Allow '+ch(d)+'100 per day here.';
+    check(unit(p,'MOVED BY [2A]: "100 per day"')==='flip-invalid'&&unit(p,'MOVED BY [2A]: "'+ch(d)+'100 per day"')==='flip-valid'&&unit(p,'MOVED BY [2A]:'+ch(d)+'100 per day')==='flip-valid','credit line, a sign of another kind before a number (U+'+d.toString(16)+'): the number alone does not stand, the signed number does');
+  });
+  check(unit('Allow '+EM+'100 per day here.','MOVED BY [2A]: "100 per day"')==='flip-valid'&&unit('Allow '+ch(0x2013)+'100 per day here.','MOVED BY [2A]: "100 per day"')==='flip-valid'&&unit('The well'+ch(0x2011)+'known rule holds here.','MOVED BY [2A]: "known rule holds"')==='flip-valid','credit line, a dash wider than a hyphen before a number is a separator, and a hyphen of another width between letters is an edge');
+  [[0xB0,'Rotate it by 90'],[0x2032,'Cut the board to 5'],[0x2033,'Cut the board to 5'],[0x2103,'Heat it to 90'],[0x33A1,'Fit it in 90'],[0x2030,'Keep it under 5']].forEach(function(c){
+    var p=c[1]+ch(c[0])+' every day now.';
+    check(unit(p,'MOVED BY [2A]: "'+c[1]+'"')==='flip-invalid'&&unit(p,'MOVED BY [2A]: "'+c[1]+ch(c[0])+' every day"')==='flip-valid','credit line, a unit mark after a number (U+'+c[0].toString(16)+'): the number without it does not stand');
+  });
+  [0xFF0E,0xFF0C,0x66B,0x2024].forEach(function(d){ check(unit('Set it to 1'+ch(d)+'25 units a day.','MOVED BY [2A]: "25 units a day"')==='flip-invalid'&&unit('Set it to '+ch(d)+'25 units a day.','MOVED BY [2A]: "25 units a day"')==='flip-invalid','credit line, a point of another width before a digit (U+'+d.toString(16)+') opens a decimal'); });
+  // The dash after the reference: any dash, glued to the reference or set off by spaces.
+  var HOUR='The ask is not clear yet. The close names no hour at all today.';
+  [' - ',' '+EM+' ',' '+ch(0x2013)+' ',' '+ch(0x2010)+' ',' '+ch(0x2011)+' ',' '+ch(0x2012)+' ',' '+ch(0x2015)+' ',' '+ch(0x2212)+' ',': '+EM+' ',': '+ch(0x2013)+' ',': - ',': '+EM,EM,':'+EM,' -- ',': '].forEach(function(sp){
+    check(unit(HOUR,'MOVED BY [2A]'+sp+'The close names no hour')==='flip-valid'&&unit(HOUR,'MOVED BY [2A]'+sp+'"The close names no hour"')==='flip-valid','credit line, the dash after the reference as '+JSON.stringify(sp)+': the words after it stand');
+  });
+  var fS=flip(sect(6,'The request is incomplete.','MOVED BY [2A]:-100 per day'));
+  check(fS.exit===1&&fS.line===notIn('2A'),'credit line, a sign after the colon, through the scripts: the words are -100 and the passage holds 100; got '+fS.line);
+
+  // 4. The sentence shown for a credit holds the credited words, whatever the case of their first letter.
+  var want=ch(0x2026)+LONG.slice(LONG.length-280);
+  ['The note names no hour at all','the note names no hour at all'].forEach(function(q){
+    var s=lib.quoteSource(LONG,q);
+    check(s===want,'credit line, the sentence shown for '+JSON.stringify(q)+' out of a long one: the last 280 characters, which hold the words; got '+JSON.stringify(s));
+  });
+  check(lib.quoteSource('One here. **Two is the one** that counts here. Three.','Two is the one that counts')==='**Two is the one** that counts here.'&&lib.quoteSource('A first line\nthe second line holds it\nA third.','second line holds')==='the second line holds it','credit line, the sentence shown: the words under emphasis marks, and a line as a sentence');
+  // Words under an emphasis span that the cut would break: the stretch shown still holds them.
+  var w80=[]; for(var wi=0;wi<80;wi++)w80.push('word'+wi);
+  [['The committee **'+w80.join(' ')+' plan** Friday send by the end of the week. Then more.','plan Friday send by the'],['**'+w80.join(' ')+' the close** is weak and not ready to send. Next sentence.','close is weak and not ready'],['__'+w80.join(' ')+' the close__ is weak and not ready to send. Next.','the close is weak'],['The plan `'+w80.join(' ')+' is` code and it is weak here. Next.','code and it is weak']].forEach(function(c){
+    var s=lib.quoteSource(c[0],c[1]);
+    check(s!==null&&s.length<=282&&lib.normalizeQuote(s.replace(/[*_`]+/g,'')).indexOf(c[1].split(' ').slice(0,3).join(' '))>=0,'credit line, the sentence shown for words under an emphasis span holds where they begin: '+JSON.stringify(c[1])+'; got '+JSON.stringify(s));
+  });
+  var fL=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "The note names no hour at all."'));
+  check(fL.exit===0&&fL.sum.source===want,'credit line, the sentence in the record of a valid change holds the credited words; got '+JSON.stringify(fL.sum.source));
+
+  // 5. One long credit is read at once (3.6 s before for 145 sentences out of 440, 2 s for ten credits of 38).
+  var sents=[]; for(var i=0;i<440;i++)sents.push(String(100+i)+new Array(111).join('x')+'.');
+  var src='RATING: 6/10\n\n'+sents.join(' ');
+  function timed(line){ var t=process.hrtime.bigint(), f=lib.checkFlip('RATING: 6/10\n\n'+line+'\n',A,'RATING: 8/10\n\nIt works.\n',[psg(B,src)]); return {ms:Number(process.hrtime.bigint()-t)/1e6,flip:f}; }
+  var t145=timed('MOVED BY [2A]: "'+sents.slice(-145).join(' ')+'"'), ten=[]; for(var k=0;k<10;k++)ten.push('MOVED BY [2A]: "'+sents.slice(k*40,k*40+38).join(' ')+'"');
+  var t10=timed(ten.join('\n'));
+  check(t145.flip.status==='flip-valid'&&t145.ms<1000&&t145.flip.source.indexOf(sents[295].slice(0,40))>=0,'credit line, one credit of 145 sentences out of 440: valid, its source opening on its first sentence, in '+Math.round(t145.ms)+' ms');
+  check(t10.flip.status==='flip-valid'&&t10.flip.credits.length===10&&t10.ms<1000,'credit line, ten credits of 38 sentences each: valid in '+Math.round(t10.ms)+' ms');
+  // A canon of accented letters against a page of them: a letter of any script is a letter to the walk.
+  var acc=[]; for(var j=1;j<=60;j++)acc.push(new Array(j+1).join(ch(0xE9)));
+  var tA=process.hrtime.bigint(), cm=lib.canonMatch(acc.join('\n\n'),new Array(175001).join(ch(0xE9))), msA=Number(process.hrtime.bigint()-tA)/1e6;
+  check(cm.status==='not-found'&&msA<1000,'credit line, sixty paragraphs of an accented letter against 175,000 of it: not found, in '+Math.round(msA)+' ms');
+  check(lib.holdsWords('caf'+ch(0xE9)+' '+ch(0xE9)+'t'+ch(0xE9),ch(0xE9)+'t'+ch(0xE9))&&!lib.holdsWords('caf'+ch(0xE9)+ch(0xE9)+'t'+ch(0xE9),ch(0xE9)+'t'+ch(0xE9))&&lib.whereWords('a '+ch(0xD835)+ch(0xDC00)+' b '+ch(0xD835)+ch(0xDC00)+'c',ch(0xD835)+ch(0xDC00))===2,'credit line, the walk past letters: an accented word stands after a space and not inside a longer word, and a letter of two code units is one letter');
+
+  // 6. A rewrite holds no line of the seat's own: every complete pair of fence lines, not the first alone.
+  var RB='=== REWRITE BEGIN ===', RE='=== REWRITE END ===';
+  check(unit(Q,RB+'\n'+good+'\n'+RE+'\n\nWhy.')==='flip-invalid'&&unit(Q,RB+'\nProposal A\n'+RE+'\n\n'+RB+'\n'+good+'\n'+RE+'\n\nWhy.')==='flip-invalid'&&unit(Q,RB+'\nProposal A\n'+RE+'\n\n'+good+'\n\n'+RB+'\nProposal B\n'+RE)==='flip-valid'&&lib.movedByLines(RB+'\nA\n'+RE+'\n'+RB+'\n'+good+'\n'+RE+'\n'+RB+'\n'+good).length===1,'credit line, a line inside a second rewrite is the rewrite\'s; one between two rewrites, or after a fence that never closes, is the seat\'s');
+  // 7. Three words are three words: a dash between two is none.
+  check(unit('Budget '+EM+' missing.','MOVED BY [2A]: "Budget '+EM+' missing."')==='flip-invalid'&&unit('Budget - missing.','MOVED BY [2A]: "Budget - missing."')==='flip-invalid'&&unit('The budget is missing.','MOVED BY [2A]: "budget is missing"')==='flip-valid'&&unit('Send 2 PDFs now.','MOVED BY [2A]: "Send 2 PDFs"')==='flip-valid','credit line, three words: a dash is no word, a number is one');
+  var fB=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "Budget '+EM+' missing."'));
+  check(fB.exit===1&&fB.line==='FLIP 8 to 6, INVALID: the words after [2A] on the MOVED BY line are under three words or eight characters','credit line, two words and a dash, through the scripts; got '+fB.line);
+
+  // 8. The earlier rating is the build's own: a prompt that states one in the packet's words states nothing.
+  var run2=ground('credit-prompt'), e1=path.join(run2,'rounds',R1), e2=path.join(run2,'rounds',R2), COPY='Your latest rating was 4/10, in round '+R1+'. A new number is held against it.';
+  fs.writeFileSync(path.join(proj,'sfq.md'),'Is the hour named?\n\n'+COPY+'\n');
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run2,'--round',R1,'--seat',s,'--sn','sn.md','--rerate']); });
+  fs.writeFileSync(path.join(e1,'seat-2.answer.md'),sect(6,'The ask is not clear yet. '+Q));
+  node('check-answer.js',[path.join(e1,'seat-2.answer.md'),'--run',run2]);
+  ['seat-1','seat-2'].forEach(function(s){ var p=node('packet.js',['--run',run2,'--round',R2,'--seat',s,'--sfq','sfq.md','--rerate']); check(p.status===0,'credit line, the ground: the prompted packet for '+s+' must build, got '+p.stderr); });
+  var pk1=fs.readFileSync(path.join(e2,'seat-1.packet.md'),'utf8'), pk2=fs.readFileSync(path.join(e2,'seat-2.packet.md'),'utf8'), log2=lib.readLog(run2);
+  function built(s){ return log2.filter(function(e){ return e.event==='packet.built'&&e.round===R2&&e.seat===s; }).pop(); }
+  check(pk1.split('\n').filter(function(l){ return l===COPY; }).length===1&&pk2.split('\n').filter(function(l){ return l===COPY; }).length===1&&pk2.indexOf('Your latest rating was 6/10, in round '+R1+'.')>=0,'credit line, the ground: each packet holds the prompt\'s copy of the sentence, and seat-2\'s holds its own after it');
+  check(built('seat-1').own_rating_was===null&&built('seat-2').own_rating_was===6&&built('seat-2').own_rating===R1,'credit line, the build logs the number its packet stated: none for seat-1, 6 for seat-2');
+  fs.writeFileSync(path.join(e2,'seat-1.answer.md'),sect(6,'The request is incomplete.','MOVED BY [2A]: "'+Q+'"'));
+  fs.writeFileSync(path.join(e2,'seat-2.answer.md'),sect(6,'Stand. The hour is still missing.'));
+  var g1=node('check-flip.js',['--run',run2,'--round',R2,'--seat','seat-1']).stdout.split('\n')[0], g2=node('check-flip.js',['--run',run2,'--round',R2,'--seat','seat-2']).stdout.split('\n')[0];
+  check(g1==='FIRST rating 6/10, nothing earlier to hold or flip'&&g2==='STAND at 6/10','credit line, a prompt that copies the packet\'s sentence: seat-1\'s 6 is a first rating and seat-2 stands at its own 6; got '+g1+' / '+g2);
+  var E={rating:4,round:R1};
+  check(lib.statedRating(null,E)===E&&lib.statedRating({event:'packet.built'},E)===E&&lib.statedRating({own_rating:null,own_rating_was:null},E)===null&&lib.statedRating({own_rating:R1,own_rating_was:null},E)===null&&JSON.stringify(lib.statedRating({own_rating:R1,own_rating_was:8},E))===JSON.stringify({rating:8,round:R1})&&lib.statedRating({own_rating:null},E)===null&&lib.statedRating({own_rating:R1},E)===E&&lib.statedRating({own_rating:'03-battle'},E)===null&&lib.statedRating({own_rating:R1},null)===null,'credit line, the earlier rating by the build line: the logged number, none where none was logged, and the packet\'s sentence only for a build before the number was logged, for the round it logged');
+  fs.rmSync(proj,{recursive:true,force:true});
 })();
 
 fs.rmSync(proj,{recursive:true,force:true});

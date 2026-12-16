@@ -195,7 +195,7 @@ if(question){
   if(path.resolve(question.file)!==questionHome)fs.writeFileSync(questionHome,fs.readFileSync(question.file));
 }
 
-var out=[], marks={head:0};
+var out=[], marks={head:0}, statedWas=null;
 out.push('# Packet for '+lib.seatLabel(seat)+' — round '+args.round+(finalMode?' ('+(finalMode==='sn'?'S/N ratio':'red flags')+')':crewPass?' (second pass: to the crew)':''));
 out.push('');
 out.push('You are '+lib.seatLabel(seat)+'. The crew in this run: '+seats.map(lib.seatLabel).join('; ')+'.');
@@ -259,7 +259,8 @@ else if(contract==='critique')out.push(lib.NO_RATING_LINE+' '+(sections
   :(prompted?(rewrite?lib.REWRITE_LINE:lib.PROMPT_FIRST_LINE):lib.VERDICT_SENTENCE_LINE_CRITIQUE+' Then your critique of the structure and content of the draft, with specific evidence from it.')+' Under '+cap+' words.'));
 else{
   out.push('Your first line must be exactly `RATING: X/10`, uppercase, X a whole number from 1 to 10, never 7, nothing else on that line. '+(sections?lib.SECTIONS_LINE+' In the Answer, your reasoning with specific evidence from the draft. Under '+cap+' words in all.':lib.VERDICT_SENTENCE_LINE+' Then your reasoning with specific evidence from the draft. Under '+cap+' words.')+(rewrite?' '+lib.REWRITE_LINE:'')+' The number and the verdict must agree: 8 to 10 is a working document, 1 to 6 a problem document; an 8 or more that says the draft is not send-ready, or a 6 or less that says it ships as it is, is a failed read.');
-  if(ownRated){var lastRating=lib.parseRating(ownRated.text);if(lastRating!==null)out.push('Your latest rating was '+lastRating+'/10, in round '+ownRated.round+'. A new number is held against it.');}
+  // The line and the number the build logs (own_rating_was) are one: the flip check reads the number from the log.
+  if(ownRated){var lastRating=lib.parseRating(ownRated.text);if(lastRating!==null){statedWas=lastRating;out.push('Your latest rating was '+lastRating+'/10, in round '+ownRated.round+'. A new number is held against it.');}}
 }
 if(linked){out.push('');out.push(lib.LINKS_UNREAD_LINE);}
 out.push('');
@@ -403,7 +404,7 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   // the round line on the board and the record shows its first paragraph.
   task_text:(sfq||sn||nav||fq)?(sfq||sn||nav||fq).text:null,
   question:question?path.basename(question.file):null,sfq:sfq?path.basename(sfq.file):null,sn:sn?path.basename(sn.file):null,n:nav?path.basename(nav.file):null,fq:fq?path.basename(fq.file):null,
-  reads_round:shares?prev:null,own_previous:own?own.round:null,own_rating:ownRated?ownRated.round:null,
+  reads_round:shares?prev:null,own_previous:own?own.round:null,own_rating:ownRated?ownRated.round:null,own_rating_was:statedWas,
   carried:carried.map(function(o){return {seat:o.seat.id,round:o.round};}),
   // The seats carried by their second pass alone: each is still in `missing` (its first pass), and `failed` when that failed.
   second_pass_only:Object.keys(secondOnly),

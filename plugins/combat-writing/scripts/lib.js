@@ -1869,6 +1869,22 @@ function packetMarkOf(log,text){
   (log||[]).forEach(function(e){ if(e&&e.event==='packet.built'&&e.sha256===sha&&typeof e.mark==='string'&&e.mark)mark=e.mark; });
   return mark;
 }
+// The build line of a packet, by the hash of its bytes (the last one that holds them), or null.
+function packetBuildOf(log,text){
+  var sha=sha256(Buffer.from(String(text||''),'utf8')), line=null;
+  (log||[]).forEach(function(e){ if(e&&e.event==='packet.built'&&e.sha256===sha)line=e; });
+  return line;
+}
+// The earlier rating a packet stated to its seat, held to the build that wrote the packet: the round is the one
+// the build logged (`own_rating`) and the number the one it logged (`own_rating_was`), so a line in a prompt, a
+// brief or a reader's page that copies the packet's sentence states nothing. A build that logged no number stated
+// no rating. A build line written before the number was logged gives the round, and the packet's own sentence
+// for that round gives the number; a packet no build line holds is read by its sentence, as it was.
+function statedRating(build,earlier){
+  if(!build||!('own_rating' in build))return earlier||null;
+  if('own_rating_was' in build)return typeof build.own_rating_was==='number'&&build.own_rating?{rating:build.own_rating_was,round:build.own_rating}:null;
+  return build.own_rating&&earlier&&earlier.round===build.own_rating?earlier:null;
+}
 var CARRIED_HEADING_RE=/^## The other seats' answers \((?:round (\d\d-[a-z][a-z0-9-]*)|this round, first pass)\)$/;
 function packetCarried(text,mark){
   var lines=String(text||'').replace(/\r\n/g,'\n').split('\n');
@@ -1967,7 +1983,8 @@ function flipInputs(runDir,seat,round,seats){
       return {seat:st,round:ev.readsRound||round,text:c.text};
     });
     roster=roster.map(function(r){ return heads[r.id]||r; });
-    var stated=ev.earlier?{seat:seat,round:ev.earlier.round,text:'RATING: '+ev.earlier.rating+'/10\n',contract:'rating',rating:ev.earlier.rating}:null;
+    var was=statedRating(packetBuildOf(log,pv.text),ev.earlier);
+    var stated=was?{seat:seat,round:was.round,text:'RATING: '+was.rating+'/10\n',contract:'rating',rating:was.rating}:null;
     return {readsRound:ev.shares?(ev.readsRound||round):null,own:own,ownRated:stated,prevAnswers:prev,passages:passages,noRefs:legacy?NO_REFS_LEGACY:null,roster:roster,evidence:'packet',packet:pv.file};
   }
   // No packet saved, or one written before the fence lines: the round it read and the earlier rating come from
@@ -2329,27 +2346,106 @@ function ownLines(lines){
 // is read once whatever its length (four optional runs side by side reread a long run of spaces from every place in it).
 var STRAY_RATING_RE=/^(?:\s*(?:[-•+–—]|\d{1,3}[.)]|#{1,6})\s)?[\s*_`]*(?:(?:my|overall|final|new|updated|revised|current)[ \t]{1,3}){0,2}RATING[\s*_`]*(?:[:=–—-][\s*_`]*)?\d{1,2}\s*(?:\/\s*10|out\s+of\s+10)[\s*_`.!]*$/i;
 // The quoted stretches of one line, each replaced by a space, in one walk: a curly double quote to the next closing
-// one, a straight double quote to the next, a curly single quote to the next closing one, none across a line's end.
+// one, a straight double quote to its closer, a curly single quote to the next closing one, none across a line's end.
 // A mark with no closer after it on its line is left as written, and that is learned once for the line: a pattern
 // looked for the closer again from every such mark, so a long run of opening marks was reread from each of them.
+// A straight double quote after a backslash is an inner mark as a seat escapes it (\"one ask\"): a plain mark
+// closes on the next plain one when the escaped marks between the two come in pairs, so a quotation holds its
+// escaped marks whole; any other mark closes on the next mark, plain or escaped. On a line whose quote marks are all plain straight double ones, a
+// quotation may hold another: inside an open quotation a mark after a space and before a word opens one more, any
+// other mark closes one, and the outer pair goes whole with what it holds ("The close promises "ready to send" by
+// Friday." is one quotation, and the words inside it are not the seat's own). A line whose marks do not pair that
+// way to the end is read mark to next mark, as a line with fewer than four marks is.
+function straightCloser(l,from,escaped){
+  var first=l.indexOf('"',from);
+  if(first<0||escaped)return first;
+  for(var j=first, inner=0;j>=0;j=l.indexOf('"',j+1)){ if(l.charCodeAt(j-1)!==92)return inner%2?first:j; inner++; }
+  return first;
+}
+// A line with each stretch from an opening mark to the next closing one made blank, place for place, in one walk:
+// an opening mark with no closing one after it ends the walk, since none after it has one either.
+function blankSpans(l,open,close){
+  var i=l.indexOf(open), out='', pos=0;
+  while(i>=0){ var j=l.indexOf(close,i+open.length); if(j<0)break; out+=l.slice(pos,i)+' '.repeat(j+close.length-i); pos=j+close.length; i=l.indexOf(open,pos); }
+  return pos?out+l.slice(pos):l;
+}
+function nestedQuotes(l){
+  // An escaped pair (\"one ask\") stands aside whole, blank for blank, as a curly quotation does.
+  if(l.indexOf('\\"')>=0)l=blankSpans(l,'\\"','\\"');
+  // A curly quotation stands aside whole, blank for blank, so a plain one beside it is read by its own marks.
+  l=blankSpans(blankSpans(l,'\u201C','\u201D'),'\u2018','\u2019');
+  var q=[], j=l.indexOf('"');
+  while(j>=0){ q.push(j); j=l.indexOf('"',j+1); }
+  if(q.length<4)return null;
+  var closers={}, depth=0, start=-1, nested=false;
+  for(var k=0;k<q.length;k++){
+    var p=q[k], b=p>0?l.charAt(p-1):'', a=p+1<l.length?l.charAt(p+1):'';
+    if(depth===0){ start=p; depth=1; continue; }
+    if((b===''||/[\s"(\[{]/.test(b))&&a!==''&&!/[\s.,;:!?)\]}]/.test(a)){ depth++; nested=true; continue; }
+    if(--depth===0)closers[start]=p;
+  }
+  return nested&&depth===0?closers:null;
+}
 function dropQuotedLine(l){
-  var out='', pos=0, i=0, n=l.length, gone={};
+  var out='', pos=0, i=0, n=l.length, gone={}, nest=nestedQuotes(l);
   while(i<n){
     var c=l.charCodeAt(i), want=c===0x201C?0x201D:c===34?34:c===0x2018?0x2019:0;
+    var esc=c===34&&i>0&&l.charCodeAt(i-1)===92;
     if(!want||gone[want]){ i++; continue; }
-    var j=l.indexOf(String.fromCharCode(want),i+1);
+    var j=c===34?(nest&&nest[i]!==undefined?nest[i]:straightCloser(l,i+1,esc)):l.indexOf(String.fromCharCode(want),i+1);
     if(j<0){ gone[want]=true; i++; continue; }
     out+=l.slice(pos,i)+' '; pos=i=j+1;
   }
   return pos?out+l.slice(pos):l;
 }
+// The seat's own words on a MOVED BY line (movedByOf), for the verdict. The words of the credit are another seat's:
+// all of them when no quote mark opens them, else the quotation that opens them, to the mark that closes it. A
+// straight quotation may hold another (a mark after a space and before a word opens one more, any other closes
+// one; an escaped mark is inside), and so may a curly one; a quotation that never closes runs to the line's end. So
+// a verdict quoted there ("ready to send" inside the quotation) is never the seat's own. Words the seat wrote after
+// the closing mark are its own and are read, as are the words before the label on a line the check cannot read.
+var QUOTE_OPEN='"\u201C\u2018\'\u00AB`', QUOTE_CLOSE='"\u201D\u2019\'\u00BB`';
+function quotationEnd(t,a){
+  var o=t.charAt(a), n=t.length, k, depth=1;
+  if(o==='"'){
+    for(k=a+1;k<n;k++){
+      if(t.charAt(k)!=='"'||t.charAt(k-1)==='\\')continue;
+      var next=k+1<n?t.charAt(k+1):'';
+      if(/[\s"(\[{]/.test(t.charAt(k-1))&&next!==''&&!/[\s.,;:!?)\]}]/.test(next))depth++;
+      else if(--depth===0)return k;
+    }
+    return n;
+  }
+  if(o==='\u201C'||o==='\u00AB'){
+    var close=o==='\u201C'?'\u201D':'\u00BB';
+    for(k=a+1;k<n;k++){ var x=t.charAt(k); if(x===o)depth++; else if(x===close&&--depth===0)return k; }
+    return n;
+  }
+  var last=-1;
+  for(k=a+1;k<n;k++)if(QUOTE_CLOSE.indexOf(t.charAt(k))>=0)last=k;
+  return last<0?n:last;
+}
+function creditProse(l,mb){
+  var t=mb.ok?mb.words.replace(/^[\s*_~]+/,''):String(l), a=-1;
+  if(mb.ok){ if(!t||QUOTE_OPEN.indexOf(t.charAt(0))<0)return ''; a=0; }
+  // On a line the check cannot read, an apostrophe inside a word opens nothing.
+  else for(var k=0;k<t.length&&a<0;k++)if(QUOTE_OPEN.indexOf(t.charAt(k))>=0&&!(t.charAt(k)==='\''&&k>0&&/[\p{L}\p{N}]/u.test(t.charAt(k-1))))a=k;
+  if(a<0)return dropQuotedLine(t);
+  return (mb.ok?'':t.slice(0,a))+' '+dropQuotedLine(t.slice(quotationEnd(t,a)+1));
+}
 // The verdict a rated answer gives, for its number to agree with (finding 8): the seat's designated verdict line
 // first (the first paragraph after the rating line, or of the Answer section), then the rest of its own words. Quoted
-// words (the draft's or another seat's, in quotation marks or a > line) and the rewrite are never the seat's verdict.
+// words (the draft's or another seat's, in quotation marks, on a > line or on a MOVED BY line) and the rewrite are
+// never the seat's verdict.
 function ratedVerdict(text){
-  var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/), own=ownLines(lines);
+  var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/), own=ownLines(lines), kept=[];
+  lines.forEach(function(l,i){
+    if(!(i>0&&own[i])||/^\s*>/.test(l))return;
+    var mb=movedByOf(l);
+    kept.push(mb?creditProse(l,mb):dropQuotedLine(l));
+  });
   // Single quotes count when they open after no letter or digit and close before none, so an apostrophe ("it's") never opens one.
-  var mine=lines.filter(function(l,i){ return i>0&&own[i]&&!/^\s*>/.test(l); }).map(dropQuotedLine).join('\n').replace(/(^|[^\p{L}\p{N}])'[^'\n]*[^\s'\n]'(?![\p{L}\p{N}])/gu,'$1 ');
+  var mine=kept.join('\n').replace(/(^|[^\p{L}\p{N}])'[^'\n]*[^\s'\n]'(?![\p{L}\p{N}])/gu,'$1 ');
   return verdictOf(verdictLine('RATING\n'+mine,'rating'))||verdictOf(mine);
 }
 
@@ -2539,19 +2635,23 @@ function truncationLine(t){
 // underscore joins what stands beside it ("seat_total", "_total"). Some marks join what stands on
 // both sides of them, so the edge is not there either: an apostrophe between two word characters
 // ("don't"), an asterisk between two word characters ("2*3"; a run of asterisks counts as one mark),
-// a point, a comma, a slash, a colon or a dash between two digits ("1.25", "1,250", "1/2", "3:30", "80-100").
+// any mark that is no space between two digits ("1.25", "1,250", "1/2", "3:30", "80-100", a range written
+// with any dash, a product, a ratio): a number is never cut at a mark inside it.
 // A number keeps what is attached to it: a sign before it ("-100", "-.25", "-$100"), a point or a
 // comma just before its digits (".25"), a currency sign before or after it ("$100", "100€"), a
 // percent sign after it ("10%"). A hyphen between letters is an edge ("well-known"), and so is a
 // double hyphen ("weak--the"), but a single sign after a word that ends the word is part of it (the
 // grade "A-"). Both sides are normalized by the
 // caller (normalizeQuote), which drops emphasis marks.
-var WORD_CHAR=/[\p{L}\p{M}\p{N}_]/u, DIGIT_CHAR=/\p{N}/u, SIGN_CHAR=/[-+−]/, CURRENCY_CHAR=/\p{Sc}/u;
+// A sign is a hyphen of any width, a plus, a minus, a plus-or-minus, raised or lowered; a dash that is wider than a
+// hyphen (en, em) is a separator and no sign. A point or a comma of any width opens a decimal. A unit mark closes a
+// number: percent and per mille, a degree, a prime, a degree of heat, a squared or cubed unit in one character.
+var WORD_CHAR=/[\p{L}\p{M}\p{N}_]/u, DIGIT_CHAR=/\p{N}/u, SIGN_CHAR=/[-+\u2212\u2010\u2011\uFE63\uFF0D\u00B1\u2213\u207A\u207B\u208A\u208B]/, CURRENCY_CHAR=/\p{Sc}/u;
+var DECIMAL_MARK=/[.,\uFF0E\uFF0C\u066B\u066C\u2024\u2027]/, UNIT_MARK=/[%\u2030\u2031\u00B0\u2032-\u2034\u2103\u2109\u3371-\u33DF]/, DASH_CHAR=/[\p{Pd}\u2212]/u;
 function joinedBy(prev,mark,next){
   if(!prev||!next)return false;
   if(mark==='*'||mark==="'"||mark==='’')return WORD_CHAR.test(prev)&&WORD_CHAR.test(next);
-  if(mark==='.'||mark===','||mark==='/'||mark===':'||mark==='-'||mark==='–'||mark==='−')return DIGIT_CHAR.test(prev)&&DIGIT_CHAR.test(next);
-  return false;
+  return !/\s/.test(mark)&&DIGIT_CHAR.test(prev)&&DIGIT_CHAR.test(next);
 }
 // A number starts at cps[i]: a digit, a point or a comma just before a digit, or a currency sign before either.
 function numberAt(cps,i){
@@ -2560,69 +2660,91 @@ function numberAt(cps,i){
   if((c==='.'||c===',')&&DIGIT_CHAR.test(cps[i+1]||''))return true;
   return CURRENCY_CHAR.test(c)&&!CURRENCY_CHAR.test(cps[i+1]||'')&&numberAt(cps,i+1);
 }
-// The cited answer's sentence that holds a quote (the record-integrity plan, item 7): the fewest whole sentences
-// of the passage, one line, so a reader sees what the quote was cut from ("safe to publish" from "It is not safe
-// to publish."). A window past SOURCE_CAP characters is cut around the quote with an ellipsis on the cut side.
+// The cited passage's sentences that hold a quote (the record-integrity plan, item 7), one line, so a reader sees
+// what the quote was cut from ("safe to publish" from "It is not safe to publish."): the whole sentences around
+// the first place the words stand. A window past SOURCE_CAP characters is cut around that place, with an ellipsis
+// on each cut side. The place is found, never guessed: the words stand at a known place in the normalized block
+// (whereQuote), the block lost only so many characters on the way there, so the words stand in the raw block
+// within that many characters after it; the stretch is then narrowed word by word, each trial one normalizing of
+// a stretch (a window of every size at every sentence was normalized before: one credit of 145 sentences out of
+// 440 took 3.6 s). `norm` is the block as normalizeQuote left it, when the caller holds it.
 var SOURCE_CAP=280;
-function quoteSource(passage,quote){
-  var sents=[];
-  String(passage||'').split(/\n+/).forEach(function(l){ l.split(/(?<=[.!?…])\s+/).forEach(function(x){ x=x.trim(); if(x)sents.push(x); }); });
-  function win(i,n){ return sents.slice(i,i+n).join(' ').replace(/\s+/g,' '); }
-  // The first window of n sentences that holds the quote, or -1.
-  var tried={};
-  function first(n){ if(tried[n]!==undefined)return tried[n]; for(var i=0;i+n<=sents.length;i++)if(holdsQuote(normalizeQuote(win(i,n)),quote))return (tried[n]=i); return (tried[n]=-1); }
-  // A window that holds the quote still holds it one sentence longer, so the fewest is found by halving (a passage
-  // of 1,200 one-word sentences took 29 s when every window of every size was tried). The sizes are tried from one
-  // sentence up, doubling, before the halving: a quote stands in a sentence or two, and the halving alone began at
-  // half the passage, where every window is long (440 long sentences: 1 s for each credited line).
-  if(!sents.length||first(sents.length)<0)return null;
-  var lo=1, hi=sents.length, size=1;
-  while(size<hi&&first(size)<0){ lo=size+1; size*=2; }
-  if(size<hi)hi=size;
-  while(lo<hi){ var mid=(lo+hi)>>1; if(first(mid)>=0)hi=mid; else lo=mid+1; }
-  var at=first(lo);
+function quoteSource(passage,quote,norm){
+  var raw=String(passage||''), n=raw.length;
+  if(norm===undefined)norm=normalizeQuote(raw);
+  var at=whereQuote(norm,quote);
   if(at<0)return null;
-  var w=win(at,lo);
+  var starts=[], ends=[], re=/\S+/g, m;
+  while((m=re.exec(raw))){ starts.push(m.index); ends.push(m.index+m[0].length); }
+  // A stretch that cuts an emphasis pair in two keeps the half it holds as written, and the words under it are
+  // then not found ("plan** Friday" for "plan Friday"): a stretch is also read with every such mark taken out of
+  // it and out of the words. The block itself held the words by the rule; this only finds where.
+  var bare=quote.replace(/[*_`]+/g,'').replace(/ +/g,' ').trim();
+  function holds(a,b){ var t=normalizeQuote(raw.slice(a,b)); return holdsQuote(t,quote)||(bare!==''&&holdsQuote(t.replace(/[*_`]+/g,'').replace(/ +/g,' '),bare)); }
+  // The last index of `list` at or under x (-1 for none).
+  function under(list,x){ var lo=0, hi=list.length-1, f=-1; while(lo<=hi){ var mid=(lo+hi)>>1; if(list[mid]<=x){ f=mid; lo=mid+1; } else hi=mid-1; } return f; }
+  var si=Math.max(0,under(starts,at)), ei=Math.min(ends.length-1,under(ends,at+quote.length+(n-norm.length)+4)+1);
+  if(ei<si||!holds(starts[si],ends[ei])){ si=0; ei=ends.length-1; }
+  // The first word end the words are held by, then the last word start that still holds them: each trial stretch
+  // ends on a whole word, so a word edge there is one in the block too.
+  var lo=si, hi=ei, mid;
+  while(lo<hi){ mid=(lo+hi)>>1; if(holds(starts[si],ends[mid]))hi=mid; else lo=mid+1; }
+  ei=hi; lo=si; hi=ei;
+  while(lo<hi){ mid=(lo+hi+1)>>1; if(holds(starts[mid],ends[ei]))lo=mid; else hi=mid-1; }
+  var qs=starts[lo], qe=ends[ei];
+  // The sentences: a run of whitespace ends one where it holds a line's end or follows a closing mark.
+  var ws=0, we=n, gap=/\s+/g;
+  while((m=gap.exec(raw))){
+    if(m.index===0||(m[0].indexOf('\n')<0&&'.!?\u2026'.indexOf(raw.charAt(m.index-1))<0))continue;
+    if(m.index+m[0].length<=qs)ws=m.index+m[0].length;
+    else if(m.index>=qe){ we=m.index; break; }
+  }
+  var w=raw.slice(ws,we).replace(/\s+/g,' ').trim();
   if(w.length<=SOURCE_CAP)return w;
-  var k=Math.max(0,w.replace(/[“”]/g,'"').replace(/[‘’]/g,"'").indexOf(quote.slice(0,24)));
-  var a=Math.max(0,Math.min(k-80,w.length-SOURCE_CAP)), b=Math.min(w.length,a+SOURCE_CAP);
-  return (a>0?'…':'')+w.slice(a,b).trim()+(b<w.length?'…':'');
+  var a=Math.max(ws,Math.min(qs-80,we-SOURCE_CAP)), b=Math.min(we,a+SOURCE_CAP);
+  if(a>ws&&raw.charCodeAt(a)>=0xDC00&&raw.charCodeAt(a)<=0xDFFF)a++;
+  if(b<we&&raw.charCodeAt(b-1)>=0xD800&&raw.charCodeAt(b-1)<=0xDBFF)b--;
+  return (a>ws?'\u2026':'')+raw.slice(a,b).replace(/\s+/g,' ').trim()+(b<we?'\u2026':'');
 }
 function asciiWord(c){ return (c>=48&&c<=57)||(c>=65&&c<=90)||(c>=97&&c<=122)||c===95; }
-function holdsWords(hay,needle){
+// Where needle stands in hay on word edges, or -1 (holdsWords is the yes or no of it).
+function whereWords(hay,needle){
   hay=String(hay||''); needle=String(needle||'');
-  if(!needle)return false;
-  var cps=Array.from(needle), first=cps[0], last=cps[cps.length-1];
-  var startsNumber=numberAt(cps,0)||(SIGN_CHAR.test(first)&&numberAt(cps,1));
-  // A needle that opens on a letter, a digit or an underscore cannot stand right after one: the places after a
-  // match that follow such a character are passed in one walk, never matched and judged one by one (a short
-  // needle inside a long run of its own letters was judged at every letter of the run). The walk starts on the
-  // needle's own first character, so it moves for no other needle.
+  if(!needle||needle.length>hay.length)return -1;
+  var cps=Array.from(needle.slice(0,8)), first=cps[0], last=charBefore(needle,needle.length);
+  var startsNumber=numberAt(cps,0)||(SIGN_CHAR.test(first)&&numberAt(cps,1)), firstWord=WORD_CHAR.test(first);
+  // A needle that opens on a letter, a mark, a digit or an underscore, in any script, cannot stand right after
+  // one: the places after a match that follow such a character are passed in one walk, never matched and judged
+  // one by one (a short needle inside a long run of its own letters was judged at every letter of the run, and an
+  // accented letter was no letter to the walk). The walk starts on the needle's own first character, so it moves
+  // for no other needle. The characters beside a match are read where they stand, two on each side.
   for(var i=hay.indexOf(needle), next;i>=0;i=hay.indexOf(needle,next)){
-    next=i+1;
-    while(next<hay.length&&asciiWord(hay.charCodeAt(next-1)))next++;
-    var pre=Array.from(hay.slice(Math.max(0,i-64),i)), j=i+needle.length, post=Array.from(hay.slice(j,j+64));
-    // An asterisk run joins as one mark ("2**3"): the character past the run is the other side.
-    var k=pre.length-1, m=0;
-    if(pre[k]==='*')while(k>0&&pre[k-1]===pre[k])k--;
-    if(post[0]==='*')while(post[m+1]===post[0])m++;
-    var b1=pre[pre.length-1]||'', b2=pre[k-1]||'', a1=post[0]||'', a2=post[m+1]||'';
+    next=i+first.length;
+    if(firstWord)while(next<hay.length){ var c=hay.charCodeAt(next-1); if(c<128?!asciiWord(c):!WORD_CHAR.test(charBefore(hay,next)))break; next+=charAt(hay,next).length; }
+    var j=i+needle.length, b1=charBefore(hay,i), a1=charAt(hay,j), b2, a2;
+    // An asterisk run joins as one mark ("2**3"): the character past the run is the other side, the run read 64
+    // characters at most.
+    if(b1==='*'){ var p=i-1, lb=Math.max(0,i-64); while(p>lb&&hay.charCodeAt(p-1)===42)p--; b2=p>lb?charBefore(hay,p):''; }
+    else b2=charBefore(hay,i-b1.length);
+    if(a1==='*'){ var r=j+1, ub=Math.min(hay.length,j+64); while(r<ub&&hay.charCodeAt(r)===42)r++; a2=r<ub?charAt(hay,r):''; }
+    else a2=charAt(hay,j+a1.length);
     var openEdge=!b1?true
-      :WORD_CHAR.test(b1)?!WORD_CHAR.test(first)&&!startsNumber
+      :WORD_CHAR.test(b1)?!firstWord&&!startsNumber
       :joinedBy(b2,b1,first)?false
-      :(b1==='.'||b1===',')&&DIGIT_CHAR.test(first)?false
+      :DECIMAL_MARK.test(b1)&&DIGIT_CHAR.test(first)?false
       :(CURRENCY_CHAR.test(b1)||SIGN_CHAR.test(b1))&&startsNumber?false
       :true;
     var closeEdge=!a1?true
       :WORD_CHAR.test(a1)?!WORD_CHAR.test(last)
       :joinedBy(last,a1,a2)?false
-      :(/[%‰‱]/.test(a1)||CURRENCY_CHAR.test(a1))&&DIGIT_CHAR.test(last)?false
+      :(UNIT_MARK.test(a1)||CURRENCY_CHAR.test(a1))&&DIGIT_CHAR.test(last)?false
       :SIGN_CHAR.test(a1)&&WORD_CHAR.test(last)&&!WORD_CHAR.test(a2)&&!SIGN_CHAR.test(a2)?false
       :true;
-    if(openEdge&&closeEdge)return true;
+    if(openEdge&&closeEdge)return i;
   }
-  return false;
+  return -1;
 }
+function holdsWords(hay,needle){ return whereWords(hay,needle)>=0; }
 // Emphasis marks are no part of the words ("__missing price information__" holds the quote
 // "missing price information"): a run of one to three asterisks or underscores goes only as a
 // balanced pair in a formatting place, the opening run after no word character and before no space,
@@ -2714,7 +2836,8 @@ function dropEmphasis(s){
 // brackets over every passage it carries (passageLine: [2A] is seat-2's answer, [2B] its second pass), and a seat
 // whose rating changed writes one line of its own, MOVED BY [2A]: "the words". The line is read by its form and
 // never by its sentence. No name, no word of saying and no word of denial is read anywhere in an answer, so
-// nothing a seat writes in its own prose gives a credit or takes one away; who wrote the credited words is said
+// nothing a seat writes in its own prose gives a credit, and only a line that shows the label in capitals with a
+// reference, a credit in form (creditInForm), takes one away; who wrote the credited words is said
 // from the packet (checkFlip).
 // normalizeQuote: quote marks and emphasis marks are no part of the words, and a run of whitespace is one space.
 // The edge punctuation is trimmed from both ends, but what belongs to a number stays (a sign or a
@@ -2725,7 +2848,7 @@ function normalizeQuote(s){
   // A backslash before a quote mark is an escape (a seat that writes its inner quotes JSON-style, \"one ask\"), never a word.
   // A character of no width (a zero-width space or joiner, a word joiner, a soft hyphen, a byte-order mark) is no
   // part of the words and no edge between them: "un" and "clear" with one between are the word "unclear".
-  s=dropEmphasis(String(s).replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g,'').replace(/\\(?=["'“”‘’])/g,'').replace(/[“”]/g,'"').replace(/[‘’]/g,"'")).replace(/\s+/g,' ');
+  s=dropEmphasis(String(s).replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g,'').replace(/\\(?=["'“”‘’])/g,'').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/(?<![\p{L}\p{N}])'|'(?![\p{L}\p{N}])/gu,'"')).replace(/\s+/g,' ');
   s=s.replace(/^(?:[\s"';:!?…]|[.,](?!\p{N})|-(?!\p{N}|[.,]\p{N}|\p{Sc}))+/u,'');
   for(var c=Array.from(s);c.length;c.pop()){
     var x=c[c.length-1];
@@ -2759,45 +2882,112 @@ function passageLineOf(line){
 var MOVED_BY_LABEL='MOVED BY';
 var MOVED_BY_LINE='If your new rating differs from your latest one, write one line of its own that holds only this: `'+MOVED_BY_LABEL+' [reference]: "the words"`. The reference is the one in square brackets over the passage that moved you (a seat\'s answer and its second pass are two passages, each with its own reference). The words are copied from that passage word for word, in one piece, at least three words and eight characters. Write your reason on other lines. Code checks the words against that one passage and names who wrote them; a credit written any other way backs no change, and the change is then recorded as invalid with your rating still shown. If you hold your rating, say Stand and why.';
 // One line of an answer as a MOVED BY line: null when it is none, {ok:true, ref, words} when it holds a
-// reference, {ok:false, why} when it opens on the label and holds none. The label is in capitals, as RATING is,
-// after nothing but a list mark and emphasis marks; a line that opens on ">" is quoted material and no line of
-// the seat's own. After the label: the reference, in square brackets or round ones or bare, its letter in either
-// case; then the words, which are the whole rest of the line. Between the reference and the words one colon or
-// dash is skipped, with the emphasis marks that close the label, and nothing else: a word there is part of the
-// words, and they are then found in no passage. Emphasis marks that open the words are the words' own.
+// reference, {ok:false, why} when it is a credit in form that cannot be read. The line is read with every space
+// as a plain one and with no character of no width, as its words are (normalizeQuote). The label is in capitals,
+// as RATING is, after nothing but a list mark, a checkbox and emphasis marks (asterisks, underscores, code marks,
+// tildes), and the same marks may close it ("**MOVED BY**", "__MOVED BY__"); a line that opens on ">" is quoted
+// material and no line of the seat's own. After the label: the reference, in square brackets or round ones or
+// bare, its letter in either case; then the words, which are the whole rest of the line. Between the reference
+// and the words a colon or a dash of any width is skipped, or a run of them, glued to the reference or set off by
+// spaces, with the emphasis marks that close the label, and nothing else: a word there is part of the words, and
+// they are then found in no passage. A sign that stands just before a number is the number's own and stays with
+// the words (":-100" credits "-100"). Emphasis marks
+// that open the words are the words' own.
 // "Moved by" in another case is the label only as `[2A]:` follows it, brackets and colon both: a sentence of the
 // seat's own that opens on those words is prose. Read with the reference: the word "Passage" before the bracket
 // or inside it, as the packet prints it, and a backslash before a bracket. Read with the words: the marks of a
 // line wrapped whole in emphasis or code marks, and code marks in the place of quote marks.
+// A CREDIT IN FORM: the label in capitals is the format's own word, and a line that shows it to a reader of the
+// board as a credit is one to the check. The line is read folded (creditFold): wide and marked letters as plain
+// ones; every default-ignorable character, assigned or not, and every control character gone; a blank that is a
+// letter by its code as a space; emphasis marks, code marks and the tags HTML gives to text dropped. The label may
+// hold up to three marks that are no letter or digit between its two words (a hyphen, a dash, a bracket) or none,
+// and a reference or the word Passage may be glued to it ("MOVED BY2B"). A reference is a number and a letter
+// standing as a word, in a bracket of any kind or bare.
+//  - The label is the line's first word (after a list mark, a checkbox, a reference, a quote mark, a table mark or
+//    any other character that is no word) and the line holds a reference anywhere: a credit in form.
+//  - The label follows other words and a reference stands straight after it, bare or inside a bracket of any kind
+//    with anything else in it ("Also MOVED BY [2A, 2B]: ..."): a credit in form.
+//  - The label follows other words and opens a quotation or a code span ("Seat 2 wrote "MOVED BY [3A]: ...""):
+//    another seat's line quoted, or the line named, and prose. So is the label with other words after it
+//    ("my MOVED BY line cites [2A]").
+// A credit in form that movedByOf cannot read marks the change INVALID: no such line is passed over beside a line
+// that holds.
+var ZERO_WIDTH_RE=/[\u200B-\u200D\u2060\uFEFF\u00AD]/g;
+var CREDIT_LABEL_RE=/(?<![\p{L}\p{N}])MOVED[^\p{L}\p{N}\n]{0,3}BY(?!\p{L})/gu, REF_TOKEN='(?<![\\p{L}\\p{N}])\\d{1,4} ?[A-Za-z](?![\\p{L}\\p{N}])';
+var CREDIT_REF_RE=new RegExp(REF_TOKEN,'u'), CREDIT_REF_ALL=new RegExp(REF_TOKEN,'gu');
+var CREDIT_NEXT_RE=new RegExp('[^\\p{L}\\p{N}\\n]{0,4}(?:passage ?)?(?:\\\\?[\\p{Ps}<][^\\p{Pe}>]{0,40}?)?'+REF_TOKEN,'iuy');
+var LINE_MARK_RE=/\(?(?<![\p{L}\p{N}])(?:\d{1,3}|[A-Za-z])[.)]|\[[ xX]\]|\[(?:\d{1,3}|[A-Za-z])\]/gu;
+var CREDIT_UNREADABLE='holds '+'MOVED BY'+' and a passage reference in a form the check cannot read: the line must open on the label and hold only the label, the reference and the words';
+function creditFold(t){
+  if(/[^\x00-\x7F]/.test(t))t=t.normalize('NFKD').replace(/[\u115F\u1160\u3164\uFFA0\u2800]/g,' ').replace(/[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}\u{1D159}]/gu,'');
+  // A tag of HTML's inline or block names is no word: "<b>MOVED BY</b>" opens on the label. "<MOVED BY>" is no such tag.
+  return t.replace(/[\x00-\x08\x0B-\x1F\x7F-\u009F]/g,'').replace(/<\/?(?:a|abbr|b|big|br|cite|code|del|div|em|font|i|ins|kbd|mark|p|q|s|samp|small|span|strike|strong|sub|sup|tt|u|var)(?:\s[^<>]{0,80})?\/?>/gi,' ').replace(/[*_~]/g,'').replace(/\s+/g,' ');
+}
+// One walk: whether words stand before the label is asked once, for the first label on the line (they stand before
+// every later one too); each label is then judged by the two characters before it and by what stands straight
+// after it, read in place.
+function creditInForm(s){
+  if(/^ *>/.test(s))return null;
+  // A reference glued to the label ("MOVED BY2B", "MOVED BYPassage 2B") is read as one set off by a space.
+  var f=creditFold(s).replace(/(MOVED[^\p{L}\p{N}\n]{0,3}BY)(?=\d|[Pp]assage)/gu,'$1 '), g=f.replace(/`/g,''), m, first=true, named=Object.create(null);
+  if(g.indexOf('MOVED')<0||!CREDIT_REF_RE.test(g))return null;
+  var form={ok:false,form:true,why:CREDIT_UNREADABLE};
+  CREDIT_LABEL_RE.lastIndex=0;
+  while((m=CREDIT_LABEL_RE.exec(g))){
+    if(first){ first=false; if(!/[\p{L}\p{N}]/u.test(g.slice(0,m.index).replace(LINE_MARK_RE,'').replace(CREDIT_REF_ALL,'')))return form; }
+    // After other words: the label that opens a quotation is quoted material, and one that opens a code span is the
+    // line named.
+    var k=g.charAt(m.index-1)===' '?m.index-2:m.index-1, q=k<0?'':g.charAt(k), q0=k<1?'':g.charAt(k-1);
+    if((q!==''&&'\u201C\u2018\u00AB'.indexOf(q)>=0)||((q==='"'||q==="'")&&(q0===''||/[\s(\[{]/.test(q0))))continue;
+    CREDIT_NEXT_RE.lastIndex=m.index+m[0].length;
+    if(!CREDIT_NEXT_RE.test(g))continue;
+    if(named[m[0]]===undefined)named[m[0]]=codeNamed(f,m[0]);
+    if(!named[m[0]])return form;
+  }
+  return null;
+}
+// Whether every writing of the label in a folded line (code marks kept) opens a code span: the line named, as prose
+// names it ("the `MOVED BY [2A]` line above").
+function codeNamed(f,label){
+  var at=f.indexOf(label), any=false;
+  for(;at>=0;at=f.indexOf(label,at+1)){ if(f.charAt(at-1)!=='`')return false; any=true; }
+  return any;
+}
 function movedByOf(raw){
-  var s=String(raw), i=0, n=s.length;
+  var s=String(raw).replace(ZERO_WIDTH_RE,'').replace(/[^\S\n ]/g,' '), i=0, n=s.length;
   function skip(set){ var from=i; while(i<n&&set.indexOf(s.charAt(i))>=0)i++; return s.slice(from,i); }
-  function marks(t){ var o=''; for(var k=0;k<t.length;k++)if('*_`'.indexOf(t.charAt(k))>=0)o+=t.charAt(k); return o; }
+  function marks(t){ var o=''; for(var k=0;k<t.length;k++)if('*_`~'.indexOf(t.charAt(k))>=0)o+=t.charAt(k); return o; }
   // The packet prints "Passage [2A]": the word may stand before the bracket or inside it.
-  function word(){ if(/^passage(?![\p{L}\p{N}_])/iu.test(s.slice(i,i+8))){ i+=7; skip(' \t'); } }
-  var lead=marks(skip(' \t*_`#'));
-  var lm=/^(?:[-+\u2022]|\d{1,3}[.)])[ \t]+/.exec(s.slice(i,i+8));
-  if(lm){ i+=lm[0].length; lead+=marks(skip(' \t*_`')); }
-  var label=s.substr(i,MOVED_BY_LABEL.length);
-  if(label.toUpperCase()!==MOVED_BY_LABEL)return null;
-  var strict=label===MOVED_BY_LABEL;
-  i+=MOVED_BY_LABEL.length;
-  if(i<n&&/[\p{L}\p{N}_]/u.test(s.charAt(i)))return null;
+  function word(){ if(/^passage(?![\p{L}\p{N}_])/iu.test(s.slice(i,i+8))){ i+=7; skip(' '); } }
+  var lead=marks(skip(' *_`#~'));
+  var lm=/^(?:[-+\u2022]|\d{1,3}[.)]) +(?:\[[ xX]\] +)?/.exec(s.slice(i,i+16));
+  if(lm){ i+=lm[0].length; lead+=marks(skip(' *_`~')); }
+  var lb=/^MOVED {1,8}BY/i.exec(s.slice(i,i+16));
+  if(!lb)return creditInForm(s);
+  var strict=lb[0].replace(/ +/g,' ')===MOVED_BY_LABEL;
+  i+=lb[0].length;
+  // The label ends on a word edge. A run of underscores after it is emphasis that closes, unless a letter or a
+  // digit follows the run: then the label is the start of a longer word.
+  var u=i; while(u<n&&s.charAt(u)==='_')u++;
+  if(u<n&&/[\p{L}\p{N}]/u.test(charAt(s,u)))return creditInForm(s);
   function bad(why){ return strict?{ok:false,why:why}:null; }
-  var closed=marks(skip(' \t*_`:'));
+  var closed=marks(skip(' *_`~:'));
   word();
   if(s.charAt(i)==='\\'&&s.charAt(i+1)==='[')i++;
   var open=s.charAt(i);
   if(open==='['||open==='(')i++; else open='';
-  skip(' \t'); word();
+  skip(' '); word();
   var m=/^(\d{1,4})([A-Za-z])(?![\p{L}\p{N}_])/u.exec(s.slice(i,i+8));
   if(!m)return bad('no passage reference follows the label');
-  i+=m[0].length; skip(' \t');
+  i+=m[0].length; skip(' ');
   if(open){ if(s.charAt(i)==='\\'&&s.charAt(i+1)===']')i++; if(s.charAt(i)!==(open==='['?']':')'))return bad('the reference\'s bracket is not closed'); i++; }
-  skip(' \t');
-  var after=i; skip('*_`');
+  skip(' ');
+  var after=i; skip('*_`~');
   if(!strict&&!(open==='['&&s.charAt(i)===':'))return null;
-  i=after; closed+=skip('*_`'); skip(':\u2013\u2014-'); closed+=skip('*_`'); skip(' \t');
+  function sep(){ var from=i; while(i<n){ var ch=s.charAt(i); if((ch!==':'&&!DASH_CHAR.test(ch))||(SIGN_CHAR.test(ch)&&numberAt(Array.from(s.slice(i+1,i+4)),0)))break; i++; } return i>from; }
+  i=after; closed+=skip('*_`~'); sep(); closed+=skip('*_`~'); skip(' ');
+  if(sep())skip(' ');
   var words=s.slice(i).trimEnd();
   // A line wrapped whole in emphasis or code marks: the marks that opened before the label close after the words.
   var tail=lead.split('').reverse().join('');
@@ -2807,12 +2997,18 @@ function movedByOf(raw){
   if(a>0&&a===b&&words.length>2*a)words=words.slice(a,words.length-a);
   return {ok:true,ref:String(parseInt(m[1],10))+m[2].toUpperCase(),words:words};
 }
-// Every MOVED BY line of an answer, in order, each with its line number. The seat's rewrite, between its fence
-// lines, is the piece rewritten and holds no line of the seat's own.
+// Every MOVED BY line of an answer, in order, each with its line number. A rewrite, between its fence lines, is
+// the piece rewritten and holds no line of the seat's own: every complete pair of fence lines in the answer, the
+// first and any after it.
 function movedByLines(text){
-  var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/), rw=rewriteOf(text), out=[];
+  var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/), out=[], inside={}, begin=-1;
   lines.forEach(function(l,i){
-    if(rw&&i>=rw.begin_at&&i<=rw.end_at)return;
+    var s=bareLine(l);
+    if(begin<0){ if(s===REWRITE_BEGIN)begin=i; }
+    else if(s===REWRITE_END){ for(var k=begin;k<=i;k++)inside[k]=true; begin=-1; }
+  });
+  lines.forEach(function(l,i){
+    if(inside[i])return;
     var mb=movedByOf(l);
     if(mb){ mb.line=i+1; out.push(mb); }
   });
@@ -2837,16 +3033,18 @@ function passageBlocks(text){
 
 // A quote in a passage, word for word, its first letter in either case: a quote fitted into the quoting sentence
 // ("that is ..." from "That is ...") is the same words. A case change past the first letter is an alteration.
-function holdsQuote(hay,quote){
-  if(holdsWords(hay,quote))return true;
-  var cps=Array.from(quote), f=cps[0]||'', g=f.toUpperCase()===f?f.toLowerCase():f.toUpperCase();
-  return g!==f&&holdsWords(hay,g+cps.slice(1).join(''));
+function whereQuote(hay,quote){
+  var at=whereWords(hay,quote);
+  if(at>=0)return at;
+  var f=charAt(quote,0), g=f.toUpperCase()===f?f.toLowerCase():f.toUpperCase();
+  return g!==f&&quote.length<=hay.length+1?whereWords(hay,g+quote.slice(f.length)):-1;
 }
+function holdsQuote(hay,quote){ return whereQuote(hay,quote)>=0; }
 // A passage's blocks are cut and normalized once, whatever the number of lines held against it (`cache`, a Map).
 function blockHolding(passage,quote,cache){
   var blocks=cache&&cache.get(passage);
   if(!blocks){ blocks=passageBlocks(passage.text).map(function(b){ return {raw:b,norm:normalizeQuote(b)}; }); if(cache)cache.set(passage,blocks); }
-  for(var i=0;i<blocks.length;i++)if(holdsQuote(blocks[i].norm,quote))return blocks[i].raw;
+  for(var i=0;i<blocks.length;i++)if(holdsQuote(blocks[i].norm,quote))return blocks[i];
   return null;
 }
 // The flip check for one seat's rating answer in one round.
@@ -2880,19 +3078,21 @@ function checkFlip(text,self,previousText,passages,noRefs){
   var lines=movedByLines(text);
   if(!lines.length)return invalid('rating changed with no '+MOVED_BY_LABEL+' line');
   var credits=[], cache=new Map();
+  // The sentence a credit was cut from is looked for once for each block and each set of words.
+  function sourceOf(block,q){ if(!block.sources)block.sources=new Map(); if(!block.sources.has(q))block.sources.set(q,quoteSource(block.raw,q,block.norm)); return block.sources.get(q); }
   for(var i=0;i<lines.length;i++){
     var ln=lines[i];
-    if(!ln.ok)return invalid('line '+ln.line+' opens on '+MOVED_BY_LABEL+' and '+ln.why);
+    if(!ln.ok)return invalid('line '+ln.line+' '+(ln.form?ln.why:'opens on '+MOVED_BY_LABEL+' and '+ln.why));
     var p=passages.filter(function(x){ return x.ref===ln.ref; })[0];
     if(!p)return invalid(MOVED_BY_LABEL+' names ['+ln.ref+'], a passage this packet did not carry');
     var q=normalizeQuote(ln.words);
-    if(q.length<8||q.split(' ').length<3)return invalid('the words after ['+ln.ref+'] on the '+MOVED_BY_LABEL+' line are under three words or eight characters',{cited:p.seat.id,cited_ref:p.ref});
+    if(q.length<8||q.split(' ').filter(function(w){ return /[\p{L}\p{N}]/u.test(w); }).length<3)return invalid('the words after ['+ln.ref+'] on the '+MOVED_BY_LABEL+' line are under three words or eight characters',{cited:p.seat.id,cited_ref:p.ref});
     var held=blockHolding(p,q,cache);
     if(held===null){
       var there=passages.filter(function(x){ return x!==p&&blockHolding(x,q,cache)!==null; }).map(function(x){ return '['+x.ref+']'; });
       return invalid('the words after ['+ln.ref+'] on the '+MOVED_BY_LABEL+' line are not in that passage word for word'+(there.length?'; they stand in '+there.join(' and ')+': misattributed':': altered or misattributed'),{quote:q,cited:p.seat.id,cited_ref:p.ref});
     }
-    credits.push({ref:p.ref,cited:p.seat.id,pass:p.pass,model:p.seat.model&&p.seat.model!==MODEL_UNREPORTED?p.seat.model:null,quote:q,source:quoteSource(held,q)});
+    credits.push({ref:p.ref,cited:p.seat.id,pass:p.pass,model:p.seat.model&&p.seat.model!==MODEL_UNREPORTED?p.seat.model:null,quote:q,source:sourceOf(held,q)});
   }
   var c=credits[0];
   return {status:'flip-valid',from:from,to:to,quote:c.quote,cited:c.cited,cited_ref:c.ref,cited_model:c.model,cited_pass:c.pass,source:c.source,credits:credits};
@@ -3150,7 +3350,7 @@ module.exports={
   READER_FILE:READER_FILE,READER_HEADING:READER_HEADING,READER_SHOWN:READER_SHOWN,readerPath:readerPath,readReader:readReader,readerWords:readerWords,
   BRIEF_UPDATE_RE:BRIEF_UPDATE_RE,BRIEF_UPDATE_SHOWN:BRIEF_UPDATE_SHOWN,briefUpdateParagraph:briefUpdateParagraph,newestBriefUpdate:newestBriefUpdate,briefUpdateWords:briefUpdateWords,
   URL_RE:URL_RE,liveCheck:liveCheck,crewPassRead:crewPassRead,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,pageText:pageText,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
-  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipInputs:flipInputs,flipOf:flipOf,packetPathOf:packetPathOf,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetFor:packetFor,EVIDENCE_UNVERIFIED:EVIDENCE_UNVERIFIED,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
+  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipInputs:flipInputs,flipOf:flipOf,packetPathOf:packetPathOf,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetBuildOf:packetBuildOf,statedRating:statedRating,whereWords:whereWords,movedByLines:movedByLines,nestedQuotes:nestedQuotes,packetFor:packetFor,EVIDENCE_UNVERIFIED:EVIDENCE_UNVERIFIED,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
   normalizeQuote:normalizeQuote,bareLine:bareLine,dropQuotedLine:dropQuotedLine,holdCodeSpans:holdCodeSpans,codeBody:codeBody,quoteSource:quoteSource,holdsWords:holdsWords,passageBlocks:passageBlocks,checkFlip:checkFlip,
   earlierDraftMark:earlierDraftMark,finalRoundDraft:finalRoundDraft,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
 };

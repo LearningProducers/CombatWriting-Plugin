@@ -320,13 +320,16 @@ check(crit('The ask is weak.\nRatings: 7/10 across the crew last round.\n','crit
 // The quoted words of a rated answer are put aside in one walk (lib.dropQuotedLine; the sweep after the cross-read of
 // a2a59d2): a pattern looked for the closing mark again from every opening one, so 20,000 curly opening marks on one
 // line held the checker, and every packet and render after it, 0.7 s each, and 200,000 past a minute. The walk gives
-// the pattern's own result on 20,000 short lines, and the real checker reads a long run at once.
+// the pattern's own result on 20,000 short lines, and the real checker reads a long run at once. Where a plain
+// quotation holds another (lib.nestedQuotes), the walk departs from the pattern on purpose: the outer pair goes whole,
+// so the line it leaves is never longer than the pattern's.
 (function(){
   var L=String.fromCharCode(0x201C), R=String.fromCharCode(0x201D), l=String.fromCharCode(0x2018), r=String.fromCharCode(0x2019);
   var re=new RegExp(L+'[^'+R+'\\n]*'+R+'|"[^"\\n]*"|'+l+'[^'+r+'\\n]*'+r,'g'), al=[L,R,l,r,'"','"',"'",'a',' ','b','.',L,l,'\r'];
-  var seed=31, differs=0, first=null;
+  var seed=31, differs=0, first=null, nested=0, longer=0;
   function rnd(k){ seed=(seed*1103515245+12345)&0x7fffffff; return seed%k; }
-  for(var i=0;i<20000;i++){ var s='', n=rnd(22); for(var j=0;j<n;j++)s+=al[rnd(al.length)]; if(s.replace(re,' ')!==lib.dropQuotedLine(s)){ differs++; if(first===null)first=s; } }
+  for(var i=0;i<20000;i++){ var s='', n=rnd(22); for(var j=0;j<n;j++)s+=al[rnd(al.length)]; if(lib.nestedQuotes(s)){ nested++; if(lib.dropQuotedLine(s).replace(/ /g,'').length>s.replace(re,' ').replace(/ /g,'').length)longer++; } else if(s.replace(re,' ')!==lib.dropQuotedLine(s)){ differs++; if(first===null)first=s; } }
+  check(nested>0&&longer===0,'quoted words: where a plain quotation holds another, the walk leaves no more of the line than the pattern did ('+nested+' lines, '+longer+' longer)');
   check(differs===0,'quoted words: the walk and the pattern it replaced differ on '+differs+' of 20,000 lines, the first '+JSON.stringify(first));
   check(lib.dropQuotedLine('The note reads "ship it" and '+L+'kill it'+R+' and '+l+'hold'+r+' here.')==='The note reads   and   and   here.'&&lib.dropQuotedLine('An opening '+L+' with no closer, and "one more')==='An opening '+L+' with no closer, and "one more'&&lib.dropQuotedLine('')==='','quoted words: each quoted stretch of a line becomes a space, and a mark with no closer on its line stays as written');
   [['curly double',L],['curly single',l],['curly double and a letter',L+'a'],['straight double and a space','" ']].forEach(function(c){

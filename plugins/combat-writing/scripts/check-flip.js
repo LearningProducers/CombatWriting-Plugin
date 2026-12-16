@@ -3,35 +3,47 @@
 //
 //   node check-flip.js --run <run folder> --round <nn-kind> --seat <seat id>
 //
-// Reads the seat's answer in the round, the seat's latest earlier rating (the one its packet stated, else
+// Reads the seat's answer in the round, the seat's latest earlier rating (the one its packet stated, by the
+// number the packet's own build logged, never by a sentence a prompt or a brief wrote in the packet's words; else
 // looked up; an earlier turn that carried no rating is not a number to flip from, nor is one that fails the
 // rating contract), and the passages of the other seats the packet carried, each under the reference the packet
 // printed over it in square brackets: [2A] is seat-2's answer, [2B] its second pass (lib.passageLine).
 // A seat whose rating changed credits the words that moved it on one line of its own (lib.movedByOf):
 //   MOVED BY [2A]: "the words"
-// The label is in capitals after nothing but a list mark and emphasis marks. The reference stands in square
-// brackets, round ones or bare, its letter in either case, a zero before its number or not; the word "Passage"
-// may stand before the bracket or inside it, as the packet prints it. The words are the whole rest of the line.
+// The label is in capitals after nothing but a list mark, a checkbox and emphasis marks (asterisks, underscores,
+// code marks, tildes), which may close it too ("**MOVED BY**", "__MOVED BY__"); a space of any kind stands
+// between its two words. The reference stands in square brackets, round ones or bare, its letter in either case,
+// a zero before its number or not; the word "Passage" may stand before the bracket or inside it, as the packet
+// prints it. A colon or a dash of any width may follow the reference, glued to it or set off by spaces; a sign
+// just before a number is the number's own and stays with the words. The words are the whole rest of the line.
 // Quote marks around them are dropped (double, single, or code marks in their place), and so are emphasis marks
 // and the marks of a line wrapped whole in them. What is left is matched against the blocks of that one passage
-// (lib.passageBlocks), at least three words and eight characters, as lib.normalizeQuote and lib.holdsWords match:
+// (lib.passageBlocks), at least three words, each holding a letter or a digit, and eight characters, as
+// lib.normalizeQuote and lib.holdsWords match:
 // word for word, a run of whitespace as one space, the punctuation at the two ends of the words dropped, the
 // first letter in either case, starting and ending on a word edge. A hyphen, a point, a slash or an at sign
-// between letters is an edge ("known" stands in "well-known"); a point, a comma, a slash, a colon or a dash
-// between digits is none ("30" does not stand in "3:30"); a character of no width is none. A word of the seat's
+// between letters is an edge ("known" stands in "well-known"); a mark that is no space between two digits is
+// none, whatever the mark ("30" does not stand in "3:30", nor "20" in a range written with any dash); a
+// number keeps its sign, its point and its unit mark (a hyphen of any width, a degree, a prime); a character of
+// no width is none. A word of the seat's
 // own on that line, before the words or after them, is part of the words, and they are then found in no passage.
 // The change is valid when the answer holds at least one MOVED BY line and every one of them names a passage
 // the packet carried that holds its words. It is INVALID, the rating shown, when the packet carried no passage
 // of another seat (a round that shares nothing: the reason then is that no quote is attributed to another
-// seat); when the answer holds no such line; when a line opens on the label and holds no reference; when a
+// seat); when the answer holds no such line; when a line opens on the label and holds no reference; when a line
+// is a credit in form that cannot be read (the label in capitals with a reference in brackets after it, where
+// the label does not open the line or stands behind a tag, a table mark or a quote mark: lib.movedByOf), so no
+// such line is passed over beside a line that holds; when a
 // reference names no carried passage; when the words are too short; or when the words are not in the passage
 // named, and the reason says so when another carried passage holds them.
 // No sentence of the answer is read for a credit: no name, no word of saying and no word of denial, in any
-// place, gives a credit or takes one away. What a valid flip names comes from the packet: the seat, the passage
+// place, gives a credit or takes one away; only a line that shows the label and a reference, a credit in form,
+// takes one away (above). What a valid flip names comes from the packet: the seat, the passage
 // and the model that wrote it (`cited`, `cited_ref`, `cited_pass`, `cited_model`, and `credits`, one for each
 // line), and the record prints them. The seat's reason is its own words and is not read.
-// A line that opens on ">" is quoted material and no line of the seat's own; a line inside the seat's rewrite,
-// between its fence lines, is the rewrite's. "Moved by" in another case is the label only where `[2A]:`
+// A line that opens on ">" is quoted material and no line of the seat's own; a line inside a rewrite, between a
+// complete pair of its fence lines, is the rewrite's. The answer check reads the words of a MOVED BY line as
+// the passage's, first quote mark to last, never as the seat's own verdict (lib.ratedVerdict). "Moved by" in another case is the label only where `[2A]:`
 // follows it, brackets and colon both.
 // The packet is read by the fence mark its own build logged (lib.packetMarkOf), never by a mark its text states:
 // a brief, a reader's page or a prompt stands above the draft and can hold a fence-shaped line. A packet built
