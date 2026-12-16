@@ -80,23 +80,56 @@ function codeNamed(f,label){
 // backtick after its run); it closes on a line holding only a run of the same mark, as long or longer, so a fence
 // of four holds one of three and tildes hold backticks. A fence never closed runs to the answer's end.
 var FENCE_OPEN=/^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*(`{3,}|~{3,})(.*)$/, FENCE_CLOSE=/^\s*(`{3,}|~{3,})\s*$/;
-// THE ONE READING of an answer, each line's kind in one walk: own, the seat's own line; quote, a line that opens on
-// ">"; code, a fence line or a line inside a fence; rewrite, a rewrite fence line or a line between a pair of them
-// (a line holding only REWRITE_BEGIN opens one when a line holding only REWRITE_END follows it, and inside it a
-// code fence is the rewrite's text). Each own line carries its credit (creditOf), null when it is none.
+// THE ONE READING of an answer, each line's kind: own, the seat's own line; quote, a line that opens on ">" and a
+// space, the lines of its paragraph after it, and a line that starts inside a quotation of the seat's paragraph
+// (dropQuoted's pairs, read across the paragraph's lines); code, a fence line or a line inside a fence, an HTML
+// comment's lines, and an indented block (four spaces or a tab, after a blank line, outside a list); rewrite, a
+// rewrite fence line or a line between a pair of them (a line holding only REWRITE_BEGIN opens one when a line
+// holding only REWRITE_END outside code follows it, and inside it a code fence is the rewrite's text; `rw` marks the
+// two fence lines). Each own line carries its credit (creditOf), null when it is none.
+var LIST_LEAD=/^\s*(?:[-*+]|\d{1,9}[.)])\s/, QUOTE_LEAD=/^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*>(?=[\s>]|$)/, INDENTED=/^(?: {4}|\t)/;
 function readAnswer(text){
-  var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/), n=lines.length, out=new Array(n), fence=null, rwEnd=-1, endAfter=new Array(n+1), i, m;
-  endAfter[n]=-1;
-  for(i=n-1;i>=0;i--)endAfter[i]=bareLine(lines[i])===REWRITE_END?i:endAfter[i+1];
+  text=String(text||'');
+  var lines=text.replace(/^\uFEFF/,'').split(/\r?\n/), n=lines.length, out=new Array(n), base=new Array(n), rwEnd=-1, endAfter=new Array(n+1), i, m;
+  var fence=null, comment=false, quoted=false, prevBlank=true, list=false, indent=false;
   for(i=0;i<n;i++){
-    var l=lines[i], kind='own';
-    if(rwEnd>=0){ kind='rewrite'; if(i===rwEnd)rwEnd=-1; }
-    else if(fence){ kind='code'; if((m=FENCE_CLOSE.exec(l))&&m[1].charAt(0)===fence.charAt(0)&&m[1].length>=fence.length)fence=null; }
-    else if((m=FENCE_OPEN.exec(l))&&!(m[1].charAt(0)==='`'&&m[2].indexOf('`')>=0)){ kind='code'; fence=m[1]; }
-    else if(bareLine(l)===REWRITE_BEGIN&&endAfter[i+1]>=0){ kind='rewrite'; rwEnd=endAfter[i+1]; }
-    else if(/^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*>/.test(l))kind='quote';
-    out[i]={text:l,kind:kind,credit:kind==='own'?creditOf(l):null};
+    var l=lines[i], blank=!l.trim(), k='own';
+    if(fence){ k='code'; if((m=FENCE_CLOSE.exec(l))&&m[1].charAt(0)===fence.charAt(0)&&m[1].length>=fence.length)fence=null; }
+    else if(comment){ k='code'; if(l.indexOf('-->')>=0)comment=false; }
+    else if(blank){ quoted=false; if(indent)k='code'; }
+    else if((m=FENCE_OPEN.exec(l))&&!(m[1].charAt(0)==='`'&&m[2].indexOf('`')>=0)){ k='code'; fence=m[1]; }
+    else if(/^\s{0,3}<!--/.test(l)){ k='code'; comment=l.indexOf('-->',l.indexOf('<!--')+4)<0; }
+    else if(INDENTED.test(l)&&(indent||prevBlank)&&!list){ k='code'; indent=true; }
+    else if(quoted||QUOTE_LEAD.test(l)){ k='quote'; quoted=true; }
+    if(!blank&&k!=='code')indent=false;
+    if(!blank){ if(LIST_LEAD.test(l))list=true; else if(prevBlank&&!/^\s/.test(l))list=false; }
+    prevBlank=blank; base[i]=k;
   }
+  endAfter[n]=-1;
+  for(i=n-1;i>=0;i--)endAfter[i]=base[i]!=='code'&&bareLine(lines[i])===REWRITE_END?i:endAfter[i+1];
+  for(i=0;i<n;i++){
+    var kind=base[i], rw=null;
+    if(rwEnd>=0){ kind='rewrite'; if(i===rwEnd){ rwEnd=-1; rw='end'; } }
+    else if(kind!=='code'&&kind!=='quote'&&bareLine(lines[i])===REWRITE_BEGIN&&endAfter[i+1]>=0){ kind='rewrite'; rwEnd=endAfter[i+1]; rw='begin'; }
+    out[i]={text:lines[i],kind:kind,credit:null,rw:rw};
+  }
+  // A quotation across the lines of a paragraph of the seat's own: a line that starts inside one is quoted.
+  for(i=0;i<n;){
+    if(out[i].kind!=='own'||!lines[i].trim()){ i++; continue; }
+    var j=i, starts=[], at=0;
+    while(j<n&&out[j].kind==='own'&&lines[j].trim()){ starts.push(at); at+=lines[j].length+1; j++; }
+    if(j-i>1){
+      // One sweep: the ranges by their start, the furthest end of those opened before each line's start.
+      var r=quotedRanges(lines.slice(i,j).join('\n')).ranges.sort(function(x,y){ return x[0]-y[0]; }), p=0, far=-1;
+      for(var q=1;q<starts.length;q++){
+        while(p<r.length&&r[p][0]<starts[q]){ if(r[p][1]>far)far=r[p][1]; p++; }
+        if(far>=starts[q]){ out[i+q].kind='quote'; out[i+q].within=true; }
+      }
+    }
+    i=j;
+  }
+  // A line judged the seat's own is read without its indent: four spaces under a list item or a paragraph are no code.
+  for(i=0;i<n;i++)if(out[i].kind==='own')out[i].credit=creditOf(lines[i].replace(/^[ \t]+/,''));
   return out;
 }
 // The seat's own lines, as the rating line's checks read them: true for an own line or a quote line.
@@ -106,14 +139,16 @@ function ownLines(lines){ return readAnswer(lines.join('\n')).map(function(r){ r
 function creditOf(raw){
   var t=String(raw);
   if(/^(?: {0,3}\t| {4})/.test(t))return null;
-  // A no-break or narrow space between two digits is a group mark of the words, kept; any other blank is a space.
-  var s=t.replace(ZERO_WIDTH_RE,'').replace(/[^\S\n ]/g,function(c,k,all){ return /[\u00A0\u2009\u202F]/.test(c)&&DIGIT_CHAR.test(all.charAt(k-1))&&DIGIT_CHAR.test(all.charAt(k+1))?c:' '; });
+  // The line is read with every blank as a space; the words are taken from the line as written, place for place.
+  t=t.replace(ZERO_WIDTH_RE,'');
+  var s=t.replace(/[^\S\n ]/g,' ');
   var lead=/^ {0,3}(?:(?:[-*+]|\d{1,3}[.)]) +)?(\*\*|__)?/.exec(s), i=lead[0].length, wrap=lead[1]||'';
   var lb=/^moved {1,8}by(?![\p{L}\p{N}_])/iu.exec(s.slice(i,i+24));
   if(!lb)return creditInForm(s);
   var fail={ok:false,form:true,why:CREDIT_FORM}, rest=s.slice(i+lb[0].length);
-  // "Moved by" in other capitals is prose, unless a bracketed reference and a colon follow it.
-  if(lb[0]!==MOVED_BY_LABEL)return /^ *\[ *\d{1,4} ?[A-Za-z] *\] *:/.test(rest)?fail:null;
+  // "Moved by" in other capitals is prose, unless a bracketed reference follows it, then the line's end, a colon, a
+  // dash or a quote mark ("Moved by [2A]'s point" and "Moved by [2A] x" are prose).
+  if(lb[0]!==MOVED_BY_LABEL)return /^ *\[ *\d{1,4} ?[A-Za-z] *\] *(?:$|[:\-\u2010-\u2015"\u201C])/.test(rest)?fail:null;
   var f=/^ \[(\d{1,4})([A-Za-z])\]: +(["\u201C])/.exec(rest);
   if(!f)return fail;
   var body=rest.slice(f[0].length), close=f[3]==='"'?'"':'\u201D', e=body.length, k;
@@ -121,7 +156,8 @@ function creditOf(raw){
   for(k=e;k>0&&'.*_ '.indexOf(body.charAt(k-1))>=0;)k--;
   var after=body.slice(k,e).replace(/ /g,'');
   if(k<1||body.charAt(k-1)!==close||(wrap?[wrap,wrap+'.','.'+wrap]:['','.']).indexOf(after)<0)return fail;
-  return {ok:true,ref:String(parseInt(f[1],10))+f[2].toUpperCase(),words:body.slice(0,k-1)};
+  var w0=i+lb[0].length+f[0].length;
+  return {ok:true,ref:String(parseInt(f[1],10))+f[2].toUpperCase(),words:t.slice(w0,w0+k-1)};
 }
 // Every credit of an answer, in order, each with its line number: the own lines' credits, as readAnswer reads them.
 function movedByLines(text){
@@ -129,48 +165,65 @@ function movedByLines(text){
   readAnswer(text).forEach(function(r,i){ if(r.credit){ var c=Object.assign({},r.credit); c.line=i+1; out.push(c); } });
   return out;
 }
-// The line a credit outside the one form should have been, for the seat's send-back: the reference and the words
-// read from the line as far as they go (the label in any dress, a reference in any brackets or none, a colon or a
-// dash, the words in any quote marks or none), a placeholder for what cannot be read. Never a verdict on the credit.
+// The line a credit outside the one form should have been, for the seat's send-back (creditParts): the reference,
+// read from the line when one reference stands in it (the label in any dress, the reference in any brackets or
+// none), and the words as the seat copied them, character for character, when they can be taken whole: between one
+// pair of quote marks of any kind that closes the line (a full stop, emphasis, code marks or a closing bracket after
+// it), or the whole rest of the line when it holds no quote mark. A placeholder stands for what cannot be read, and
+// for the words when the line holds other words before the label or after the closing mark (a denial is never made a
+// credit). Never a verdict on the credit.
 var SUGGEST_REF_HOLDER='<the reference printed over that passage, such as 2A>', SUGGEST_WORDS_HOLDER='the words, copied from that passage';
-var SUGGEST_PAIRS={'"':'"\u201d','\u201c':'\u201d"','\u201e':'\u201c\u201d"',"'":"'\u2019",'\u2018':'\u2019\'','`':'`','\u00AB':'\u00BB','\u2039':'\u203A','\u00BB':'\u00AB','\u300C':'\u300D','\u300E':'\u300F','\u201A':'\u2018\u2019'};
-function creditSuggestion(raw){
-  var s=String(raw||'').replace(ZERO_WIDTH_RE,'').replace(/[^\S\n ]/g,' ').trim();
-  var lb=/moved[ *_~`\-\u2010-\u2015]{0,12}by(?![\p{L}\p{N}_])/iu.exec(s), rest=lb?s.slice(lb.index+lb[0].length):s, ref=null;
-  rest=rest.replace(/^[ *_~`]+/,'');
-  var rm=/^(?:passages? *)?\\?[\[(<{\u3010\uFF3B\uFF08]? *(?:passages? *)?0*(\d{1,4}) ?([A-Za-z])(?![\p{L}\p{N}]) *\\?[\])>}\u3011\uFF3D\uFF09]?/iu.exec(rest);
-  if(!rm&&lb)rm=/[\[\u3010\uFF3B] *0*(\d{1,4}) ?([A-Za-z]) *[\]\u3011\uFF3D]/.exec(rest);
-  if(rm){ ref=String(parseInt(rm[1],10))+rm[2].toUpperCase(); rest=rest.slice(rm.index+rm[0].length); }
-  rest=rest.replace(/^[ *_~`]*:?[ *_~]*/,'').replace(/^[-\u2010-\u2015\u2212]+(?=[ "'`*_\u201c\u2018\u00ab]|$) */,'').replace(/^[ *_~]+/,'');
-  var w=rest.replace(/[ *_~]+$/,'').replace(/^<q>([\s\S]*)<\/q>$/i,'$1'), q=w.search(/["\u201C\u201E\u00AB\u300C\u300E\u00BB]/);
-  // Words before the first quote mark that a reference never followed (a seat's id, a name), or marks alone before
-  // it (a bracket, an arrow), are no part of the words.
+var SUGGEST_PAIRS={'"':'"\u201d','\u201c':'\u201d"','\u201e':'\u201c\u201d"',"'":"'\u2019",'\u2018':'\u2019\'','\u00AB':'\u00BB','\u2039':'\u203A','\u00BB':'\u00AB','\u300C':'\u300D','\u300E':'\u300F','\u201A':'\u2018\u2019'};
+var SUGGEST_OPEN=/["'\u201C\u201E\u2018\u201A\u00AB\u2039\u00BB\u300C\u300E]/, SUGGEST_TAIL_CHAR=/[\s.*_~`)\]}>\u3011\uFF3D\uFF09]/;
+// The marks after a closing quote mark, walked back from the end (one pass, never a pattern rescanning a long run).
+function dropSuggestTail(x){ var e=x.length; while(e>0&&SUGGEST_TAIL_CHAR.test(x.charAt(e-1)))e--; return x.slice(0,e); }
+function creditParts(raw){
+  var t=String(raw||'').replace(ZERO_WIDTH_RE,''), s=t.replace(/[^\S\n ]/g,' ');
+  var lb=/moved[ *_~`\-\u2010-\u2015]{0,12}by(?![\p{L}\p{N}_])/iu.exec(s), ref=null, words=null, pos=lb?lb.index+lb[0].length:0, m;
+  var refs={}, RR=/[\[\u3010\uFF3B] *0*(\d{1,4}) ?([A-Za-z]) *[\]\u3011\uFF3D]/g;
+  while((m=RR.exec(s)))refs[String(parseInt(m[1],10))+m[2].toUpperCase()]=1;
+  var denied=lb&&/[\p{L}\p{N}]/u.test(s.slice(0,lb.index).replace(/^\s*(?:(?:[-*+]|\d{1,3}[.)])\s+)?/,''));
+  while(pos<s.length&&' *_~`'.indexOf(s.charAt(pos))>=0)pos++;
+  var rm=/^(?:passages? *)?\\?[\[(<{\u3010\uFF3B\uFF08]? *(?:passages? *)?0*(\d{1,4}) ?([A-Za-z])(?![\p{L}\p{N}]) *\\?[\])>}\u3011\uFF3D\uFF09]?/iu.exec(s.slice(pos));
+  if(rm)pos+=rm[0].length;
+  else if(lb&&(m=/[\[\u3010\uFF3B] *0*(\d{1,4}) ?([A-Za-z]) *[\]\u3011\uFF3D]/.exec(s.slice(pos)))){ rm=m; pos+=m.index+m[0].length; }
+  if(rm&&Object.keys(refs).length<=1)ref=String(parseInt(rm[1],10))+rm[2].toUpperCase();
+  var sep=/^[ *_~`]*:?(?:[*_~]+(?=[\s"'\u201C\u2018\u00AB]))? *(?:[-\u2010-\u2015\u2212]+(?=[ "'`*_\u201C\u2018\u00AB]|$) *)?/.exec(s.slice(pos));
+  var w=t.slice(pos+sep[0].length).trim(), q=w.search(SUGGEST_OPEN), wrap=lb&&/^\s*(?:(?:[-*+]|\d{1,3}[.)])\s+)?(\*\*|__|\*|_)/.exec(s.slice(0,lb.index));
+  if(wrap&&q<0&&w.slice(-wrap[1].length)===wrap[1])w=w.slice(0,-wrap[1].length).trim();
+  // Marks alone before the first quote mark (a bracket, an arrow), or words a reference never followed (a seat's id),
+  // are no part of the words.
   if(q>0&&(!rm||!/[\p{L}\p{N}]/u.test(w.slice(0,q))))w=w.slice(q);
-  for(var layer=0;layer<2;layer++){
+  w=w.replace(/^<q>([\s\S]*)<\/q>$/i,'$1');
+  // A line that names two references names no words for sure either.
+  var sure=!denied&&Object.keys(refs).length<=1;
+  for(var layer=0;layer<2&&sure;layer++){
     w=w.replace(/^\\(?=["'])/,'');
-    var open=w.charAt(0), closes=SUGGEST_PAIRS[open];
+    var closes=SUGGEST_PAIRS[w.charAt(0)];
     if(!closes)break;
-    var end=-1; for(var k=w.length-1;k>0;k--){ if(closes.indexOf(w.charAt(k))>=0){ end=k; break; } }
-    w=(end>0?w.slice(1,end):w.slice(1)).replace(/\\$/,'');
+    var body=dropSuggestTail(w).replace(/\\(?=.$)/,''), end=body.length-1;
+    if(end<1||closes.indexOf(body.charAt(end))<0){ sure=false; break; }
+    w=body.slice(1,end);
   }
-  w=w.replace(/^[ *_~`]+|[ *_~`]+$/g,'');
-  return MOVED_BY_LABEL+' ['+(ref||SUGGEST_REF_HOLDER)+']: "'+(w||SUGGEST_WORDS_HOLDER)+'"';
+  if(sure&&/^`[^`]+`$/.test(w))w=w.slice(1,-1);
+  if(sure&&w.trim())words=w;
+  return {ref:ref,words:words};
 }
+function creditSuggestion(raw){ var c=creditParts(raw); return MOVED_BY_LABEL+' ['+(c.ref||SUGGEST_REF_HOLDER)+']: "'+(c.words||SUGGEST_WORDS_HOLDER)+'"'; }
 // The seat's own words in a stretch of its prose, every quoted stretch blank, place for place (a line's end kept): a
-// code span; a curly double quotation or a guillemet one, nested by its own marks, one
-// never closed left as written; a curly single one, a closing mark between two letters an apostrophe; a straight
-// double one. A straight double mark after a digit (emphasis between them passed over) is an inch mark when the
-// stretch's other straight marks pair without it ("5" wide"), else a quote mark. Straight marks nest as a seat
-// writes them: inside an open quotation a mark after a space, a bracket or a quote mark and before a word opens one
-// more, any other closes one, the emphasis beside a mark passed over ("**"ready"**" nests, "**the words**"" closes);
-// marks that do not pair that way to the end are read mark to next mark, and one with no partner leaves the rest.
-function dropQuoted(s){
+// code span; a curly double quotation or a guillemet or corner one, nested by its own marks, one never closed left as
+// written; a low one, closed by the next high mark; a curly single one, a closing mark between two letters an
+// apostrophe; a straight double one, each mark read by the side that touches a word, the emphasis beside it passed
+// over: a mark with a word after it and a space or nothing before it (or an opening bracket, a quote mark or a
+// backslash) opens one, a mark with a word before it closes the open one, and a mark that closes nothing ("5" wide")
+// is no quote mark. A quotation never closed is left as written. quotedRanges gives the stretches, dropQuoted the text.
+function quotedRanges(s){
   s=String(s);
-  var c=s.split(''), n=c.length, t, k, st;
-  function blank(a,b){ for(var j=a;j<=b&&j<n;j++)if(c[j]!=='\n')c[j]=' '; }
+  var c=s.split(''), n=c.length, t, k, st, ranges=[];
+  function blank(a,b){ ranges.push([a,b]); for(var j=a;j<=b&&j<n;j++)if(c[j]!=='\n')c[j]=' '; }
   function side(p,d){ var j=p+d; while(j>=0&&j<n&&'*_~'.indexOf(t.charAt(j))>=0)j+=d; return j>=0&&j<n?t.charAt(j):''; }
   codeSpans(s).forEach(function(r){ blank(r[0],r[1]-1); });
-  // A low opening mark closes on the next high one, either way round ("\u201eso\u201c", "\u201eso\u201d").
+  // A low opening mark closes on the next high one, either way round.
   t=c.join(''); st=-1;
   for(k=0;k<n;k++){ var lo=t.charAt(k); if(lo==='\u201E'&&st<0)st=k; else if((lo==='\u201C'||lo==='\u201D')&&st>=0){ blank(st,k); st=-1; } }
   t=c.join(''); st=-1;
@@ -186,35 +239,24 @@ function dropQuoted(s){
     else if(y==='\u2019'&&st>=0&&!(LETTER_DIGIT.test(t.charAt(k-1))&&LETTER_DIGIT.test(t.charAt(k+1)))){ blank(st,k); st=-1; }
   }
   t=c.join('');
-  var marks=[], inch=[], pairs=[], depth=0, start=-1, q, plain=[];
-  function escaped(p){ return t.charAt(p-1)==='\\'; }
-  for(k=0;k<n;k++)if(t.charAt(k)==='"')(!escaped(k)&&DIGIT_CHAR.test(side(k,-1))?inch:marks).push(k);
-  if(inch.length&&marks.filter(function(p){ return !escaped(p); }).length%2===0)inch=[];
-  marks=marks.concat(inch).sort(function(a,b){ return a-b; });
-  marks.forEach(function(p){ if(!escaped(p))plain.push(p); });
-  // Nesting is read on the plain marks, an escaped pair (\"...\") standing aside; where it does not pair to the end,
-  // an escaped mark closes on the next mark, and a plain one on the next plain one when the escaped marks between
-  // them come in pairs, else on the next mark.
-  var nested=false;
-  for(q=0;q<plain.length;q++){
-    var p=plain[q], b=side(p,-1), a=side(p,1);
-    if(!depth){ start=p; depth=1; continue; }
-    if((b===''||/[\s"(\[{]/.test(b))&&a!==''&&!/[\s.,;:!?)\]}]/.test(a)){ depth++; nested=true; continue; }
-    if(--depth===0)pairs.push([start,p]);
-  }
-  var esc=marks.filter(escaped);
-  if(!depth&&(nested||!esc.length)){ for(q=0;q+1<esc.length;q+=2)pairs.push([esc[q],esc[q+1]]); }
-  else{
-    pairs=[];
-    for(q=0;q+1<marks.length;){
-      var o=marks[q], cl=q+1;
-      if(!escaped(o)){ var between=0, r=q+1; while(r<marks.length&&escaped(marks[r])){ between++; r++; } if(r<marks.length&&between%2===0)cl=r; }
-      pairs.push([o,marks[cl]]); q=cl+1;
+  function pairs(skipInch){
+    var depth=0, start=-1, got=[], stray=false;
+    for(var j=0;j<n;j++){
+      if(t.charAt(j)!=='"')continue;
+      var b=side(j,-1), a=side(j,1), opens=a!==''&&!/\s/.test(a), closes=b!==''&&!/\s/.test(b);
+      if(skipInch&&DIGIT_CHAR.test(b))continue;
+      if(opens&&(!closes||/[(\[{"'\u201C\u2018\\]/.test(b))){ if(!depth)start=j; depth++; }
+      else if(closes&&depth){ if(--depth===0)got.push([start,j]); }
+      else stray=true;
     }
+    return {got:got,even:!depth&&!stray};
   }
-  pairs.forEach(function(x){ blank(x[0],x[1]); });
-  return c.join('');
+  // A mark after a digit is an inch mark when the other marks pair without it ("5" wide" inside a quotation).
+  var p1=pairs(true);
+  (p1.even?p1:pairs(false)).got.forEach(function(x){ blank(x[0],x[1]); });
+  return {text:c.join(''),ranges:ranges};
 }
+function dropQuoted(s){ return quotedRanges(s).text; }
 var LETTER_DIGIT=/[\p{L}\p{N}]/u;
 // Word for word, whole words: needle is in hay only where the match starts and ends on a word
 // edge, so a quote found inside longer words ("safe to publish" in "unsafe to publish") is not
@@ -255,10 +297,21 @@ function numberAt(cps,i){
   return CURRENCY_CHAR.test(c)&&!CURRENCY_CHAR.test(cps[i+1]||'')&&numberAt(cps,i+1);
 }
 function signedAt(cps,i){ return numberAt(cps,i)||(SIGN_CHAR.test(cps[i]||'')&&numberAt(cps,i+1)); }
-// Whether a straight mark at j in a normalized text closes a quotation: an odd number of straight double marks (none
-// after a digit) stands in the 300 characters before it. A foot or an inch mark after a number closes none, so the
-// number keeps it ("5'" is never "5").
-function closesQuote(hay,j){ var odd=false; for(var k=Math.max(0,j-300);k<j;k++)if(hay.charCodeAt(k)===34&&!DIGIT_CHAR.test(charBefore(hay,k)))odd=!odd; return odd; }
+// The token that ends at p is a number ("3", "-5", "$7", "20kg"), never an identifier that ends in digits ("word79").
+function numberTokenEnds(s,p){
+  if(!numberEnds(s,p))return false;
+  var k=p; while(k>0&&!/\s/.test(s.charAt(k-1)))k--;
+  return signedAt(Array.from(s.slice(k,p).replace(/^[(\[{"'\u201C\u2018\u00AB]+/,'')),0);
+}
+// A cut beside a number is refused when it can take part of a quantity (exact or refuse): a credit that opens on a
+// digit, a sign, a currency sign, a unit mark, a range mark or a power after one of them, a point or a comma after a digit, or after a number, across
+// one space at most; a word straight after a number (no identifier) and a space, or after a unit mark (it may be the unit), or inside a pair joined by a slash ("km/h", "and/or"); a
+// credit that ends on a quantity before anything but a clause's closing mark ("The limit is 5" of "5 kg"), a quote
+// mark after a number closing only words quoted whole; a cut inside a hyphenated word ("refundable" of
+// "non-refundable").
+// A range in words ("5 to 10", "9 through 12"): neither end is cut from it.
+var RANGE_WORD_END=/\p{N}[%\u2030\u00B0'"\p{Sc}\p{L}]{0,4} (?:to|through|thru)$/u, RANGE_WORD_BEFORE=/\p{N}[%\u2030\u00B0'"\p{Sc}\p{L}]{0,4} (?:to|through|thru) $/u;
+var QTY_CHAR=/[\p{N}\p{Sc}%\u2030\u2031\u00B0\u2032-\u2034\u2103\u2109\u3371-\u33DF\-\u2010-\u2013\u2212+\u00B1\u2213\/^\u00D7]/u, CLAUSE_END=/[.,;:!?\u2026)\]}\u2014]/, HYPHEN_CHAR=/[-\u2010\u2011]/;
 function asciiWord(c){ return (c>=48&&c<=57)||(c>=65&&c<=90)||(c>=97&&c<=122)||c===95; }
 // Where needle stands in hay on word edges, or -1 (holdsWords is the yes or no of it).
 function whereWords(hay,needle){
@@ -266,6 +319,7 @@ function whereWords(hay,needle){
   if(!needle||needle.length>hay.length)return -1;
   var cps=Array.from(needle.slice(0,8)), first=cps[0], last=charBefore(needle,needle.length);
   var startsNumber=signedAt(cps,0), firstWord=WORD_CHAR.test(first), lastUnit=UNIT_MARK.test(last)&&DIGIT_CHAR.test(charBefore(needle,needle.length-last.length));
+  var endsQty=QTY_CHAR.test(last)||numberEnds(needle,needle.length);
   // A needle that opens on a letter, a mark, a digit or an underscore, in any script, cannot stand right after
   // one: the places after a match that follow such a character are passed in one walk, never matched and judged
   // one by one (a short needle inside a long run of its own letters was judged at every letter of the run, and an
@@ -283,7 +337,12 @@ function whereWords(hay,needle){
     else a2=charAt(hay,j+a1.length);
     // A needle that opens on a sign or a dash before a number, after a quantity's end, opens on a range's mark
     // ("-10%" in "5%-10%"): no edge.
+    var bx=b1===' '?b2:b1, ax=a1===' '?a2:a1;
     var openEdge=!b1?true
+      :(first==='.'||first===',')&&DIGIT_CHAR.test(b1)?false
+      :startsNumber&&RANGE_WORD_BEFORE.test(hay.slice(Math.max(0,i-16),i))?false
+      :(startsNumber||QTY_CHAR.test(first))&&bx&&(QTY_CHAR.test(bx)||numberEnds(hay,b1===' '?i-1:i))&&!(b1===bx&&RANGE_MARK.test(b1)&&/\p{L}$/u.test(b2)&&!/\p{N} ?\p{L}{1,4}$/u.test(hay.slice(Math.max(0,i-12),i-1)))?false
+      :firstWord&&!startsNumber&&(UNIT_MARK.test(b1)||(b1===' '&&numberTokenEnds(hay,i-1))||((HYPHEN_CHAR.test(b1)||b1==='/')&&WORD_CHAR.test(b2)))?false
       :(SIGN_CHAR.test(first)||RANGE_MARK.test(first))&&numberAt(cps,1)&&numberEnds(hay,i)?false
       :(RANGE_MARK.test(first)||UNIT_MARK.test(first)||first==="'"||first==='"')&&(DIGIT_CHAR.test(b1)||numberEnds(hay,i)||(b1===' '&&DIGIT_CHAR.test(b2)&&(!RANGE_MARK.test(first)||(/[-\u2013\u2212]/.test(first)&&cps[1]===' '))))?false
       :firstWord&&(UNIT_MARK.test(b1)||(b1==='/'&&numberEnds(hay,i-1)))?false
@@ -297,6 +356,9 @@ function whereWords(hay,needle){
     // A letter after a unit mark that ends a number is the unit's ("30\u00B0" in "30\u00B0C"); a foot or an inch mark
     // after a number is the number's unless it closes a quotation.
     var closeEdge=!a1?true
+      :RANGE_WORD_END.test(needle)&&/^ [-+\u2212]?\p{Sc}?\p{N}/u.test(hay.slice(j,j+4))?false
+      :endsQty&&ax&&!CLAUSE_END.test(ax)&&!(ax===b1&&(ax==='"'||ax==="'"))?false
+      :WORD_CHAR.test(last)&&HYPHEN_CHAR.test(a1)&&WORD_CHAR.test(a2)?false
       :(RANGE_MARK.test(last)||UNIT_MARK.test(last)||last==="'"||last==='"'||CURRENCY_CHAR.test(last)||SIGN_CHAR.test(last)||last==='^')&&signedAt(Array.from(hay.slice(j,j+6)),0)?false
       :UNIT_MARK.test(last)&&WORD_CHAR.test(a1)?false
       :a1==='/'&&numberEnds(needle,needle.length)&&/\p{L}/u.test(a2)?false
@@ -306,7 +368,6 @@ function whereWords(hay,needle){
       :WORD_CHAR.test(a1)?!WORD_CHAR.test(last)&&!lastUnit
       :joinedBy(last,a1,a2)?false
       :(UNIT_MARK.test(a1)||CURRENCY_CHAR.test(a1))&&DIGIT_CHAR.test(last)?false
-      :(a1==='"'||a1==="'")&&DIGIT_CHAR.test(last)?closesQuote(hay,j)
       :RANGE_MARK.test(a1)&&numberEnds(needle,needle.length)&&signedAt(Array.from(hay.slice(j+a1.length,j+a1.length+6)),0)?false
       :SIGN_CHAR.test(a1)&&WORD_CHAR.test(last)&&!WORD_CHAR.test(a2)&&!SIGN_CHAR.test(a2)?false
       :true;
@@ -314,18 +375,24 @@ function whereWords(hay,needle){
   }
   return -1;
 }
-// A credit's words as the seat may have cut them across an emphasis edge ("second paragraph** is"): the same words with
-// every run of emphasis marks that touches a space or an end of the words dropped, tried when the words as written are
-// in no block.
-function creditLoose(q){ return String(q).replace(/(^|\s)[*_]{1,3}(?=\S)|(\S)[*_]{1,3}(?=\s|$)/g,'$1$2').replace(/^[*_]{1,3}|[*_]{1,3}$/g,''); }
 function holdsWords(hay,needle){ return whereWords(hay,needle)>=0; }
-// A quote in a passage, word for word, its first letter in either case: a quote fitted into the quoting sentence
-// ("that is ..." from "That is ...") is the same words. A case change past the first letter is an alteration.
+// A quote in a passage, word for word and letter for letter: a first letter in the other case is another word ("MW"
+// is not "mW", "M" is not "m"). One case reads alike: a word of two letters or more that opens a sentence of the
+// passage with a capital and no other capital ("That"), its quote opening on it in lower case ("that is ..."), the
+// words fitted into the seat's own sentence. A word of one letter is never folded: it may be a unit ("B", "m").
 function whereQuote(hay,quote){
   var at=whereWords(hay,quote);
   if(at>=0)return at;
-  var f=charAt(quote,0), g=f.toUpperCase()===f?f.toLowerCase():f.toUpperCase();
-  return g!==f&&quote.length<=hay.length+1?whereWords(hay,g+quote.slice(f.length)):-1;
+  var w=/^\p{Ll}[\p{Ll}\p{M}]+(?![\p{L}\p{M}])/u.exec(quote);
+  if(!w)return -1;
+  var f=charAt(quote,0), g=f.toUpperCase()+quote.slice(f.length);
+  for(var i=hay.indexOf(g),tries=0;i>=0&&tries<64;i=hay.indexOf(g,i+1),tries++){
+    var k=i; while(k>0&&'"\'(['.indexOf(hay.charAt(k-1))>=0)k--; while(k>0&&hay.charAt(k-1)===' ')k--;
+    var c=hay.charAt(k-1); if(k>1&&'"\')]'.indexOf(c)>=0)c=hay.charAt(k-2);
+    if(k>0&&'.!?\u2026:'.indexOf(c)<0)continue;
+    if(whereWords(hay.slice(0,i)+f+hay.slice(i+f.length),quote)>=0)return i;
+  }
+  return -1;
 }
 function holdsQuote(hay,quote){ return whereQuote(hay,quote)>=0; }
 // The cited passage's sentences that hold a quote (the record-integrity plan, item 7), one line, so a reader sees
@@ -336,20 +403,22 @@ function holdsQuote(hay,quote){ return whereQuote(hay,quote)>=0; }
 // the block as normalizeTracked left it, when the caller holds it. quotePlace gives the place too: {source, start,
 // end}, the words' raw start and end in the block.
 var SOURCE_CAP=280;
-function quotePlace(passage,quote,tr){
+function quotePlace(passage,quote,tr,at){
   var raw=String(passage||''), n=raw.length, m;
-  if(!tr)tr=normalizeTracked(raw);
-  var at=whereQuote(tr.text,quote);
+  if(!tr)tr=normalizeTracked(raw,true);
+  if(at===undefined||at===null)at=whereQuote(tr.text,quote);
   if(at<0||!quote)return null;
   var qs=tr.at[at], qe=tr.end[at+quote.length-1];
-  // The sentences: a run of whitespace ends one where it holds a line's end or follows a closing mark.
+  // The sentences: a run of whitespace ends one where it follows a closing mark, holds a blank line, or holds a line's
+  // end before a list mark, a quote mark or a heading; a single line end inside a sentence is a soft break.
   var ws=0, we=n, gap=/\s+/g;
   while((m=gap.exec(raw))){
-    if(m.index===0||(m[0].indexOf('\n')<0&&'.!?\u2026'.indexOf(raw.charAt(m.index-1))<0))continue;
+    var g=m[0], nx=raw.slice(m.index+g.length,m.index+g.length+12);
+    if(m.index===0||!('.!?\u2026'.indexOf(raw.charAt(m.index-1))>=0||/\n[^\S\n]*\n/.test(g)||(g.indexOf('\n')>=0&&/^(?:[-*+>]|\d{1,9}[.)]|#{1,6})\s/.test(nx))))continue;
     if(m.index+m[0].length<=qs)ws=m.index+m[0].length;
     else if(m.index>=qe){ we=m.index; break; }
   }
-  var w=raw.slice(ws,we).replace(/\s+/g,' ').trim();
+  var w=flatSpaces(raw.slice(ws,we)).trim();
   if(w.length<=SOURCE_CAP)return {source:w,start:qs,end:qe};
   // The quote's own closing marks, which the normal form trims (a full stop, a quote mark, emphasis), ride with it.
   var e=qe;
@@ -361,8 +430,10 @@ function quotePlace(passage,quote,tr){
   var b=Math.min(we,a+SOURCE_CAP);
   if(a>ws&&raw.charCodeAt(a)>=0xDC00&&raw.charCodeAt(a)<=0xDFFF)a++;
   if(b<we&&raw.charCodeAt(b-1)>=0xD800&&raw.charCodeAt(b-1)<=0xDBFF)b--;
-  return {source:(a>ws?'\u2026':'')+raw.slice(a,b).replace(/\s+/g,' ').trim()+(b<we?'\u2026':''),start:qs,end:qe};
+  return {source:(a>ws?'\u2026':'')+flatSpaces(raw.slice(a,b)).trim()+(b<we?'\u2026':''),start:qs,end:qe};
 }
+// Each run of whitespace as one space, outside code spans: code's own spaces are its characters.
+function flatSpaces(s){ var out='', pos=0; codeSpans(s).forEach(function(r){ out+=s.slice(pos,r[0]).replace(/\s+/g,' ')+s.slice(r[0],r[1]); pos=r[1]; }); return out+s.slice(pos).replace(/\s+/g,' '); }
 function quoteSource(passage,quote,tr){ var p=quotePlace(passage,quote,tr); return p?p.source:null; }
 // Emphasis marks are no part of the words ("__missing price information__" holds the quote
 // "missing price information"): a run of one to three asterisks or underscores goes only as a
@@ -476,7 +547,7 @@ function dropEmphasis(s){
 // ".25"; a foot or an inch mark after one, "5'"), and so does a sign that ends a word (the grade "A-"): holdsWords
 // holds them, so trimming them would refuse a quote whose source holds them and pass one whose source does not.
 var NUM_SPACE='\u00A0\u2009\u202F';
-function normalizeTracked(s){
+function normalizeTracked(s,whole){
   s=String(s);
   var T={ch:s.split(''),at:[],end:[],span:[]}, i, drop, cur, pass;
   for(i=0;i<s.length;i++){ T.at.push(i); T.end.push(i+1); T.span.push(-1); }
@@ -484,7 +555,7 @@ function normalizeTracked(s){
   function keep(d){ var o={ch:[],at:[],end:[],span:[]}; for(var k=0;k<T.ch.length;k++){ if(d[k])continue; o.ch.push(T.ch[k]); o.at.push(T.at[k]); o.end.push(T.end[k]); o.span.push(T.span[k]); } T=o; }
   drop=[]; for(i=0;i<T.ch.length;i++)if(ZERO_WIDTH_ONE.test(T.ch[i]))drop[i]=1; keep(drop);
   codeSpans(str()).forEach(function(r,id){ for(var k=r[0];k<r[1];k++)T.span[k]=id; });
-  drop=[]; for(i=0;i+1<T.ch.length;i++)if(T.ch[i]==='\\'&&T.span[i]<0&&(/^[!-\/:-@\[-`{-~]$/.test(T.ch[i+1])||'\u201C\u201D\u2018\u2019'.indexOf(T.ch[i+1])>=0)){ drop[i]=1; i++; } keep(drop);
+  drop=[]; for(i=0;i+1<T.ch.length;i++)if(T.ch[i]==='\\'&&T.span[i]<0&&'"\'\u201C\u201D\u2018\u2019'.indexOf(T.ch[i+1])>=0){ drop[i]=1; i++; } keep(drop);
   for(pass=0;pass<EM_PASSES;pass++){
     var v=[], vmap=[];
     for(i=0;i<T.ch.length;i++){ if(T.span[i]>=0){ if(i>0&&T.span[i-1]===T.span[i])continue; v.push(CODE_HOLD); } else v.push(T.ch[i]); vmap.push(i); }
@@ -494,18 +565,22 @@ function normalizeTracked(s){
     pairs.forEach(function(p){ var k; for(k=p[0];k<p[1];k++)drop[vmap[k]]=1; for(k=p[2];k<p[3];k++)drop[vmap[k]]=1; });
     keep(drop);
   }
+  cur=str();
+  for(i=0;i<T.ch.length;i++){ if(T.span[i]>=0)continue; var dm=T.ch[i]; if((dm==='"'||dm==="'"||dm==='\u2019')&&DIGIT_CHAR.test(charBefore(cur,i)))T.ch[i]=dm==='"'?'\u2033':'\u2032'; }
   for(i=0;i<T.ch.length;i++){ if(T.span[i]>=0)continue; var x=T.ch[i]; if(x==='\u201C'||x==='\u201D')T.ch[i]='"'; else if(x==='\u2018'||x==='\u2019')T.ch[i]="'"; }
   cur=str();
   for(i=0;i<T.ch.length;i++){ if(T.span[i]>=0||T.ch[i]!=="'")continue; var pb=charBefore(cur,i); if(!LETTER_DIGIT.test(pb)||(!DIGIT_CHAR.test(pb)&&!LETTER_DIGIT.test(charAt(cur,i+1))))T.ch[i]='"'; }
   cur=str(); drop=[];
   for(var head=-1,k=0;k<T.ch.length;k++){
     var y=T.ch[k];
+    if(T.span[k]>=0){ head=-1; continue; }
     if(NUM_SPACE.indexOf(y)>=0&&DIGIT_CHAR.test(charBefore(cur,k))&&DIGIT_CHAR.test(charAt(cur,k+1))){ T.ch[k]='\u202F'; head=-1; }
     else if(/\s/.test(y)){ if(head>=0){ drop[k]=1; T.end[head]=T.end[k]; } else { head=k; T.ch[k]=' '; } }
     else head=-1;
   }
   keep(drop);
   cur=str();
+  if(whole)return {text:cur,at:T.at,end:T.end};
   var lead=/^(?:[\s"';:!?\u2026]|[.,](?!\p{N})|-(?!\p{N}|[.,]\p{N}|\p{Sc}))+/u.exec(cur), a=lead?lead[0].length:0, e=cur.length;
   while(e>a){
     var z=cur.charAt(e-1), zb=charBefore(cur,e-1);
@@ -519,8 +594,8 @@ var ZERO_WIDTH_ONE=/[\u200B-\u200D\u2060\uFEFF\u00AD]/;
 
 module.exports={
   MOVED_BY_LABEL:MOVED_BY_LABEL, REWRITE_BEGIN:REWRITE_BEGIN, REWRITE_END:REWRITE_END, CREDIT_FORM:CREDIT_FORM,
-  bareLine:bareLine, readAnswer:readAnswer, ownLines:ownLines, creditOf:creditOf, movedByOf:creditOf, creditSuggestion:creditSuggestion, creditLoose:creditLoose, movedByLines:movedByLines,
-  creditInForm:creditInForm, dropQuoted:dropQuoted, ZERO_WIDTH_RE:ZERO_WIDTH_RE,
+  bareLine:bareLine, readAnswer:readAnswer, ownLines:ownLines, creditOf:creditOf, movedByOf:creditOf, creditSuggestion:creditSuggestion, creditParts:creditParts, movedByLines:movedByLines,
+  creditInForm:creditInForm, dropQuoted:dropQuoted, quotedRanges:quotedRanges, flatSpaces:flatSpaces, ZERO_WIDTH_RE:ZERO_WIDTH_RE,
   WORD_CHAR:WORD_CHAR, DIGIT_CHAR:DIGIT_CHAR, SIGN_CHAR:SIGN_CHAR, CURRENCY_CHAR:CURRENCY_CHAR, DECIMAL_MARK:DECIMAL_MARK,
   UNIT_MARK:UNIT_MARK, DASH_CHAR:DASH_CHAR, joinedBy:joinedBy, numberEnds:numberEnds, numberAt:numberAt,
   whereWords:whereWords, holdsWords:holdsWords, whereQuote:whereQuote, holdsQuote:holdsQuote,

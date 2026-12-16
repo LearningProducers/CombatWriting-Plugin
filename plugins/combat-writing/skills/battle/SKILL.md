@@ -100,7 +100,7 @@ Answer file: <absolute path to rounds/<round>/<seat>.answer.md>
 Read the packet, write your answer to the answer file, reply with one line.
 ```
 
-Never paste the draft, a question, or any seat's words into the agent's task. The packet carries them.
+Never paste the draft, a question, or any seat's words into the agent's task; a retry's task carries only the check's reasons, appended whole, the line to write included. The packet carries them.
 
 ## 6. The final reads (`final`)
 

@@ -88,7 +88,7 @@ Answer file: <absolute path to rounds/<round>/<seat>.answer.md>
 Read the packet, write your answer to the answer file, reply with one line.
 ```
 
-Never paste the draft, the brief or another seat's words into the agent's task. The packet carries them. Every seat reads the same snapshot: do not change draft.md after the run is created.
+Never paste the draft, the brief or another seat's words into the agent's task; a retry's task carries only the check's reasons, appended whole, the line to write included. The packet carries them. Every seat reads the same snapshot: do not change draft.md after the run is created.
 
 ## 5. Check every answer
 

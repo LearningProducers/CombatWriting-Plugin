@@ -23,11 +23,15 @@
 // here the change is INVALID with that reason, so no such line is passed over beside a line that holds.
 // The words are matched against the one passage named (lib.passageBlocks), at least three words, each holding a
 // letter or a digit, and eight characters, in the normal form of credit.js (lib.normalizeQuote, lib.holdsWords):
-// emphasis pairs and escapes dropped outside code, the characters of a code span kept as written, a curly mark
-// read as a straight one outside code, a run of whitespace as one space, the punctuation at the two ends dropped
-// but a foot or inch mark after a digit, the first letter in either case, starting and ending on a word edge. A
-// number is whole: its sign, its point, its group mark and its unit stay with it, and no part of a range, a time
-// or a quantity stands alone ("30" does not stand in "3:30", "-10%" in "5%-10%", nor "20kg" in "10kg-20kg").
+// emphasis pairs dropped outside code, a backslash only before a quote mark, the characters of a code span kept as
+// written (its spaces too), a curly mark read as a straight one outside code, a run of whitespace outside code as
+// one space, the punctuation at the two ends dropped but a foot or inch mark after a digit, letter for letter (one
+// exception: a sentence's opening capital written small), starting and ending on a word edge. Exact or refuse: a
+// number is whole, its sign, its point, its group mark and its unit stay with it, and no part of a range, a time or
+// a quantity stands alone ("30" does not stand in "3:30", "-10%" in "5%-10%", nor "20kg" in "10kg-20kg"); a cut
+// that may take part of one is refused (a word straight after a number and a space, a number or a unit before a
+// word, an end of a range in words, the inside of a hyphenated word or a pair joined by a slash), and so is a cut
+// across an emphasis mark.
 // The change is valid when the answer holds at least one MOVED BY line and every one of them names a passage the
 // packet carried that holds its words; each credit keeps the place of its words in the passage (`at`), and the
 // sentence shown is cut around that place, never found by a second search. It is INVALID, the rating shown, when

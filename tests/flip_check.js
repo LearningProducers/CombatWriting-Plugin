@@ -473,9 +473,10 @@ check(lib.canonMatch('The opener works','The opener works--the close does not.')
   edgeCase('astra 6, "'+c[1]+'" from "'+c[0]+'"',c[0],c[1],'flip-invalid');
   check(lib.canonMatch(c[1],c[0]).status==='not-found','astra 6, canon: "'+c[1]+'" is not on a page holding "'+c[0]+'", got '+lib.canonMatch(c[1],c[0]).status);
 });
-[['The fee is -.25 per seat.','-.25 per seat'],['The fee is -$100 per seat.','-$100 per seat'],['The growth rate is 10% this year.','The growth rate is 10%'],['The fee is 1/2 per seat.','1/2 per seat']].forEach(function(c){
+[['The fee is -.25 per seat.','-.25 per seat'],['The fee is -$100 per seat.','-$100 per seat'],['The fee is 1/2 per seat.','1/2 per seat']].forEach(function(c){
   edgeCase('astra 6, control: "'+c[1]+'" whole',c[0],c[1],'flip-valid');
 });
+edgeCase('exact or refuse: a quantity before a word may be cut from a longer one','The growth rate is 10% this year.','The growth rate is 10%','flip-invalid');
 check(lib.normalizeQuote('".25 per seat"')==='.25 per seat','astra 6: normalizeQuote keeps a point before a digit, got '+JSON.stringify(lib.normalizeQuote('".25 per seat"')));
 // 14. A literal symbol is no emphasis mark, and a grade keeps its sign.
 [['The cost is 2 * 3 per seat.','The cost is 2 3 per seat'],['Use seat_*total here.','Use seattotal here'],['Use _total for taxes.','Use total for taxes'],['Use _total for taxes.','total for taxes'],['We assign A to it.','We assign A- to it'],['We assign A','We assign A-'],['We assign A-','We assign A']].forEach(function(c){
@@ -629,14 +630,14 @@ heading('2B','The close feels weak','flip-invalid','the first pass\'s words unde
   // The fewest sentences, at sizes that are no power of two, in a passage of many sentences.
   var filler=''; for(var fi=0;fi<300;fi++)filler+='Filler '+fi+' stands here. ';
   var passage='RATING: 4/10\n'+filler+'The first ask. The second ask. The third ask. The fourth ask. The fifth ask. '+filler;
-  [['The first ask','The first ask.'],['ask. The second ask. The third','The first ask. The second ask. The third ask.'],['first ask. The second ask. The third ask. The fourth ask. The fifth','The first ask. The second ask. The third ask. The fourth ask. The fifth ask.'],['fourth ask. The fifth ask. Filler 0 stands','The fourth ask. The fifth ask. Filler 0 stands here.'],['Filler 299 stands here. The first ask. The second ask. The third ask. The fourth ask. The fifth ask. Filler 0','Filler 299 stands here. The first ask. The second ask. The third ask. The fourth ask. The fifth ask. Filler 0 stands here.']].forEach(function(c){
+  [['The first ask','The first ask.'],['ask. The second ask. The third','The first ask. The second ask. The third ask.'],['first ask. The second ask. The third ask. The fourth ask. The fifth','The first ask. The second ask. The third ask. The fourth ask. The fifth ask.'],['fourth ask. The fifth ask. Filler 0 stands','The fourth ask. The fifth ask. Filler 0 stands here.'],['Filler 299 stands here. The first ask. The second ask. The third ask. The fourth ask. The fifth ask. Filler 0 stands','Filler 299 stands here. The first ask. The second ask. The third ask. The fourth ask. The fifth ask. Filler 0 stands here.']].forEach(function(c){
     var got=lib.checkFlip('RATING: 6/10\n'+mb('2A',c[0])+'\n',A1,'RATING: 8/10\nMine.\n',[psg(B2,passage)],null);
     check(got.status==='flip-valid'&&got.source===c[1],'the source, fewest sentences: "'+c[0]+'" was cut from '+JSON.stringify(c[1])+'; got '+got.status+' '+JSON.stringify(got.source));
   });
   var twice=lib.checkFlip('RATING: 6/10\n'+mb('2A','The first ask')+'\n'+mb('2A','second ask. The third')+'\n'+mb('2A','The first ask')+'\n',A1,'RATING: 8/10\nMine.\n',[psg(B2,passage)],null);
   check(twice.status==='flip-valid'&&JSON.stringify(twice.credits.map(function(c){ return c.source; }))===JSON.stringify(['The first ask.','The second ask. The third ask.','The first ask.']),'the source, line by line: three lines, two of them the same words, each carry their own source; got '+JSON.stringify(twice.credits&&twice.credits.map(function(c){ return c.source; })));
   // Whole words at the edge of a run of the needle's own letters.
-  [['aaaa','a',false],['aaa a aaa','a',true],['aaaa a','a',true],['a aaaa','a',true],['aaaa_a','a',false],['aaaa-a','a',true],['1a a1','a',false],['112 2','2',true],['1122','2',false],['x2 2x','2',false],['aaaéa','a',false],['aaa éa aé','a',false],['aa.a','a',true],['ab ab abab','ab',true],['abab','ab',false],['$5 55','5',false],['$5 5 55','5',true],['55','5',false],['a1 1','1',true],['x(late) a','(late)',true],['a$5 b','$5',false],['a.5 b','.5',false],['ab-a','-a',true],["a-ab a-a","-a",true],["x(late)y x(late)","(late)",true],["a*b*c a*b*","*b*",true],["a\"b c\"d a\"b c\"","\"b c\"",true],['ab*a*','*a*',true],['ab"a b"','"a b"',true]].forEach(function(c){
+  [['aaaa','a',false],['aaa a aaa','a',true],['aaaa a','a',true],['a aaaa','a',true],['aaaa_a','a',false],['aaaa-a','a',false],['1a a1','a',false],['112 2','2',false],['1122','2',false],['x2 2x','2',false],['aaaéa','a',false],['aaa éa aé','a',false],['aa.a','a',true],['ab ab abab','ab',true],['abab','ab',false],['$5 55','5',false],['$5 5 55','5',false],['55','5',false],['a1 1','1',false],['x(late) a','(late)',true],['a$5 b','$5',false],['a.5 b','.5',false],['ab-a','-a',true],["a-ab a-a","-a",true],["x(late)y x(late)","(late)",true],["a*b*c a*b*","*b*",true],["a\"b c\"d a\"b c\"","\"b c\"",true],['ab*a*','*a*',true],['ab"a b"','"a b"',true]].forEach(function(c){
     check(lib.holdsWords(c[0],c[1])===c[2],'whole words in a run: '+JSON.stringify(c[1])+' in '+JSON.stringify(c[0])+' should read '+c[2]+', got '+lib.holdsWords(c[0],c[1]));
   });
   // A paragraph the canon repeats is looked for once and counted each time it stands in the canon.
@@ -1044,7 +1045,7 @@ check(irAltered.status==='flip-invalid'&&irAltered.reason===notIn('2A')&&irAlter
 var irMidCase=lib.checkFlip('RATING: 6/10\nseat-2 is right.\nMOVED BY [2A]: "that is a Second ask disguised as a promise, and it breaks the brief\'s \\"one ask\\" rule."\n',seats[0],ownPrev,irCarried,null);
 check(irMidCase.status==='flip-invalid'&&irMidCase.reason===notIn('2A'),'inner quotes: a case change past the first letter stays invalid; got '+JSON.stringify(irMidCase.status));
 var irUpper=lib.checkFlip('RATING: 6/10\nMOVED BY [2A]: "A second ask disguised as a promise"\n',seats[0],ownPrev,irCarried,null);
-check(irUpper.status==='flip-valid'&&irUpper.quote==='A second ask disguised as a promise'&&irUpper.source==='That is a second ask disguised as a promise, and it breaks the brief\'s "one ask" rule.','inner quotes: the first letter in the other case, upper for the source\'s lower, is the same words; got '+JSON.stringify(irUpper.status));
+check(irUpper.status==='flip-invalid'&&irUpper.reason===notIn('2A'),'inner quotes: a capital for the source\'s small first letter is another word (exact or refuse); got '+JSON.stringify(irUpper.status));
 
 // Refusals.
 fs.mkdirSync(path.join(run,'rounds','03-final'));
@@ -1705,7 +1706,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     var long=ch.repeat(200000), t0=process.hrtime.bigint();
     var res=lib.checkFlip('RATING: 6/10\nMOVED BY [2A]: "a b c '+long+' d e f"\nMOVED BY '+long+'\n'+long+' MOVED BY [2A]: x\n',{id:'seat-1'},'RATING: 8/10\n',[{ref:'2A',pass:'answer',seat:{id:'seat-2',model:'M'},text:'x a b c '+long+' d e f y'}],null);
     var ms=Number(process.hrtime.bigint()-t0)/1e6;
-    check(res.status==='flip-invalid'&&ms<10000,'a long run of '+JSON.stringify(ch)+': three hostile lines of 200,000 characters are judged at once, took '+Math.round(ms)+' ms, status '+res.status);
+    check(res.status===(ch==='`'?'flip-valid':'flip-invalid')&&ms<10000,'a long run of '+JSON.stringify(ch)+': three hostile lines of 200,000 characters are judged at once, took '+Math.round(ms)+' ms, status '+res.status);
   });
   var manyLines=''; for(var ml=0;ml<50000;ml++)manyLines+='MOVED BY [2A]: "not there at all"\n';
   var tM=process.hrtime.bigint(), nM=lib.movedByLines(manyLines).length, msM=Number(process.hrtime.bigint()-tM)/1e6;
@@ -1787,15 +1788,16 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   var fE=flip(sect(6,'Seat 2 wrote "'+V+'" and \\"the note is ready to send\\" and "no hour". The request is incomplete.','MOVED BY [2A]: "'+Q+'"'));
   check(fE.exit===0&&fE.line===VALID,'credit line, a plain quotation that holds another beside an escaped pair: a sound read; got '+fE.line);
   check(fI.exit===0&&fI.line===VALID&&fC.exit===0&&fC.line===VALID,'credit line, the inner marks written as single ones, and a plain quotation that holds another beside a curly one: each a sound read and a valid change; got '+fI.line+' / '+fC.line);
-  check(lib.holdsWords(lib.normalizeQuote('Seat 3 said "go" and don\'t stop.'),lib.normalizeQuote('said \'go\' and don\'t stop'))&&!lib.holdsWords(lib.normalizeQuote('Seat 3 said "go" and dont stop.'),lib.normalizeQuote('and don\'t stop')),'credit line, a single mark and a double one are one mark around words, and an apostrophe inside a word is a letter of it');
+  check(lib.holdsWords(lib.normalizeQuote('Seat three said "go" and don\'t stop.'),lib.normalizeQuote('said \'go\' and don\'t stop'))&&!lib.holdsWords(lib.normalizeQuote('Seat three said "go" and dont stop.'),lib.normalizeQuote('and don\'t stop')),'credit line, a single mark and a double one are one mark around words, and an apostrophe inside a word is a letter of it');
   var tB=process.hrtime.bigint(), fB2=lib.checkFlip('RATING: 6/10\n\nMOVED BY [2A]: "'+new Array(30001).join('x ')+'"\n',{id:'seat-1'},'RATING: 8/10\n\nIt works.\n',[psg({id:'seat-2',model:'Test Beta',company:'Anthropic'},'RATING: 6/10\n\n'+new Array(6001).join('Answer\nx\n'))]), msB=Number(process.hrtime.bigint()-tB)/1e6;
   check(fB2.status==='flip-invalid'&&msB<1000,'credit line, a credit of 30,000 words against a passage of 6,000 short blocks: INVALID in '+Math.round(msB)+' ms (10.5 s before)');
   var f9=flip(sect(9,'The request is strong and the note works.','MOVED BY [2A]: "'+NV+'"'));
   check(f9.exit===0&&f9.line==='FLIP 8 to 9, valid: quoted seat-2 [2A]','credit line, a not-ready verdict inside the credited words under a 9: the change is valid; got '+f9.line);
-  // Outside the one form (no quote marks, one that never closes, bold for quote marks) the words are the seat's own.
-  [['no marks around them','MOVED BY [2A]: '+X],['a mark that never closes','MOVED BY [2A]: "'+X],['in bold','MOVED BY [2A]: **'+X+'**']].forEach(function(c){
+  // Outside the one form, words the line names whole (no quote marks, bold) and that stand in its passage are that
+  // passage's: the read stands and the change is INVALID; a mark that never closes leaves them the seat's own.
+  [['no marks around them','MOVED BY [2A]: '+X,1],['a mark that never closes','MOVED BY [2A]: "'+X,0],['in bold','MOVED BY [2A]: **'+X+'**',1]].forEach(function(c){
     var f=flip(sect(9,'The request is strong and the note works.',c[1]));
-    check(f.exit===1&&/^FAILED READ: .*the answer's words say it is not ready to send/.test(f.line),'credit line, a not-ready verdict in credited words with '+c[0]+', under a 9: outside the one form they are the seat\'s words, a failed read; got '+f.line);
+    check(f.exit===1&&(c[2]?/^FLIP 8 to 9, INVALID: line \d+ holds MOVED BY outside the one form/:/^FAILED READ: .*the answer's words say it is not ready to send/).test(f.line),'credit line, a not-ready verdict in credited words with '+c[0]+', under a 9: '+(c[2]?'the passage\'s words, the change INVALID':'the seat\'s own words, a failed read')+'; got '+f.line);
   });
   // The seat's own words are still held to its number: in the Answer, and after the last quote mark of the credit.
   [['in the Answer',sect(6,'It ships as it is.','MOVED BY [2A]: "'+V+'"')],['after the credited words',sect(6,'The request is incomplete.','MOVED BY [2A]: "'+Q+'" It ships as it is.')],['on a line the check cannot read',sect(6,'The request is incomplete.','It ships as it is, MOVED BY [2A]: "'+Q+'"')],['after an apostrophe on such a line',sect(6,'The request is incomplete.','It\'s a note that ships as it is, MOVED BY [2A]: the draft lacks a time')]].forEach(function(c){
@@ -1871,7 +1873,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     var range='Allow 10'+ch(d)+'20 working days.';
     check(unit(range,'MOVED BY [2A]: "20 working days."')==='flip-invalid'&&unit(range,'MOVED BY [2A]: "Allow 10"')==='flip-invalid'&&unit(range,'MOVED BY [2A]: "'+range+'"')==='flip-valid','credit line, a number on a mark between two digits (U+'+d.toString(16)+'): neither half stands alone, and the whole range does');
   });
-  check(unit('Allow 10 to 20 working days.','MOVED BY [2A]: "20 working days."')==='flip-valid'&&unit('Meet at 3:30 on Friday for it.','MOVED BY [2A]: "30 on Friday"')==='flip-invalid','credit line, a number after a space stands, a part of an hour does not');
+  check(unit('Allow 10 to 20 working days.','MOVED BY [2A]: "20 working days."')==='flip-invalid'&&unit('Allow 10 to 20 working days.','MOVED BY [2A]: "Allow 10 to 20 working days."')==='flip-valid'&&unit('Meet at 3:30 on Friday for it.','MOVED BY [2A]: "30 on Friday"')==='flip-invalid','credit line, an end of a range in words does not stand, the whole range does, a part of an hour does not');
   var fR=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "20 working days."')), fW=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "Allow 10'+EM+'20 working days."'));
   check(fR.exit===1&&fR.line===notIn('2A')&&fW.exit===0&&fW.line===VALID,'credit line, the end of a range after an em dash, through the scripts: INVALID, and the whole range valid; got '+fR.line+' / '+fW.line);
   // A hyphen just before a number is its sign; a dash or a colon of another shape after the reference is outside the one form.
@@ -1886,7 +1888,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     var p='Allow '+ch(d)+'100 per day here.';
     check(unit(p,'MOVED BY [2A]: "100 per day"')==='flip-invalid'&&unit(p,'MOVED BY [2A]: "'+ch(d)+'100 per day"')==='flip-valid','credit line, a sign of another kind before a number (U+'+d.toString(16)+'): the number alone does not stand, the signed number does');
   });
-  check(unit('Allow '+EM+'100 per day here.','MOVED BY [2A]: "100 per day"')==='flip-valid'&&unit('Allow '+ch(0x2013)+'100 per day here.','MOVED BY [2A]: "100 per day"')==='flip-valid'&&unit('The well'+ch(0x2011)+'known rule holds here.','MOVED BY [2A]: "known rule holds"')==='flip-valid','credit line, a dash wider than a hyphen before a number is a separator, and a hyphen of another width between letters is an edge');
+  check(unit('Allow '+EM+'100 per day here.','MOVED BY [2A]: "100 per day"')==='flip-valid'&&unit('Allow '+ch(0x2013)+'100 per day here.','MOVED BY [2A]: "100 per day"')==='flip-invalid'&&unit('The well'+ch(0x2011)+'known rule holds here.','MOVED BY [2A]: "known rule holds"')==='flip-invalid','credit line, an em dash before a number is a separator; an en dash glued to one may be its sign, and a hyphenated word is whole (exact or refuse)');
   [[0xB0,'Rotate it by 90'],[0x2032,'Cut the board to 5'],[0x2033,'Cut the board to 5'],[0x2103,'Heat it to 90'],[0x33A1,'Fit it in 90'],[0x2030,'Keep it under 5']].forEach(function(c){
     var p=c[1]+ch(c[0])+' every day now.';
     check(unit(p,'MOVED BY [2A]: "'+c[1]+'"')==='flip-invalid'&&unit(p,'MOVED BY [2A]: "'+c[1]+ch(c[0])+' every day"')==='flip-valid','credit line, a unit mark after a number (U+'+c[0].toString(16)+'): the number without it does not stand');
@@ -1902,18 +1904,18 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
 
   // 4. The sentence shown for a credit holds the credited words, whatever the case of their first letter.
   var want=ch(0x2026)+LONG.slice(LONG.length-280);
-  ['The note names no hour at all','the note names no hour at all'].forEach(function(q){
-    var s=lib.quoteSource(LONG,q);
-    check(s===want,'credit line, the sentence shown for '+JSON.stringify(q)+' out of a long one: the last 280 characters, which hold the words; got '+JSON.stringify(s));
+  [['The note names no hour at all',null],['the note names no hour at all',want]].forEach(function(qw){
+    var q=qw[0], s=lib.quoteSource(LONG,q);
+    check(s===qw[1],'credit line, the sentence shown for '+JSON.stringify(q)+' out of a long one: the last 280 characters, which hold the words; got '+JSON.stringify(s));
   });
-  check(lib.quoteSource('One here. **Two is the one** that counts here. Three.','Two is the one that counts')==='**Two is the one** that counts here.'&&lib.quoteSource('A first line\nthe second line holds it\nA third.','second line holds')==='the second line holds it','credit line, the sentence shown: the words under emphasis marks, and a line as a sentence');
+  check(lib.quoteSource('One here. **Two is the one** that counts here. Three.','Two is the one that counts')==='**Two is the one** that counts here.'&&lib.quoteSource('A first line\nthe second line holds it\nA third.','second line holds')==='A first line the second line holds it A third.','credit line, the sentence shown: the words under emphasis marks, and a line break inside a sentence');
   // Words under an emphasis span that the cut would break: the stretch shown still holds them.
   var w80=[]; for(var wi=0;wi<80;wi++)w80.push('word'+wi);
   [['The committee **'+w80.join(' ')+' plan** Friday send by the end of the week. Then more.','plan Friday send by the'],['**'+w80.join(' ')+' the close** is weak and not ready to send. Next sentence.','close is weak and not ready'],['__'+w80.join(' ')+' the close__ is weak and not ready to send. Next.','the close is weak'],['The plan `'+w80.join(' ')+' is` code and it is weak here. Next.','code and it is weak']].forEach(function(c){
     var s=lib.quoteSource(c[0],c[1]);
     check(s!==null&&s.length<=282&&lib.normalizeQuote(s.replace(/[*_`]+/g,'')).indexOf(c[1].split(' ').slice(0,3).join(' '))>=0,'credit line, the sentence shown for words under an emphasis span holds where they begin: '+JSON.stringify(c[1])+'; got '+JSON.stringify(s));
   });
-  var fL=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "The note names no hour at all."'));
+  var fL=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "the note names no hour at all."'));
   check(fL.exit===0&&fL.sum.source===want,'credit line, the sentence in the record of a valid change holds the credited words; got '+JSON.stringify(fL.sum.source));
 
   // 5. One long credit is read at once (3.6 s before for 145 sentences out of 440, 2 s for ten credits of 38).
@@ -1956,7 +1958,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   var E={rating:4,round:R1};
   // 9. Astra's sixth recheck of 2d93e8c, each reproduction. Five feet are not five inches, in a credit and in canon.
   var C0={id:'seat-3',model:'Test Gamma',company:'OpenAI'}, EN=ch(0x2013), FT='The 5\' panel is too wide.', IN='The 5" panel is too wide.';
-  check(lib.normalizeQuote(FT)!==lib.normalizeQuote(IN)&&lib.normalizeQuote('The 5'+ch(0x2019)+' panel')===lib.normalizeQuote('The 5\' panel')&&lib.holdsWords(lib.normalizeQuote('Seat 3 said "go" and stop.'),lib.normalizeQuote('said \'go\' and stop')),'sixth recheck, a single mark after a digit is a foot mark and stays one; a single-quoted quotation still equals a double-quoted one');
+  check(lib.normalizeQuote(FT)!==lib.normalizeQuote(IN)&&lib.normalizeQuote('The 5'+ch(0x2019)+' panel')===lib.normalizeQuote('The 5\' panel')&&lib.holdsWords(lib.normalizeQuote('Seat three said "go" and stop.'),lib.normalizeQuote('said \'go\' and stop')),'sixth recheck, a single mark after a digit is a foot mark and stays one; a single-quoted quotation still equals a double-quoted one');
   var fFt=lib.checkFlip('RATING: 6/10\n\nMOVED BY [2A]: "'+IN+'"\n',A,'RATING: 8/10\n\nIt works.\n',[psg(B,'RATING: 6/10\n\n'+FT),psg(C0,'RATING: 6/10\n\n'+IN)]);
   check(fFt.status==='flip-invalid'&&/they stand in \[3A\]: misattributed$/.test(fFt.reason)&&lib.canonMatch(FT,IN).status==='not-found','sixth recheck, inches credited to the passage in feet: INVALID, misattributed to [3A]; canon in feet is not found on a page in inches; got '+fFt.status+' '+fFt.reason);
   // A decorated range is one number: neither end is credited alone; the whole range is.
