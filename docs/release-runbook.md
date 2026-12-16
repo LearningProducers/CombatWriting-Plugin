@@ -90,14 +90,17 @@ For each rated round of section 4, the reviewer writes down before reading the b
 | The board, the record and the state agree | `<run>/board.html`, `<run>/record.md`, and `node <plugin>/scripts/render-state.js --run <run>`: the same rating, the same flip verdict, the same credited seat and model for each seat in each round |
 | The log is the source of truth | `<run>/log.jsonl`: one `answer.checked` line per check, one `flip.checked` line per flip, one `packet.built` line per packet; the board, the record and the state are rendered from it |
 
+**The one form of a credit.** A changed rating is credited on one line, `MOVED BY [2A]: "the words"`, in the one form the header of `plugins/combat-writing/scripts/credit.js` writes out rule by rule (the credit reader the release candidate adds; on an older version the form is the header of `check-flip.js`). The reviewer reads the credits of section 4 against that header, never against memory.
+
 Cases the rehearsal includes on purpose, each with the answer written by hand into the seat's answer file before the check runs:
 
 - a quotation inside the credited words that holds a verdict ("ready to send"), with bold, a dash or a measurement mark around it: the read passes and the change counts;
 - the seat's own verdict after the closing quote mark: the read fails;
 - a measurement (`5'` against `5"`), a range (`$10–$20`), an identifier (`user_id` against `userid`): a credit that changes a unit, a sign or a character is INVALID, and the sentence shown is the one that holds the words;
 - a credit inside a code fence, and a credit naming a passage the packet did not carry: INVALID.
+- a credit outside the one form on a changed rating (round brackets, single quotes, words after the closing mark): the first check fails with the line to write; a retry in the form is a valid change; a second miss is accepted with a note and the change reads INVALID, `holds MOVED BY outside the one form of a credit`, with that reason on the board. A held or a first rating is never sent back for its lines.
 
-<plugin> stands for the installed plugin's folder, which `claude plugin list --json` names, or `plugins/combat-writing` in a clone. **Ran:** NOT MEASURED by this page's build session; the regression tests `tests/flip_check.js`, `tests/rating_contract_check.js`, `tests/record_check.js`, `tests/board_check.js` and `tests/state_check.js` hold these cases on every pull request.
+<plugin> stands for the installed plugin's folder, which `claude plugin list --json` names, or `plugins/combat-writing` in a clone. **Ran:** NOT MEASURED by this page's build session; the regression tests `tests/flip_check.js`, `tests/rating_contract_check.js`, `tests/record_check.js`, `tests/board_check.js` and `tests/state_check.js` hold these cases on every pull request, and from the release candidate on `tests/credit_check.js` holds the one form and the send-back.
 
 ## 6. Privacy and listing
 
