@@ -205,11 +205,12 @@ A key comes from the masked prompt (`/plugin configure combat-writing-crew`), el
 
 ## 6. The scripts
 
-Twenty-two files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The host runs them; a person never types them. They are the only writers inside a run folder.
+The files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The host runs them; a person never types them. They are the only writers inside a run folder.
 
 | Script | Called when | What it writes |
 |---|---|---|
 | `lib.js` | by every other script | nothing; the shared rules (the contract lines, the paste keywords, the draft's counts, the word caps, the bands) |
+| `credit.js` | by `lib.js` | nothing; the credit reader: the one form of a `MOVED BY` line, the seat's own lines apart from quotes, code and a rewrite, the words a seat quoted, and the normal form a credit is matched in |
 | `new-run.js` | a run starts | the run folder, `draft.md`, `brief.md`, `reader.md`, `seats.json`; the project's brief; the gitignore on the first run; nothing at all for a draft with no words, which it refuses |
 | `add-draft.js` | `draft:` or `reader:` on an existing run | `draft-N.md`, `reader.md`; nothing for a draft with no words, which it refuses |
 | `brief.js` | `brief update:` | one dated line on the project's or the named brief, and on the run's |
@@ -254,6 +255,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/draft_facts_check.js` | the draft's counts, measured by code |
 | `tests/draft_parts_check.js` | the labeled draft: greeting, opening sentence, body, closer |
 | `tests/fallback_check.js` | a fresh reader's start that fell to another model: the log line, the seat record, the Models line naming when and why, the hook allowing the new start |
+| `tests/credit_check.js` | the credit reader in one form: each case of the seventh recheck, and a changed unit, sign or code character, emphasis elsewhere, an example, a verified quotation and two hundred credits across combinations; a credit outside the form sent back once with the line to write, a second miss INVALID on the board |
 | `tests/flip_check.js` | a changed rating's `MOVED BY` line must hold in the passage it names |
 | `tests/font_check.js` | the four fonts read as WOFF2 with the built-in Brotli: NOTICE holds each font's copyright line exactly and names its file; no name record but the copyright holds a Reserved Font Name the font declares; the serif, a subset of Source Serif 4 renamed Board Serif, differs from the file it was cut from in its name table alone; the board's family for each file is the font's own |
 | `tests/gitignore_check.js` | the gitignore on the first run in a git repository: the folder out, one line to share each thing |

@@ -214,7 +214,8 @@ flipCase('stand','seat-1','RATING: 8/10\nStand. seat-2 wants numbers, but the bo
 flipCase('held without Stand','seat-1','RATING: 8/10\nI keep my number. seat-2 wants numbers.\n','held',0,function(s,line){check(/Stand/.test(s.reason||'')&&line==='HELD at 8/10 without saying Stand','held: no reason naming Stand, or the printed line is "'+line+'"');});
 flipCase('flip valid, a MOVED BY line','seat-1','RATING: 6/10\n'+mb('2A',S2LINE)+'\nThat moved me from 8 to 6.\n','flip-valid',0,function(s,line){
   check(s.cited==='seat-2'&&s.from===8&&s.to===6&&s.cited_ref==='2A'&&s.cited_pass==='answer'&&s.cited_model==='Test Model'&&s.quote==='The board will ask for numbers and find none'&&s.source===S2LINE,'flip valid: wrong cited/from/to/reference/pass/model/quote/source '+JSON.stringify(s));
-  check(JSON.stringify(s.credits)===JSON.stringify([{ref:'2A',cited:'seat-2',pass:'answer',model:'Test Model',quote:'The board will ask for numbers and find none',source:S2LINE}]),'flip valid: one credit for the one line, from the packet; got '+JSON.stringify(s.credits));
+  var at0=(s.credits&&s.credits[0]&&s.credits[0].at)||[];
+  check(JSON.stringify(s.credits)===JSON.stringify([{ref:'2A',cited:'seat-2',pass:'answer',model:'Test Model',quote:'The board will ask for numbers and find none',source:S2LINE,at:at0}])&&at0.length===2&&at0[1]-at0[0]===44,'flip valid: one credit for the one line, from the packet, with the place of its 44 characters in the passage; got '+JSON.stringify(s.credits));
   check(line==='FLIP 8 to 6, valid: quoted seat-2 [2A]','flip valid: the printed line is "'+line+'"');
 });
 flipCase('flip valid, curly quotes and spacing','seat-1','RATING: 6/10\nMOVED BY [2A]: “The board   will ask for numbers and find none.”\nRight.\n','flip-valid',0,function(s){check(s.cited==='seat-2'&&s.quote==='The board will ask for numbers and find none','curly quotes and spacing: '+JSON.stringify(s));});
@@ -1353,7 +1354,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     var changed=netted('02-battle',marked);
     check(changed.status==='flip-invalid'&&changed.from===8&&changed.to===6&&changed.reason===FAULT&&changed.evidence==='packet','the net, in process: lib.flipOf catches the fault and marks the change; got '+JSON.stringify(changed));
     var heldR=netted('02-battle','RATING: 8/10\nStand. The ZZFAULT word is here.\n');
-    check(heldR.status==='stand'&&heldR.from===8&&heldR.to===8,'the net, in process: a held rating reads no line and meets no fault; got '+JSON.stringify(heldR));
+    check(heldR.status==='held'&&heldR.from===8&&heldR.to===8&&heldR.reason===FAULT,'the net, in process: a held rating stays held under the fault, which reaches the Stand reading of its own lines; got '+JSON.stringify(heldR));
     var firstR=netted('01-sparring',marked);
     check(firstR.status==='first'&&firstR.to===6,'the net, in process: a first rating reads no line and meets no fault; got '+JSON.stringify(firstR));
     var thrown=null;
@@ -1375,8 +1376,8 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   ['constructor','__proto__','toString','valueOf','hasOwnProperty','prototype','isPrototypeOf','propertyIsEnumerable','toLocaleString','__defineGetter__','length','watch'].forEach(function(w){
     row('E word','valid',mb('2A',LACKS+'.')+'\nThe '+w+' needs a documented default.',plain);
     row('E lead','valid','On the '+w+':\n'+mb('2A',LACKS+'.'),plain);
-    row('E on the line','invalid',mb('2A',LACKS+'.')+' '+w,plain,notIn('2A'));
-    row('E as the reference','invalid','MOVED BY ['+w+']: "'+LACKS+'."',plain,'line 2 opens on MOVED BY and no passage reference follows the label'+FORM);
+    row('E on the line','invalid',mb('2A',LACKS+'.')+' '+w,plain,'line 2 '+lib.CREDIT_FORM);
+    row('E as the reference','invalid','MOVED BY ['+w+']: "'+LACKS+'."',plain,'line 2 '+lib.CREDIT_FORM);
   });
   // The seat's reason, whatever it holds, leaves a right credit valid and gives a wrong one nothing: a word of
   // denial, another model's name, another seat's id, a quote in a sentence. Each stands on a line of its own,
@@ -1429,14 +1430,14 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
 (function(){
   var BOUND=10000, N=200000;
   var o1={id:'seat-1',model:'Claude Opus 5.5',company:'Anthropic'}, o2={id:'seat-2',model:'Claude Sonnet 4.6',company:'Anthropic'};
-  var pas=[psg(o2,'RATING: 6/10\nThe draft lacks a time.\n')], NO_REF='line 2 opens on MOVED BY and no passage reference follows the label'+FORM;
+  var pas=[psg(o2,'RATING: 6/10\nThe draft lacks a time.\n')], NO_REF='line 2 '+lib.CREDIT_FORM;
   function timed(name,fn,want){
     var t=process.hrtime(), got; try{ got=fn(); }catch(e){ got='THROWN '+e.message; }
     var d=process.hrtime(t), ms=Math.round(d[0]*1000+d[1]/1e6);
     check(ms<BOUND&&got===want,'a long MOVED BY line, '+name+': took '+ms+' ms, the bound '+BOUND+' ms; got '+String(got).slice(0,200)+', expected '+want);
   }
   function flipOn(text){ var r=lib.checkFlip('RATING: 4/10\n'+text+'\n',o1,'RATING: 8/10\nMine.\n',pas,null); return r.status+(r.reason?': '+r.reason:'')+(r.credits?' x'+r.credits.length:''); }
-  timed(N+' spaces after the label',function(){ return flipOn('MOVED BY'+' '.repeat(N)+'[2A]: "The draft lacks a time."'); },'flip-valid x1');
+  timed(N+' spaces after the label',function(){ return flipOn('MOVED BY'+' '.repeat(N)+'[2A]: "The draft lacks a time."'); },'flip-invalid: '+NO_REF);
   timed(N+' spaces after the reference',function(){ return flipOn('MOVED BY [2A]:'+' '.repeat(N)+'"The draft lacks a time."'); },'flip-valid x1');
   timed(N+' opening brackets after the label',function(){ return flipOn('MOVED BY '+'['.repeat(N)+'2A]: "The draft lacks a time."'); },'flip-invalid: '+NO_REF);
   timed(N+' digits after the label',function(){ return flipOn('MOVED BY ['+'2'.repeat(N)+'A]: "The draft lacks a time."'); },'flip-invalid: '+NO_REF);
@@ -1510,6 +1511,9 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   // One case: seat-1's round-two answer with `body` under a 6, through the real check-flip.js.
   function flip(body,rating){
     fs.writeFileSync(path.join(d2,'seat-1.answer.md'),sect(rating||6,'The ask is not clear as it stands.\n'+body));
+    // The answer is checked as a round checks it, and once more when the first check sends it back (a credit
+    // outside the one form): what check-flip.js then reads is the answer after its one send-back.
+    if(node('check-answer.js',[path.join(d2,'seat-1.answer.md'),'--run',run]).status!==0)node('check-answer.js',[path.join(d2,'seat-1.answer.md'),'--run',run]);
     var r=node('check-flip.js',['--run',run,'--round',R2,'--seat','seat-1']), lines=r.stdout.split('\n'), sum={};
     try{ sum=JSON.parse(lines[1]); }catch(e){ sum={status:'no JSON: '+r.stdout+r.stderr}; }
     return {exit:r.status,line:lines[0],sum:sum};
@@ -1525,7 +1529,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     check(f.exit===1&&f.sum.status==='flip-invalid'&&f.sum.to===6&&f.sum.from===8&&String(f.sum.reason).indexOf(reasonPart)>=0&&!/[()]/.test(String(f.sum.reason)),'moved by, '+name+': want INVALID with "'+reasonPart+'", the rating kept; got '+f.line);
     return f;
   }
-  var NO_LINE='rating changed with no MOVED BY line', NOT_THERE='are not in that passage word for word';
+  var NO_LINE='rating changed with no MOVED BY line', NOT_THERE='are not in that passage word for word', CF=lib.CREDIT_FORM;
 
   // 2. The same words in both passages: the reference decides, and the writer is the packet's.
   valid('the answer by its reference','MOVED BY [2A]: "'+Q+'"','2A','answer','Test Beta');
@@ -1542,16 +1546,16 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     rows++;
     var sentence=su+' '+mo+de+' "'+Q+'"';
     var a=flip(sentence); if(!(a.exit===1&&a.sum.status==='flip-invalid'&&a.sum.reason===NO_LINE))proseBad++;
-    var b=flip('MOVED BY [2A]: '+mo+de+' "'+Q+'"'); if(!(b.exit===1&&b.sum.status==='flip-invalid'&&b.sum.reason.indexOf(NOT_THERE)>=0))lineBad++;
+    var b=flip('MOVED BY [2A]: '+mo+de+' "'+Q+'"'); if(!(b.exit===1&&b.sum.status==='flip-invalid'&&b.sum.reason.indexOf(CF)>=0))lineBad++;
     // Beside a true line the sentence is the seat's own reason, and it is not read: the credit stays the packet's.
     var c=flip('MOVED BY [2A]: "'+Q+'"\n'+sentence); if(!(c.exit===0&&c.sum.status==='flip-valid'&&c.sum.cited_ref==='2A'&&c.sum.cited_model==='Test Beta'))besideBad++;
   }); }); });
   check(rows===96&&proseBad===0,'moved by, a denial in a sentence: '+proseBad+' of '+rows+' read as something other than a change with no MOVED BY line');
-  check(lineBad===0,'moved by, a denial on the line itself: '+lineBad+' of '+rows+' did not read INVALID as words found in no passage');
+  check(lineBad===0,'moved by, a denial on the line itself: '+lineBad+' of '+rows+' did not read INVALID as a line outside the one form');
   check(besideBad===0,'moved by, a sentence beside a true line: '+besideBad+' of '+rows+' changed the credit the packet gives');
-  invalid('a denial after the words','MOVED BY [2A]: "'+Q+'" is not what moved me',NOT_THERE);
-  invalid('a retraction after the words','MOVED BY [2A]: "'+Q+'" (no, Test Gamma wrote it)',NOT_THERE);
-  invalid('a name between the reference and the words','MOVED BY [2A] Test Gamma: "'+Q+'"',NOT_THERE);
+  invalid('a denial after the words','MOVED BY [2A]: "'+Q+'" is not what moved me',CF);
+  invalid('a retraction after the words','MOVED BY [2A]: "'+Q+'" (no, Test Gamma wrote it)',CF);
+  invalid('a name between the reference and the words','MOVED BY [2A] Test Gamma: "'+Q+'"',CF);
 
   // 4. The review's second P1: a wrong label is no credit, in quote marks or out of them, and beside a true line
   //    the record still names the model the packet names.
@@ -1565,8 +1569,8 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   valid('inner quote marks','MOVED BY [2A]: "The note reads "bring the rye" twice."','2A','answer','Test Beta');
   valid('curly marks and escaped inner marks','MOVED BY [2A]: “The note reads \\"bring the rye\\" twice.”','2A','answer','Test Beta');
   valid('the first letter in the other case','MOVED BY [2A]: "the draft lacks a time."','2A','answer','Test Beta');
-  valid('single quote marks','MOVED BY [2A]: \''+Q+'\'','2A','answer','Test Beta');
-  valid('no quote marks at all','MOVED BY [2A]: '+Q,'2A','answer','Test Beta');
+  invalid('single quote marks','MOVED BY [2A]: \''+Q+'\'',CF);
+  invalid('no quote marks at all','MOVED BY [2A]: '+Q,CF);
   invalid('a changed word','MOVED BY [2A]: "The draft lacks a date."',NOT_THERE);
   invalid('two quotations joined','MOVED BY [2A]: "'+Q+'" and "Send 2 PDFs."',NOT_THERE);
   invalid('under three words','MOVED BY [2A]: "a time."','under three words or eight characters');
@@ -1579,16 +1583,16 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   invalid('words across the section label','MOVED BY [2A]: "twice. Nothing more to the crew."',NOT_THERE);
 
   // 6. The line's form.
-  [['bold label','**MOVED BY [2A]:** "'+Q+'"'],['list mark','- MOVED BY [2A]: "'+Q+'"'],['numbered','1. MOVED BY [2A]: "'+Q+'"'],['heading mark','### MOVED BY [2A]: "'+Q+'"'],['bare reference, small letter','MOVED BY 2a: "'+Q+'"'],['round brackets and a dash','MOVED BY (2A) - "'+Q+'"'],['colon after the label','MOVED BY: [2A] "'+Q+'"'],['code marks','`MOVED BY [2A]:` "'+Q+'"'],['a long dash','MOVED BY [2A] — “'+Q+'”'],['a leading zero','MOVED BY [02A]: "'+Q+'"'],['indented, emphasis around the words','   MOVED BY [2A]: *"'+Q+'"*'],['title case with brackets and colon','Moved by [2A]: "'+Q+'"'],['the whole line in bold','**MOVED BY [2A]: "'+Q+'"**'],['the whole line in italics','*MOVED BY [2A]: "'+Q+'"*'],['the whole line in underscores','_MOVED BY [2A]: "'+Q+'"_'],['the whole line in code marks','`MOVED BY [2A]: "'+Q+'"`'],['a list mark and the line in code marks','- `MOVED BY [2A]: "'+Q+'"`'],['code marks for quote marks','MOVED BY [2A]: `'+Q+'`'],['the packet\'s word before the bracket','MOVED BY Passage [2A]: "'+Q+'"'],['the packet\'s word inside the bracket','MOVED BY [Passage 2A]: "'+Q+'"'],['escaped brackets','MOVED BY \\[2A\\]: "'+Q+'"']].forEach(function(c){ valid('form, '+c[0],c[1],'2A','answer','Test Beta'); });
+  [['bold label','**MOVED BY [2A]:** "'+Q+'"'],['list mark','- MOVED BY [2A]: "'+Q+'"'],['numbered','1. MOVED BY [2A]: "'+Q+'"'],['heading mark','### MOVED BY [2A]: "'+Q+'"'],['bare reference, small letter','MOVED BY 2a: "'+Q+'"'],['round brackets and a dash','MOVED BY (2A) - "'+Q+'"'],['colon after the label','MOVED BY: [2A] "'+Q+'"'],['code marks','`MOVED BY [2A]:` "'+Q+'"'],['a long dash','MOVED BY [2A] — “'+Q+'”'],['a leading zero','MOVED BY [02A]: "'+Q+'"'],['indented, emphasis around the words','   MOVED BY [2A]: *"'+Q+'"*'],['title case with brackets and colon','Moved by [2A]: "'+Q+'"'],['the whole line in bold','**MOVED BY [2A]: "'+Q+'"**'],['the whole line in italics','*MOVED BY [2A]: "'+Q+'"*'],['the whole line in underscores','_MOVED BY [2A]: "'+Q+'"_'],['the whole line in code marks','`MOVED BY [2A]: "'+Q+'"`'],['a list mark and the line in code marks','- `MOVED BY [2A]: "'+Q+'"`'],['code marks for quote marks','MOVED BY [2A]: `'+Q+'`'],['the packet\'s word before the bracket','MOVED BY Passage [2A]: "'+Q+'"'],['the packet\'s word inside the bracket','MOVED BY [Passage 2A]: "'+Q+'"'],['escaped brackets','MOVED BY \\[2A\\]: "'+Q+'"']].forEach(function(c){ if(['list mark','numbered','a leading zero','the whole line in bold'].indexOf(c[0])>=0)valid('form, '+c[0],c[1],'2A','answer','Test Beta'); else invalid('a form outside the one form, '+c[0],c[1],CF); });
   [['quoted material','> MOVED BY [2A]: "'+Q+'"'],['a sentence that opens on the words','Moved by [2A]\'s point about the hour, I drop to 6.'],['title case with no brackets','Moved by 2A: "'+Q+'"'],['another word','REMOVED BY [2A]: "'+Q+'"'],['a longer word','MOVED BYE [2A]: "'+Q+'"']].forEach(function(c){ invalid('no line, '+c[0],c[1],NO_LINE); });
-  invalid('the label inside a sentence','I was MOVED BY [2A]: "'+Q+'"','line 6 holds MOVED BY and a passage reference in a form the check cannot read: the line must open on the label and hold only the label, the reference and the words');
-  [['a seat id for the reference','MOVED BY seat-2: "'+Q+'"','no passage reference follows the label'],['a model for the reference','MOVED BY Test Beta: "'+Q+'"','no passage reference follows the label'],['no reference','MOVED BY "'+Q+'"','no passage reference follows the label'],['the label alone','MOVED BY','no passage reference follows the label'],['letter first','MOVED BY [A2]: "'+Q+'"','no passage reference follows the label'],['two letters','MOVED BY [2AB]: "'+Q+'"','no passage reference follows the label'],['an open bracket','MOVED BY [2A: "'+Q+'"','bracket is not closed']].forEach(function(c){ invalid('a label with no reference, '+c[0],c[1],c[2]); });
+  invalid('the label inside a sentence','I was MOVED BY [2A]: "'+Q+'"','line 6 '+CF);
+  [['a seat id for the reference','MOVED BY seat-2: "'+Q+'"','no passage reference follows the label'],['a model for the reference','MOVED BY Test Beta: "'+Q+'"','no passage reference follows the label'],['no reference','MOVED BY "'+Q+'"','no passage reference follows the label'],['the label alone','MOVED BY','no passage reference follows the label'],['letter first','MOVED BY [A2]: "'+Q+'"','no passage reference follows the label'],['two letters','MOVED BY [2AB]: "'+Q+'"','no passage reference follows the label'],['an open bracket','MOVED BY [2A: "'+Q+'"','bracket is not closed']].forEach(function(c){ invalid('a label with no reference, '+c[0],c[1],CF); });
   invalid('a passage the packet did not carry','MOVED BY [3A]: "'+Q+'"','MOVED BY names [3A], a passage this packet did not carry');
   invalid('the seat\'s own answer','MOVED BY [1A]: "The ask is clear and it works as it stands."','MOVED BY names [1A], a passage this packet did not carry');
   invalid('a line inside the seat\'s own rewrite','=== REWRITE BEGIN ===\nMOVED BY [2A]: "'+Q+'"\n=== REWRITE END ===',NO_LINE);
 
-  invalid('a wrapped line with a word after the words','**MOVED BY [2A]: "'+Q+'" not**',NOT_THERE);
-  invalid('the packet\'s word and no reference','MOVED BY Passage: "'+Q+'"','no passage reference follows the label');
+  invalid('a wrapped line with a word after the words','**MOVED BY [2A]: "'+Q+'" not**',CF);
+  invalid('the packet\'s word and no reference','MOVED BY Passage: "'+Q+'"',CF);
 
   // 7. Every line must hold; each one that holds is a credit of its own.
   var two=valid('two true lines','MOVED BY [2A]: "Send 2 PDFs."\nMOVED BY [2B]: "Keep the specific day."','2A','answer','Test Beta');
@@ -1597,7 +1601,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   var rowOf=function(){ return fs.readFileSync(path.join(run,'record.md'),'utf8').split('\n').filter(function(l){ return /^\| .*seat-1 \|/.test(l); })[0]||''; };
   check(rowOf().indexOf('6/10 · flip from 8, valid (quoted seat-2, written by Test Beta from “Send 2 PDFs.”; quoted seat-2, the second pass by Test Gamma from “Keep the specific day.”)')>=0,'moved by, the record: each credit with the model that wrote its passage and the sentence it was cut from; got '+rowOf());
   invalid('a true line and a false one','MOVED BY [2A]: "'+Q+'"\nMOVED BY [2A]: "This sentence is in no passage."',NOT_THERE);
-  invalid('a true line and a label with no reference','MOVED BY [2A]: "'+Q+'"\nMOVED BY seat-2: "'+Q+'"','no passage reference follows the label');
+  invalid('a true line and a label with no reference','MOVED BY [2A]: "'+Q+'"\nMOVED BY seat-2: "'+Q+'"',CF);
 
   // 8. The review's second P2: the record, the board and the state say the pass and the model of the credit
   //    verified, for the same words in two passages.
@@ -1712,11 +1716,12 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   check(src9!==null&&ms1<10000,'the source sentence: 1,200 one-word sentences, the middle half quoted, took '+Math.round(ms1)+' ms and gave '+(src9===null?'none':'a source'));
   check(lib.quoteSource('One. Two here now. Three.','Two here now')==='Two here now.'&&lib.quoteSource('One. Two here now. Three is last.','now. Three is')==='Two here now. Three is last.'&&lib.quoteSource('One. Two.','not there at all')===null&&lib.quoteSource('That is the gap here.','that is the gap')==='That is the gap here.','the source sentence: the fewest whole sentences that hold the quote, its first letter in either case, none when it is not there');
 
-  // 12. The reader of one line, alone: what it returns for each shape (lib.movedByOf).
+  // 12. The reader of one line, alone: what it returns for each shape (lib.movedByOf), the one form and no other.
   function mb(l){ var r=lib.movedByOf(l); return r===null?'none':r.ok?r.ref+'|'+r.words:'bad'; }
-  [['MOVED BY [2A]: "x y z"','2A|"x y z"'],['MOVED BY [12b] x y z','12B|x y z'],['MOVED BY [0002A]: x','2A|x'],['MOVED BY [00002A]: x','bad'],['  - **MOVED BY** [2A]: x','2A|x'],['MOVED BY [2A]:','2A|'],['MOVED BY [2A] never wrote: "x"','2A|never wrote: "x"'],['MOVED BY [2A], [3A]: "x"','2A|, [3A]: "x"'],['**MOVED BY [2A]: x y**','2A|x y'],['**MOVED BY [2A]:** x **y**','2A|x **y**'],['`MOVED BY [2A]: x`','2A|x'],['MOVED BY [2A]: ``x``','2A|x'],['MOVED BY passage [2A]: x','2A|x'],['MOVED BY [passage 2a] x','2A|x'],['MOVED BY Passages [2A]: x','bad'],
+  [['MOVED BY [2A]: "x y z"','2A|x y z'],['MOVED BY [12b]: "x y z"','12B|x y z'],['MOVED BY [0002A]: "x"','2A|x'],['MOVED BY [00002A]: "x"','bad'],['  - **MOVED BY [2A]: "x"**','2A|x'],['1. MOVED BY [2A]: “x”.','2A|x'],['__MOVED BY [2A]: "x".__','2A|x'],['MOVED BY [2A]: "x" "y"','2A|x" "y'],['MOVED BY [2A]: ""','2A|'],
+    ['    MOVED BY [2A]: "x"','none'],['\tMOVED BY [2A]: "x"','none'],['MOVED BY [2A]: "x" and more','bad'],['MOVED BY [2A]: “x"','bad'],['MOVED BY [2A]: *"x"*','bad'],['**MOVED BY [2A]: "x"','bad'],['MOVED BY [12b] x y z','bad'],['  - **MOVED BY** [2A]: x','bad'],['MOVED BY [2A]:','bad'],['MOVED BY [2A] never wrote: "x"','bad'],['MOVED BY [2A], [3A]: "x"','bad'],['**MOVED BY [2A]: x y**','bad'],['`MOVED BY [2A]: "x"`','bad'],['MOVED BY [2A]: ``x``','bad'],['MOVED BY passage [2A]: "x"','bad'],['MOVED BY [passage 2a] x','bad'],['MOVED BY Passages [2A]: x','bad'],
     ['MOVED BY','bad'],['MOVED BY:','bad'],['MOVED BY [ ]','bad'],['MOVED BY [2]: x','bad'],['MOVED BY 2 A: x','bad'],['MOVED BY [2A): x','bad'],
-    ['moved by 2A: x','none'],['Moved By [2A] x','none'],['MOVED  BY [2A]: x','2A|x'],['__MOVED BY__ [2A]: x','2A|x'],['MOVED BY_ [2A]: x','2A|x'],['MOVED BY_X [2A]: x','none'],['MOVED BY [2A]:-5 x','2A|-5 x'],['MOVED BY [2A]:- x','2A|x'],['- [ ] MOVED BY [2A]: x','2A|x'],['Also MOVED BY [2A]: x','bad'],['Also MOVED BY 2A: x','bad'],['Also MOVED BY the 2A point','none'],['XMOVED BY [2A]: x','none'],['> MOVED BY [2A]: x','none'],['"MOVED BY [2A]: x"','bad'],['Seat 3 wrote "MOVED BY [2A]: x" there.','none'],['','none']].forEach(function(c){
+    ['moved by 2A: x','none'],['Moved By [2A] x','none'],['Moved by [2A]\'s point','none'],['Moved by [2A]: "x"','bad'],['MOVED  BY [2A]: "x"','bad'],['__MOVED BY__ [2A]: x','bad'],['MOVED BY_ [2A]: x','bad'],['MOVED BY_X [2A]: x','none'],['MOVED BY [2A]:-5 x','bad'],['MOVED BY [2A]: - "x"','bad'],['- [ ] MOVED BY [2A]: x','bad'],['Also MOVED BY [2A]: x','bad'],['Also MOVED BY 2A: x','bad'],['Also MOVED BY the 2A point','none'],['XMOVED BY [2A]: x','none'],['> MOVED BY [2A]: x','none'],['"MOVED BY [2A]: x"','bad'],['Seat 3 wrote "MOVED BY [2A]: x" there.','none'],['','none']].forEach(function(c){
     check(mb(c[0])===c[1],'moved by, one line: '+JSON.stringify(c[0])+' should read '+c[1]+', got '+mb(c[0]));
   });
 })();
@@ -1754,11 +1759,12 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   // One case: seat-1's round-two answer whole, through the real check-flip.js (which checks the answer first).
   function flip(text){
     fs.writeFileSync(path.join(d2,'seat-1.answer.md'),text);
+    if(node('check-answer.js',[path.join(d2,'seat-1.answer.md'),'--run',run]).status!==0)node('check-answer.js',[path.join(d2,'seat-1.answer.md'),'--run',run]);
     var r=node('check-flip.js',['--run',run,'--round',R2,'--seat','seat-1']), lines=r.stdout.split('\n'), sum={};
     try{ sum=JSON.parse(lines[1]); }catch(e){ sum={status:'no JSON: '+r.stdout+r.stderr}; }
     return {exit:r.status,line:lines[0],sum:sum};
   }
-  var VALID='FLIP 8 to 6, valid: quoted seat-2 [2A]', UNREADABLE=/^FLIP 8 to 6, INVALID: line \d+ holds MOVED BY and a passage reference in a form the check cannot read: the line must open on the label and hold only the label, the reference and the words$/;
+  var VALID='FLIP 8 to 6, valid: quoted seat-2 [2A]', UNREADABLE=new RegExp('^FLIP 8 to 6, INVALID: line \\d+ '+lib.CREDIT_FORM+'$');
   function notIn(ref){ return 'FLIP 8 to 6, INVALID: the words after ['+ref+'] on the MOVED BY line are not in that passage word for word: altered or misattributed'; }
 
   // 1. A credit whose words hold a verdict in quote marks of their own: the verdict is the passage's, never the
@@ -1768,9 +1774,14 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   var c1=node('check-answer.js',[path.join(d2,'seat-1.answer.md'),'--run',run]), f1=flip(nested);
   var cell1=lib.runState(run).rounds.filter(function(r){ return r.round===R2; })[0].cells['seat-1'];
   check(c1.status===0&&f1.exit===0&&f1.line===VALID&&cell1.kind==='flip-valid'&&cell1.rating===6,'credit line, a verdict inside the credited words: the read checks OK, the change is valid and the 6 is the seat\'s rating; got check '+c1.status+' '+c1.stdout.split('\n')[0]+', '+f1.line+', state '+cell1.kind+' '+cell1.rating);
-  [['the inner marks escaped','MOVED BY [2A]: "'+V.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"'],['curly marks outside','MOVED BY [2A]: '+ch(0x201C)+V+ch(0x201D)],['single marks outside','MOVED BY [2A]: \''+V+'\''],['no marks outside','MOVED BY [2A]: '+V],['the line in bold','**MOVED BY [2A]: "'+V+'"**']].forEach(function(c){
+  [['the inner marks escaped','MOVED BY [2A]: "'+V.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"'],['curly marks outside','MOVED BY [2A]: '+ch(0x201C)+V+ch(0x201D)],['the line in bold','**MOVED BY [2A]: "'+V+'"**']].forEach(function(c){
     var f=flip(sect(6,'The request is incomplete.',c[1]));
     check(f.exit===0&&f.line===VALID,'credit line, a verdict inside the credited words, '+c[0]+': want '+VALID+'; got '+f.line);
+  });
+  // Outside the one form the line backs no change; its quoted words are still no verdict of the seat's.
+  [['single marks outside','MOVED BY [2A]: \''+V+'\''],['no marks outside','MOVED BY [2A]: '+V]].forEach(function(c){
+    var f=flip(sect(6,'The request is incomplete.',c[1]));
+    check(f.exit===1&&UNREADABLE.test(f.line),'credit line, a verdict inside the credited words, '+c[0]+': the read is sound and the change INVALID; got '+f.line);
   });
   var fI=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "'+V.replace(/"/g,'\'')+'"')), fC=flip(sect(6,'Seat 2 wrote '+ch(0x201C)+Q+ch(0x201D)+' and "'+V+'" I agree with both: the request is incomplete.','MOVED BY [2A]: "'+Q+'"'));
   var fE=flip(sect(6,'Seat 2 wrote "'+V+'" and \\"the note is ready to send\\" and "no hour". The request is incomplete.','MOVED BY [2A]: "'+Q+'"'));
@@ -1781,10 +1792,10 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   check(fB2.status==='flip-invalid'&&msB<1000,'credit line, a credit of 30,000 words against a passage of 6,000 short blocks: INVALID in '+Math.round(msB)+' ms (10.5 s before)');
   var f9=flip(sect(9,'The request is strong and the note works.','MOVED BY [2A]: "'+NV+'"'));
   check(f9.exit===0&&f9.line==='FLIP 8 to 9, valid: quoted seat-2 [2A]','credit line, a not-ready verdict inside the credited words under a 9: the change is valid; got '+f9.line);
-  // The credited words are the passage's with no quote mark around them too, and with one that never closes.
+  // Outside the one form (no quote marks, one that never closes, bold for quote marks) the words are the seat's own.
   [['no marks around them','MOVED BY [2A]: '+X],['a mark that never closes','MOVED BY [2A]: "'+X],['in bold','MOVED BY [2A]: **'+X+'**']].forEach(function(c){
     var f=flip(sect(9,'The request is strong and the note works.',c[1]));
-    check(f.exit===0&&f.line==='FLIP 8 to 9, valid: quoted seat-2 [2A]','credit line, a not-ready verdict in credited words with '+c[0]+', under a 9: the change is valid; got '+f.line);
+    check(f.exit===1&&/^FAILED READ: .*the answer's words say it is not ready to send/.test(f.line),'credit line, a not-ready verdict in credited words with '+c[0]+', under a 9: outside the one form they are the seat\'s words, a failed read; got '+f.line);
   });
   // The seat's own words are still held to its number: in the Answer, and after the last quote mark of the credit.
   [['in the Answer',sect(6,'It ships as it is.','MOVED BY [2A]: "'+V+'"')],['after the credited words',sect(6,'The request is incomplete.','MOVED BY [2A]: "'+Q+'" It ships as it is.')],['on a line the check cannot read',sect(6,'The request is incomplete.','It ships as it is, MOVED BY [2A]: "'+Q+'"')],['after an apostrophe on such a line',sect(6,'The request is incomplete.','It\'s a note that ships as it is, MOVED BY [2A]: the draft lacks a time')]].forEach(function(c){
@@ -1801,12 +1812,14 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
 
   var A0={id:'seat-1',model:'Test Alpha',company:'Anthropic'}, B0={id:'seat-2',model:'Test Beta',company:'Anthropic'};
   // 2. Every line that is a credit in form is held: the label marked in any way, and a line the check cannot read.
-  var good='MOVED BY [2A]: "'+Q+'"', forms=['MOVED BY','**MOVED BY**','__MOVED BY__','_MOVED BY_','*MOVED BY*','***MOVED BY***','~~MOVED BY~~','`MOVED BY`','MOVED  BY','MOVED'+ch(0xA0)+'BY',ch(0x200B)+'MOVED BY',ch(0xFEFF)+'MOVED BY','- [x] MOVED BY','1. [ ] **MOVED BY**','## MOVED BY',ch(0x2022)+' __MOVED BY__'];
+  var good='MOVED BY [2A]: "'+Q+'"', forms=['MOVED BY','MOVED'+ch(0xA0)+'BY',ch(0x200B)+'MOVED BY',ch(0xFEFF)+'MOVED BY','**MOVED BY**','__MOVED BY__','_MOVED BY_','*MOVED BY*','***MOVED BY***','~~MOVED BY~~','`MOVED BY`','MOVED  BY','- [x] MOVED BY','1. [ ] **MOVED BY**','## MOVED BY',ch(0x2022)+' __MOVED BY__'];
   forms.forEach(function(lab){
     var alone=flip(sect(6,'The request is incomplete.',lab+' [2A]: "'+Q+'"')), false2=flip(sect(6,'The request is incomplete.',good+'\n'+lab+' [2A]: "'+W+'"')), absent=flip(sect(6,'The request is incomplete.',good+'\n'+lab+' [2B]: "'+W+'"'));
-    check(alone.exit===0&&alone.line===VALID,'credit line, the label as '+JSON.stringify(lab)+', alone with true words: valid; got '+alone.line);
-    check(false2.exit===1&&false2.line===notIn('2A'),'credit line, the label as '+JSON.stringify(lab)+', a second line with words the passage does not hold: INVALID; got '+false2.line);
-    check(absent.exit===1&&absent.line==='FLIP 8 to 6, INVALID: MOVED BY names [2B], a passage this packet did not carry','credit line, the label as '+JSON.stringify(lab)+', a second line naming a passage not carried: INVALID; got '+absent.line);
+    // The one form: the label as written, a blank that is no space read as a space, a character of no width dropped.
+    var one=forms.indexOf(lab)<4;
+    check(one?alone.exit===0&&alone.line===VALID:alone.exit===1&&UNREADABLE.test(alone.line),'credit line, the label as '+JSON.stringify(lab)+', alone with true words: '+(one?'valid':'outside the one form, INVALID')+'; got '+alone.line);
+    check(false2.exit===1&&(one?false2.line===notIn('2A'):UNREADABLE.test(false2.line)),'credit line, the label as '+JSON.stringify(lab)+', a second line with words the passage does not hold: INVALID; got '+false2.line);
+    check(absent.exit===1&&(one?absent.line==='FLIP 8 to 6, INVALID: MOVED BY names [2B], a passage this packet did not carry':UNREADABLE.test(absent.line)),'credit line, the label as '+JSON.stringify(lab)+', a second line naming a passage not carried: INVALID; got '+absent.line);
   });
   var WIDE='MOVED BY'.split('').map(function(c){ return c===' '?' ':ch(c.charCodeAt(0)+0xFEE0); }).join('');
   ['Also MOVED BY [2B]: "'+W+'"','<b>MOVED BY</b> [2B]: "'+W+'"','| MOVED BY [2B]: "'+W+'" |','"MOVED BY [2B]: '+W+'"','(MOVED BY [2B]: "'+W+'")',WIDE+' [2B]: "'+W+'"','MOVED-BY [2B]: "'+W+'"','MOVED_BY [2B]: "'+W+'"','**MOVED** **BY** [2B]: "'+W+'"','Credit: MOVED BY (2B) "'+W+'"','I was MOVED BY [Passage 2B] to drop the number.'].forEach(function(l){
@@ -1849,7 +1862,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   flip(sect(6,'The request is incomplete.',good+'\n__MOVED BY__ [2B]: "'+W+'"'));
   node('render-board.js',['--run',run]);
   var board=fs.readFileSync(path.join(run,'board.html'),'utf8');
-  check(/flip from 8, INVALID/.test(board)&&board.indexOf('The change from 8 is marked INVALID: MOVED BY names [2B], a passage this packet did not carry.')>=0&&board.indexOf('<strong>MOVED BY</strong> [2B]')>=0,'credit line, the board: the line shown in bold stands beside a change marked INVALID with its reason');
+  check(/flip from 8, INVALID/.test(board)&&board.indexOf(' is marked INVALID: line ')>=0&&board.indexOf(lib.CREDIT_FORM+'.')>=0&&board.indexOf('<strong>MOVED BY</strong> [2B]')>=0,'credit line, the board: the line shown in bold stands beside a change marked INVALID with its reason');
 
   // 3. A number is whole: no part of it stands on a mark between two digits, whatever the mark.
   var A=A0, B=B0;
@@ -1861,17 +1874,17 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   check(unit('Allow 10 to 20 working days.','MOVED BY [2A]: "20 working days."')==='flip-valid'&&unit('Meet at 3:30 on Friday for it.','MOVED BY [2A]: "30 on Friday"')==='flip-invalid','credit line, a number after a space stands, a part of an hour does not');
   var fR=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "20 working days."')), fW=flip(sect(6,'The request is incomplete.','MOVED BY [2A]: "Allow 10'+EM+'20 working days."'));
   check(fR.exit===1&&fR.line===notIn('2A')&&fW.exit===0&&fW.line===VALID,'credit line, the end of a range after an em dash, through the scripts: INVALID, and the whole range valid; got '+fR.line+' / '+fW.line);
-  // A hyphen just before a number is its sign, never the dash after the reference.
+  // A hyphen just before a number is its sign; a dash or a colon of another shape after the reference is outside the one form.
   var POS='100 per day is more than expected.', NEG='A change of -100 per day is more than expected.';
-  [[POS,'MOVED BY [2A]:-100 per day','flip-invalid'],[POS,'MOVED BY [2A]: "-100 per day"','flip-invalid'],[POS,'MOVED BY [2A]--100 per day','flip-invalid'],[POS,'MOVED BY [2A]: 100 per day','flip-valid'],[POS,'MOVED BY [2A] - 100 per day','flip-valid'],[POS,'MOVED BY [2A]-"100 per day"','flip-valid'],[POS,'MOVED BY [2A]:'+EM+'100 per day','flip-valid'],
-   [NEG,'MOVED BY [2A]:-100 per day','flip-valid'],[NEG,'MOVED BY [2A] -100 per day','flip-valid'],[NEG,'MOVED BY [2A]: "-100 per day"','flip-valid'],[NEG,'MOVED BY [2A]: 100 per day','flip-invalid'],[NEG,'MOVED BY [2A] - 100 per day','flip-invalid']].forEach(function(c){
+  [[POS,'MOVED BY [2A]: "-100 per day"','flip-invalid'],[POS,'MOVED BY [2A]: "100 per day"','flip-valid'],[NEG,'MOVED BY [2A]: "-100 per day"','flip-valid'],[NEG,'MOVED BY [2A]: "100 per day"','flip-invalid'],
+   [POS,'MOVED BY [2A]:-100 per day','flip-invalid'],[POS,'MOVED BY [2A] - 100 per day','flip-invalid'],[POS,'MOVED BY [2A]-"100 per day"','flip-invalid'],[NEG,'MOVED BY [2A]:-100 per day','flip-invalid'],[NEG,'MOVED BY [2A] -100 per day','flip-invalid']].forEach(function(c){
     check(unit(c[0],c[1])===c[2],'credit line, a sign and the dash after the reference: '+JSON.stringify(c[1])+' against '+JSON.stringify(c[0])+' should be '+c[2]+', got '+unit(c[0],c[1]));
   });
   // An outside reader's probe of this cure: a hyphen of another width, a plus-or-minus and a raised sign are signs;
   // a degree, a prime and a unit in one character close a number; a point of another width opens a decimal.
   [0x2010,0x2011,0xFF0D,0xFE63,0xB1,0x2213,0x207B,0x208B].forEach(function(d){
     var p='Allow '+ch(d)+'100 per day here.';
-    check(unit(p,'MOVED BY [2A]: "100 per day"')==='flip-invalid'&&unit(p,'MOVED BY [2A]: "'+ch(d)+'100 per day"')==='flip-valid'&&unit(p,'MOVED BY [2A]:'+ch(d)+'100 per day')==='flip-valid','credit line, a sign of another kind before a number (U+'+d.toString(16)+'): the number alone does not stand, the signed number does');
+    check(unit(p,'MOVED BY [2A]: "100 per day"')==='flip-invalid'&&unit(p,'MOVED BY [2A]: "'+ch(d)+'100 per day"')==='flip-valid','credit line, a sign of another kind before a number (U+'+d.toString(16)+'): the number alone does not stand, the signed number does');
   });
   check(unit('Allow '+EM+'100 per day here.','MOVED BY [2A]: "100 per day"')==='flip-valid'&&unit('Allow '+ch(0x2013)+'100 per day here.','MOVED BY [2A]: "100 per day"')==='flip-valid'&&unit('The well'+ch(0x2011)+'known rule holds here.','MOVED BY [2A]: "known rule holds"')==='flip-valid','credit line, a dash wider than a hyphen before a number is a separator, and a hyphen of another width between letters is an edge');
   [[0xB0,'Rotate it by 90'],[0x2032,'Cut the board to 5'],[0x2033,'Cut the board to 5'],[0x2103,'Heat it to 90'],[0x33A1,'Fit it in 90'],[0x2030,'Keep it under 5']].forEach(function(c){
@@ -1879,13 +1892,13 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
     check(unit(p,'MOVED BY [2A]: "'+c[1]+'"')==='flip-invalid'&&unit(p,'MOVED BY [2A]: "'+c[1]+ch(c[0])+' every day"')==='flip-valid','credit line, a unit mark after a number (U+'+c[0].toString(16)+'): the number without it does not stand');
   });
   [0xFF0E,0xFF0C,0x66B,0x2024].forEach(function(d){ check(unit('Set it to 1'+ch(d)+'25 units a day.','MOVED BY [2A]: "25 units a day"')==='flip-invalid'&&unit('Set it to '+ch(d)+'25 units a day.','MOVED BY [2A]: "25 units a day"')==='flip-invalid','credit line, a point of another width before a digit (U+'+d.toString(16)+') opens a decimal'); });
-  // The dash after the reference: any dash, glued to the reference or set off by spaces.
+  // After the reference: a colon and a space, then the words in quote marks; a dash, or words with no marks, is outside the one form.
   var HOUR='The ask is not clear yet. The close names no hour at all today.';
   [' - ',' '+EM+' ',' '+ch(0x2013)+' ',' '+ch(0x2010)+' ',' '+ch(0x2011)+' ',' '+ch(0x2012)+' ',' '+ch(0x2015)+' ',' '+ch(0x2212)+' ',': '+EM+' ',': '+ch(0x2013)+' ',': - ',': '+EM,EM,':'+EM,' -- ',': '].forEach(function(sp){
-    check(unit(HOUR,'MOVED BY [2A]'+sp+'The close names no hour')==='flip-valid'&&unit(HOUR,'MOVED BY [2A]'+sp+'"The close names no hour"')==='flip-valid','credit line, the dash after the reference as '+JSON.stringify(sp)+': the words after it stand');
+    check(unit(HOUR,'MOVED BY [2A]'+sp+'The close names no hour')==='flip-invalid'&&unit(HOUR,'MOVED BY [2A]'+sp+'"The close names no hour"')===(sp===': '?'flip-valid':'flip-invalid'),'credit line, after the reference '+JSON.stringify(sp)+': the words in quote marks after a colon and a space stand, and nothing else');
   });
   var fS=flip(sect(6,'The request is incomplete.','MOVED BY [2A]:-100 per day'));
-  check(fS.exit===1&&fS.line===notIn('2A'),'credit line, a sign after the colon, through the scripts: the words are -100 and the passage holds 100; got '+fS.line);
+  check(fS.exit===1&&UNREADABLE.test(fS.line),'credit line, a sign after the colon, through the scripts: outside the one form; got '+fS.line);
 
   // 4. The sentence shown for a credit holds the credited words, whatever the case of their first letter.
   var want=ch(0x2026)+LONG.slice(LONG.length-280);
@@ -1989,7 +2002,7 @@ check(node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-9']
   // The verdict line keeps the sentence's own end mark at its cut: a question mark, a period inside a quotation.
   var MORE=' More words follow here and they run on past the limit of the verdict line by a long way, so the cut must fall somewhere near here.';
   check(lib.verdictLine('RATING: 6/10\n\nIs this the note that asks for the meeting on Friday with enough of a reason to say yes at once?'+MORE,'rating')==='Is this the note that asks for the meeting on Friday with enough of a reason to say yes at once?'&&lib.verdictLine('RATING: 6/10\n\nSeat 2 wrote "the hour is missing and the note cannot go out on Friday as it stands."'+MORE,'rating')==='Seat 2 wrote "the hour is missing and the note cannot go out on Friday as it stands.','sixth recheck, the verdict line cut keeps its question mark, and ends on the period inside a quotation');
-  check(/among what it holds: [^.]*the words a seat quoted where it changed its rating, with the sentences they came from, which can be a short answer whole/.test(fs.readFileSync(path.join(__dirname,'..','PRIVACY.md'),'utf8')),'sixth recheck, PRIVACY.md says the sentences a credit came from can be a short answer whole');
+  check(/among what it holds: [^.]*the words a seat quoted where it changed its rating, with the sentences they came from, which can be another seat's answer whole, at any length its word cap allows/.test(fs.readFileSync(path.join(__dirname,'..','PRIVACY.md'),'utf8')),'seventh recheck, PRIVACY.md says the words a credit quotes can be a whole answer at any length its cap allows');
   check(lib.statedRating(null,E)===E&&lib.statedRating({event:'packet.built'},E)===E&&lib.statedRating({own_rating:null,own_rating_was:null},E)===null&&lib.statedRating({own_rating:R1,own_rating_was:null},E)===null&&JSON.stringify(lib.statedRating({own_rating:R1,own_rating_was:8},E))===JSON.stringify({rating:8,round:R1})&&lib.statedRating({own_rating:null},E)===null&&lib.statedRating({own_rating:R1},E)===E&&lib.statedRating({own_rating:'03-battle'},E)===null&&lib.statedRating({own_rating:R1},null)===null,'credit line, the earlier rating by the build line: the logged number, none where none was logged, and the packet\'s sentence only for a build before the number was logged, for the round it logged');
   fs.rmSync(proj,{recursive:true,force:true});
 })();

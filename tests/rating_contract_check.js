@@ -31,8 +31,8 @@
 //   - A rating line under one or two label words (my, overall, final, new, updated, revised, current) fails an
 //     unrated read on any line; a word outside the list, or more after the number, is no rating line; the
 //     pattern reads a long line at once.
-//   - The quoted words of a rated answer are put aside in one walk (lib.dropQuotedLine), the same result as the
-//     pattern it replaced, and a long run of opening quote marks is read at once.
+//   - The quoted words of a rated answer are put aside in one walk (lib.dropQuoted), place for place and nothing
+//     else changed, and a long run of opening quote marks is read at once.
 //   - The verdict phrases of an answer are read in one pass: a long answer of phrases with no point in it is
 //     checked at once.
 //
@@ -317,21 +317,26 @@ check(crit('The ask is weak.\nRatings: 7/10 across the crew last round.\n','crit
   var t=Date.now(), r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract','critique'],{encoding:'utf8',timeout:10000});
   check(r.status===0&&Date.now()-t<5000,'a rating before 5,000 spaces and a letter: the check must return at once and pass the line as prose; exit '+r.status+' after '+(Date.now()-t)+' ms');
 })();
-// The quoted words of a rated answer are put aside in one walk (lib.dropQuotedLine; the sweep after the cross-read of
-// a2a59d2): a pattern looked for the closing mark again from every opening one, so 20,000 curly opening marks on one
-// line held the checker, and every packet and render after it, 0.7 s each, and 200,000 past a minute. The walk gives
-// the pattern's own result on 20,000 short lines, and the real checker reads a long run at once. Where a plain
-// quotation holds another (lib.nestedQuotes), the walk departs from the pattern on purpose: the outer pair goes whole,
-// so the line it leaves is never longer than the pattern's.
+// The quoted words of a rated answer are put aside in one walk (lib.dropQuoted, the credit reader's; the sweep after
+// the cross-read of a2a59d2): a pattern looked for the closing mark again from every opening one, so 20,000 curly
+// opening marks on one line held the checker, and every packet and render after it, 0.7 s each, and 200,000 past a
+// minute. On 20,000 random short lines the walk blanks quoted stretches place for place and changes nothing else,
+// and the real checker reads a long run at once.
 (function(){
   var L=String.fromCharCode(0x201C), R=String.fromCharCode(0x201D), l=String.fromCharCode(0x2018), r=String.fromCharCode(0x2019);
-  var re=new RegExp(L+'[^'+R+'\\n]*'+R+'|"[^"\\n]*"|'+l+'[^'+r+'\\n]*'+r,'g'), al=[L,R,l,r,'"','"',"'",'a',' ','b','.',L,l,'\r'];
-  var seed=31, differs=0, first=null, nested=0, longer=0;
+  var al=[L,R,l,r,'"','"',"'",'a',' ','b','.',L,l,'\r','5','`','*','\u00AB','\u00BB','\\'];
+  var seed=31, bad=0, first=null, blanked=0;
   function rnd(k){ seed=(seed*1103515245+12345)&0x7fffffff; return seed%k; }
-  for(var i=0;i<20000;i++){ var s='', n=rnd(22); for(var j=0;j<n;j++)s+=al[rnd(al.length)]; if(lib.nestedQuotes(s)){ nested++; if(lib.dropQuotedLine(s).replace(/ /g,'').length>s.replace(re,' ').replace(/ /g,'').length)longer++; } else if(s.replace(re,' ')!==lib.dropQuotedLine(s)){ differs++; if(first===null)first=s; } }
-  check(nested>0&&longer===0,'quoted words: where a plain quotation holds another, the walk leaves no more of the line than the pattern did ('+nested+' lines, '+longer+' longer)');
-  check(differs===0,'quoted words: the walk and the pattern it replaced differ on '+differs+' of 20,000 lines, the first '+JSON.stringify(first));
-  check(lib.dropQuotedLine('The note reads "ship it" and '+L+'kill it'+R+' and '+l+'hold'+r+' here.')==='The note reads   and   and   here.'&&lib.dropQuotedLine('An opening '+L+' with no closer, and "one more')==='An opening '+L+' with no closer, and "one more'&&lib.dropQuotedLine('')==='','quoted words: each quoted stretch of a line becomes a space, and a mark with no closer on its line stays as written');
+  for(var i=0;i<20000;i++){
+    var s='', n=rnd(22); for(var j=0;j<n;j++)s+=al[rnd(al.length)];
+    var o=lib.dropQuoted(s), ok=o.length===s.length;
+    for(var k=0;ok&&k<s.length;k++)if(o[k]!==s[k]&&o[k]!==' ')ok=false;
+    if(o!==s)blanked++;
+    if(!ok){ bad++; if(first===null)first=s; }
+  }
+  check(bad===0&&blanked>0,'quoted words: the walk blanks quoted stretches place for place and changes nothing else; '+bad+' of 20,000 lines broke that, the first '+JSON.stringify(first));
+  function squeeze(t){ return t.replace(/ +/g,' '); }
+  check(squeeze(lib.dropQuoted('The note reads "ship it" and '+L+'kill it'+R+' and '+l+'hold'+r+' here.'))==='The note reads and and here.'&&lib.dropQuoted('An opening '+L+' with no closer, and "one more')==='An opening '+L+' with no closer, and "one more'&&lib.dropQuoted('')==='','quoted words: each quoted stretch of a line is blank, and a mark with no closer on its line stays as written');
   [['curly double',L],['curly single',l],['curly double and a letter',L+'a'],['straight double and a space','" ']].forEach(function(c){
     var f=path.join(tmp,'quotes-'+c[0].replace(/ /g,'-')+'.answer.md'); fs.writeFileSync(f,'RATING: 4/10\nNot ready: the ask hides. '+c[1].repeat(Math.ceil(200000/c[1].length)).trimEnd()+'\n');
     var t=Date.now(), q=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract','rating'],{encoding:'utf8',timeout:20000}), ms=Date.now()-t;

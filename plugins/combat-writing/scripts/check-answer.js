@@ -8,7 +8,9 @@
 // (issue 80, Answer then To the crew, lib.SECTIONS_LINE) are held when the packet asked for
 // them (lib.sectionsSent with --run; --sections without one): a missing label fails the first
 // check and is sent back with the reason; on the second check it is a note (section_notes in
-// the summary and the log line), the answer accepted, so a read is never lost over a label.
+// the summary and the log line), the answer accepted, so a read is never lost over a label. A changed
+// rating whose credit is outside the one form (lib.creditReasons) is sent back the same way, the reason naming
+// the line to write; on the second check it is a note, and check-flip.js marks the change INVALID.
 //   <seat>.answer.md          rating:   RATING: X/10, uppercase, X 1 to 10, never 7, nothing else on the line
 //                             critique: a battle round that asked for no rating:
 //                                       no RATING line; the critique opens the answer
@@ -71,14 +73,15 @@ if(runDir&&round){
   }
 }
 // A credit's words found in the passage it names are that seat's, never this seat's verdict (lib.ratedVerdict).
-var result=lib.checkAnswer(text,cap,contract,{sections:sections,rewrite:rewrite,passages:runDir&&round?function(){ return lib.carriedPassages(runDir,round,seatId); }:null});
+var result=lib.checkAnswer(text,cap,contract,{sections:sections,rewrite:rewrite,passages:runDir&&round?function(){ return lib.carriedPassages(runDir,round,seatId); }:null,was:runDir&&round?function(){ return lib.earlierRating(runDir,round,seatId); }:null});
 // The copy check (issue 107): a rewrite measured against the rewrites carried in the seat's packet.
 var copy=(rewrite&&runDir&&round&&result.rewrite)?lib.rewriteCopy(runDir,round,seatId,text,lib.readSeats(runDir).seats||[],lib.readLog(runDir)):null;
 // On the second check a section fault is a note, not a failure (issue 80): the seat was sent back once
-// for it, as for an overrun, and a read is never lost over a label.
+// for it, as for an overrun, and a read is never lost over a label. So is a credit outside the one form: the
+// seat was sent back once with the line to write, and the flip check marks the change INVALID.
 var sectionNotes=[];
-if(second&&result.section_reasons.length){
-  sectionNotes=result.section_reasons;
+if(second&&(result.section_reasons.length||result.credit_reasons.length)){
+  sectionNotes=result.section_reasons.concat(result.credit_reasons);
   result.reasons=result.reasons.filter(function(r){return sectionNotes.indexOf(r)<0;});
   result.ok=result.reasons.length===0;
 }
@@ -96,9 +99,10 @@ if(runDir&&fs.existsSync(path.join(runDir,'log.jsonl'))){
 // Each note named by its kind (the record-integrity plan, item 6): a missing or broken rewrite is never called
 // missing sections.
 var rewriteOnly=sectionNotes.filter(function(r){return (result.rewrite_reasons||[]).indexOf(r)>=0;});
-var sectionOnly=sectionNotes.filter(function(r){return rewriteOnly.indexOf(r)<0;});
+var creditOnly=sectionNotes.filter(function(r){return (result.credit_reasons||[]).indexOf(r)>=0;});
+var sectionOnly=sectionNotes.filter(function(r){return rewriteOnly.indexOf(r)<0&&creditOnly.indexOf(r)<0;});
 var headline=result.ok
-  ?('OK '+(contract==='rating'?'rating '+result.rating+'/10':contract==='critique'?'critique, no rating this round':contract==='crew'?'to the crew, second pass':contract==='sn'?'S/N '+result.value+'%':(result.value===0?'no red flags':result.value+' red flag(s)'))+', '+result.words+' words'+(truncated?', truncated at '+truncated.at+' words on the second overrun (cut at '+(truncated.cut_at==='sentence'?'the last sentence end':'the word')+'; the seat returned '+truncated.words_returned+')':'')+(sectionOnly.length?', accepted without its two sections on the second check ('+sectionOnly.join('; ')+')':'')+(rewriteOnly.length?', accepted without its rewrite on the second check ('+rewriteOnly.join('; ')+')':'')+(copy?'; the rewrite is a copy of '+copy.model+'\'s ('+Math.round(copy.share*100)+' in 100 of its three-word runs)':''))
+  ?('OK '+(contract==='rating'?'rating '+result.rating+'/10':contract==='critique'?'critique, no rating this round':contract==='crew'?'to the crew, second pass':contract==='sn'?'S/N '+result.value+'%':(result.value===0?'no red flags':result.value+' red flag(s)'))+', '+result.words+' words'+(truncated?', truncated at '+truncated.at+' words on the second overrun (cut at '+(truncated.cut_at==='sentence'?'the last sentence end':'the word')+'; the seat returned '+truncated.words_returned+')':'')+(sectionOnly.length?', accepted without its two sections on the second check ('+sectionOnly.join('; ')+')':'')+(rewriteOnly.length?', accepted without its rewrite on the second check ('+rewriteOnly.join('; ')+')':'')+(creditOnly.length?', accepted with a credit outside the one form on the second check, the change INVALID ('+creditOnly.join('; ')+')':'')+(copy?'; the rewrite is a copy of '+copy.model+'\'s ('+Math.round(copy.share*100)+' in 100 of its three-word runs)':''))
   :('FAIL '+result.reasons.join('; ')+(truncated?' (cut at '+truncated.at+' words on the second overrun first)':''));
 var who='';
 if(runDir&&round){
