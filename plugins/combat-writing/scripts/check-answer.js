@@ -30,7 +30,7 @@
 // The second overrun (one rule for every seat): with --run, when the log already
 // holds a failed answer.checked line for this same file (so this is the retry's check) and the answer
 // is over the cap, the file is cut at the cap, at the last sentence end before it, with its
-// first line kept (lib.truncateAnswer, the add-on's rule for an outside seat), written back,
+// text cut as it stands, no line moved (lib.truncateAnswer, the add-on's rule for an outside seat), written back,
 // and checked as cut; the log line and the summary carry `truncated`, and the record marks the
 // read. Any other fault on the second answer still fails. A first check never writes the file.
 
@@ -67,7 +67,7 @@ if(runDir&&round){
   // overrun (crew.answered with truncated), which is a second answer by definition.
   second=lib.readLog(runDir).some(function(e){return (e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false)||(e.event==='crew.answered'&&e.round===round&&e.seat===seatId&&e.file===relFile&&!!e.truncated);});
   if(second&&lib.wordCount(text)>capInForce){
-    var cut=lib.truncateAnswer(text,capInForce,contract==='sn'?'sn':contract==='redflag'?'redflag':contract==='crew'?'crew':'rating',contract);
+    var cut=lib.truncateAnswer(text,capInForce);
     // The first answer's own fault: an overrun, or another reason (the cut then comes on a second answer, not a second
     // overrun, and the record says so).
     var overrunBefore=lib.readLog(runDir).some(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false&&(e.reasons||[]).some(function(r){return / over the cap of /.test(String(r));});});

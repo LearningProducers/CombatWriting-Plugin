@@ -291,9 +291,12 @@ write(path.join(proj,'q2.md'),'Does the close ask for the vote?\n');
 node('packet.js',['--run',so,'--round','02-battle','--seat','seat-2','--question','q2.md','--rerate']);
 write(path.join(so,'rounds','02-battle','seat-2.answer.md'),'RATING: 6/10\nNot in so many words. <script>alert(1)</script> is text, not markup.\n');
 node('check-answer.js',[path.join(so,'rounds','02-battle','seat-2.answer.md'),'--run',so]);
+// A stray answer file from a seat the round was not put to: never scored, its frame still cites round 1.
+write(path.join(so,'rounds','02-battle','seat-3.answer.md'),'RATING: 9/10\nWho?\n');
 node('render-board.js',['--run',so]);
 var soHtml=fs.readFileSync(path.join(so,'board.html'),'utf8');
 check((soHtml.match(/<span class="missing" title="the round was put to other seats only">not asked<\/span>/g)||[]).length===2,'board: a seat-only round should show two not-asked cells');
+check(soHtml.indexOf('9/10')<0&&soHtml.indexOf('9<small>of 10')<0&&/data-seat="seat-3">[\s\S]*?· round 01-sparring<\/span>/.test(soHtml),'board: a stray answer from a seat not asked must never be scored, and its frame cites round 1');
 check(!/<span class="missing">missing<\/span>/.test(soHtml)&&!/class="frame missing"/.test(soHtml),'board: an unasked seat must not be shown as missing in the table or a frame');
 check(!/class="verdict/.test(soHtml),'board (seat-only round): no box over seat-2\'s 6');
 check(/data-seat="seat-1">[\s\S]*?· round 01-sparring<\/span>/.test(soHtml)&&/data-seat="seat-2">[\s\S]*?· round 02-battle<\/span>/.test(soHtml),'board (seat-only round): the unasked seats cite round 1, seat-2 cites round 2');

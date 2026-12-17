@@ -199,6 +199,8 @@ rounds.forEach(function(r){
         if(f===s.id+'.answer.md')secondPass();
         return;
       }
+      // A file in a round never put to its seat: shown where it stands under the not-asked line, never as a read.
+      if(f===s.id+'.answer.md'&&!lib.isFinalRound(r)&&!lib.wasAsked(runDir,r,s.id,log)){out.push('*Not asked this round; this file has no packet behind it, so nothing in it is scored.*');out.push('');out.push(lib.readText(p).trimEnd());return;}
       var q=path.join(runDir,'rounds',r,s.id+'.question.md');
       if(fs.existsSync(q)&&f===s.id+'.answer.md'){out.push('*Question to this seat:* '+lib.readText(q).trim());out.push('');}
       var t=lib.truncationOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));

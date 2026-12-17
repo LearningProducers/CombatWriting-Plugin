@@ -192,6 +192,8 @@ write(path.join(proj,'q2.md'),'Does the close ask for the vote?\n');
 node('packet.js',['--run',so,'--round','02-battle','--seat','seat-2','--question','q2.md']);
 write(path.join(so,'rounds','02-battle','seat-2.answer.md'),'Not in so many words.\n');
 node('check-answer.js',[path.join(so,'rounds','02-battle','seat-2.answer.md'),'--run',so]);
+// A stray answer file from a seat the round was not put to (no packet built for it): never scored.
+write(path.join(so,'rounds','02-battle','seat-3.answer.md'),'RATING: 9/10\nWho?\n');
 var soShort=node('render-record.js',['--run',so,'--short']).stdout;
 var soRec=fs.readFileSync(path.join(so,'record.md'),'utf8');
 var soRows={}; soRec.split('\n').forEach(function(l){var m=/^\| Test Model \(Anthropic\), (seat-\d) \| (.*) \|$/.exec(l); if(m)soRows[m[1]]=m[2].split(' | ');});
@@ -202,6 +204,8 @@ check(/Put to seat-2 only; not asked: seat-1, seat-3\./.test(soR2),'seat-only ro
 check(/#### Test Model \(Anthropic\), seat-1\n\n\*Not asked this round\.\*/.test(soR2)&&/\*Question to this seat:\* Does the close ask for the vote\?/.test(soR2)&&soR2.indexOf('Not in so many words.')>=0,'seat-only round: the answers section should mark the unasked seats and hold the asked seat\'s question and answer');
 check(/\| 02-battle \| seat-2 \| rounds\/02-battle\/seat-2\.packet\.md \| draft\.md \| seat \(no rating\) \| — \| — \| 500 \|/.test(soRec),'seat-only round: What was sent row wrong');
 check(soShort.indexOf('not asked')>=0&&soShort.indexOf('missing')<0,'seat-only round: --short should show not asked, not missing');
+check(JSON.stringify(soRows['seat-3']).indexOf('9/10')<0&&soShort.indexOf('9/10')<0,'seat-only round: a stray answer from a seat not asked must never be scored, got '+JSON.stringify(soRows['seat-3']));
+check(/#### Test Model \(Anthropic\), seat-3\n\n\*Not asked this round; this file has no packet behind it, so nothing in it is scored\.\*\n\nRATING: 9\/10\nWho\?/.test(soR2),'seat-only round: a stray answer is shown under the not-asked line, never as a read');
 
 // The log.
 var log=fs.readFileSync(path.join(run,'log.jsonl'),'utf8').trim().split('\n').map(function(l){return JSON.parse(l);});

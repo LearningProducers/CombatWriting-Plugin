@@ -2075,45 +2075,28 @@ var RETRY_TARGET_RATIO=0.8;
 function retryTarget(cap){ return Math.floor(cap*RETRY_TARGET_RATIO); }
 
 // The cut (one rule for every seat): on a seat's second
-// overrun, the read is truncated at the cap, marked, and its rating kept. The contract's first
-// line (RATING: X/10 for a rating read, the S/N or red-flag line for a final read) is pulled out
-// of the reply wherever it sits before the cut, so it survives even when the seat put it last;
-// the rest is cut at the last sentence end at or before the cap when one falls within the last
-// SENTENCE_CUT_WINDOW words, else at the word, so that the whole file counts no more than the
-// cap. A critique read has no such line; it is cut at the cap as it stands. Returns null when
+// overrun, the read is truncated at the cap and marked. The reply is cut as it stands, from its first
+// byte: no line is moved and nothing before the first word is dropped, so the first line the checker
+// reads after the cut is the first line the seat wrote, and a contract line (RATING: X/10, the S/N or
+// red-flag line) found lower in the reply never becomes the seat's answer. The cut falls at the last
+// sentence end at or before the cap when one falls within the last SENTENCE_CUT_WINDOW words, else at
+// the word, so that the whole file counts no more than the cap. Returns null when
 // the reply is within the cap. The add-on mirrors this function word for word (it never reaches
 // into the listed plugin's folder); crew_check.js pins the two equal.
 var SENTENCE_CUT_WINDOW=60;
-function truncateAnswer(text,cap,read,contract){
+function truncateAnswer(text,cap){
   if(!cap||wordCount(text)<=cap)return null;
   var returned=wordCount(text);
-  var re=read==='sn'?/^S\/N RATIO: \d{1,3}%$/:read==='redflag'?/^(NO RED FLAGS|RED FLAGS FOUND: \d+)$/:(contract==='critique'||contract==='crew'||read==='crew')?null:/^RATING: \d{1,2}\/10$/;
-  var lines=text.split('\n'), head=null, moved=false;
-  if(re){
-    // The seat's own line only: never one inside a code fence, a quotation (">") or an indented block, which is an
-    // example or another review's.
-    var fence=null;
-    for(var i=0;i<lines.length;i++){
-      var fm=/^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines[i]);
-      if(fence){if(fm&&fm[1].charAt(0)===fence.charAt(0)&&fm[1].length>=fence.length&&!fm[2].trim())fence=null;continue;}
-      if(fm){fence=fm[1];continue;}
-      if(/^\s{0,3}>/.test(lines[i])||/^(?: {4}|\t)/.test(lines[i]))continue;
-      if(re.test(lines[i].trim())){head=lines[i].trim();moved=i>0;lines.splice(i,1);break;}
-    }
-  }
-  var body=lines.join('\n').replace(/^\s+/,'');
-  var budget=cap-(head?wordCount(head):0);
   var w=/\S+/g, n=0, end=0, m, sentenceEnd=0, sentenceWords=0;
-  while(budget>0&&(m=w.exec(body))){
+  while((m=w.exec(text))){
     n++;
     if(/[.!?]["\u201d\u2019')\]]*$/.test(m[0])&&!/^(https?:|www\.)/i.test(m[0])){sentenceEnd=w.lastIndex;sentenceWords=n;}
-    if(n===budget){end=w.lastIndex;break;}
+    if(n===cap){end=w.lastIndex;break;}
   }
   var cutAt='word';
-  if(sentenceEnd&&budget-sentenceWords<=SENTENCE_CUT_WINDOW){end=sentenceEnd;cutAt='sentence';}
-  var cut=body.slice(0,end).trimEnd();
-  var out=(head?head+'\n\n':'')+cut;
-  return {text:out,truncated:{at:cap,words_returned:returned,words_kept:wordCount(out),first_line_moved:moved,cut_at:cutAt}};
+  if(sentenceEnd&&cap-sentenceWords<=SENTENCE_CUT_WINDOW){end=sentenceEnd;cutAt='sentence';}
+  var out=text.slice(0,end).trimEnd();
+  return {text:out,truncated:{at:cap,words_returned:returned,words_kept:wordCount(out),cut_at:cutAt}};
 }
 
 // HTML escaping for the board: every seat's words and every draft are text, never markup.
@@ -2387,7 +2370,11 @@ function roundCell(runDir,seat,round,seats,log){
   var rel=path.join('rounds',round,seat.id+'.answer.md'), p=path.join(runDir,rel);
   var q=path.join(runDir,'rounds',round,seat.id+'.question.md');
   var note=fs.existsSync(q)?readText(q).trim():null;
-  if(!fs.existsSync(p))return wasAsked(runDir,round,seat.id,log)?{kind:'missing',text:'missing',rating:null,mark:'',title:'',note:note,file:null,reason:missingReason(log,seat.id,round,'rating')}:{kind:'not-asked',text:'not asked',rating:null,mark:'',title:'the round was put to other seats only',note:note,file:null};
+  var asked=wasAsked(runDir,round,seat.id,log);
+  // A seat the round was not put to is not asked, with or without a file: an answer file no packet asked for
+  // is never scored (roundAnswers never carries it either).
+  if(!asked)return {kind:'not-asked',text:'not asked',rating:null,mark:'',title:'the round was put to other seats only',note:note,file:fs.existsSync(p)?rel:null};
+  if(!fs.existsSync(p))return {kind:'missing',text:'missing',rating:null,mark:'',title:'',note:note,file:null,reason:missingReason(log,seat.id,round,'rating')};
   var text=readText(p);
   var contract=contractSent(runDir,round,p,log);
   var logged=lastLogWhere(log,function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seat.id&&(!e.contract||e.contract===contract);});

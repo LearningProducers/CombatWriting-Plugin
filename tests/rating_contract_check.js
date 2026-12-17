@@ -245,7 +245,7 @@ check(missing.status===2,'missing file: expected exit 2, got '+missing.status);
 // (400) and the cut, the file is untouched. The retry comes back at 510 with sentences: the second
 // check cuts it at the last sentence end before 500, keeps the first line, writes it back, passes,
 // and logs truncated (by the checker, cut at a sentence). A retry with the rating line last and no
-// sentence end near the cap is cut at the word with the rating pulled first. A retry still at 7 is
+// sentence end near the cap is cut at the word as it stands, no line moved up, and fails. A retry still at 7 is
 // cut and still fails. A critique read is cut with no first line; a final S/N read keeps its line.
 // A check after a PASSED check never cuts (the override case above relies on that).
 var soProj=path.join(tmp,'so'); fs.mkdirSync(soProj);
@@ -269,12 +269,13 @@ fs.writeFileSync(soAns,retry510);
 var s2=soCheck(soAns);
 var cutText=fs.readFileSync(soAns,'utf8');
 check(s2.code===0&&/^seat-1 .*finished round 01-sparring: OK rating 6\/10, \d+ words, truncated at 500 words on the second overrun \(cut at the last sentence end; the seat returned \d+\)/.test(s2.first),'second overrun: the second check should pass as cut, got '+s2.first);
-check(/^RATING: 6\/10\n\nNot ready\./.test(cutText)&&lib.wordCount(cutText)<=500&&/words\.\n$/.test(cutText)&&cutText.indexOf('tail of words')<0,'second overrun: the file should be cut at a sentence end under the cap with the rating first; got '+lib.wordCount(cutText)+' words ending "'+cutText.slice(-30).replace(/\n/g,'\\n')+'"');
+check(/^RATING: 6\/10\nNot ready\./.test(cutText)&&lib.wordCount(cutText)<=500&&/words\.\n$/.test(cutText)&&cutText.indexOf('tail of words')<0,'second overrun: the file should be cut at a sentence end under the cap with the rating first; got '+lib.wordCount(cutText)+' words ending "'+cutText.slice(-30).replace(/\n/g,'\\n')+'"');
 var s2log=soLog().filter(function(e){return e.event==='answer.checked'&&e.round==='01-sparring';}).pop();
-check(s2log.ok===true&&s2log.truncated&&s2log.truncated.by==='checker'&&s2log.truncated.at===500&&s2log.truncated.cut_at==='sentence'&&s2log.truncated.words_returned>500&&s2log.truncated.words_kept===lib.wordCount(cutText)&&s2log.truncated.first_line_moved===false,'second overrun: log line wrong '+JSON.stringify(s2log.truncated));
+check(s2log.ok===true&&s2log.truncated&&s2log.truncated.by==='checker'&&s2log.truncated.at===500&&s2log.truncated.cut_at==='sentence'&&s2log.truncated.words_returned>500&&s2log.truncated.words_kept===lib.wordCount(cutText)&&!('first_line_moved' in s2log.truncated),'second overrun: log line wrong '+JSON.stringify(s2log.truncated));
 var s3=soCheck(soAns);
 check(s3.code===0&&s3.summary.truncated===null&&fs.readFileSync(soAns,'utf8')===cutText,'second overrun: a third check of the cut file passes and cuts nothing');
-// The rating line last, no sentence end near the cap: cut at the word, the rating pulled first.
+// The rating line last, no sentence end near the cap: cut at the word as it stands. No line is moved up (Astra round
+// 10 on db26c63), so the rating left at the end is cut off and the read fails, as the same shape under the cap fails.
 // A sparring round after the first reads alone: cap 500.
 soPacket('02-sparring');
 var soAns2=path.join(soRun,'rounds','02-sparring','seat-1.answer.md');
@@ -282,9 +283,9 @@ fs.writeFileSync(soAns2,'RATING: 8/10\n'+new Array(520).join('word ')+'\n');
 soCheck(soAns2);
 fs.writeFileSync(soAns2,'Opening. '+new Array(520).join('word ')+'\n\nRATING: 8/10\n');
 var s4=soCheck(soAns2); var cut2=fs.readFileSync(soAns2,'utf8');
-check(s4.code===0&&/^RATING: 8\/10\n\nOpening\. word/.test(cut2)&&lib.wordCount(cut2)===500&&(cut2.match(/RATING:/g)||[]).length===1,'second overrun, rating last: the cut should pull the rating first and hold 500 words, got '+lib.wordCount(cut2)+' exit '+s4.code);
+check(s4.code===1&&/: FAIL first line is not the rating line/.test(s4.first)&&/^Opening\. word/.test(cut2)&&lib.wordCount(cut2)===500&&(cut2.match(/RATING:/g)||[]).length===0,'second overrun, rating last: the cut should leave the first line where it is, hold 500 words and fail, got '+lib.wordCount(cut2)+' exit '+s4.code);
 var s4log=soLog().filter(function(e){return e.event==='answer.checked'&&e.round==='02-sparring';}).pop();
-check(s4log.truncated&&s4log.truncated.cut_at==='word'&&s4log.truncated.first_line_moved===true,'second overrun, rating last: the log should say cut at the word with the first line moved');
+check(s4log.ok===false&&s4log.truncated&&s4log.truncated.cut_at==='word'&&!('first_line_moved' in s4log.truncated),'second overrun, rating last: the log should say a failed read cut at the word, nothing moved');
 // A retry still at 7: cut, and still a failed read.
 soPacket('03-sparring');
 var soAns3=path.join(soRun,'rounds','03-sparring','seat-1.answer.md');
@@ -312,9 +313,19 @@ cp.spawnSync(process.execPath,[path.join(scripts,'render-board.js'),'--run',soRu
 var soRec=fs.readFileSync(path.join(soRun,'record.md'),'utf8'), soHtml=fs.readFileSync(path.join(soRun,'board.html'),'utf8');
 check(/\| 01-sparring \|/.test(soRec)&&/seat-1 \| 6\/10 · truncated at 500 words \|/.test(soRec),'record: the checker\'s cut should be marked in the scoreboard; row: '+((soRec.match(/\| [^|]*seat-1 \|[^\n]*/)||[''])[0]));
 check(/\*Truncated at 500 words by the checker on the seat's second overrun; the seat returned 51\d words; cut at the last sentence end before the cap\.\*/.test(soRec),'record: the answer should carry the checker\'s cut line');
-check(/\*Truncated at 500 words by the checker on the seat's second overrun; the seat returned 52\d words; its first line was found lower in the reply and moved to the top\.\*/.test(soRec),'record: the rating-last cut should say the first line was moved');
+check(/\*Truncated at 500 words by the checker on the seat's second overrun; the seat returned 52\d words\.\*/.test(soRec)&&soRec.indexOf('moved to the top')<0,'record: the rating-last cut should be marked and never say a line was moved');
 check(/6\/10<br><span class="mark"[^>]*>truncated at 500 words<\/span>/.test(soHtml),'board: the checker\'s cut should be marked with the rating shown');
 check(/Truncated means the seat's second answer was over the cap and was cut at the cap, at the last sentence end before it, with its first line kept\./.test(soRec),'record: the legend should state the one rule');
+// A second overrun whose first line is not the rating line (Astra round 10 on db26c63): the cut never moves a later
+// RATING line up to make it the seat's rating. The read fails, as the same shape under the cap fails.
+soPacket('06-sparring');
+var soAns6=path.join(soRun,'rounds','06-sparring','seat-1.answer.md');
+fs.writeFileSync(soAns6,'RATING: 6/10\n'+new Array(502).join('word ')+'\n'); soCheck(soAns6);
+fs.writeFileSync(soAns6,'Example only:\nRATING: 10/10\n'+new Array(502).join('word ')+'\n');
+var s8=soCheck(soAns6), cut6=fs.readFileSync(soAns6,'utf8');
+var s8log=soLog().filter(function(e){return e.event==='answer.checked'&&e.round==='06-sparring';}).pop();
+check(s8.code===1&&/: FAIL /.test(s8.first)&&s8log.ok===false&&!/^RATING:/.test(cut6)&&!(s8log.truncated&&s8log.truncated.first_line_moved),'second overrun, first line not the rating: a failed read, never a rating moved up; got '+s8.first+' first line '+JSON.stringify(cut6.split('\n')[0]));
+check(lib.checkAnswer('Example only:\nRATING: 10/10\nShort.\n',500,'rating').ok===false,'the same shape under the cap is a failed read (the rule the cut must match)');
 fs.rmSync(tmp,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'rating_contract_check: '+failures.length+' failure(s), ':'rating_contract_check: all passed, ')+passes+' checks');

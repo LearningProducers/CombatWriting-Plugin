@@ -373,9 +373,9 @@ function answer(args){
       var keyed=lib.scrubKeys(text); text=keyed.text;
       // Trailing whitespace off every line, so a rating line the model padded still meets the contract.
       text=text.split('\n').map(lineEnd).join('\n').trimEnd();
-      // The second overrun (a retry still over the cap) is cut at the cap with the first line kept.
+      // The second overrun (a retry still over the cap) is cut at the cap as it stands, no line moved.
       var truncated=null;
-      if(note&&rules.cap){var cut=lib.truncateAnswer(text,rules.cap,read,rules.contract);if(cut){text=cut.text;truncated=cut.truncated;}}
+      if(note&&rules.cap){var cut=lib.truncateAnswer(text,rules.cap);if(cut){text=cut.text;truncated=cut.truncated;}}
       // The log line's hash is of the bytes written here, never a read back (a writer between the two would be hashed).
       var written=Buffer.from(text+'\n','utf8');
       lib.writeRunText(runDir,answerPath,text+'\n',false);

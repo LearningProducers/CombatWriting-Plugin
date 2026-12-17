@@ -121,10 +121,10 @@
 //   - The cap for outside seats (ruled 2026-10-09): the system line states the packet's cap as
 //     a number and the contract (a rating line, or no rating in a battle round without
 //     --rerate); the add-on's no-rating line equals the listed plugin's. On a retry whose
-//     reply is over the cap again, the reply is cut at the cap, the RATING line is pulled out
-//     of the reply (here placed last) and kept first, the log and the result say truncated with
-//     the counts, the listed plugin's checker passes the cut file, and the record and the board
-//     mark the read "truncated at N words" (600 there, the cap that packet was sent). A critique read through the add-on carries no
+//     reply is over the cap again, the reply is cut at the cap as it stands, no line moved up
+//     (the RATING line, here placed last, is cut off), the log and the result say truncated with
+//     the counts, the listed plugin's checker fails the cut file on its first line, and the record and the board
+//     mark the failed read "truncated at N words" (600 there, the cap that packet was sent). A critique read through the add-on carries no
 //     RATING line and passes the critique contract.
 //
 // Run from the repo root:   node tests/crew_check.js
@@ -441,8 +441,10 @@ fake.listen(0,'127.0.0.1',function(){
     var e3=logOf(run).filter(function(x){return x.event==='crew.answered'&&x.round==='03-final'&&x.seat==='seat-3';}).pop()||{};
     check(e3.waited_ms===0&&e3.model_requested==='openai/gpt-oss-120b-0725','two windows: the log line for seat-3 should carry waited_ms 0 on its own model, got '+JSON.stringify(e3).slice(0,200));
     check(lib.windowKey({id:'groq'},{slot:'groq-b',model:'qwen/x-0725'})==='groq/groq-b'&&lib.windowKey({id:'groq'},{model:'qwen/x'})==='groq/qwen/x','windowKey: the provider id and the slot, the model id when there is no slot');
-    // The second overrun (ruled 2026-10-09): a rerate packet, a retry note, and a reply over the cap with the
-    // rating line placed last. The add-on cuts it at the cap, keeps the rating first, and says so.
+    // The second overrun: a rerate packet, a retry note, and a reply over the cap with the rating line placed last.
+    // The add-on cuts it at the cap as it stands and says so; no line is moved up (Astra round 10 on db26c63), so
+    // the rating left at the end is cut off and the listed plugin's checker fails the read, as it fails the same
+    // shape under the cap.
     node('packet.js',['--run',run,'--round','04-battle','--seat','seat-2','--rerate']);
     return s1.call('crew_answer',{run:run,round:'04-battle',seat:'seat-2',note:'597 words, over the cap of 500 (TRUNCATEME)'});
   }).then(function(r){
@@ -450,12 +452,12 @@ fake.listen(0,'127.0.0.1',function(){
     var t=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'';
     var words=t.split(/\s+/).filter(Boolean).length;
     // The packet carried the other seats, so the cap it was sent is 600; the cut is at that cap.
-    check(!r.isError&&r.data.ok&&r.data.truncated&&r.data.truncated.at===600&&r.data.truncated.words_returned>600&&r.data.truncated.first_line_moved===true&&/cut at 600 words/.test(r.data.next),'truncation: the result should say the reply was cut at the cap sent, got '+JSON.stringify(r.data));
-    check(/^RATING: 8\/10\n/.test(t)&&words===600&&t.indexOf('The ask lands.')>=0&&(t.match(/RATING:/g)||[]).length===1,'truncation: the file should open with the rating pulled from the end and hold 600 words, got '+words+' words, first line '+JSON.stringify(t.split('\n')[0]));
+    check(!r.isError&&r.data.ok&&r.data.truncated&&r.data.truncated.at===600&&r.data.truncated.words_returned>600&&!('first_line_moved' in r.data.truncated)&&/cut at 600 words/.test(r.data.next),'truncation: the result should say the reply was cut at the cap sent, got '+JSON.stringify(r.data));
+    check(/^Opening line\. The ask lands\. alpha/.test(t)&&words===600&&(t.match(/RATING:/g)||[]).length===0,'truncation: the file should open with the seat\'s own first line, hold 600 words and no rating line moved up, got '+words+' words, first line '+JSON.stringify(t.split('\n')[0]));
     var req=requests.filter(function(q){return q.url==='/v1/chat/completions';}).pop();
     check(/Under 600 words in all/.test(req.body.messages[0].content),'truncation: the system line should state the cap sent, 600');
     var e=logOf(run).filter(function(x){return x.event==='crew.answered'&&x.round==='04-battle';}).pop()||{};
-    check(e.truncated&&e.truncated.at===e.word_cap&&e.truncated.words_returned>e.word_cap&&e.truncated.words_kept===e.word_cap&&e.truncated.first_line_moved===true&&e.truncated.cut_at==='word'&&e.contract==='rating','truncation: log line wrong '+JSON.stringify(e.truncated)+' cap '+e.word_cap);
+    check(e.truncated&&e.truncated.at===e.word_cap&&e.truncated.words_returned>e.word_cap&&e.truncated.words_kept===e.word_cap&&!('first_line_moved' in e.truncated)&&e.truncated.cut_at==='word'&&e.contract==='rating','truncation: log line wrong '+JSON.stringify(e.truncated)+' cap '+e.word_cap);
     // The line holds the bytes it wrote (the sweep after the cross-read of 71841b4): crew.answered carries the
     // answer's sha256, so its truncated and stopped marks never mark an answer written over it.
     var plib=require(path.join(crewDir,'..','combat-writing','scripts','lib.js'));
@@ -463,12 +465,12 @@ fake.listen(0,'127.0.0.1',function(){
     check(e.answer_sha256===fileSha,'truncation: crew.answered should carry the sha256 of the answer it wrote; got '+e.answer_sha256);
     check(!!plib.truncationOf(logOf(run),'seat-2','04-battle','rating',fileSha)&&!plib.truncationOf(logOf(run),'seat-2','04-battle','rating','0'.repeat(64)),'truncation: the add-on\'s cut marks the answer it wrote and no other');
     var ca=node('check-answer.js',[f,'--run',run]);
-    check(ca.status===0&&/OK rating 8\/10/.test(ca.stdout),'truncation: the listed plugin\'s checker should pass the cut file, got '+ca.stdout.split('\n')[0]);
+    check(ca.status===1&&/FAIL first line is not the rating line/.test(ca.stdout),'truncation: the listed plugin\'s checker should fail the cut file, its first line not the rating, got '+ca.stdout.split('\n')[0]);
     node('render-record.js',['--run',run]); node('render-board.js',['--run',run]);
     var rec=fs.readFileSync(path.join(run,'record.md'),'utf8'), html=fs.readFileSync(path.join(run,'board.html'),'utf8');
-    check(/\| 04-battle \|/.test(rec.split('\n').filter(function(l){return l.indexOf('| Seat |')===0;})[0]||'')&&/seat-2 \|[^\n]*\| 8\/10[^|]*truncated at 600 words/.test(rec),'record: the truncated read should be marked in the scoreboard with the rating shown');
-    check(/\*Truncated at 600 words by the crew add-on on the seat's second overrun; the seat returned \d+ words; its first line was found lower in the reply and moved to the top\.\*/.test(rec),'record: the answer should carry the truncation note');
-    check(/8\/10<br><span class="mark"[^>]*>[^<]*truncated at 600 words<\/span>/.test(html),'board: the truncated read should be marked with the rating shown');
+    check(/\| 04-battle \|/.test(rec.split('\n').filter(function(l){return l.indexOf('| Seat |')===0;})[0]||'')&&/seat-2 \|[^\n]*\| failed read \(first line is not the rating line[^|]*truncated at 600 words/.test(rec),'record: the cut read should be a failed read in the scoreboard, its cut marked');
+    check(/\*Truncated at 600 words by the crew add-on on the seat's second overrun; the seat returned \d+ words\.\*/.test(rec),'record: the answer should carry the truncation note');
+    check(/<span class="failed"[^>]*>failed read<\/span><br><span class="mark">[^<]*truncated at 600 words<\/span>/.test(html)&&!/8\/10<br><span class="mark"[^>]*>[^<]*truncated at 600 words/.test(html),'board: the cut read should be a failed read with its cut marked, never 8/10');
     var sc=(rec.match(/\| qwen\/qwen3\.6-27b-0725 \(Alibaba, served by Groq\), seat-2 \|[^\n]*/)||[''])[0];
     console.log('scoreboard row after the cut: '+sc);
     // A battle round without --rerate through the add-on: the system line says no rating, the reply has none,
