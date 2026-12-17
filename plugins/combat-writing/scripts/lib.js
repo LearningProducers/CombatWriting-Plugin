@@ -2495,14 +2495,15 @@ function runState(runDir){
     var task=roundTask(runDir,r,log);
     var asked=askedIn(runDir,r,log);
     var put=seats.filter(function(s){return !asked||asked[s.id];});
-    var done=put.filter(function(s){return fs.existsSync(path.join(runDir,'rounds',r,s.id+(fin?'.sn':'')+'.answer.md'));});
+    // A final read counts as answered only where its own packet asked for it (finalAsked), as on the board.
+    var done=put.filter(function(s){return (!fin||finalAsked(log,r,s.id,'sn'))&&fs.existsSync(path.join(runDir,'rounds',r,s.id+(fin?'.sn':'')+'.answer.md'));});
     var ann=lastLogWhere(log,function(e){return e.event==='round.announced'&&e.round===r;});
     var packets=log.filter(function(e){return e.event==='packet.built'&&e.round===r;}).map(function(e){return {seat:e.seat,file:e.file,draft:e.draft,mode:e.mode,contract:e.contract,rerate:!!e.rerate,reads_round:e.reads_round||null,word_cap:e.word_cap,carried:(e.carried||[]).map(function(c){return c.seat;}),missing:e.missing||[],not_asked:e.not_asked||[],ts:e.ts};});
     var cells={}; seats.forEach(function(s){ cells[s.id]=fin?finals[s.id][r]:grid[s.id][r]; });
     return {round:r,n:parseInt(r.slice(0,2),10),kind:roundKind(r),final:fin,task:task,task_line:taskLine(task),rating_line:ratingLine(task,r),
       announced:ann?{kind:ann.kind,to:ann.to||[],rerate:!!ann.rerate,line:ann.line?oneLine(ann.line,600):null,ts:ann.ts}:null,
       put_to:put.map(function(s){return s.id;}),answered:done.map(function(s){return s.id;}),
-      answered_redflag:fin?put.filter(function(s){return fs.existsSync(path.join(runDir,'rounds',r,s.id+'.redflag.answer.md'));}).map(function(s){return s.id;}):null,all_seats:!asked||put.length===seats.length,packets:packets,cells:cells};
+      answered_redflag:fin?put.filter(function(s){return finalAsked(log,r,s.id,'redflag')&&fs.existsSync(path.join(runDir,'rounds',r,s.id+'.redflag.answer.md'));}).map(function(s){return s.id;}):null,all_seats:!asked||put.length===seats.length,packets:packets,cells:cells};
   });
   var latest={}, latestTurn={};
   seats.forEach(function(s){

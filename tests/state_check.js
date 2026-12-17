@@ -183,6 +183,17 @@ write(path.join(nr,'rounds','02-final','seat-1.redflag.answer.md'),'NO RED FLAGS
 ['seat-1.sn','seat-1.redflag'].forEach(function(f){ node('check-answer.js',[path.join(nr,'rounds','02-final',f+'.answer.md'),'--run',nr]); });
 var nf=JSON.parse(node('render-state.js',['--run',nr]).stdout);
 check(!('band' in nf)&&nf.rounds.length===2&&nf.rounds[1].round==='02-final'&&nf.rounds[1].final===true,'state (final reads): no band; the final round is on the record: '+JSON.stringify(nf.rounds.map(function(r){return r.round;})));
+// A stray final read (the cross-read of 84bd9fc): seat-1 asked for S/N alone writes a red-flag file too, and seat-2
+// asked for red flags alone writes an S/N file. Neither stray read counts as answered.
+var sf=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','strayfinal','--model','Test Model']).stdout.trim(),2,'Test Model');
+node('packet.js',['--run',sf,'--round','01-final','--seat','seat-1','--final','sn']);
+node('packet.js',['--run',sf,'--round','01-final','--seat','seat-2','--final','redflag']);
+write(path.join(sf,'rounds','01-final','seat-1.sn.answer.md'),'S/N RATIO: 40%\nSignal.\n');
+write(path.join(sf,'rounds','01-final','seat-1.redflag.answer.md'),'RED FLAGS FOUND: 3\nStray.\n');
+write(path.join(sf,'rounds','01-final','seat-2.redflag.answer.md'),'NO RED FLAGS\nNone.\n');
+write(path.join(sf,'rounds','01-final','seat-2.sn.answer.md'),'S/N RATIO: 95%\nStray.\n');
+var sfr=JSON.parse(node('render-state.js',['--run',sf]).stdout).rounds[0];
+check(sfr.answered.join(',')==='seat-1'&&sfr.answered_redflag.join(',')==='seat-2'&&sfr.cells['seat-1'].redflag.notAsked===true&&sfr.cells['seat-2'].sn.notAsked===true,'state (stray final read): a read no packet asked for is never answered; got answered '+JSON.stringify(sfr.answered)+' answered_redflag '+JSON.stringify(sfr.answered_redflag));
 var fresh=node('new-run.js',['--readers','1','--draft','draft.md','--brief','brief.md','--name','fresh','--stage','strategy','--model','Test Model']).stdout.trim();
 var fsz=JSON.parse(node('render-state.js',['--run',fresh]).stdout);
 check(fsz.rounds.length===0&&!('band' in fsz)&&fsz.run.first_round===null&&fsz.next_line===fsz.no_rounds_line+lib.thisRunLine(fsz.run.id)&&/^No rounds yet\. The draft and the brief are stored/.test(fsz.next_line)&&fsz.run.stage_started==='strategy'&&fsz.board_present===false,'state (no rounds): wrong: '+JSON.stringify({rounds:fsz.rounds.length,next:fsz.next_line}));
