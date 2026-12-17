@@ -193,6 +193,8 @@ var fake=http.createServer(function(req,res){
       // On a retry marked TRUNCATEME the reply is 600-odd words with the rating line LAST, as a real seat did twice.
       var content=/second pass/.test(sys)?'I agree with Test Model 1.0 (Anthropic): "The ask lands." Where I differ: the close.\n':/S\/N RATIO/.test(sys)?'S/N RATIO: 70%  \nSignal: the ask. Noise: the posture.   \n':/RED FLAGS/.test(sys)?'NO RED FLAGS \nNothing an informed reader would distrust.\n'
         :/asks for no rating/.test(sys)?(two?'Answer\n\nThe ask lands and the close still apologizes.\n\nTo the crew\n\nseat-1 wrote "The ask lands in the first line." and I agree.\n':'The ask lands and the close still apologizes. seat-1 wrote "The ask lands in the first line." and I agree.\n')
+        :/JOINLONG/.test(user)?'RATING: 1<think>Example only.</think>\n0/10\nThe ask lands. '+new Array(620).join('word ')+'\n'
+        :/JOINME/.test(user)?'RATING: 1<think>Example only.</think>\n0/10\nThe ask lands.\n'
         :/THINKME/.test(user)?'<think>Weighing the ask.\n</think>  \n\nRATING: 8/10\nThe ask lands.\n'
         :/INDENTME/.test(user)?'\n    RATING: 10/10\n    Example only.\n'
         :/TRUNCATEME/.test(user)?'Opening line. The ask lands. '+new Array(350).join('alpha ')+'\n\nSecond paragraph. '+new Array(350).join('beta ')+'\n\nRATING: 8/10  \n'
@@ -725,6 +727,19 @@ fake.listen(0,'127.0.0.1',function(){
     return s1.call('crew_answer',{run:run,round:'17-battle',seat:'seat-2',note:'(THINKME)'}).then(function(r){
       var t=fs.readFileSync(path.join(run,'rounds','17-battle','seat-2.answer.md'),'utf8');
       check(!r.isError&&/^RATING: 8\/10\nThe ask lands\.\n$/.test(t),'reasoning block: dropped with the blank lines after it, the rating line first, got '+JSON.stringify(t.slice(0,40)));
+    });
+  }).then(function(){
+    // A reasoning block inside the first line (Astra round 12 on 2799ca8): removed only when it leads the reply, so
+    // "RATING: 1<think>...</think>" over "0/10" never joins into RATING: 10/10. It fails as written, and after the cut.
+    node('packet.js',['--run',run,'--round','18-battle','--seat','seat-2','--rerate']);
+    return s1.call('crew_answer',{run:run,round:'18-battle',seat:'seat-2',note:'(JOINME)'}).then(function(r){
+      var f=path.join(run,'rounds','18-battle','seat-2.answer.md'), t=fs.readFileSync(f,'utf8'), ca=node('check-answer.js',[f,'--run',run]);
+      check(!r.isError&&/^RATING: 1<think>Example only\.<\/think>\n0\/10\n/.test(t)&&ca.status===1&&!/OK rating 10/.test(ca.stdout),'joined rating: the first line kept as written and the read failed, got '+JSON.stringify(t.slice(0,40))+' '+ca.stdout.split('\n')[0]);
+      node('packet.js',['--run',run,'--round','19-battle','--seat','seat-2','--rerate']);
+      return s1.call('crew_answer',{run:run,round:'19-battle',seat:'seat-2',note:'620 words, over the cap of 600 (JOINLONG)'});
+    }).then(function(r){
+      var f=path.join(run,'rounds','19-battle','seat-2.answer.md'), t=fs.readFileSync(f,'utf8'), ca=node('check-answer.js',[f,'--run',run]);
+      check(!r.isError&&r.data.truncated&&/^RATING: 1<think>/.test(t)&&ca.status===1&&!/OK rating 10/.test(ca.stdout),'joined rating after the cut: still the first line as written and a failed read, got '+JSON.stringify(t.slice(0,40))+' '+ca.stdout.split('\n')[0]);
     });
   }).then(function(){
     // Misuse.

@@ -70,6 +70,6 @@ Held by: `tests/champion_check.js`
 
 Id: KL-escape
 
-The hooks before a Read, a Write or an agent's start, and the hook after an agent's start, start Node only when the call holds the reader's name between double quotes, `"cw:seat"`, as Claude Code writes the agent type of a reader's calls and of its start. The result hook on the shell is filtered another way: it starts on the names of the result scripts (`render-record.js`, `open-board.js`, `speak.js`), never on the reader's name. A call whose name was written with escapes, `cw\u003aseat`, would pass the filter unjudged. The live proofs, run before a release, hold the spelling the host writes.
+The hooks before a Read, a Write or an agent's start, and the hook after an agent's start, start Node only when the call holds the reader's name between double quotes, `"cw:seat"`, as Claude Code writes the agent type of a reader's calls and of its start. The result hook on the shell is filtered another way: it starts on the names of the result scripts (`render-record.js`, `open-board.js`, `speak.js`), never on the reader's name. A filter runs only where its program is there: with no `sed`, and for the hook before a Read, a Write or an agent's start also with no `grep`, the hook starts Node on every call it is matched to, with no filter. A call whose name was written with escapes, `cw\u003aseat`, would pass the filter unjudged. The live proofs, run before a release, hold the spelling the host writes.
 
 Held by: `tests/no_node_check.js`
