@@ -245,7 +245,8 @@ html.push('</style></head><body>');
 function answeredIn(round){
   var asked=lib.askedIn(runDir,round,log);
   var put=seats.filter(function(s){return !asked||asked[s.id];});
-  var has=function(suffix){return put.filter(function(s){return fs.existsSync(path.join(runDir,'rounds',round,s.id+suffix+'.answer.md'));});};
+  // A final read counts only where its own packet asked for it (lib.finalAsked): a seat asked for S/N alone has no red-flag read.
+  var has=function(suffix){return put.filter(function(s){return (!suffix||lib.finalAsked(log,round,s.id,suffix.slice(1)))&&fs.existsSync(path.join(runDir,'rounds',round,s.id+suffix+'.answer.md'));});};
   // A final round's two reads are counted apart (Astra's 14 on 10d4ea3): a seat that gave one and not the other is not
   // "answered" for one read and silent on the other.
   var fin=lib.isFinalRound(round), sn=fin?has('.sn'):null, rf=fin?has('.redflag'):null;
@@ -353,8 +354,8 @@ if(rounds.length){
       if(lib.isFinalRound(r)){
         var f=finalCell(s,r);
         var tr=function(x){return (x.truncated?' <span class="mark">truncated at '+esc(String(x.truncated.at))+' words</span>':'')+(x.stopped?' <span class="mark">'+esc(lib.stoppedMark(x.stopped))+'</span>':'');};
-        var snT=(f[0].missing?'<span class="missing">S/N missing</span>':f[0].ok?'S/N '+f[0].value+'%':'<span class="failed">S/N failed read</span>')+tr(f[0]);
-        var rfT=(f[1].missing?'<span class="missing">red flags missing</span>':f[1].ok?(f[1].value===0?'no red flags':f[1].value+' red flag'+(f[1].value===1?'':'s')):'<span class="failed">red-flag read failed</span>')+tr(f[1]);
+        var snT=(f[0].missing?'<span class="missing">'+(f[0].notAsked?'S/N not asked':'S/N missing')+'</span>':f[0].ok?'S/N '+f[0].value+'%':'<span class="failed">S/N failed read</span>')+tr(f[0]);
+        var rfT=(f[1].missing?'<span class="missing">'+(f[1].notAsked?'red flags not asked':'red flags missing')+'</span>':f[1].ok?(f[1].value===0?'no red flags':f[1].value+' red flag'+(f[1].value===1?'':'s')):'<span class="failed">red-flag read failed</span>')+tr(f[1]);
         html.push('<td class="num">'+snT+'<br>'+rfT+'</td>');
         return;
       }
@@ -379,7 +380,7 @@ if(rounds.length){
     seats.forEach(function(s){
       html.push('<tr><td>'+esc(lib.seatRowLabel(runDir,s,finalRounds,log))+'</td>'+finalRounds.map(function(r){
         var f=finalCell(s,r);
-        return '<td class="num">'+(f[0].missing?'<span class="missing">missing</span>':f[0].ok?f[0].value+'%':'<span class="failed">failed read</span>')+'</td><td class="num">'+(f[1].missing?'<span class="missing">missing</span>':f[1].ok?(f[1].value===0?'none':String(f[1].value)):'<span class="failed">failed read</span>')+'</td>';
+        return '<td class="num">'+(f[0].missing?'<span class="missing">'+(f[0].notAsked?'not asked':'missing')+'</span>':f[0].ok?f[0].value+'%':'<span class="failed">failed read</span>')+'</td><td class="num">'+(f[1].missing?'<span class="missing">'+(f[1].notAsked?'not asked':'missing')+'</span>':f[1].ok?(f[1].value===0?'none':String(f[1].value)):'<span class="failed">failed read</span>')+'</td>';
       }).join('')+'</tr>');
     });
     html.push('</tbody></table>');

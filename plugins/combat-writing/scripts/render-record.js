@@ -67,8 +67,8 @@ function stopMark(s){ return s?' · '+lib.stoppedMark(s):''; }
 function cell(seat,round){
   if(lib.isFinalRound(round)){
     var f=lib.finalCell(runDir,seat,round,log), snP=f.sn, rfP=f.redflag;
-    var snText=(snP.missing?'S/N missing':snP.ok?'S/N '+snP.value+'%':'S/N failed read')+(snP.truncated?' (truncated at '+snP.truncated.at+' words)':'')+(snP.stopped?' ('+lib.stoppedMark(snP.stopped)+')':'');
-    var rfText=(rfP.missing?'red flags missing':rfP.ok?(rfP.value===0?'no red flags':rfP.value+' red flag'+(rfP.value===1?'':'s')):'red-flag read failed')+(rfP.truncated?' (truncated at '+rfP.truncated.at+' words)':'')+(rfP.stopped?' ('+lib.stoppedMark(rfP.stopped)+')':'');
+    var snText=(snP.missing?(snP.notAsked?'S/N not asked':'S/N missing'):snP.ok?'S/N '+snP.value+'%':'S/N failed read')+(snP.truncated?' (truncated at '+snP.truncated.at+' words)':'')+(snP.stopped?' ('+lib.stoppedMark(snP.stopped)+')':'');
+    var rfText=(rfP.missing?(rfP.notAsked?'red flags not asked':'red flags missing'):rfP.ok?(rfP.value===0?'no red flags':rfP.value+' red flag'+(rfP.value===1?'':'s')):'red-flag read failed')+(rfP.truncated?' (truncated at '+rfP.truncated.at+' words)':'')+(rfP.stopped?' ('+lib.stoppedMark(rfP.stopped)+')':'');
     return {text:snText+' · '+rfText+lib.earlierDraftMark(f),rating:null,final:true,sn:snP,redflag:rfP};
   }
   var c=lib.roundCell(runDir,seat,round,seats,log);
@@ -193,14 +193,15 @@ rounds.forEach(function(r){
         var crew=lib.crewPassRead(runDir,r,s.id,log);
         if(crew){out.push('');out.push('*'+lib.crewPassTitle(runDir,r,s,log)+(crew.ok?'':', a failed read: '+crew.reasons.join('; '))+(crew.truncated?', truncated at '+crew.truncated.at+' words':'')+':*');out.push('');out.push(crew.text);}
       }
+      var askedRead=lib.isFinalRound(r)?lib.finalAsked(log,r,s.id,readName):lib.wasAsked(runDir,r,s.id,log);
       if(!fs.existsSync(p)){
         var why=lib.missingWhy(lib.missingReason(log,s.id,r,readName));
-        out.push(lib.isFinalRound(r)||lib.wasAsked(runDir,r,s.id,log)?'*Missing: no answer file.*'+(why?' '+why:''):'*Not asked this round.*');
+        out.push(askedRead?'*Missing: no answer file.*'+(why?' '+why:''):'*Not asked this round.*');
         if(f===s.id+'.answer.md')secondPass();
         return;
       }
       // A file in a round never put to its seat: shown where it stands under the not-asked line, never as a read.
-      if(f===s.id+'.answer.md'&&!lib.isFinalRound(r)&&!lib.wasAsked(runDir,r,s.id,log)){out.push('*Not asked this round; this file has no packet behind it, so nothing in it is scored.*');out.push('');out.push(lib.readText(p).trimEnd());return;}
+      if(!askedRead){out.push('*Not asked this round; this file has no packet behind it, so nothing in it is scored.*');out.push('');out.push(lib.readText(p).trimEnd());return;}
       var q=path.join(runDir,'rounds',r,s.id+'.question.md');
       if(fs.existsSync(q)&&f===s.id+'.answer.md'){out.push('*Question to this seat:* '+lib.readText(q).trim());out.push('');}
       var t=lib.truncationOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));

@@ -280,6 +280,18 @@ check(/<p class="round"><b>Round 02-final<\/b> · final reads: S\/N ratio and re
 check(!/<figure class="frame/.test(freshHtml)&&!/<table/.test(freshHtml)&&/<main class="board norounds">/.test(freshHtml),'board (no rounds): no frames, no table, the frame without a hand');
 check(/<h2>The draft<\/h2>/.test(freshHtml)&&/<div class="paper"><p>Dear board, buy the company\.<\/p><\/div>/.test(freshHtml),'board (no rounds): the draft is still on the page');
 
+// A final round put to seat-1's S/N read alone (the cross-read of a5f2e16): the stray S/N file of seat-2 and the stray
+// red-flag file of seat-1 are never scored, and the round line counts the one read asked.
+var fo=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','finalonly','--model','Test Model']).stdout.trim(),2,'Test Model');
+node('packet.js',['--run',fo,'--round','01-final','--seat','seat-1','--final','sn']);
+write(path.join(fo,'rounds','01-final','seat-1.sn.answer.md'),'S/N RATIO: 40%\nSignal: the ask.\n');
+write(path.join(fo,'rounds','01-final','seat-2.sn.answer.md'),'S/N RATIO: 95%\nStray.\n');
+write(path.join(fo,'rounds','01-final','seat-1.redflag.answer.md'),'RED FLAGS FOUND: 3\nStray too.\n');
+node('render-board.js',['--run',fo]);
+var foHtml=fs.readFileSync(path.join(fo,'board.html'),'utf8');
+check(foHtml.indexOf('95%')<0&&foHtml.indexOf('RATIO: 95')<0&&!/>95</.test(foHtml)&&foHtml.indexOf('3 red flags')<0&&!/>3<\/td>/.test(foHtml)&&foHtml.indexOf('Stray')<0,'board (final round): a stray final read is never scored');
+check(/S\/N 40%/.test(foHtml)&&(foHtml.match(/not asked/g)||[]).length>=3,'board (final round): the reads not asked say so');
+
 // A round of seat lines alone: round 2 goes to seat-2 only, with rerate. After round 1 every
 // seat is at 8. After round 2 seat-2 is at 6, and the other frames cite round 1.
 var so=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','seatonly','--model','Test Model']).stdout.trim(),3,'Test Model');

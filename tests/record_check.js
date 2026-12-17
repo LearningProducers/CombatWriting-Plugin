@@ -207,6 +207,20 @@ check(soShort.indexOf('not asked')>=0&&soShort.indexOf('missing')<0,'seat-only r
 check(JSON.stringify(soRows['seat-3']).indexOf('9/10')<0&&soShort.indexOf('9/10')<0,'seat-only round: a stray answer from a seat not asked must never be scored, got '+JSON.stringify(soRows['seat-3']));
 check(/#### Test Model \(Anthropic\), seat-3\n\n\*Not asked this round; this file has no packet behind it, so nothing in it is scored\.\*\n\nRATING: 9\/10\nWho\?/.test(soR2),'seat-only round: a stray answer is shown under the not-asked line, never as a read');
 
+// A final round put to seat-1's S/N read alone (the cross-read of a5f2e16): a stray S/N file from seat-2, never asked,
+// and a stray red-flag file from seat-1, asked for S/N only, are never scored.
+var fo=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','finalonly','--model','Test Model']).stdout.trim(),2,'Test Model');
+node('packet.js',['--run',fo,'--round','01-final','--seat','seat-1','--final','sn']);
+write(path.join(fo,'rounds','01-final','seat-1.sn.answer.md'),'S/N RATIO: 40%\nSignal: the ask.\n');
+write(path.join(fo,'rounds','01-final','seat-2.sn.answer.md'),'S/N RATIO: 95%\nStray.\n');
+write(path.join(fo,'rounds','01-final','seat-1.redflag.answer.md'),'RED FLAGS FOUND: 3\nStray too.\n');
+var foShort=node('render-record.js',['--run',fo,'--short']).stdout;
+var foRec=fs.readFileSync(path.join(fo,'record.md'),'utf8');
+var foRows={}; foRec.split('\n').forEach(function(l){var m=/^\| Test Model \(Anthropic\), (seat-\d) \| (.*) \|$/.exec(l); if(m)foRows[m[1]]=m[2];});
+check(/^S\/N 40% · red flags not asked/.test(foRows['seat-1']||'')&&/^S\/N not asked · red flags not asked/.test(foRows['seat-2']||''),'final round: a read no packet asked for reads not asked, file or no file; got '+JSON.stringify(foRows));
+check(foShort.indexOf('95')<0&&foShort.indexOf('3 red flags')<0&&JSON.stringify(foRows).indexOf('95')<0,'final round: a stray final read is never scored');
+check(/\*Not asked this round; this file has no packet behind it, so nothing in it is scored\.\*\n\nS\/N RATIO: 95%/.test(foRec)&&/\*Not asked this round; this file has no packet behind it, so nothing in it is scored\.\*\n\nRED FLAGS FOUND: 3/.test(foRec),'final round: a stray final read is shown under the not-asked line');
+
 // The log.
 var log=fs.readFileSync(path.join(run,'log.jsonl'),'utf8').trim().split('\n').map(function(l){return JSON.parse(l);});
 check(log.filter(function(e){return e.event==='record.rendered';}).length===3,'log: expected three record.rendered lines (the full render and the two short forms)');
