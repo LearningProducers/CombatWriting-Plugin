@@ -318,7 +318,7 @@ fake.listen(0,'127.0.0.1',function(){
   }).then(function(r){
     check(!r.isError&&r.data.added.length===0&&JSON.parse(fs.readFileSync(path.join(run,'seats.json'),'utf8')).seats.length===3,'crew_register: not idempotent');
     // Packets for every seat, from the listed plugin; seat-1 (the fresh reader) answers by hand.
-    ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','01-sparring','--seat',s]); });
+    ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat',s]); });
     fs.writeFileSync(path.join(run,'rounds','01-sparring','seat-1.answer.md'),'RATING: 6/10\nThe ask lands in the first line. The close is weak.\n');
     var p2=fs.readFileSync(path.join(run,'rounds','01-sparring','seat-2.packet.md'),'utf8');
     check(/Packet for qwen\/qwen3\.6-27b \(Alibaba, served by Groq\), seat-2/.test(p2),'packet: the outside seat is not labeled by model, maker and provider');
@@ -370,12 +370,11 @@ fake.listen(0,'127.0.0.1',function(){
     node('check-answer.js',[path.join(run,'rounds','01-sparring','seat-3.answer.md'),'--run',run]);
     ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
     var p1=fs.readFileSync(path.join(run,'rounds','02-battle','seat-1.packet.md'),'utf8');
-    check(/### qwen\/qwen3\.6-27b-0725 \(Alibaba, served by Groq\), seat-2\n\nPassage \[2A\]: this seat's answer\.\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 8\/10/.test(p1),'battle packet: the outside seat\'s answer is not carried under its returned id');
-    // In the two sections the packet asks for: a sharing round's answer without them is a failed read to check-flip,
-    // as it is to the scoreboard (Astra's 13 on 10d4ea3).
-    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-1.answer.md'),'RATING: 8/10\n\nAnswer\n\nMOVED BY [2A]: "The ask lands."\nThat line of seat-2 moved me from 6 to 8.\n\nTo the crew\n\nNothing more to the crew.\n');
-    var cf=node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-1']);
-    check(cf.status===0&&/"status":"flip-valid"/.test(cf.stdout)&&/"cited":"seat-2"/.test(cf.stdout)&&/"cited_ref":"2A"/.test(cf.stdout)&&/"cited_pass":"answer"/.test(cf.stdout),'check-flip: a quote of the outside seat should validate, got '+cf.stdout.split('\n')[0]);
+    check(/### qwen\/qwen3\.6-27b-0725 \(Alibaba, served by Groq\), seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 8\/10/.test(p1),'battle packet: the outside seat\'s answer is not carried under its returned id');
+    // A changed number beside the outside seat's answer: shown, never judged.
+    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-1.answer.md'),'RATING: 8/10\n\nAnswer\n\nThe ask lands, as qwen said.\n\nTo the crew\n\nNothing more to the crew.\n');
+    var c1=require(path.join(crewDir,'..','combat-writing','scripts','lib.js')).roundCell(run,{id:'seat-1'},'02-battle',JSON.parse(fs.readFileSync(path.join(run,'seats.json'),'utf8')).seats,logOf(run));
+    check(c1.kind==='changed'||c1.kind==='held'||c1.kind==='first','the outside seat\'s answer carries no credit check: the cell is two numbers or one; got '+c1.kind);
     var rr=node('render-record.js',['--run',run]);
     var rec=fs.readFileSync(path.join(run,'record.md'),'utf8');
     check(rr.status===0&&/\*\*Crew:\*\*.*3 companies: Anthropic, Alibaba, OpenAI\. Fresh readers are named from the agent configuration; outside seats from the model field their provider's API returned, when it is a model id\./.test(rec),'record: crew line should name three companies and both name sources');
@@ -465,7 +464,6 @@ fake.listen(0,'127.0.0.1',function(){
     check(!!plib.truncationOf(logOf(run),'seat-2','04-battle','rating',fileSha)&&!plib.truncationOf(logOf(run),'seat-2','04-battle','rating','0'.repeat(64)),'truncation: the add-on\'s cut marks the answer it wrote and no other');
     var ca=node('check-answer.js',[f,'--run',run]);
     check(ca.status===0&&/OK rating 8\/10/.test(ca.stdout),'truncation: the listed plugin\'s checker should pass the cut file, got '+ca.stdout.split('\n')[0]);
-    node('check-flip.js',['--run',run,'--round','04-battle','--seat','seat-2']);
     node('render-record.js',['--run',run]); node('render-board.js',['--run',run]);
     var rec=fs.readFileSync(path.join(run,'record.md'),'utf8'), html=fs.readFileSync(path.join(run,'board.html'),'utf8');
     check(/\| 04-battle \|/.test(rec.split('\n').filter(function(l){return l.indexOf('| Seat |')===0;})[0]||'')&&/seat-2 \|[^\n]*\| 8\/10[^|]*truncated at 600 words/.test(rec),'record: the truncated read should be marked in the scoreboard with the rating shown');
@@ -568,7 +566,7 @@ fake.listen(0,'127.0.0.1',function(){
       // only seat-2 answered): seat-2 carried from there, seat-3 listed as missing, nothing standing in.
       ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','09-battle','--seat',s]); });
       var p3=fs.readFileSync(path.join(run,'rounds','09-battle','seat-1.packet.md'),'utf8');
-      check(/## The other seats' answers \(round 07-battle\)/.test(p3)&&/seat-2\n\nPassage \[2A\]: this seat's answer\.\n\n=== ANSWER BEGIN [0-9a-f]{12} ===/.test(p3)&&/seat-3 — missing/.test(p3),'after failures: the next packet should read the latest round with a sound answer and list seat-3 as missing');
+      check(/## The other seats' answers \(round 07-battle\)/.test(p3)&&/seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===/.test(p3)&&/seat-3 — missing/.test(p3),'after failures: the next packet should read the latest round with a sound answer and list seat-3 as missing');
     });
   }).then(function(){
     // A refusal on the per-minute output limit (issue 56): it is answered by one resend at once with max_tokens
@@ -875,7 +873,7 @@ fake.listen(0,'127.0.0.1',function(){
     }).then(function(r){
       results6.push(r);
       check(!r.isError&&r.data.added.length===3,'key file: crew_register should seat three outside seats from the file, got '+JSON.stringify(r.data.added));
-      node('packet.js',['--run',run6,'--round','01-sparring','--seat','seat-2']);
+      node('packet.js',['--rate','--run',run6,'--round','01-sparring','--seat','seat-2']);
       return s6.call('crew_answer',{run:run6,round:'01-sparring',seat:'seat-2'});
     }).then(function(r){
       results6.push(r);

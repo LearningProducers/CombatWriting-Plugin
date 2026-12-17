@@ -19,22 +19,20 @@
 // still overrides the packet's cap. The app's two final contracts are picked from the
 // file name (<seat>.sn.answer.md: S/N RATIO: XX%, 0 to 100; <seat>.redflag.answer.md:
 // NO RED FLAGS or RED FLAGS FOUND: X, X 1 or more), with no 7 rule and a 250 cap, and
-// --contract overrides the name. The critique contract (ruled 2026-10-09: a battle round
-// asks for no rating unless --rerate): an answer with no RATING line passes, one that
-// opens with a RATING line fails, an empty one fails; with --run the contract comes from
-// the packet the seat was sent, so the same RATING answer passes in a --rerate battle
-// packet and fails in one built without it, and a plain critique does the reverse.
+// --contract overrides the name. The critique contract (a round asks for no rating unless the person asks:
+// sparring's --rate, battle's --rerate): any non-empty answer passes, and a RATING line in it, first or later, is
+// the seat's words, no error and no number; an empty one fails; with --run the contract comes from the packet the
+// seat was sent, so the same RATING answer has its number read in a --rerate battle packet and ignored in one built
+// without it.
 //
+//   - Only the first line is read for form: a later RATING line in any contract is no error, and a rated answer's
+//     number is its first line's. The words are never read for what they say: a 6 over "ready to send" passes
+//     (KL-verdict, docs/known-limits.md).
 //   - The second overrun (2026-10-15): a check after a failed check of the same file cuts an answer
 //     over the cap at the last sentence end before the cap with the first line kept, writes it
 //     back, passes it and logs truncated; the first check's reason names the retry target (80%).
-//   - A rating line under one or two label words (my, overall, final, new, updated, revised, current) fails an
-//     unrated read on any line; a word outside the list, or more after the number, is no rating line; the
-//     pattern reads a long line at once.
-//   - The quoted words of a rated answer are put aside in one walk (lib.dropQuoted), place for place and nothing
-//     else changed, and a long run of opening quote marks is read at once.
-//   - The verdict phrases of an answer are read in one pass: a long answer of phrases with no point in it is
-//     checked at once.
+//   - Two inputs that once held the checker are still read at once: label words before a rating and a long run of
+//     spaces after one.
 //
 // Run from the repo root:   node tests/rating_contract_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -83,92 +81,12 @@ expectFail('empty first line','\nRATING: 8/10\nReasoning.\n',/empty/);
 expectFail('no reasoning','RATING: 8/10\n',/no reasoning/);
 expectFail('no reasoning, blank lines','RATING: 8/10\n\n   \n',/no reasoning/);
 
-// The number and the verdict must agree (2026-10-14): an 8 to 10 that says not send-ready, or a
-// 1 to 6 that says it ships as is, fails with the reason; the measured answers of the first real
-// run (a 9 over "The draft is not send-ready", an 8 over "Not send-ready.") fail; the agreeing
-// forms pass; a "ready" phrase under a negation reads as not ready, and one in a conditional
-// clause ("to make this ready to send") is no verdict; a 6 is sent back for "ships as is" (8 to 10 a working
-// document, 1 to 6 a problem document, 7 forbidden).
-expectFail('9 over not send-ready','RATING: 9/10\n\nThe draft is not send-ready. It violates the structural rule.\n\nTo make this send-ready, merge the sentences.\n',/rating 9\/10 calls the draft a working document \(8 to 10\), but the answer's words say it is not ready to send; make the number and the verdict agree$/);
-expectFail('8 over Not send-ready','RATING: 8/10\n\nNot send-ready. One change: put his name in the greeting.\n',/rating 8\/10 calls the draft a working document \(8 to 10\), but the answer's words say it is not ready to send; make the number and the verdict agree$/);
-expectFail('10 over do not send','RATING: 10/10\nDo not send this yet.\n',/rating 10\/10 calls the draft a working document \(8 to 10\), but the answer's words say it is not ready to send; make the number and the verdict agree$/);
-expectFail('9 over back to the drawing board','RATING: 9/10\nBack to the drawing board: the ask is missing.\n',/rating 9\/10 calls the draft a working document \(8 to 10\), but the answer's words say it is not ready to send; make the number and the verdict agree$/);
-expectFail('9 over is not ready to send','RATING: 9/10\nThis is not ready to send.\n',/rating 9\/10 calls the draft a working document \(8 to 10\), but the answer's words say it is not ready to send; make the number and the verdict agree$/);
-expectFail('4 over ships as is','RATING: 4/10\nIt ships as is.\n',/rating 4\/10 calls the draft a problem document \(1 to 6\), but the answer's words say it ships as it is; make the number and the verdict agree$/);
-expectFail('3 over is send-ready','RATING: 3/10\nThe draft is send-ready.\n',/rating 3\/10 calls the draft a problem document \(1 to 6\), but the answer's words say it ships as it is; make the number and the verdict agree$/);
-expectFail('5 over ready to send','RATING: 5/10\nReady to send; one nit.\n',/rating 5\/10 calls the draft a problem document \(1 to 6\), but the answer's words say it ships as it is; make the number and the verdict agree$/);
-expectFail('6 over ships as is','RATING: 6/10\nShips as is, if you accept the risk.\n',/rating 6\/10 calls the draft a problem document \(1 to 6\), but the answer's words say it ships as it is; make the number and the verdict agree$/);
-expectPass('6 over not ready to send','RATING: 6/10\nNot ready to send: name him first.\n');
-expectPass('9 over ready to send','RATING: 9/10\nReady to send. One nit.\n');
-expectPass('8 over ship it as is','RATING: 8/10\nShip it as is.\n');
-expectPass('4 over not ready to send','RATING: 4/10\nThis is not ready to send.\n');
-expectPass('2 over do not send','RATING: 2/10\nDo not send this.\n');
-expectPass('4 over a conditional ready','RATING: 4/10\nTo make this ready to send, cut the second paragraph.\n');
-expectPass('3 over until send-ready','RATING: 3/10\nUntil it is send-ready, hold it.\n');
-expectPass('9 with no verdict phrase','RATING: 9/10\nThe ask lands and the evidence holds.\n');
-check(lib.verdictOf('Not send-ready. Ready to send after one fix.').verdict==='not-ready','verdictOf: the first phrase in reading order is the verdict');
-check(lib.verdictOf('Nothing here.')===null,'verdictOf: no phrase, no verdict');
-// The verdict is the seat's own (Astra's rating of e447d34, finding 8): an 8 over "I would not send this." passed, and a
-// positive 8 that quoted the draft's "Do not send cash" failed. Would-not-send phrases are not ready; quoted words, a
-// > line and the rewrite are never the seat's verdict; the designated verdict line is read before the rest.
-expectFail('8 over I would not send this','RATING: 8/10\nI would not send this.\n',/rating 8\/10 calls the draft a working document/);
-expectFail('9 over I wouldn\'t send it','RATING: 9/10\nI wouldn\u2019t send it yet.\n',/rating 9\/10 calls the draft a working document/);
-expectFail('4 over should ship as is','RATING: 4/10\nIt ships as is.\nI would not send it without the date.\n',/rating 4\/10 calls the draft a problem document/);
-expectPass('8 quoting do not send cash','RATING: 8/10\nClear and concise. Keep \u201cDo not send cash\u201d in the last line.\n');
-expectPass('8 quoting "do not send" in straight quotes','RATING: 8/10\nClear. The line "do not send this to the press" is the draft\'s own rule.\n');
-expectPass('8 with a quoted draft line','RATING: 8/10\nClear and concise.\n> Do not send cash.\n');
-expectPass('8 with a rewrite holding do not send','RATING: 8/10\nThe draft works; the rewrite only trims.\n=== REWRITE BEGIN ===\nDo not send cash. Mail a check.\n=== REWRITE END ===\nOne cut.\n');
-// F1 (the Fable read of 10d4ea3, 2026-12-14): a would-not-send phrase whose object is not the piece is advice, not a
-// verdict ("You should not publish the phone number"); a phrase in single quotes is quoted words. The piece, a pronoun
-// for it, or nothing after the verb is still the verdict.
-expectPass('F1: 8 advising not to publish a detail','RATING: 8/10\nStrong letter. You should not publish the phone number beside it.\n');
-expectPass('F1: 8 advising not to send cash','RATING: 8/10\nClear and concise. Tell her plainly: do not send cash with the form.\n');
-expectPass('F1: 8 quoting in single quotes','RATING: 8/10\nClear and concise. Keep \'Do not send cash\' in the last line.\n');
-expectFail('F1 keeps: 8 over not sending the letter','RATING: 8/10\nI would not send the letter yet.\n',/rating 8\/10 calls the draft a working document/);
-expectFail('F1 keeps: 9 over do not send it','RATING: 9/10\nDo not send it until the date is fixed.\n',/rating 9\/10 calls the draft a working document/);
-expectFail('F1 keeps: 8 over not publishing this','RATING: 8/10\nI should not publish this as it stands.\n',/rating 8\/10 calls the draft a working document/);
-// The cross-read of e0bc882 (STOP 1): the object list let three plain verdicts pass an 8; a true advice line still passes.
-expectFail('F1 keeps: 8 over something this rough','RATING: 8/10\nI would not send something this rough.\n',/rating 8\/10 calls the draft a working document/);
-expectFail('F1 keeps: 8 over send off this draft','RATING: 8/10\nI would not send off this draft.\n',/rating 8\/10 calls the draft a working document/);
-expectFail('F1 keeps: 8 over anything in this shape','RATING: 8/10\nI would not publish anything in this shape.\n',/rating 8\/10 calls the draft a working document/);
-expectPass('F1: 8 advising nothing else rides with it','RATING: 8/10\nClear and concise. Do not send anything else with it.\n');
-expectFail('F1 keeps: apostrophes are no quotes','RATING: 8/10\nIt\'s clear, but I wouldn\'t send it; the date\'s wrong.\n',/rating 8\/10 calls the draft a working document/);
-// The Fable read of d130d62 (STOP 1): sixteen plain verdicts that 10d4ea3 refused under an 8 passed. Two causes. The
-// object rule also gated "not ready to send", a phrase that is a verdict whatever follows it. And the object list held
-// no word that opens a clause or a phrase (because, and, at all, in this state, with that) and no article before a
-// noun for the piece (a draft, such a draft, a letter this long). With no object named after the verb, the object is
-// the piece; only a named object that is not the piece is advice.
-['This is not ready to send because the ask is buried.','This draft is not ready to send and needs another pass.',
- 'It is not ready to ship because the second paragraph repeats the first.','The letter is not yet ready to publish and I would cut the middle.',
- 'I would not send because the ask is buried.','I would not publish and here is why.','I would not ship a draft like this.',
- 'You should not send a letter this long.','I would not send such a draft.','I would not send any of this.',
- 'I would not send what you have here.','I cannot send a note that opens this way.','Do not send in this state.',
- 'Do not ship with that opener.','I would not send either version.','I would not send at all.'].forEach(function(s){
-  expectFail('a plain verdict under an 8 ('+s+')','RATING: 8/10\n'+s+'\n',/rating 8\/10 calls the draft a working document/);
-});
-// The cross-read of 6b2627a (STOP): five more plain verdicts passed an 8 that 10d4ea3 refuses, because the object list
-// is read at the start of the object alone. An object is also the piece when its clause, up to a comma, holds "of it",
-// "of this", "of that" or "of these", or a time word (yet, now, today, as is); "something" or "anything" may point at
-// the piece through one preposition; and "thing" is a noun for the piece.
-['I would not send a word of it.','I would not ship a single word of it.','I would not publish anything yet.',
- 'I would not send something with this many hedges.','I would not send the thing.','I would not send any part of this.',
- 'I would not publish something of this length.',
- // The piece named by its kind, "as written", "anything like it" and "what is on the page" (the builder's own probe of that cure).
- 'I would not publish the article.','I would not send the proposal.','I would not ship the manuscript.','I would not send the document.',
- 'I would not publish the statement.','I would not send the opening as written.','I would not send anything like it.','I should not send what is on the page.'].forEach(function(s){
-  expectFail('a plain verdict under an 8, the object read through its clause ('+s+')','RATING: 8/10\n'+s+'\n',/rating 8\/10 calls the draft a working document/);
-});
-['Solid. Do not send anything with a tracking pixel.','Clear. You should not publish the phone number of the venue.',
- 'Good. Do not send cash, even now.'].forEach(function(s){
-  expectPass('advice on a detail under an 8, no word of the clause pointing at the piece ('+s+')','RATING: 8/10\n'+s+'\n');
-});
-// Advice on a named detail still passes an 8, an article before another noun among it.
-['Solid. Don\'t publish their address in the footer.','Strong. It would not send the right signal to open with price.',
- 'This will not ship the product for you, but it is a strong pitch.','Clear. Do not send a check; a wire is faster.',
- 'Clear. You should not publish an old photo beside it.'].forEach(function(s){
-  expectPass('advice on a detail under an 8 ('+s+')','RATING: 8/10\n'+s+'\n');
-});
-// A critique answer is never held to the agreement rule: it has no number.
+// The header is a form and nothing more: the words under it are never read for what they say (KL-verdict). A 6 over
+// "ready to send" passes, as does a 9 over "not ready"; the seat's number is its own.
+expectPass('KL-verdict: 6 over ready to send','RATING: 6/10\nReady to send; one nit.\n');
+expectPass('KL-verdict: 9 over not ready','RATING: 9/10\nNot ready to send: name him first.\n');
+expectPass('8 over I would not send this','RATING: 8/10\nI would not send this.\n');
+// A critique has no number and no verdict to agree with one.
 var critTmp=path.join(tmp,'crit.answer.md'); fs.writeFileSync(critTmp,'Not send-ready. Put his name in the greeting.\n');
 var critR=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),critTmp,'--contract','critique'],{encoding:'utf8'});
 check(critR.status===0,'critique contract: a verdict phrase alone must pass, got '+critR.status);
@@ -259,110 +177,24 @@ var bareRf=named('seat-1.redflag.answer.md','NO RED FLAGS\n');
 check(bareRf.code===0&&bareRf.summary&&bareRf.summary.value===0,'redflag: a bare NO RED FLAGS must pass, as the packet allows; got '+bareRf.code+' '+bareRf.first);
 var bareFound=named('seat-1.redflag.answer.md','RED FLAGS FOUND: 2\n');
 check(bareFound.code===1&&/no flag after the count line/.test(bareFound.first),'redflag: a count with no flag after it must fail, naming the flags; got '+bareFound.first);
-// A rating line past the first (finding 3): a critique, a second pass, a final read or a second rating line in a rated
-// answer fails, so the next packet never carries a number the round did not ask for. A rewrite's own lines, a code
-// fence and a quoted line are not the seat's rating.
-function crit(t,c){ var f=path.join(tmp,'crit-'+(passes+failures.length)+'.answer.md'); fs.writeFileSync(f,t); var r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract',c],{encoding:'utf8'}); return {code:r.status,first:(r.stdout.split('\n')[0]||'')}; }
+// Only the first line is read for form. A RATING line anywhere else, in any contract, is the seat's words and no
+// error: a critique, a second pass and a final read that hold one pass, and a rated answer's one number is its first
+// line's. A RATING line that opens a critique is ignored too: no number is read where none was asked.
+function crit(t,c){ var f=path.join(tmp,'crit-'+(passes+failures.length)+'.answer.md'); fs.writeFileSync(f,t); var r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract',c],{encoding:'utf8'}); var lines=r.stdout.trim().split('\n'); var sm=null; try{sm=JSON.parse(lines[lines.length-1]);}catch(e){} return {code:r.status,first:lines[0]||'',summary:sm}; }
 var c3=crit('The ask is weak.\nRATING: 7/10\n','critique');
-check(c3.code===1&&/this round asked for no rating, and a RATING line stands on line 2; remove it/.test(c3.first),'critique: a RATING line on line 2 must fail; got '+c3.first);
-check(crit('The ask is weak.\n\n**RATING: 6/10**\n','critique').code===1,'critique: a bold RATING line must fail');
-check(/second pass asks for no rating, and a RATING line stands on line 3/.test(crit('I agree with Test Beta.\n\nRATING: 8/10\n','crew').first),'crew: a RATING line in the second pass must fail');
-check(/this read is not a rating, and a RATING line stands on line 3/.test(crit('NO RED FLAGS\nNone.\nRATING: 9/10\n','redflag').first),'redflag: a RATING line in a final read must fail');
-check(/a second rating line stands on line 3; the one rating is the first line/.test(crit('RATING: 8/10\nThe ask lands.\nRATING: 7/10\n','rating').first),'rating: a second rating line must fail');
-check(crit('The ask is weak.\n> RATING: 6/10 was Test Beta\'s number.\n','critique').code===0,'critique: a quoted line holding a rating is not the seat\'s rating');
-check(crit('The ask is weak.\n```\nRATING: 6/10\n```\n','critique').code===0,'critique: a rating inside a code fence is not the seat\'s rating');
-check(crit('=== REWRITE BEGIN ===\nRATING: 6/10\n=== REWRITE END ===\nThe rewrite puts the ask first.\n','critique').code===0,'critique: a rating line inside the rewrite\'s fence is the rewrite\'s text');
-check(crit('My rating would be 6 of 10 here.\n','critique').code===0,'critique: a number in a sentence is no rating line');
-// Finding 3's spellings that passed on 10d4ea3 (the Fable read): a line that is a rating and nothing else, with a
-// closing point, a list mark, no colon or "out of 10", fails on a later line and on a critique's first line. A rating
-// inside a sentence ("My RATING: 7/10"), a quoted line and a code fence stay passed, as above.
-['RATING: 7/10.','- RATING: 7/10','* RATING: 7/10','1. RATING: 7/10','Rating 7/10','RATING: 7 out of 10','**Rating: 7 out of 10.**'].forEach(function(sp){
-  check(crit('The ask is weak.\n'+sp+'\n','critique').code===1,'finding 3: a critique with "'+sp+'" on line 2 must fail');
-  check(crit(sp+'\nThe ask is weak.\n','critique').code===1,'finding 3: a critique opening with "'+sp+'" must fail');
-  check(crit('I agree with Test Beta.\n'+sp+'\n','crew').code===1,'finding 3: a second pass with "'+sp+'" must fail');
-});
-check(crit('The ask is weak. My RATING: 7/10 would follow seat-2.\n','critique').code===0,'finding 3: a rating inside a sentence is no rating line');
-check(crit('The ask is weak.\n- Rating 7/10 for the opening, 9/10 for the close.\n','critique').code===0,'finding 3: a line that says more than its rating is no rating line');
-// The Fable read of d130d62 (STOP 2): a rating line under a heading mark, in single emphasis or a code span, after a
-// dash, with its marks around the label alone, or with a dash or an equals sign for the colon, passed an unrated read.
-// Each is a line that is a rating and nothing else.
-['# RATING: 7/10','## Rating: 7/10','*RATING: 7/10*','_RATING: 7/10_','`RATING: 7/10`','– RATING: 7/10','— RATING: 7/10',
- 'RATING - 7/10','RATING = 7/10','**Rating:** 7/10','**Rating**: 7/10','## **Rating: 7/10**'].forEach(function(sp){
-  check(crit('The ask is weak.\n'+sp+'\n','critique').code===1,'the marked rating lines: a critique with "'+sp+'" on line 2 must fail');
-  check(crit(sp+'\nThe ask is weak.\n','critique').code===1,'the marked rating lines: a critique opening with "'+sp+'" must fail');
-  check(crit('I agree with Test Beta.\n'+sp+'\n','crew').code===1,'the marked rating lines: a second pass with "'+sp+'" must fail');
-});
-check(crit('The ask is weak.\nRatings: 7/10 across the crew last round.\n','critique').code===0&&crit('The ask is weak.\n## Rating the close\n','critique').code===0,'the marked rating lines: prose and a heading with no number are no rating line');
-// The label under another word (the outside audit of 0667c74): "Overall rating: 7/10" on a line of its own passed an
-// unrated read, and the next round's packets carried the 7. One or two of the words my, overall, final, new, updated,
-// revised, current before the label are the label still. A word outside that list, a recount of an earlier rating
-// among them, is no rating line of this read.
-['Overall rating: 7/10','Final rating: 7/10','My rating: 7/10','My final rating: 7/10','New rating 7/10','**Overall Rating:** 7/10','- Updated rating: 7 out of 10.','## Revised rating: 7/10','Current rating = 7/10'].forEach(function(sp){
-  check(crit('The ask is weak.\n'+sp+'\n','critique').code===1,'the labeled rating lines: a critique with "'+sp+'" on line 2 must fail');
-  check(crit(sp+'\nThe ask is weak.\n','critique').code===1,'the labeled rating lines: a critique opening with "'+sp+'" must fail');
-  check(crit('I agree with Test Beta.\n'+sp+'\n','crew').code===1,'the labeled rating lines: a second pass with "'+sp+'" must fail');
-});
-['Previous rating: 8/10','Earlier rating: 8/10','Their rating: 8/10','My overall final rating: 8/10','Overall rating: 8/10 for the close alone','Overall, rating: 8/10'].forEach(function(sp){
-  check(crit('The ask is weak.\n'+sp+'\n','critique').code===0,'the labeled rating lines: "'+sp+'" is no rating line of this read');
-});
-(function(){
-  var f=path.join(tmp,'labels.answer.md'); fs.writeFileSync(f,'The ask is weak.\n'+new Array(301).join('my ')+'rating: 7/10\n'+'overall'+new Array(5001).join(' ')+'rating: 7/10\n'+new Array(5001).join(' ')+'final rating: 7/10'+new Array(5001).join(' ')+'x\nMore.\n');
-  var t=Date.now(), r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract','critique'],{encoding:'utf8',timeout:10000});
-  check(r.status===0&&Date.now()-t<5000,'the labeled rating lines: 300 label words before a rating, and a label before and after 5,000 spaces, are read at once as prose; exit '+r.status+' after '+(Date.now()-t)+' ms');
-})();
+check(c3.code===0&&c3.summary&&c3.summary.rating===null,'critique: a RATING line on line 2 is the seat\'s words, no number; got '+c3.first);
+check(crit('RATING: 6/10\nThe ask is weak.\n','critique').summary.rating===null,'critique: a RATING line that opens a critique is ignored, no number');
+check(crit('I agree with Test Beta.\n\nRATING: 8/10\n','crew').code===0,'crew: a RATING line in the second pass is no error');
+check(crit('NO RED FLAGS\nNone.\nRATING: 9/10\n','redflag').code===0,'redflag: a RATING line after the first line is no error');
+var two=crit('RATING: 8/10\nThe ask lands.\nRATING: 7/10\n','rating');
+check(two.code===0&&two.summary.rating===8,'rating: the one number is the first line\'s; a later RATING line is words');
+
 // The pattern reads a line once: a rating followed by a long run of spaces and one more character took the checker,
 // and every render after it, minutes on d130d62 (200 spaces 0.2 s, 400 spaces 2.4 s, 800 spaces past 20 s).
 (function(){
   var f=path.join(tmp,'spaces.answer.md'); fs.writeFileSync(f,'The ask is weak.\nRATING: 7/10'+new Array(5001).join(' ')+'x\nMore.\n');
   var t=Date.now(), r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract','critique'],{encoding:'utf8',timeout:10000});
   check(r.status===0&&Date.now()-t<5000,'a rating before 5,000 spaces and a letter: the check must return at once and pass the line as prose; exit '+r.status+' after '+(Date.now()-t)+' ms');
-})();
-// The quoted words of a rated answer are put aside in one walk (lib.dropQuoted, the credit reader's; the sweep after
-// the cross-read of a2a59d2): a pattern looked for the closing mark again from every opening one, so 20,000 curly
-// opening marks on one line held the checker, and every packet and render after it, 0.7 s each, and 200,000 past a
-// minute. On 20,000 random short lines the walk blanks quoted stretches place for place and changes nothing else,
-// and the real checker reads a long run at once.
-(function(){
-  var L=String.fromCharCode(0x201C), R=String.fromCharCode(0x201D), l=String.fromCharCode(0x2018), r=String.fromCharCode(0x2019);
-  var al=[L,R,l,r,'"','"',"'",'a',' ','b','.',L,l,'\r','5','`','*','\u00AB','\u00BB','\\'];
-  var seed=31, bad=0, first=null, blanked=0;
-  function rnd(k){ seed=(seed*1103515245+12345)&0x7fffffff; return seed%k; }
-  for(var i=0;i<20000;i++){
-    var s='', n=rnd(22); for(var j=0;j<n;j++)s+=al[rnd(al.length)];
-    var o=lib.dropQuoted(s), ok=o.length===s.length;
-    for(var k=0;ok&&k<s.length;k++)if(o[k]!==s[k]&&o[k]!==' ')ok=false;
-    if(o!==s)blanked++;
-    if(!ok){ bad++; if(first===null)first=s; }
-  }
-  check(bad===0&&blanked>0,'quoted words: the walk blanks quoted stretches place for place and changes nothing else; '+bad+' of 20,000 lines broke that, the first '+JSON.stringify(first));
-  function squeeze(t){ return t.replace(/ +/g,' '); }
-  check(squeeze(lib.dropQuoted('The note reads "ship it" and '+L+'kill it'+R+' and '+l+'hold'+r+' here.'))==='The note reads and and here.'&&lib.dropQuoted('An opening '+L+' with no closer, and "one more')==='An opening '+L+' with no closer, and "one more'&&lib.dropQuoted('')==='','quoted words: each quoted stretch of a line is blank, and a mark with no closer on its line stays as written');
-  [['curly double',L],['curly single',l],['curly double and a letter',L+'a'],['straight double and a space','" ']].forEach(function(c){
-    var f=path.join(tmp,'quotes-'+c[0].replace(/ /g,'-')+'.answer.md'); fs.writeFileSync(f,'RATING: 4/10\nNot ready: the ask hides. '+c[1].repeat(Math.ceil(200000/c[1].length)).trimEnd()+'\n');
-    var t=Date.now(), q=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract','rating'],{encoding:'utf8',timeout:20000}), ms=Date.now()-t;
-    check(q.status!==null&&!q.error&&ms<5000,'quoted words, 200,000 characters of '+c[0]+' opening marks: the check must return at once; status '+q.status+(q.error?' '+q.error.code:'')+' after '+ms+' ms');
-  });
-})();
-// The verdict phrases of an answer are read in one pass (the same sweep): each phrase walked back to its clause's start
-// and looked ahead for its clause's end over the rest of the text, so an answer over its cap, a long text of phrases
-// with no point in it, held the checker and every render of that failed read (200,000 characters of "ready to send":
-// 14.7 s on a2a59d2; "not ready to send" 12 s). The real checker returns at once, and names the cap.
-(function(){
-  [['ready to send ','ready'],['not ready to send ','not-ready'],['do not send it ','not-ready'],['I would not send it ','not-ready']].forEach(function(c){
-    var body=c[0].repeat(Math.ceil(400000/c[0].length)).trimEnd();
-    var f=path.join(tmp,'phrases-'+c[0].trim().replace(/ /g,'-')+'.answer.md'); fs.writeFileSync(f,'RATING: 5/10\nFine as it stands\n\n'+body+'\n');
-    var t=Date.now(), q=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--contract','rating'],{encoding:'utf8',timeout:20000}), ms=Date.now()-t;
-    check(q.status===1&&!q.error&&ms<6000&&/over the cap/.test(String(q.stdout)+String(q.stderr)),'verdict phrases, 400,000 characters of "'+c[0].trim()+'": the check must return at once and name the cap; status '+q.status+(q.error?' '+q.error.code:'')+' after '+ms+' ms: '+(String(q.stdout)+String(q.stderr)).slice(0,160));
-    var found=lib.verdictPhrases(body.slice(0,4000)+'. The close is good');
-    check(found.length>0&&found.every(function(x){ return x.verdict===c[1]; }),'verdict phrases, a run of "'+c[0].trim()+'": each is read as '+c[1]+', got '+JSON.stringify(found.slice(0,2))+' of '+found.length);
-  });
-  // The clause before a phrase is its last 60 characters; the clause after it ends at the next point, and its
-  // clause word counts up to the first comma or dash.
-  var far='not '+'x'.repeat(57)+' ready to send', near='not '+'x'.repeat(40)+' ready to send';
-  check(lib.verdictOf(far).verdict==='ready'&&lib.verdictOf(near).verdict==='not-ready','verdict phrases: a negation more than 60 characters before a ready phrase is out of its clause, one inside them is read; got '+lib.verdictOf(far).verdict+' and '+lib.verdictOf(near).verdict);
-  check(lib.verdictOf('I would not send the pricing. Anything yet is fine.')===null&&lib.verdictOf('I would not send the pricing, yet the close is fine.')===null&&lib.verdictOf('I would not send the pricing yet, the close is fine.').verdict==='not-ready'&&lib.verdictOf('I would not send the pricing. I would not ship the table yet.').index===32&&lib.verdictOf('I would not ship the table \u2014 yet.')===null&&lib.verdictOf('I would not ship the table as written \u2014 fix it.').verdict==='not-ready','verdict phrases: a clause word past the clause\'s end or past its first comma is not the clause\'s, and each phrase is read with its own clause');
-  var two=lib.verdictPhrases('I would not send it. You should not publish the phone number beside it, and I would not ship the table. Fix the close, as written it drags; I would not ship the rest yet.');
-  check(two.length===2&&two[0].index===2&&two[1].phrase==='would not ship'&&two[1].index===142,'verdict phrases: a clause end, a comma and a clause word behind a later phrase are not that phrase\'s; of four phrases the first and the last are verdicts, got '+JSON.stringify(two));
 })();
 var ov=named('seat-1.answer.md','S/N RATIO: 70%\nx\n',['--contract','sn']);
 check(ov.code===0&&ov.summary.contract==='sn','--contract sn on a plain answer file should apply the sn contract');
@@ -373,11 +205,11 @@ check(named('seat-1.answer.md','RATING: 8/10\nx\n',['--contract','nope']).code==
 var cr=named('seat-1.answer.md','The ask lands, but the close reads like an apology.\nCut the last paragraph.\n',['--contract','critique']);
 check(cr.code===0&&cr.summary&&cr.summary.contract==='critique'&&cr.summary.rating===null&&cr.summary.word_cap===500,'critique: a plain critique should pass under 500, got '+cr.code+' '+JSON.stringify(cr.summary));
 var crr=named('seat-1.answer.md','RATING: 8/10\nThe ask lands.\n',['--contract','critique']);
-check(crr.code===1&&/asked for no rating/.test(crr.first),'critique: a RATING line must fail, got '+crr.first);
-check(named('seat-1.answer.md','rating: 8\nThe ask lands.\n',['--contract','critique']).code===1,'critique: a lowercase rating line must fail too');
+check(crr.code===0&&crr.summary.rating===null&&crr.summary.contract==='critique','critique: a RATING line where none was asked is no error and no number, got '+crr.first);
+check(named('seat-1.answer.md','rating: 8\nThe ask lands.\n',['--contract','critique']).code===0,'critique: a lowercase rating line is words too');
 check(named('seat-1.answer.md','\n\n',['--contract','critique']).code===1,'critique: an empty answer must fail');
 check(named('seat-1.answer.md','Critique.\n'+new Array(520).join('word ')+'\n',['--contract','critique']).code===1,'critique: over 500 words must fail');
-check(lib.checkAnswer('No rating here, just the critique.\n',null,'critique').ok===true&&lib.checkAnswer('RATING: 6/10\nx\n',null,'critique').ok===false,'critique: lib.checkAnswer disagrees with the script');
+check(lib.checkAnswer('No rating here, just the critique.\n',null,'critique').ok===true&&lib.checkAnswer('RATING: 6/10\nx\n',null,'critique').ok===true&&lib.checkAnswer('RATING: 6/10\nx\n',null,'critique').rating===null,'critique: lib.checkAnswer disagrees with the script');
 // With --run the contract comes from the packet: a <nn>-battle packet asks for no rating unless --rerate.
 fs.writeFileSync(path.join(capRun,'rounds','01-sparring','seat-1.answer.md'),good);
 var pk2=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',capRun,'--round','02-battle','--seat','seat-1'],{encoding:'utf8'});
@@ -385,7 +217,7 @@ check(pk2.status===0,'battle packet: exit '+pk2.status+' '+pk2.stderr);
 var bAns=path.join(capRun,'rounds','02-battle','seat-1.answer.md');
 fs.writeFileSync(bAns,'RATING: 8/10\nStill fine.\n');
 var b1=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),bAns,'--run',capRun],{encoding:'utf8'});
-check(b1.status===1&&/asked for no rating/.test(b1.stdout)&&/"contract":"critique"/.test(b1.stdout),'battle without rerate: a RATING answer should fail the critique contract, got '+b1.stdout.split('\n')[0]);
+check(/"contract":"critique"/.test(b1.stdout)&&/"rating":null/.test(b1.stdout)&&!/rating/i.test(b1.stdout.split('\n')[0].replace(/^.*?: FAIL /,'')),'battle without rerate: the critique contract, and a RATING line is no reason and no number, got '+b1.stdout.split('\n')[0]);
 fs.writeFileSync(bAns,'Still fine. The ask lands and the close holds.\n');
 var b2=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),bAns,'--run',capRun],{encoding:'utf8'});
 check(b2.status===0&&/OK critique, no rating this round/.test(b2.stdout),'battle without rerate: a critique should pass, got '+b2.stdout.split('\n')[0]);
@@ -399,7 +231,7 @@ check(cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),rAns,'
 // With the packet.built line gone, the packet file's no-rating line still gives the contract.
 fs.writeFileSync(capLog,fs.readFileSync(capLog,'utf8').split('\n').filter(function(l){return l&&!(l.indexOf('packet.built')>=0&&l.indexOf('02-battle')>=0);}).join('\n')+'\n');
 fs.writeFileSync(bAns,'RATING: 8/10\nStill fine.\n');
-check(cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),bAns,'--run',capRun],{encoding:'utf8'}).status===1,'contract from the packet file: the no-rating line should apply when the log line is gone');
+check(/"contract":"critique"/.test(cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),bAns,'--run',capRun],{encoding:'utf8'}).stdout),'contract from the packet file: the no-rating line should apply when the log line is gone');
 
 // Misuse exits 2.
 var mis=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js')],{encoding:'utf8'});
@@ -419,7 +251,7 @@ check(missing.status===2,'missing file: expected exit 2, got '+missing.status);
 var soProj=path.join(tmp,'so'); fs.mkdirSync(soProj);
 fs.writeFileSync(path.join(soProj,'draft.md'),'A draft.\n');
 var soRun=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','draft.md','--name','second'],{cwd:soProj,encoding:'utf8'}).stdout.trim();
-function soPacket(round,extra){ return cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',soRun,'--round',round,'--seat','seat-1'].concat(extra||[]),{encoding:'utf8'}); }
+function soPacket(round,extra){ return cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',soRun,'--round',round,'--seat','seat-1'].concat(/sparring$/.test(round)?['--rate']:[]).concat(extra||[]),{encoding:'utf8'}); }
 function soCheck(f){ var r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--run',soRun],{encoding:'utf8'}); var lines=r.stdout.trim().split('\n'); return {code:r.status,first:lines[0],summary:JSON.parse(lines[lines.length-1])}; }
 function soLog(){ return fs.readFileSync(path.join(soRun,'log.jsonl'),'utf8').trim().split('\n').map(function(l){return JSON.parse(l);}); }
 soPacket('01-sparring');

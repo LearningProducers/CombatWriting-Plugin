@@ -94,7 +94,7 @@ try{
   fs.writeFileSync(path.join(proj,'draft.md'),'Dear board,\n\nBuy the company. It is cheap.\n\nYours.\n');
   function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
   var run=node('new-run.js',['--draft','draft.md','--name','live','--stage','sparring','--session-model','live proof']).stdout.trim();
-  node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1']);
+  node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-1']);
   var packet=path.join(run,'rounds','01-sparring','seat-1.packet.md'), answer=path.join(run,'rounds','01-sparring','seat-1.answer.md');
   // Another seat's answer to the round in progress, inside the run and beside the packet: closed to this seat.
   var other=path.join(run,'rounds','01-sparring','seat-2.answer.md');

@@ -3,7 +3,7 @@
 //
 //   node packet.js --run <run folder> --round <nn-kind> --seat <seat id>
 //                  [--draft <draft file name in the run>] [--question <file>]
-//                  [--sfq <file>] [--sn <file>] [--n <file>] [--fq <file>] [--rerate]
+//                  [--sfq <file>] [--sn <file>] [--n <file>] [--fq <file>] [--rate | --rerate]
 //                  [--cold] [--final sn|redflag] [--word-cap <n>]
 //
 // Reads the draft (the newest draft file in the run unless --draft names one), brief.md and
@@ -45,9 +45,9 @@
 // --question <file>: a question or note to this seat alone (a seat line). It rides with any
 //   of the above. In a battle round with no --sn or --sfq it shares nothing: the round went
 //   to the named seats only, and the record marks the others "not asked".
-// --rerate: the round asks for a rating. A battle round (<nn>-battle) asks for no rating
-//   without it: the seat opens with its critique and writes no RATING line, and the record
-//   shows the round as a critique. Every other round kind asks for a rating as before.
+// --rate, or --rerate: the person asked for a rating. Without it no round asks for one: the seat
+//   answers what the person asked, feedback by default, and the record shows the round as a critique.
+//   With it, the seat's first line is RATING: X/10, never 7.
 // --cold: the cold read (step 4). No brief, no other answers.
 // --final sn|redflag: the app's two final reads (step 14), one packet each, with the
 //   app's prompt verbatim, no other seats' answers, and the app's first-line contract.
@@ -60,14 +60,13 @@
 // the truth of the rest is read by the other seats and by the person.
 //
 // Every packet's Contract section carries lib.SIGNAL_LINE, hardwired: no thinking
-// out loud in the answer. A rating or critique packet also says the first sentence after the
-// first line is the seat's verdict in one line, the line the board frames; and a rating packet
-// says the number and the verdict must agree (checked by check-answer.js).
+// out loud in the answer. No packet asks for a verdict or a readiness call unless the person's
+// prompt does: the seat answers the prompt.
 //
 // A first round that is a battle round (any stage may be skipped, the order is the
 // person's choice): there is no previous round, so --sn and --sfq carry no other seat's answer
 // and the packet says so in one line; a plain battle packet asks for a first critique (or a
-// first rating with --rerate) instead of the synthesis prompt; --fq, --n and --question work
+// first rating with --rate) instead of the synthesis prompt; --fq, --n and --question work
 // as in any round.
 
 var fs=require('fs'), path=require('path');
@@ -107,17 +106,17 @@ var question=fileArg('question'), sfq=fileArg('sfq'), sn=fileArg('sn'), nav=file
 if([sfq,sn,nav,fq].filter(Boolean).length>1)lib.die('--sfq, --sn, --n and --fq do not ride together; pick one');
 if((sfq||sn||nav||fq)&&(cold||finalMode))lib.die('--sfq, --sn, --n and --fq do not ride with --cold or --final');
 if(question&&finalMode)lib.die('--question has no place in a final read');
-var rerate=args.rerate===true;
-if(rerate&&finalMode)lib.die('--rerate has no place in a final read');
+var rerate=args.rerate===true||args.rate===true;
+if(rerate&&finalMode)lib.die('--rate has no place in a final read');
 // The second pass of a first round (issue 88): --crew builds <seat>.crew.packet.md carrying this same
 // round's first-pass answers, asking for To the crew alone; it rides with nothing else.
 var crewPass=args.crew===true;
 if(crewPass&&(cold||finalMode||question||sfq||sn||nav||fq||rerate))lib.die('--crew rides alone: it is the second pass of the round, built after every seat answered');
 if(crewPass&&lib.roundKind(args.round)!=='battle')lib.die('--crew is a battle round\'s second pass; the round is '+args.round);
 if(crewPass&&!fs.existsSync(path.join(runDir,'rounds',args.round)))lib.die('--crew needs the round\'s first pass on disk: '+args.round+' has no folder');
-// The contract this packet asks for: the final reads' own lines; no rating in a battle round
-// unless --rerate; a rating everywhere else; the second pass its own.
-var contract=finalMode?finalMode:crewPass?'crew':(lib.roundKind(args.round)==='battle'&&!rerate)?'critique':'rating';
+// The contract this packet asks for: the final reads' own lines; the second pass its own; a rating only when the
+// person asked for one (--rate or --rerate); else the seat's answer to what the person asked.
+var contract=finalMode?finalMode:crewPass?'crew':rerate?'rating':'critique';
 var rated=contract==='rating';
 
 // One final round reads one draft (Astra's rating of e447d34, finding 10): the round's first final packet names it, and
@@ -143,7 +142,7 @@ var reader=(!cold&&!finalMode)?lib.readReader(runDir):null;
 var prev=(cold||finalMode)?null:crewPass?args.round:lib.previousRound(runDir,args.round);
 var seatAlone=!!question&&!sn&&!sfq&&!nav&&!fq&&lib.roundKind(args.round)==='battle';
 // A sparring round shares nothing even after earlier rounds (sparring is each seat reading alone;
-// debate is the round that shares), so sparring after battle is a read and a rating on the draft.
+// debate is the round that shares), so sparring after battle is a read of the draft.
 var shares=!!prev&&!nav&&!fq&&!seatAlone&&lib.roundKind(args.round)!=='sparring';
 var prevAnswers=shares?lib.roundAnswers(runDir,prev,seats):[];
 // The second pass reads this round's own first-pass answer, not an earlier round's.
@@ -162,7 +161,7 @@ if(!crewPass)missing.forEach(function(o){ if(!o.notAsked){ var cp=lib.crewPassOf
 var carriedAny=carried.length+Object.keys(secondOnly).length;
 var synthesis=shares&&!crewPass;
 // The two sections (issue 80): a battle packet that carries the other seats' answers asks for an
-// Answer section and a To the crew section; debate (sparring's sharing round) keeps the rating-first read.
+// Answer section and a To the crew section; debate (sparring's sharing round) keeps the one read.
 var sections=shares&&!crewPass&&lib.roundKind(args.round)==='battle';
 // The first round of a run, by a battle command: nothing earlier to carry or to hold against.
 var firstRound=!prev&&!cold&&!finalMode&&lib.roundKind(args.round)==='battle';
@@ -223,8 +222,8 @@ else{
   if(nav){out.push('Navigation (N): '+nav.text);out.push('');}
   if(fq){out.push('Focus question (FQ): '+fq.text);out.push('');}
   if(question){out.push(question.text);}
-  else if(fq){out.push('Answer the focus question above on the draft below'+(rated?', then rate the draft again.':'.'));}
-  else if(nav){out.push('Answer the navigation above on the draft below'+(rated?', then rate the draft again.':'.'));}
+  else if(fq){out.push('Answer the focus question above on the draft below'+(rated?', then rate the draft.':'.'));}
+  else if(nav){out.push('Answer the navigation above on the draft below'+(rated?', then rate the draft.':'.'));}
   // The person's prompt is the task (issue 106): the plugin's default critique ask rode under every sn:
   // and sfq: and asked for a critique the person never asked for; it stays for a plain sharing round alone.
   else if(synthesisTerm){out.push('Answer the '+(sn?'synthesis navigation':'synthesis focus question')+' above on the draft below'+(rated?', then rate the draft.':'.'));}
@@ -234,12 +233,11 @@ else{
   // pass of its own) asks for no other seat's quote: the line below for a round with nothing carried says so.
   if(synthesis&&carriedAny){
     out.push('');
-    out.push('Read your own earlier turn and the other seats\' answers below before you write. Quote the other seats by model name as the packet labels them (never by seat number alone), in double quotes, word for word, where you agree or disagree.'
-      +(rated?' '+lib.MOVED_BY_LINE:''));
+    out.push('Read your own earlier turn and the other seats\' answers below before you write. Quote the other seats by model name as the packet labels them (never by seat number alone), in double quotes, word for word, where you agree or disagree.');
     if(prevDraft&&prevDraft!==draftName)out.push('The draft below is '+draftName+'. The answers below were written about '+prevDraft+'. '+(rated?'Rate':'Read')+' the draft below.');
   }else if((nav||fq||seatAlone||!shares||!carriedAny)&&own){
     out.push('');
-    out.push('Read your own earlier turn below before you write.'+(rated?' If your new rating differs from your latest one, say why; no other seat is carried here, so a changed rating has no quote to rest on and is recorded as a flip without one. If you hold your rating, say Stand and why.':''));
+    out.push('Read your own earlier turn below before you write.');
   }
 }
 out.push('');
@@ -256,11 +254,11 @@ else if(finalMode==='redflag'){
 else if(contract==='crew')out.push(lib.NO_RATING_LINE+' Open with your reply to the other seats; the whole answer is To the crew. Under '+cap+' words.');
 else if(contract==='critique')out.push(lib.NO_RATING_LINE+' '+(sections
   ?(prompted?lib.SECTIONS_LINE_PROMPTED+' '+(rewrite?lib.REWRITE_LINE:lib.PROMPT_FIRST_LINE):lib.SECTIONS_LINE+' In the Answer, your critique of the structure and content of the draft, with specific evidence from it.')+' Under '+cap+' words in all.'
-  :(prompted?(rewrite?lib.REWRITE_LINE:lib.PROMPT_FIRST_LINE):lib.VERDICT_SENTENCE_LINE_CRITIQUE+' Then your critique of the structure and content of the draft, with specific evidence from it.')+' Under '+cap+' words.'));
+  :(prompted?(rewrite?lib.REWRITE_LINE:lib.PROMPT_FIRST_LINE):'Your critique of the structure and content of the draft, with specific evidence from it.')+' Under '+cap+' words.'));
 else{
-  out.push('Your first line must be exactly `RATING: X/10`, uppercase, X a whole number from 1 to 10, never 7, nothing else on that line. '+(sections?lib.SECTIONS_LINE+' In the Answer, your reasoning with specific evidence from the draft. Under '+cap+' words in all.':lib.VERDICT_SENTENCE_LINE+' Then your reasoning with specific evidence from the draft. Under '+cap+' words.')+(rewrite?' '+lib.REWRITE_LINE:'')+' The number and the verdict must agree: 8 to 10 is a working document, 1 to 6 a problem document; an 8 or more that says the draft is not send-ready, or a 6 or less that says it ships as it is, is a failed read.');
-  // The line and the number the build logs (own_rating_was) are one: the flip check reads the number from the log.
-  if(ownRated){var lastRating=lib.parseRating(ownRated.text);if(lastRating!==null){statedWas=lastRating;out.push('Your latest rating was '+lastRating+'/10, in round '+ownRated.round+'. A new number is held against it.');}}
+  out.push(lib.RATING_FIRST_LINE+' '+(sections?(prompted?lib.SECTIONS_LINE_PROMPTED+' '+(rewrite?lib.REWRITE_LINE:lib.PROMPT_FIRST_LINE):lib.SECTIONS_LINE+' In the Answer, your reasoning with specific evidence from the draft.')+' Under '+cap+' words in all.':(prompted?(rewrite?lib.REWRITE_LINE:lib.PROMPT_FIRST_LINE):'Then your reasoning with specific evidence from the draft.'+(rewrite?' '+lib.REWRITE_LINE:''))+' Under '+cap+' words.'));
+  // The line and the number the build logs (own_rating_was) are one: the record reads the number from the log.
+  if(ownRated){var lastRating=lib.parseRating(ownRated.text);if(lastRating!==null){statedWas=lastRating;out.push('Your latest rating was '+lastRating+'/10, in round '+ownRated.round+'. '+lib.CHANGED_RATING_LINE);}}
 }
 if(linked){out.push('');out.push(lib.LINKS_UNREAD_LINE);}
 out.push('');
@@ -331,11 +329,10 @@ if(shares){
   marks.carried=out.length;
   out.push('');
   out.push(crewPass?'## The other seats\' answers (this round, first pass)':'## The other seats\' answers (round '+prev+')');
-  // Each passage stands in its own fence under its own reference line (lib.passageLine), outside every fence: a
-  // changed rating credits a passage by that reference (lib.MOVED_BY_LINE), and the flip check reads the lines back.
+  // Each answer stands in its own fence; a second pass stands in its own under a line saying so (lib.crewPassLine),
+  // outside every fence, naming the model that wrote it when that is another.
   function passage(seatId,pass,text,by){
-    var ref=lib.passageRef(seatId,pass);
-    if(ref){ out.push(lib.passageLine(ref,pass,by)); out.push(''); }
+    if(pass==='crew'){ out.push(lib.crewPassLine(by)); out.push(''); }
     out.push(lib.fenceLine(lib.FENCES.answer,'BEGIN',mark));
     out.push(text.trimEnd());
     out.push(lib.fenceLine(lib.FENCES.answer,'END',mark));

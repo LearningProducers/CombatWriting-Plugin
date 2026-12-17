@@ -58,7 +58,7 @@ var r2=node('new-run.js',['--draft','draft.md','--name','second','--stage','spar
 var run2=r2.stdout.trim();
 check(r1.status===0&&r2.status===0,'two runs made');
 // Round and ship the second.
-node('packet.js',['--run',run2,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',run2,'--round','01-sparring','--seat','seat-1']);
 fs.writeFileSync(path.join(run2,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nShips as is.\n');
 fs.writeFileSync(path.join(proj,'ship.md'),'email to the board\n');
 var sh=node('champion.js',['--run',run2,'--kind','shipped','--file','ship.md','--at','2026-10-31T12:00:00Z']);
@@ -99,7 +99,7 @@ var run3=r3.stdout.trim();
 node('packet.js',['--run',run3,'--round','01-battle','--seat','seat-1']);
 var r4=node('new-run.js',['--draft','draft.md','--name','fourth','--stage','sparring','--model','Test Model']);
 var run4=r4.stdout.trim();
-node('packet.js',['--run',run4,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',run4,'--round','01-sparring','--seat','seat-1']);
 var pk=node('runs.js',['--pick']);
 var picked=JSON.parse(pk.stdout);
 check(pk.status===0&&picked.length===3&&picked.every(function(e){return e.id&&e.slug&&e.dir&&e.label===e.slug&&typeof e.description==='string'&&e.stage&&e.active;}),'runs.js --pick: a JSON array of the open runs with id, slug, dir, label, description, stage, active: '+pk.stdout);

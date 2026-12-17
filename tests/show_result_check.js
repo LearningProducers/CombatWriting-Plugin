@@ -134,7 +134,7 @@ fs.writeFileSync(path.join(proj,'draft.md'),'Dear board, buy the company. The as
 fs.writeFileSync(path.join(proj,'brief.md'),'CEO. Get a yes.\n');
 function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
 var run=node('new-run.js',['--draft','draft.md','--brief','brief.md','--name','show','--model','Test Model']).stdout.trim();
-node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-1']);
 fs.writeFileSync(path.join(run,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands in the first line.\n');
 node('check-answer.js',[path.join(run,'rounds','01-sparring','seat-1.answer.md'),'--run',run]);
 var shortForm=node('render-record.js',['--run',run,'--short']).stdout;
@@ -366,7 +366,7 @@ var runM=node('new-run.js',['--draft','draft.md','--brief','brief.md','--name','
 var seatsFileM=path.join(runM,'seats.json'), sjM=JSON.parse(fs.readFileSync(seatsFileM,'utf8'));
 sjM.seats.push({id:'seat-3',model:'outside-test',company:'Example',provider:'test-fixture',source:'test fixture: an outside seat as the add-on would register it'});
 fs.writeFileSync(seatsFileM,JSON.stringify(sjM,null,2)+'\n');
-['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',runM,'--round','01-sparring','--seat',s]); });
+['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--rate','--run',runM,'--round','01-sparring','--seat',s]); });
 function packetM(round,seat,kind){ return path.join(runM,'rounds',round,seat+(kind?'.'+kind:'')+'.packet.md'); }
 function answerM(round,seat,kind){ return path.join(runM,'rounds',round,seat+(kind?'.'+kind:'')+'.answer.md'); }
 ['seat-1','seat-2','seat-3'].forEach(function(s){ fs.writeFileSync(answerM('01-sparring',s),'RATING: 8/10\nThe ask lands in the first line.\n'); });
@@ -639,7 +639,7 @@ if(haveFifo&&fifo(pickerFile)){
     var r=call(post(chO,chLine),okOpener), ctx=ctxOf(r);
     check(/on the person's screen already/.test(ctx)&&/text Next line/.test(ctx)&&/champion\.js --run <folder> --next/.test(ctx)&&!/open the Next picker/.test(ctx)&&!/naming the round just run/.test(ctx),'after champion shipped ('+c[0]+'): the opener alone must hand the champion\'s context (the text Next line, no picker, no round line); got '+JSON.stringify(ctx.slice(-260)));
   });
-  node('packet.js',['--run',chRun,'--round','01-sparring','--seat','seat-1']);
+  node('packet.js',['--rate','--run',chRun,'--round','01-sparring','--seat','seat-1']);
   var later=call(post(chO,chLine),okOpener);
   check(isOn(later),'after champion shipped, then a round: the opener alone hands the round\'s context again; got '+JSON.stringify(ctxOf(later).slice(-160)));
 })();

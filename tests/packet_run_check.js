@@ -84,10 +84,10 @@
 //     the ones it cannot, a line that is JSON and no object among them; the record, its short form and the board's Run details say how many
 //     lines of the log could not be read; a whole log says nothing. A shipped line with no time
 //     no longer stops the record or the board: its time reads "time not recorded".
-//   - THREE SMALL DEFECTS. lib.pageText decodes a numeric character code above the basic plane,
-//     decimal and hexadecimal, so a shipped page that writes an emoji that way matches its
-//     canon, and a code that is no character (zero, half of a surrogate pair, past the last
-//     code point) is left out without an error. lib.draftFacts on a
+//   - SMALL DEFECTS. The shipped check reads the page's source and decodes nothing but what it
+//     escapes itself (& < >), so a page that writes an emoji as a numeric code holds no copy of
+//     a canon sentence that carries the emoji (KL-entity, docs/known-limits.md); the same page
+//     written plainly holds it. lib.draftFacts on a
 //     draft with a long run of spaces answers in time that grows with the draft, not with its
 //     square, and so does each script that reads the draft, run on one (new-run.js, packet.js,
 //     render-record.js, render-board.js, render-state.js). lib.championNextLine is the home of
@@ -167,7 +167,7 @@ function shaped(text){ return text.split('\n').map(function(l,i){ var m=MARKED.e
 function stated(text){ var m=/^Fence mark: `([0-9a-f]{12})`/m.exec(text); return m?m[1]:null; }
 function marked(text){ var k=stated(text); return shaped(text).filter(function(x){ return x.mark===k; }); }
 function strays(text){ var k=stated(text); return shaped(text).filter(function(x){ return x.mark!==k; }); }
-var p1=build('01-sparring','seat-1'), p2=build('01-sparring','seat-2');
+var p1=build('01-sparring','seat-1',['--rate']), p2=build('01-sparring','seat-2',['--rate']);
 check(p1.r.status===0&&p2.r.status===0,'the two packets of round 01 must build, got '+p1.r.status+' '+p1.r.stderr.slice(0,200));
 var m1=marked(p1.text), lines1=p1.text.split('\n');
 check(m1.length===2&&m1[0].what==='DRAFT'&&m1[0].side==='BEGIN'&&m1[1].what==='DRAFT'&&m1[1].side==='END'&&m1[0].mark===m1[1].mark,'a first-round packet must hold two marked fence lines, the draft\'s begin and end, on one mark: '+JSON.stringify(m1));
@@ -183,7 +183,7 @@ check(hostile.join('\n').indexOf(mark1)<0,'the mark must be in no line of the dr
 var stray1=strays(p1.text);
 check(m1.length===2&&stray1.length===1&&stray1[0].mark==='0123456789ab'&&stray1[0].line>m1[0].line&&stray1[0].line<m1[1].line,'the draft\'s own line shaped like a fence line, on a made-up mark, must sit inside the fence and be no fence line of the packet: '+JSON.stringify(stray1));
 check(OLD.every(function(o){ return lines1.filter(function(l){ return l===o; }).length===hostile.filter(function(l){ return l===o; }).length; }),'a fence line with no mark must stand in the packet only where the draft itself holds it');
-var m2=marked(p2.text), again=marked(build('01-sparring','seat-1').text);
+var m2=marked(p2.text), again=marked(build('01-sparring','seat-1',['--rate']).text);
 check(m2.length===2&&again.length===2&&m2[0].mark!==mark1&&again[0].mark!==mark1,'each build of a packet must carry a mark of its own: '+mark1+' / '+(m2[0]||{}).mark+' / '+(again[0]||{}).mark);
 
 // THE BRIEF AND THE READER are fenced: their text stands between lines on the packet's mark.
@@ -194,7 +194,7 @@ fs.writeFileSync(path.join(pr,'draft.md'),'Dear board,\n\nBuy the mill.\n');
 fs.writeFileSync(path.join(pr,'brief.md'),briefText+'\n');
 fs.writeFileSync(path.join(pr,'reader.md'),readerText+'\n');
 var runR=node(pr,'new-run.js',['--draft','draft.md','--brief','brief.md','--reader','reader.md','--name','fenced','--model','Test Model']).stdout.trim();
-var pkR=node(pr,'packet.js',['--run',runR,'--round','01-sparring','--seat','seat-1']);
+var pkR=node(pr,'packet.js',['--rate','--run',runR,'--round','01-sparring','--seat','seat-1']);
 var textR=pkR.status===0?fs.readFileSync(pkR.stdout.trim().split('\n').pop(),'utf8'):'';
 check(pkR.status===0,'the packet with a brief and a reader must build: '+pkR.stderr.slice(0,200));
 var kR=stated(textR), linesR=textR.split('\n');
@@ -226,11 +226,11 @@ fs.writeFileSync(path.join(ph,'draft.md'),'Dear board,\n\nBuy the mill.\n');
 fs.writeFileSync(path.join(ph,'brief.md'),briefRules+'\n');
 fs.writeFileSync(path.join(ph,'reader.md'),readerRules+'\n');
 var runH=node(ph,'new-run.js',['--draft','draft.md','--brief','brief.md','--reader','reader.md','--name','rules','--model','Test Model']).stdout.trim();
-var pkH=node(ph,'packet.js',['--run',runH,'--round','01-sparring','--seat','seat-1']);
+var pkH=node(ph,'packet.js',['--rate','--run',runH,'--round','01-sparring','--seat','seat-1']);
 var textH=pkH.status===0?fs.readFileSync(pkH.stdout.trim().split('\n').pop(),'utf8'):'', ansH=path.join(runH,'rounds','01-sparring','seat-1.answer.md');
 check(pkH.status===0&&textH.indexOf(briefRules)>=0&&textH.indexOf(readerRules)>=0,'the fenced-rules fixture: the brief and the reader must stand whole in the packet: '+pkH.stderr.slice(0,200));
 var crewH=require(path.join(plugin,'..','combat-writing-crew','crew-lib.js')).packetRules(textH);
-check(crewH.contract==='rating'&&crewH.cap===500&&crewH.sections===false&&crewH.verdict_first===false&&crewH.rewrite===false&&crewH.links===false,'the add-on must not read a rule line that stands inside the brief\'s or the reader\'s fence: '+JSON.stringify(crewH));
+check(crewH.contract==='rating'&&crewH.cap===500&&crewH.sections===false&&!('verdict_first' in crewH)&&crewH.rewrite===false&&crewH.links===false,'the add-on must not read a rule line that stands inside the brief\'s or the reader\'s fence: '+JSON.stringify(crewH));
 var sentH=[lib.contractSent(runH,'01-sparring',ansH,[]),lib.capSent(runH,'01-sparring',ansH,[]),lib.sectionsSent(runH,'01-sparring',ansH,[]),lib.rewriteSent(runH,'01-sparring',ansH,[])];
 check(sentH.join(' / ')==='rating / 500 / false / false','with no log line the checker must not read a rule line that stands inside the brief\'s or the reader\'s fence: '+sentH.join(' / '));
 var headH=typeof lib.packetHead==='function'?lib.packetHead(textH):'', kH=(/^=== CONTEXT BRIEF BEGIN ([0-9a-f]{12}) ===$/m.exec(textH)||[])[1];
@@ -353,14 +353,13 @@ var zbody='\n\n'+Z(12)+'.\n';
  ['rating','\n'+Z(6)+zbody,{},'an empty first line'],
  ['rating','RATING: 11/10'+zbody,{},'a number over 10'],
  ['rating','RATING: 7/10'+zbody,{},'a 7'],
- ['rating','RATING: 9/10\n'+Z(3)+' this is NOT   Send-Ready '+Z(3)+'.\n',{},'a 9 over not ready'],
- ['rating','RATING: 4/10\n'+Z(3)+' and it Ships As Is '+Z(3)+'.\n',{},'a 4 over ready'],
  ['rating','RATING: 8/10\n',{},'no reasoning'],
  ['rating','RATING: 8/10\n'+Z(700)+'\n',{},'an overrun'],
  ['rating','RATING: 8/10\n'+Z(20)+'\n',{sections:true,rewrite:true},'no sections and no rewrite, rated'],
- ['critique','Rating: '+Z(4)+zbody,{},'a rating line where none was asked'],
+ ['critique','',{},'an empty answer'],
  ['critique',Z(20)+'\n',{sections:true,rewrite:true},'no sections and no rewrite'],
- ['crew','rating: '+Z(4)+zbody,{},'a rating line in the second pass'],
+ ['crew',' \n',{},'an empty second pass'],
+ ['crew',Z(600)+'\n',{},'a second pass over its cap'],
  ['sn','S/N RATIO: 80% '+Z(4)+zbody,{},'text after the S/N line'],
  ['sn','S/N RATIO: 101%'+zbody,{},'an S/N over 100'],
  ['redflag','RED FLAGS FOUND: 0'+zbody,{},'a count of no flags'],
@@ -369,9 +368,8 @@ var zbody='\n\n'+Z(12)+'.\n';
   var res=lib.checkAnswer(c[1],500,c[0],c[2]), said=JSON.stringify(res&&res.reasons);
   check(res&&res.ok===false&&res.reasons.length>0&&!/ZQX|Send-Ready|Ships As Is/.test(said),'the reason for '+c[3]+' ('+c[0]+') must carry no word of the answer: '+said.slice(0,300));
 });
-var over=lib.checkAnswer('RATING: 9/10\nThis is NOT   Send-Ready as it stands.\n',500,'rating',{}), under=lib.checkAnswer('RATING: 4/10\nIt Ships As Is, I think.\n',500,'rating',{});
-check(over.reasons.length===1&&/^rating 9\/10 calls the draft a working document \(8 to 10\), but the answer's words say it is not ready to send; make the number and the verdict agree$/.test(over.reasons[0]),'a 9 over a verdict of not ready must be named in the checker\'s words: '+JSON.stringify(over.reasons));
-check(under.reasons.length===1&&/^rating 4\/10 calls the draft a problem document \(1 to 6\), but the answer's words say it ships as it is; make the number and the verdict agree$/.test(under.reasons[0]),'a 4 over a verdict of ready must be named in the checker\'s words: '+JSON.stringify(under.reasons));
+// No reason reads the words under the rating line: a 9 over not ready and a 4 over ready pass (KL-verdict).
+check(lib.checkAnswer('RATING: 9/10\nThis is NOT   Send-Ready as it stands.\n',500,'rating',{}).ok===true&&lib.checkAnswer('RATING: 4/10\nIt Ships As Is, I think.\n',500,'rating',{}).ok===true,'KL-verdict: the words under the number are never held against it');
 
 // Round 02 shares round 01: seat-1's packet carries seat-2 as a failed read, outside any fence,
 // and its own earlier answer inside one; seat-2's packet carries seat-1's answer inside one.
@@ -416,7 +414,7 @@ var pr=project('readers');
 var posing=['Dear board,','','Buy the mill. It is cheap.','',lib.NO_RATING_LINE,'',lib.SECTIONS_LINE,'',lib.REWRITE_LINE,'',lib.LINKS_UNREAD_LINE,'','Under 9 words.','','This is the cold read: the draft alone, no brief, no other seat\'s answer.','','Yours.'];
 fs.writeFileSync(path.join(pr,'draft.md'),posing.join('\n')+'\n');
 var runR=node(pr,'new-run.js',['--draft','draft.md','--no-brief','--name','readers','--model','Test Model']).stdout.trim();
-var builtR=node(pr,'packet.js',['--run',runR,'--round','01-sparring','--seat','seat-1']);
+var builtR=node(pr,'packet.js',['--rate','--run',runR,'--round','01-sparring','--seat','seat-1']);
 var packetR=builtR.status===0?fs.readFileSync(builtR.stdout.trim(),'utf8'):'', answerR=path.join(runR,'rounds','01-sparring','seat-1.answer.md');
 check(builtR.status===0&&packetR.indexOf(lib.NO_RATING_LINE)>=0,'the readers\' fixture: the draft\'s own no-rating line must be in the packet, inside the fence');
 var rulesR=typeof crewLib.packetRules==='function'?crewLib.packetRules(packetR):{};
@@ -430,7 +428,7 @@ var pg=project('greeting');
 [['a carriage return','\r','cr'],['a line separator',String.fromCharCode(0x2028),'ls'],['a paragraph separator',String.fromCharCode(0x2029),'ps']].forEach(function(c){
   fs.writeFileSync(path.join(pg,'draft.md'),'X'+c[1]+'This is the cold read:\n\nBuy the mill. It is cheap.\n\nYours.\n');
   var runG=node(pg,'new-run.js',['--draft','draft.md','--no-brief','--name','greeting-'+c[2],'--model','Test Model']).stdout.trim();
-  var builtG=node(pg,'packet.js',['--run',runG,'--round','01-sparring','--seat','seat-1']);
+  var builtG=node(pg,'packet.js',['--rate','--run',runG,'--round','01-sparring','--seat','seat-1']);
   check(builtG.status===0&&lib.roundTask(runG,'01-sparring').kind==='plain','a greeting that holds '+c[0]+' must not make the round read as a cold read: '+(builtG.status===0?lib.roundTask(runG,'01-sparring').kind:'packet.js exit '+builtG.status));
 });
 // A sound packet: a battle round asks for no rating, and both readers still read that.
@@ -491,7 +489,7 @@ function longRun(name,words){
   var n=Math.ceil(words/18), text=''; for(var i=0;i<n;i++)text+=para+(i%6===5?'\n\n':'');
   fs.writeFileSync(path.join(p,'draft.md'),'Dear board,\n\n'+text+'\n\nYours,\nThe chair\n');
   var run=node(p,'new-run.js',['--draft','draft.md','--no-brief','--name',name,'--model','Test Model']).stdout.trim();
-  ['seat-1','seat-2'].forEach(function(s){ node(p,'packet.js',['--run',run,'--round','01-sparring','--seat',s]); });
+  ['seat-1','seat-2'].forEach(function(s){ node(p,'packet.js',['--rate','--run',run,'--round','01-sparring','--seat',s]); });
   var b=node(p,'budget.js',['--run',run,'--round','01-sparring']);
   return {run:run,b:b,size:fs.statSync(path.join(run,'rounds','01-sparring','seat-1.packet.md')).size,measured:logOf(run).filter(function(e){ return e.event==='budget.measured'; }).pop()||{}};
 }
@@ -507,7 +505,7 @@ check(call('readWarning',{round:'01-sparring',packets:[{seat:'seat-3',outside:tr
 var pby=project('bytes'), accented=''; for(var w=0;w<50000;w++)accented+='\u00e9t\u00e9'+(w%20===19?'\n\n':' ');
 fs.writeFileSync(path.join(pby,'draft.md'),'Dear board,\n\n'+accented+'\n\nYours.\n');
 var runB=node(pby,'new-run.js',['--draft','draft.md','--no-brief','--name','bytes','--model','Test Model']).stdout.trim();
-['seat-1','seat-2'].forEach(function(s){ node(pby,'packet.js',['--run',runB,'--round','01-sparring','--seat',s]); });
+['seat-1','seat-2'].forEach(function(s){ node(pby,'packet.js',['--rate','--run',runB,'--round','01-sparring','--seat',s]); });
 var budB=node(pby,'budget.js',['--run',runB,'--round','01-sparring']);
 var builtB=logOf(runB).filter(function(e){ return e.event==='packet.built'&&e.seat==='seat-1'; }).pop()||{size:{}}, bytesB=fs.statSync(path.join(runB,'rounds','01-sparring','seat-1.packet.md')).size;
 check(builtB.size.chars<262144&&bytesB>262144&&/256 KB/.test(budB.stdout)&&/refuses/.test(budB.stdout),'a packet of '+builtB.size.chars+' characters and '+bytesB+' bytes is over 256 KB by its bytes and must get the stronger line: '+JSON.stringify(budB.stdout.slice(0,200)));
@@ -543,14 +541,10 @@ check(call('dateUtc','not a time')==='date not recorded'&&call('dateUtc',null)==
 check(call('whenUtc',undefined)==='time not recorded'&&call('whenUtc','not a time')==='time not recorded'&&call('dateUtc',undefined)==='date not recorded'&&call('whenUtc','2026-10-19T14:02:33.000Z')==='2026-10-19 14:02 UTC','lib.whenUtc and lib.dateUtc must answer a missing or broken time in words, and a sound one as before: '+[call('whenUtc',undefined),call('dateUtc',undefined),call('whenUtc','2026-10-19T14:02:33.000Z')].join(' | '));
 
 // ---------------------------------------------------------------------------------------------
-// THREE SMALL DEFECTS.
+// SMALL DEFECTS.
 var rocket=String.fromCodePoint(128640);
-check(lib.pageText('<p>We shipped it &#128640; today.</p>').text.indexOf(rocket)>=0&&lib.pageText('<p>We shipped it &#x1F680; today.</p>').text.indexOf(rocket)>=0,'lib.pageText must decode a numeric code above the basic plane, decimal and hexadecimal: '+JSON.stringify(lib.pageText('<p>We shipped it &#128640; today.</p>').text));
-check((call('canonMatch','We shipped it '+rocket+' today.',lib.pageText('<p>We shipped it &#128640; today.</p>').text)||{}).status==='matches','a shipped page that writes an emoji as a numeric code must match its canon');
-var bad=null; try{ bad=lib.pageText('<p>a &#99999999999; b &#x110000; c &#65; d</p>').text; }catch(e){ bad='threw '+e.message; }
-var zero=lib.pageText('<p>a&#0;b &#xD83D; c &#55357;d</p>').text;
-check(zero.indexOf('\u0000')<0&&!/[\uD800-\uDFFF]/.test(zero)&&/^ab\s+c d/.test(zero),'a code of zero and a code that is half of a surrogate pair must be left out: '+JSON.stringify(zero));
-check(typeof bad==='string'&&!/^threw/.test(bad)&&/a\s+b\s+c A d/.test(bad),'a numeric code that is no character must be left out without an error, and a sound one kept: '+JSON.stringify(bad));
+check((call('canonMatch','We shipped it '+rocket+' today.','<html><body><p>We shipped it &#128640; today.</p></body></html>')||{}).status==='not-found','KL-entity: a page that writes a character as a numeric code holds no copy of the canon sentence');
+check((call('canonMatch','We shipped it '+rocket+' today.','<html><body><p>We shipped it '+rocket+' today.</p></body></html>')||{}).status==='matches','the same page written plainly holds the canon sentence');
 function timeFacts(spaces){ var t=Date.now(); lib.draftFacts('a'+new Array(spaces+1).join(' ')+'\nb'); return Date.now()-t; }
 timeFacts(1000);
 var t160=timeFacts(160000);
@@ -581,7 +575,7 @@ fs.writeFileSync(path.join(ps,'draft.md'),'Dear board,\n\nBuy the mill.'+new Arr
 function clocked(script,args){ var t=Date.now(), r=node(ps,script,args); return {r:r,ms:Date.now()-t,script:script}; }
 var spaced=[clocked('new-run.js',['--draft','draft.md','--no-brief','--name','spaces','--model','Test Model'])];
 var runS=spaced[0].r.stdout.trim();
-[['packet.js',['--run',runS,'--round','01-sparring','--seat','seat-1']],['render-record.js',['--run',runS]],['render-board.js',['--run',runS]],['render-state.js',['--run',runS]]].forEach(function(s){ spaced.push(clocked(s[0],s[1])); });
+[['packet.js',['--rate','--run',runS,'--round','01-sparring','--seat','seat-1']],['render-record.js',['--run',runS]],['render-board.js',['--run',runS]],['render-state.js',['--run',runS]]].forEach(function(s){ spaced.push(clocked(s[0],s[1])); });
 spaced.forEach(function(s){ check(s.r.status===0&&s.ms<3000,s.script+' on a draft with 80,000 spaces in one run must answer in under 3 seconds: exit '+s.r.status+' in '+s.ms+' ms'); });
 
 // A SEAT ID IS A SEAT ID (issue 255). The packet's path is made from the seat's id, so a seats file a hand has edited to
@@ -592,14 +586,14 @@ var runId=node(pid,'new-run.js',['--draft','draft.md','--name','seat-id','--stag
 var seatsId=JSON.parse(fs.readFileSync(path.join(runId,'seats.json'),'utf8')), ESCAPE='../../../../escaped';
 seatsId.seats[1].id=ESCAPE; fs.writeFileSync(path.join(runId,'seats.json'),JSON.stringify(seatsId,null,2)+'\n');
 var landed=path.resolve(runId,'rounds','01-sparring',ESCAPE+'.packet.md');
-var rEsc=node(pid,'packet.js',['--run',runId,'--round','01-sparring','--seat',ESCAPE]);
+var rEsc=node(pid,'packet.js',['--rate','--run',runId,'--round','01-sparring','--seat',ESCAPE]);
 check(rEsc.status!==0&&/seat id/.test(String(rEsc.stderr))&&!fs.existsSync(landed)&&String(rEsc.stdout).trim()==='','a seat id that is a path: packet.js must refuse it by name and write no packet outside the run; exit '+rEsc.status+', out '+JSON.stringify(String(rEsc.stdout).trim().slice(-120))+', the file outside the run '+(fs.existsSync(landed)?'was written':'was not written'));
 try{ fs.rmSync(landed,{force:true}); }catch(e){}
 ['seat-x','seat-','Seat-1','seat-1/..','seat-1 ',' seat-1'].forEach(function(bad){
-  var rb=node(pid,'packet.js',['--run',runId,'--round','01-sparring','--seat',bad]);
+  var rb=node(pid,'packet.js',['--rate','--run',runId,'--round','01-sparring','--seat',bad]);
   check(rb.status!==0&&/seat id/.test(String(rb.stderr)),'a --seat that is no seat id ('+JSON.stringify(bad)+') must be refused as no seat id; exit '+rb.status+' '+String(rb.stderr).split('\n').filter(Boolean).pop());
 });
-var rGood=node(pid,'packet.js',['--run',runId,'--round','01-sparring','--seat','seat-1']);
+var rGood=node(pid,'packet.js',['--rate','--run',runId,'--round','01-sparring','--seat','seat-1']);
 check(rGood.status===0&&fs.existsSync(path.join(runId,'rounds','01-sparring','seat-1.packet.md')),'a seat id of the form still builds its packet inside the run; exit '+rGood.status+' '+String(rGood.stderr).slice(0,160));
 
 fs.rmSync(tmp,{recursive:true,force:true});

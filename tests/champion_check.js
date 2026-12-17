@@ -22,7 +22,7 @@
 //   - A second shipped, "email to Dana Ruiz", no flags: no canon-2.md, canon's hash unchanged,
 //     canon_new false, "canon.md again (draft-2.md) · no page to check", two Shipped lines.
 //   - draft-3.md then shipped with a page holding one paragraph: canon-2.md from draft-3.md,
-//     "1 of 2 paragraphs in the page's text", the board heading naming canon-2.md; then --live no ("not
+//     "1 of 2 canon sentences in the page's source", the board heading naming canon-2.md; then --live no ("not
 //     live", live false); then an address with no flag ("not checked", live null); then a page
 //     holding none of the canon ("not found").
 //   - result twice, the second "Silence." with --at: the log lines, two dated Result lines,
@@ -94,7 +94,7 @@ var P1='Dear board, buy the company.', P2='The numbers are in the appendix.';
 write(path.join(proj,'draft.md'),P1+'\n\n'+P2+'\n');
 write(path.join(proj,'brief.md'),'CEO. Get a yes.\n');
 var run=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--brief','brief.md','--name','champion','--stage','sparring','--model','Test Model']).stdout.trim(),2,'Test Model');
-['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run,'--round','01-sparring','--seat',s]); });
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat',s]); });
 write(path.join(run,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands in the first line.\n');
 node('check-answer.js',[path.join(run,'rounds','01-sparring','seat-1.answer.md'),'--run',run]);
 var P2Q='The \u201cnumbers\u201d are in the appendix.';
@@ -103,10 +103,10 @@ check(node('add-draft.js',['--run',run,'--file','rev.md','--stage','battle']).st
 
 // (1) shipped with an address, channel words and a live page.
 var ship1=inboxFile('linkedin.shipped.md','https://www.linkedin.com/posts/dana-ruiz_board-letter-abc123. LinkedIn post\n');
-var page1=inboxFile('linkedin.page.md','Posted by Dana Ruiz\n\nDear board,  buy the company.\n\nThe "numbers" are  in the appendix.\n\n12 comments\n');
+var page1=inboxFile('linkedin.page.md','Posted by Dana Ruiz\n\nDear board,  buy the company.\n\nThe \u201cnumbers\u201d are  in the appendix.\n\n12 comments\n');
 var s1=node('champion.js',['--run',run,'--kind','shipped','--file',ship1,'--page',page1,'--at','2026-10-19T14:02:00Z']);
 check(s1.status===0,'shipped (1): exit '+s1.status+' '+s1.stderr);
-check(s1.stdout.trim()==='Shipped 2026-10-19 14:02 UTC · linkedin.com (LinkedIn post) · canon.md froze draft-2.md · live: canon in the page\'s text (visibility not checked)','shipped (1): the line is '+JSON.stringify(s1.stdout.trim()));
+check(s1.stdout.trim()==='Shipped 2026-10-19 14:02 UTC · linkedin.com (LinkedIn post) · canon.md froze draft-2.md · live: 2 of 2 canon sentences in the page\'s source (visibility not checked)','shipped (1): the line is '+JSON.stringify(s1.stdout.trim()));
 check(fs.existsSync(path.join(run,'canon.md'))&&sha(path.join(run,'canon.md'))===sha(path.join(run,'draft-2.md')),'shipped (1): canon.md must be byte-equal to draft-2.md');
 var e1=champLines(run).pop();
 check(e1&&e1.event==='champion.shipped'&&e1.at==='2026-10-19T14:02:00.000Z'&&e1.canon==='canon.md'&&e1.canon_new===true&&e1.draft==='draft-2.md'&&e1.sha256===sha(path.join(run,'draft-2.md'))&&e1.url==='https://www.linkedin.com/posts/dana-ruiz_board-letter-abc123'&&e1.host==='linkedin.com'&&e1.channel==='LinkedIn post'&&e1.page==='linkedin.page.md'&&e1.live===true&&e1.match&&e1.match.found===2&&e1.match.of===2&&e1.match.status==='matches'&&e1.source==='linkedin.shipped.md','shipped (1): log line wrong: '+JSON.stringify(e1));
@@ -117,7 +117,7 @@ check(node('render-record.js',['--run',run]).status===0,'render-record after shi
 var rec=read(path.join(run,'record.md'));
 var iNext=rec.indexOf('**Next:**'), iChamp=rec.indexOf('## Champion'), iAns=rec.indexOf('## Answers');
 check(iNext>0&&iChamp>iNext&&iAns>iChamp,'record: ## Champion must sit after the Next line and before ## Answers; got '+iNext+' '+iChamp+' '+iAns);
-check(/\n\*\*Shipped:\*\* 2026-10-19 14:02 UTC · linkedin\.com \(LinkedIn post\) · canon\.md froze draft-2\.md · live: canon in the page's text \(visibility not checked\) · https:\/\/www\.linkedin\.com\/posts\/dana-ruiz_board-letter-abc123\n/.test(rec),'record: the Shipped line with the full address is missing; got '+((rec.match(/\*\*Shipped:\*\*[^\n]*/)||[''])[0]));
+check(/\n\*\*Shipped:\*\* 2026-10-19 14:02 UTC · linkedin\.com \(LinkedIn post\) · canon\.md froze draft-2\.md · live: 2 of 2 canon sentences in the page's source \(visibility not checked\) · https:\/\/www\.linkedin\.com\/posts\/dana-ruiz_board-letter-abc123\n/.test(rec),'record: the Shipped line with the full address is missing; got '+((rec.match(/\*\*Shipped:\*\*[^\n]*/)||[''])[0]));
 check(/measured by code against the page text the host saved, never by a seat\./.test(rec),'record: the lead sentence of the Champion section is missing');
 var sh=node('render-record.js',['--run',run,'--short']);
 check(sh.status===0&&sh.stdout.indexOf('Shipped')<0&&sh.stdout.indexOf('linkedin')<0&&sh.stdout.trim().split('\n').pop()==='Seat key: seat-1 Test Model · seat-2 Test Model','--short: must carry neither Shipped nor the address and end with the seat key; got '+JSON.stringify(sh.stdout));
@@ -126,7 +126,7 @@ check(sh.status===0&&sh.stdout.indexOf('Shipped')<0&&sh.stdout.indexOf('linkedin
 check(node('render-board.js',['--run',run]).status===0,'render-board after shipped: exit not 0');
 var html=read(path.join(run,'board.html'));
 check(html.indexOf('<p class="round shipped">')>0&&html.indexOf('<p class="round shipped">')<html.indexOf('<h2>The draft'),'board: the Shipped strip must sit above the draft heading');
-check(/<p class="round shipped"><b>Shipped<\/b> · 2026-10-19 14:02 UTC · linkedin\.com \(LinkedIn post\) · canon\.md froze draft-2\.md · live: canon in the page's text \(visibility not checked\) · www\.linkedin\.com\/posts\/dana-ruiz_board-letter-abc123 · 0 results · 0 insights<\/p>/.test(html),'board: the Shipped strip is wrong; got '+(/<p class="round shipped">[^]*?<\/p>/.exec(html)||[''])[0]);
+check(/<p class="round shipped"><b>Shipped<\/b> · 2026-10-19 14:02 UTC · linkedin\.com \(LinkedIn post\) · canon\.md froze draft-2\.md · live: 2 of 2 canon sentences in the page's source \(visibility not checked\) · www\.linkedin\.com\/posts\/dana-ruiz_board-letter-abc123 · 0 results · 0 insights<\/p>/.test(html),'board: the Shipped strip is wrong; got '+(/<p class="round shipped">[^]*?<\/p>/.exec(html)||[''])[0]);
 check(/<h2>The draft · draft-2\.md, a revision · shipped as canon\.md, which froze draft-2\.md<\/h2>/.test(html),'board: the heading clause; got '+(/<h2>The draft[^<]*<\/h2>/.exec(html)||[''])[0]);
 check(/<h2>Champion: shipped, results, insights<\/h2>/.test(html),'board: the Champion heading is missing');
 check(!/\b(https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(html),'board: an address with its scheme appears');
@@ -162,7 +162,7 @@ var page5=inboxFile('site.page.md','Dear board, buy the company.\n\nSomething el
 })();
 var ship5=inboxFile('site.shipped.md','posted at https://example.invalid/letter\n');
 var s5=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',page5,'--at','2026-10-21T09:00:00Z']);
-check(s5.status===0&&s5.stdout.trim()==='Shipped 2026-10-21 09:00 UTC · example.invalid (posted at) · canon-2.md froze draft-3.md · live: 1 of 2 paragraphs in the page\'s text (visibility not checked)','shipped (5): the line is '+JSON.stringify(s5.stdout.trim())+' '+s5.stderr);
+check(s5.status===0&&s5.stdout.trim()==='Shipped 2026-10-21 09:00 UTC · example.invalid (posted at) · canon-2.md froze draft-3.md · live: 1 of 2 canon sentences in the page\'s source (visibility not checked)','shipped (5): the line is '+JSON.stringify(s5.stdout.trim())+' '+s5.stderr);
 check(fs.existsSync(path.join(run,'canon-2.md'))&&sha(path.join(run,'canon-2.md'))===sha(path.join(run,'draft-3.md'))&&sha(path.join(run,'canon.md'))===canonSha,'shipped (5): canon-2.md from draft-3.md, canon.md untouched');
 var e5=champLines(run).pop();
 check(e5.canon==='canon-2.md'&&e5.canon_new===true&&e5.draft==='draft-3.md'&&e5.match.found===1&&e5.match.of===2&&e5.match.status==='partial','shipped (5): log line wrong: '+JSON.stringify(e5));
@@ -176,14 +176,14 @@ var sNone=node('champion.js',['--run',run,'--kind','shipped','--file',ship5]);
 check(sNone.status===0&&/· not checked: no page text reached the script$/.test(sNone.stdout.trim())&&champLines(run).pop().live===null&&champLines(run).pop().url==='https://example.invalid/letter','shipped (no flag): got '+JSON.stringify(sNone.stdout.trim()));
 var pageNone=inboxFile('none.page.md','A page about something else.\n');
 var sNot=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageNone]);
-check(sNot.status===0&&/· live: not found in the page's text$/.test(sNot.stdout.trim())&&champLines(run).pop().match.status==='not-found','shipped (page with none of the canon): got '+JSON.stringify(sNot.stdout.trim()));
+check(sNot.status===0&&/· live: 0 of 2 canon sentences in the page's source$/.test(sNot.stdout.trim())&&champLines(run).pop().match.status==='not-found','shipped (page with none of the canon): got '+JSON.stringify(sNot.stdout.trim()));
 check(!fs.existsSync(path.join(run,'canon-3.md')),'shipped (5): no canon-3.md: the draft did not change');
 // The HTTP status rides with the page (Astra's second review of 5a75a1c, card 625): a 200 "Page not found" and
 // a final 302 both read "not found" with no status, so the person could not tell a soft 404 or a redirect
 // from a page that lost the canon. --status <code> is the status the host's fetch ended on.
 var pageSoft=inboxFile('soft.page.md','<html><body><h1>Page not found</h1><p>Sorry.</p></body></html>\n');
 var sSoft=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageSoft,'--status','200']);
-check(sSoft.status===0&&/· live \(HTTP 200\): not found in the page's text$/.test(sSoft.stdout.trim())&&champLines(run).pop().status===200,'shipped (a 200 "Page not found"): the line and the log must keep HTTP 200; got '+JSON.stringify(sSoft.stdout.trim())+' '+sSoft.stderr);
+check(sSoft.status===0&&/· live \(HTTP 200\): 0 of 2 canon sentences in the page's source$/.test(sSoft.stdout.trim())&&champLines(run).pop().status===200,'shipped (a 200 "Page not found"): the line and the log must keep HTTP 200; got '+JSON.stringify(sSoft.stdout.trim())+' '+sSoft.stderr);
 var page302=inboxFile('moved.page.md','<html><body><p>Moved.</p></body></html>\n');
 var s302=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',page302,'--status','302']);
 var e302=champLines(run).pop();
@@ -199,144 +199,36 @@ var stDigest=node('render-state.js',['--run',run]).stdout;
 check(stDigest.indexOf('not live: HTTP 404, the address gave no page')>=0&&!/live \(HTTP (404|302)\): a digest/.test(stDigest),'state (a digest with an error status): the state\'s shipped lines must read not live; got '+JSON.stringify((stDigest.match(/[^"]*HTTP (404|302)[^"]*/g)||[]).slice(0,3)));
 var s404=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--live','no','--status','404']);
 check(s404.status===0&&/· not live: HTTP 404, the address gave no page$/.test(s404.stdout.trim())&&champLines(run).pop().status===404,'shipped (--live no, HTTP 404): the status must ride; got '+JSON.stringify(s404.stdout.trim())+' '+s404.stderr);
-// An HTML page is measured by its text (issue 40): the canon's paragraphs inside markup, with
-// tags inside a paragraph, entities, a script and a style block, match.
-var pageHtml=inboxFile('post.page.md','<!doctype html><html><head><title>A post</title><style>p{margin:0}</style><script>var x="Dear board";</script></head><body><div class="post"><h1>Dana&#39;s letter</h1><p>Dear <b>board</b>, buy the&nbsp;company.</p>\n<p>The numbers are in the <em>appendix</em>, page&#32;4.</p></div><!-- Dear board, buy the company. --></body></html>\n');
+// THE SHIPPED CHECK, a source search: canon's sentences in the page's bytes, & < > written as the page writes them,
+// whitespace runs one space, a hit standing alone (after start, whitespace or ">", before end, whitespace or "<").
+// Nothing is decoded and no tag dropped, so a hidden copy still counts (KL-visibility) and the line says so.
+var pageHtml=inboxFile('post.page.md','<!doctype html><html><head><title>A post</title></head><body><div class="post"><p>Dear board, buy the company.</p>\n<p>The numbers are in the appendix, page 4.</p></div></body></html>\n');
 var sHtml=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageHtml]);
-check(sHtml.status===0&&/· live: canon in the page's text \(visibility not checked\)$/.test(sHtml.stdout.trim()),'shipped (HTML page): must match by the page\'s text; got '+JSON.stringify(sHtml.stdout.trim())+' '+sHtml.stderr);
+check(sHtml.status===0&&/· live: 2 of 2 canon sentences in the page's source \(visibility not checked\)$/.test(sHtml.stdout.trim()),'shipped (HTML page): both sentences stand in the source; got '+JSON.stringify(sHtml.stdout.trim())+' '+sHtml.stderr);
 var eHtml=champLines(run).pop();
-check(eHtml.page_kind==='html'&&eHtml.digest===false&&eHtml.match&&eHtml.match.status==='matches','shipped (HTML page): log line wrong: '+JSON.stringify(eHtml));
-// Finding 7 (the Fable read of 10d4ea3): a page whose only copy of the canon is in a hidden paragraph, a hidden style,
-// the title or a textarea read "matches canon" while the page showed "Cancelled.". The line says what code measured:
-// canon is in the page's text, and whether that text is shown was not checked.
-// A textarea holds text, never markup, so its canon is the paragraphs as typed, never tags.
-['<p hidden>X</p>','<p style="display:none">X</p>','<textarea>X</textarea>'].forEach(function(shape){
-  var hp=inboxFile('hidden.page.md','<html><body>'+shape.replace('X',fs.readFileSync(path.join(run,'canon-2.md'),'utf8').trim().split(/\n\n+/).join(/textarea/.test(shape)?'\n\n':'</p><p>'))+'<p>Cancelled.</p></body></html>\n');
-  var sh=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',hp,'--status','200']);
-  check(sh.status===0&&!/matches canon/.test(sh.stdout)&&/visibility not checked\)$/.test(sh.stdout.trim()),'finding 7 ('+shape+'), KL-visibility: the line must say what was measured, never "matches canon"; got '+JSON.stringify(sh.stdout.trim()));
-});
-// The statuses a page is live for (Astra's recheck of 0f0d0dc, items 4, 13, 14): live means a final status with
-// content, 200 to 299 but 204 and 205. A 1xx, a 204 or a 205 is no page; a 206 is part of a page, live and not
-// measured; a 304 is no page and no redirect. Each with the page that matches the canon, so a measure would show.
-[['100','not live: HTTP 100, the address gave no page'],['204','not live: HTTP 204, the address gave no page'],['205','not live: HTTP 205, the address gave no page'],
- ['206','live (HTTP 206): part of the page came back; not measured'],['304','not live: HTTP 304, the address said not modified and gave no page']].forEach(function(c){
-  var sc=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageHtml,'--status',c[0]]);
-  var ec=champLines(run).pop();
-  check(sc.status===0&&sc.stdout.trim().slice(-c[1].length-3)===' · '+c[1]&&ec.status===Number(c[0])&&ec.live===(c[0]==='206')&&ec.match===null,'shipped (HTTP '+c[0]+'): the line must end "'+c[1]+'", live '+(c[0]==='206')+', nothing measured; got '+JSON.stringify(sc.stdout.trim())+' '+JSON.stringify({live:ec.live,match:ec.match,status:ec.status})+' '+sc.stderr.trim());
-});
-var sl=require(path.join(scripts,'lib.js')).statusLive;
-check(typeof sl==='function'&&sl(200)&&sl(299)&&sl(206)&&!sl(204)&&!sl(205)&&!sl(101)&&!sl(304)&&!sl(404)&&sl(null),'lib.statusLive: 200 to 299 but 204 and 205 are live, no status is taken as live, the rest are not');
-// The equals form is refused (item 5): --status=404 was read as a flag named "status=404" and the status dropped.
-var nBefore=champLines(run).length;
-var sEq=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--live','no','--status=404']);
-check(sEq.status!==0&&/--status 404/.test(sEq.stderr)&&champLines(run).length===nBefore,'shipped (--status=404): refused, naming the form "--status 404", nothing logged; got exit '+sEq.status+' '+sEq.stderr.trim());
-// curl prints 000 when no response came at all (item 3): the refusal names the route, --live unreached with no status.
-var s000=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--live','no','--status','000']);
-check(s000.status!==0&&/000/.test(s000.stderr)&&/--live unreached/.test(s000.stderr)&&/no --status|without --status/.test(s000.stderr)&&champLines(run).length===nBefore,'shipped (--status 000): refused, naming --live unreached without --status; got '+s000.stderr.trim());
-check(champLines(run).filter(function(e){return e.page==='site.page.md';}).pop().page_kind==='text','shipped (text page): page_kind must be text');
-// Table cells stay apart (Astra's read of 0228f96, finding 15, card 625): a page whose two cells hold "The price
-// is 2" and "3 per seat" does not hold the canon "The price is 23 per seat".
-write(path.join(proj,'cells.md'),'The price is 23 per seat.\n');
-var runCells=seatMore(node('new-run.js',['--readers','1','--draft','cells.md','--name','cells','--stage','sparring','--model','Test Model']).stdout.trim(),2,'Test Model');
-var shipCells=inboxFile('cells.shipped.md','https://example.com/price\n');
-var pageCells=inboxFile('cells.page.md','<!doctype html><html><body><table><tr><td>The price is 2</td><td>3 per seat</td></tr></table></body></html>\n');
-var sCells=node('champion.js',['--run',runCells,'--kind','shipped','--file',shipCells,'--page',pageCells]);
-check(sCells.status===0&&!/matches canon/.test(sCells.stdout)&&/· live: not found in the page's text$/.test(sCells.stdout.trim()),'shipped (table cells): two cells are not one number; got '+JSON.stringify(sCells.stdout.trim())+' '+sCells.stderr);
-// A cell needs no closing tag in HTML (the cross-read of 89522f2): the next cell's opening tag ends it, so
-// "<td>The price is 2<td>3 per seat</tr>" holds no "23" either. Control: a cell that holds the whole canon
-// still matches, and the word of an unclosed header cell does not join the next cell's.
-var libt=require(path.join(scripts,'lib.js'));
-check(libt.canonMatch('The price is 23 per seat.',libt.pageText('<html><body><table><tr><td>The price is 2<td>3 per seat</tr></table></body></html>').text).status==='not-found','pageText: an opening cell tag is a cell boundary; "The price is 23 per seat" is not on that page');
-check(libt.canonMatch('The price is 23 per seat.',libt.pageText('<html><body><table><tr><th>Price<td>The price is 23 per seat</tr></table></body></html>').text).status==='matches','pageText: a cell after an unclosed header cell holds the whole canon; the header\'s word does not join it');
-check(libt.canonMatch('The price is 23 per seat.',libt.pageText('<html><body><table><tr><td>The price is 23 per seat</td></tr></table></body></html>').text).status==='matches','pageText: control, one closed cell holding the whole canon matches');
-check(require(path.join(scripts,'lib.js')).canonMatch('The price is 2 3 per seat.',require(path.join(scripts,'lib.js')).pageText('<html><body><table><tr><td>The price is 2</td><td>3 per seat</td></tr></table></body></html>').text).status==='matches','pageText: a cell boundary reads as a space between the cells');
-// The markup goes until a pass removes nothing (CodeQL on 89522f2, incomplete multi-character sanitization):
-// a tag cut by another tag leaves no tag, and an entity decoded after the markup is gone stays page text.
-// This pin passed before the loop too: no page was found that one pass leaves a tag in; the loop makes it sure.
-var libp=require(path.join(scripts,'lib.js'));
-var broken=libp.pageText('<html><body><p>a</p><scr<script>x</script>ipt>alert(1)</script><<i>i>b</body></html>').text;
-check(!/<[a-z\/!]/i.test(broken),'pageText: a tag cut by another tag leaves no tag behind; got '+JSON.stringify(broken));
-check(libp.pageText('<p>&lt;b&gt; stays text</p>').text.indexOf('<b> stays text')===0,'pageText: an entity decoded after the markup is gone stays page text');
-// CodeQL on d1ee505 and the cross-read of it (lpi-ops-97): a script or style end tag may carry spaces
-// ("</script >"), a comment may end "--!>", and a self-closing cell ("<td/>") is still a cell; none of them
-// lets markup or a script's body into the page text, and two cells never fuse. A bare "<" in the text
-// ("2 < 3") stays text, an unclosed tag at the end goes, and entities still decode last.
-var libq=require(path.join(scripts,'lib.js'));
-var leak=libq.pageText('<html><body><p>Hi</p><script>var x=1</script >after<style>p{color:red}</style\n>end<!-- hidden --!>shown</body></html>').text;
-check(leak.indexOf('var x')<0&&leak.indexOf('color')<0&&leak.indexOf('hidden')<0,'pageText: an end tag with spaces and a "--!>" comment end keep script, style and comment out of the text; got '+JSON.stringify(leak));
-check(/after/.test(leak)&&/end/.test(leak)&&/shown/.test(leak),'pageText: the text after a spaced end tag and a "--!>" comment stays; got '+JSON.stringify(leak));
-check(libq.canonMatch('The price is 23 per seat.',libq.pageText('<html><body><table><tr><td>The price is 2<td/>3 per seat</tr></table></body></html>').text).status==='not-found','pageText: a self-closing cell is a cell boundary too');
-check(!/<[A-Za-z\/!?]/.test(libq.pageText('<html><body><p>a</p><<i>i>b <scr<b>ipt>c <p>tail <b').text),'pageText: no tag opening is left in the text, an unclosed tag at the end included');
-var up=libq.pageText('<HTML><BODY><P>One</P><SCRIPT type="x">var y=2</SCRIPT >two<STYLE>b{}</STYLE  >three<!-- a -->four</BODY></HTML>').text;
-check(up.indexOf('var y')<0&&up.indexOf('b{}')<0&&up.indexOf(' a ')<0&&/two/.test(up)&&/three/.test(up)&&/four/.test(up),'pageText: upper-case script and style end tags with spaces and a plain comment go, the text between stays; got '+JSON.stringify(up));
-// No markup leaves pageText by a regex replace that deletes it (the desk, after three CodeQL rounds on
-// one delete-by-regex): every replace of a pattern opening on "<" puts something in its place, and the
-// tags themselves go by the walk, dropTags.
-var ptSrc=fs.readFileSync(path.join(scripts,'lib.js'),'utf8');
-// pageText hands each stretch of the page to pageInner, which runs the walk; both are read.
-ptSrc=['function pageText(','function pageInner('].map(function(h){ var a=ptSrc.indexOf(h); return a<0?'':ptSrc.slice(a,ptSrc.indexOf('\n}\n',a)+2); }).join('\n');
-check(ptSrc.length>200&&!/replace\(\/<[^\n]*?\/[gimsuy]*\s*,\s*''\)/.test(ptSrc)&&/dropTags\(s,false\)/.test(ptSrc),'pageText: no regex replace deletes markup; the tags go by dropTags');
-check(libq.pageText('<html><body><p>un<b>bold</b> and in<i>line</i></p></body></html>').text.indexOf('unbold and inline')===0,'pageText: a tag inside a word leaves the word whole');
-check(/^Hello world\s*$/.test(libq.pageText('<html><body><p>Hello world</p><b').text),'pageText: an unclosed tag at the end of the page leaves nothing');
-check(libq.pageText('<html><body><p>2 < 3 and 4 <= 5, 6 > 1</p></body></html>').text.indexOf('2 < 3 and 4 <= 5, 6 > 1')===0,'pageText: a bare "<" or ">" in the text stays text');
-check(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text.indexOf('<b> & <i> \u00A0x')===0,'pageText: entities decode after the markup is gone, a no-break space as one; got '+JSON.stringify(libq.pageText('<p>&lt;b&gt; &amp; &#60;i&#62; &nbsp;x</p>').text));
-// Astra's item 11: no script, style or attribute text reaches the page text, and no two blocks fuse.
-// A script holding "</scripture>" ends at "</script>" alone (the regression of #283: the script's later
-// text matched the canon); an attribute's value, ">" inside its quotes, is no text, on a cell's tag too;
-// a paragraph or a list item whose closing tag is left out, as HTML allows, and a term beside its
-// definition, stay apart.
-var libr=require(path.join(scripts,'lib.js')), CANON11='Dear board, buy the company before Friday.';
-function st11(canon,html){ return libr.canonMatch(canon,libr.pageText(html).text).status; }
-check(st11(CANON11,'<html><body><p>Hello</p><script>var a="</scripture>"; var b="Dear board, buy the company before Friday.";</script></body></html>')==='not-found','pageText: a script holding "</scripture>" ends at its own end tag, its later text never page text');
-// Inert content is no page text (Astra's rating of e447d34, finding 7): a draft held in a <template>, which no browser
-// shows, matched the canon while the page showed "Cancelled."; the same for <noscript>, which a browser running scripts
-// does not show. Through champion.js the shipped line says not found, never matches.
-check(st11(CANON11,'<html><body><template>Dear board, buy the company before Friday.</template><p>Cancelled.</p></body></html>')==='not-found','pageText: a <template> is inert, its text never page text');
-check(st11(CANON11,'<html><body><noscript>Dear board, buy the company before Friday.</noscript><p>Cancelled.</p></body></html>')==='not-found','pageText: a <noscript> is not shown where scripts run, its text never page text');
-check(st11(CANON11,'<html><body><template>x</template><p>Dear board, buy the company before Friday.</p></body></html>')==='matches','pageText: the text after a <template> is page text');
-check(st11(CANON11,'<html><body><p>Dear board, buy the company before Friday.</p><templates>no</templates></body></html>')==='matches','pageText: "<templates>" is no template');
-check(st11(CANON11,'<html><body><p>Hello</p><img alt="Q3 > Q2. Dear board, buy the company before Friday."></body></html>')==='not-found','pageText: an attribute value holding ">" is no page text');
-check(st11(CANON11,'<html><body><table><tr><td title="x > Dear board, buy the company before Friday.">Hi</td></tr></table></body></html>')==='not-found','pageText: a cell\'s attribute value holding ">" is no page text');
-check(st11('Dear board, buy the company\n\nVote on Friday','<html><body><p>Dear board, buy the company<p>Vote on Friday</body></html>')==='matches','pageText: paragraphs whose closing tag is left out stay apart; got '+JSON.stringify(libr.pageText('<html><body><p>Dear board, buy the company<p>Vote on Friday</body></html>').text));
-check(st11('Buy the company\n\nVote on Friday','<html><body><ul><li>Buy the company<li>Vote on Friday</ul></body></html>')==='matches','pageText: list items whose closing tag is left out stay apart');
-check(st11('The price\n\n23 per seat','<html><body><dl><dt>The price</dt><dd>23 per seat</dd></dl></body></html>')==='matches','pageText: a term and its definition stay apart');
-// Astra's item 17: a page that is a fragment, a table or a list with no page around it, is read as HTML, the
-// same as the fragment inside a page: its tags never stand in the words, its attributes are no text.
-[['The price is 23 per seat','<table><tr><td>The price</td><td>is 23 per seat</td></tr></table>'],
- [CANON11,'<table><tr><td title="Dear board, buy the company before Friday.">x</td></tr></table>'],
- ['The price is 23 per seat','<tr><td>The price</td><td>is 23 per seat</td></tr>'],
- ['Buy the company\n\nVote on Friday','<ol><li>Buy the company</li><li>Vote on Friday</li></ol>'],
- ['The price\n\n23 per seat','<dl><dt>The price</dt><dd>23 per seat</dd></dl>']].forEach(function(c){
-  var frag=libr.pageText(c[1]), whole=libr.pageText('<html><body>'+c[1]+'</body></html>');
-  check(frag.kind==='html'&&libr.canonMatch(c[0],frag.text).status===libr.canonMatch(c[0],whole.text).status,'pageText: the fragment '+JSON.stringify(c[1].slice(0,40))+' reads as it does in a page; got '+frag.kind+', '+libr.canonMatch(c[0],frag.text).status+' against '+libr.canonMatch(c[0],whole.text).status);
-});
-// An older shipped line (the cross-read of #286): a line logged live with a status that gave no content
-// (204, 205) reads not live, the mark re-derived from the stored status through lib.statusLive; a digest the
-// same. With no status stored, or a status with content, the mark stands.
-function oldShip(o){ return libr.shippedLine(Object.assign({url:'https://example.com/letter',host:'example.com',canon:'canon.md',canon_new:true,draft:'draft.md',at:'2026-12-01T10:00:00Z',match:{status:'matches'}},o)); }
-[[{live:true,status:204},/· not live: HTTP 204, the address gave no page$/],[{live:true,status:205},/· not live: HTTP 205, the address gave no page$/],[{live:true,status:204,digest:true},/· not live: HTTP 204, the address gave no page$/],
- [{live:true,status:200},/· live \(HTTP 200\): canon in the page's text \(visibility not checked\)$/],[{live:true},/· live: canon in the page's text \(visibility not checked\)$/]].forEach(function(c){
-  check(c[1].test(oldShip(c[0])),'shippedLine (an older line '+JSON.stringify(c[0])+'): got '+JSON.stringify(oldShip(c[0])));
-});
-// The run's state says the same as the line: its shipped entry's live field is the re-derived mark.
-(function(){
-  var sp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-old-ship-'));
-  fs.writeFileSync(path.join(sp,'d.md'),'Dear board, buy the company before Friday.\n');
-  var sr=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','d.md','--name','old-ship','--model','Test Model'],{cwd:sp,encoding:'utf8'}).stdout.trim().split('\n')[0];
-  fs.appendFileSync(path.join(sr,'log.jsonl'),JSON.stringify({ts:'2026-12-01T10:00:00Z',event:'champion.shipped',at:'2026-12-01T10:00:00Z',url:'https://example.com/letter',host:'example.com',canon:'canon.md',canon_new:true,draft:'draft.md',live:true,status:204,match:{status:'matches'}})+'\n');
-  var sh=libr.runState(sr).champion.shipped[0]||{};
-  check(sh.live===false&&/not live: HTTP 204/.test(sh.line||''),'runState (an older shipped line, status 204): live should be false beside its line; got '+JSON.stringify([sh.live,sh.line]));
-})();
-// A hostile page is read in linear time (the cross-read STOP of #287 at 00faca3, and the sweep after it): a page
-// of unclosed tokens, each of which a scan could follow to the end of the page, is read in well under the bound.
-// The reader's shapes ("<p " at 60 KB, "<a", '<a ="') and the sweep's (a cell, a comment, a script, "a <b").
-(function(){
-  var BOUND=1500;
-  [['<p ',60000],['<a',100000],['<a ="',120000],['<td ',100000],['<!--',100000],['<script>',400000],['a <b ',100000]].forEach(function(c){
-    var page='<html>'+c[0].repeat(Math.ceil(c[1]/c[0].length)), t=Date.now(); libr.pageText(page); var ms=Date.now()-t;
-    check(ms<BOUND,'pageText (linear): '+JSON.stringify(c[0])+' x '+Math.ceil(c[1]/c[0].length)+' took '+ms+' ms, the bound '+BOUND);
-  });
-})();
+check(eHtml.page_kind==='html'&&eHtml.digest===false&&eHtml.match&&eHtml.match.status==='matches'&&eHtml.match.source==='html','shipped (HTML page): log line wrong: '+JSON.stringify(eHtml));
+var lm=require(path.join(scripts,'lib.js'));
+function ms(canon,page){ return lm.canonMatch(canon,page); }
+// P6, the edge rule: a sentence glued after a letter, a dash or a sign is not found; at a page's edge, after a tag or a space it is.
+check(ms('12 students only.','<html><body><p>Only K–12 students only.</p></body></html>').status==='not-found','KL-source: "12 students only." is not found inside "K–12 students only."');
+check(ms('10% growth this year.','<html><body><p>&minus;10% growth this year.</p></body></html>').status==='not-found','the edge rule: a sentence after an entity is not found');
+check(ms('10% growth this year.','<html><body><p>10% growth this year.</p></body></html>').status==='matches'&&ms('Go.','Go.').status==='matches'&&ms('Go.','x Go. y').status==='matches'&&ms('Go.','xGo.').status==='not-found'&&ms('Go.','Go.x').status==='not-found','the edge rule: start, end, a tag and a space stand; a glued letter does not');
+// The escape: & < > as the page must write them; nothing else is decoded.
+check(ms('Fish & chips < 5 > 3.','<html><body><p>Fish &amp; chips &lt; 5 &gt; 3.</p></body></html>').status==='matches'&&ms('Fish & chips.','<html><body><p>Fish & chips.</p></body></html>').status==='not-found','an HTML page holds & < > escaped, and only so');
+check(ms('Dear board, buy the company.','<html><body><p>Dear <b>board</b>, buy the&nbsp;company.</p></body></html>').status==='not-found','no tag is dropped and no entity decoded: a sentence with markup inside it is not found');
+check(ms('Dear board.','Dear   board.').status==='matches'&&ms('Dear board.','<html><body><p>Dear\n  board.</p></body></html>').status==='matches','whitespace runs are one space on both sides');
+check(ms('Dear board.','<html><body><p style="display:none">Dear board.</p></body></html>').status==='matches','KL-visibility: a hidden copy counts as source');
+// Cannot tell: an HTML page with no closing </html>, and an empty page.
+var cut=ms('Dear board.','<html><body><p>Dear board.</p>');
+check(cut.status==='indeterminate'&&cut.why==='cut'&&lm.matchWords(cut)==='cannot tell: the saved page has no closing </html> and may be cut short','an HTML page with no closing </html> is cannot tell; got '+JSON.stringify(cut)+' '+lm.matchWords(cut));
+check(ms('Dear board.','  \n').status==='indeterminate'&&lm.matchWords(ms('Dear board.',''))==='cannot tell: the saved page is empty','an empty page is cannot tell');
+// A plain-text page is searched as it stands; canon sentences come from the runtime's segmenter.
+check(ms('Ship it now. Then wait.','We reship it nowhere.').status==='not-found'&&ms('Ship it now.\n\nThen wait.','Ship it now. Then wait.').status==='matches'&&ms('Ship it now. Then wait.','Ship it now.').status==='partial','a text page, sentence by sentence');
+// A line an earlier version logged (paragraphs in the page's text) keeps its own words.
+check(ms(P2Q,'The "numbers" are in the appendix.').status==='not-found','a quote mark is matched as written: straight marks are not the canon\'s curly ones');
+check(lm.matchWords({found:1,of:2,status:'partial'})==='1 of 2 canon paragraphs in the page\'s text (visibility not checked)','an old log line reads as what it measured');
+// Linear: a long page with no hit is searched in time.
+(function(){ var page='<html><body>'+'a '.repeat(200000)+'</body></html>', t=Date.now(); ms('a a a b.',page); check(Date.now()-t<2000,'the search is linear on a long page'); })();
 // A digest the tool returned (issue 40): recorded as one, never measured, never "not found".
 var pageDigest=inboxFile('digest.page.md','The page says Dana asked the board to buy the company and that the numbers are in an appendix.\n');
 var sDigest=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',pageDigest,'--digest']);
@@ -412,9 +304,6 @@ check(/by whichever route of your own returns the page as it is/.test(skill)&&sk
 // An error status is no page (card 625): --fail makes curl exit with an error on a 404 or a 500 and keep the
 // error page out of the file, and the skill names that exit among the cases for --live no.
 check(/an HTTP error status, which `--fail` turns into an error exit/.test(skill),'champion skill: must say an HTTP error status is a fetch that exits with an error, so --live no');
-// Word for word means whole words, in the canon match as in the flip check (card 625).
-var libc=require(path.join(scripts,'lib.js'));
-check(libc.canonMatch('Ship it now.','We reship it nowhere.').status==='not-found'&&libc.canonMatch('Ship it now.\n\nThen wait.','Ship it now. Then wait.').status==='matches'&&libc.canonMatch('Ship it now.\n\nThen wait.','Ship it now. Then waiting.').status==='partial','lib.canonMatch: a canon paragraph found only inside longer words must not count');
 // The shell fetch takes the address as one quoted word after the end of curl's options, and keeps to http and https, redirects included.
 check(skill.indexOf('Put the address inside single quotes; if it holds a single quote, write it as `%27`.')>=0&&skill.indexOf('Fetch only an address that begins `http://`, `https://` or `www.`, the forms `lib.URL_RE` counts; for any other, fetch nothing, pass neither `--page` nor `--live`, and say so.')>=0,'champion skill: the address quoted with %27 for a single quote, and only an http, https or www. address fetched');
 ['combat-writing','help'].forEach(function(n){ check(/by whichever route of (its|your) own returns the page as it is/.test(read(path.join(plugin,'skills',n,'SKILL.md'))),n+' skill: must carry the route in its one wording'); });

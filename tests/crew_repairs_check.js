@@ -206,7 +206,7 @@ async function main(){
   r=await s.call('crew_register',{run:run});
   await s.stop();
   check(1,(r.data.added||[]).length===2,'a prompt key should still seat Groq\'s two, got '+JSON.stringify(r.data.added));
-  node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-2']);
+  node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-2']);
   before=requests.length;
   s=await start(main,{},{GROQ_API_KEY:'usual-GROQ_API_KEY-value'});
   r=await s.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'});
@@ -264,7 +264,7 @@ async function main(){
   run=newRun('Dear board, buy the company. ECHOAUTH. The ask lands in the first line.\n');
   s=await start(main,{groq_api_key:SHORT_KEY});
   r=await s.call('crew_register',{run:run});
-  node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-2']);
+  node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-2']);
   r=await s.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'});
   check(2,r.data.ok===false&&/^HTTP 401: Incorrect API key provided/.test(r.data.reason||''),'the fake should refuse the packet with the key echoed, got '+JSON.stringify(r.data).slice(0,200));
   check(2,r.raw.indexOf(SHORT_KEY)<0,'the key in use is in the tool result: '+(r.data.reason||'').slice(0,160));
@@ -276,7 +276,7 @@ async function main(){
   // so the key in use is replaced in it before it is written; the seat's other words stay as written.
   var runEcho=newRun('Dear board, buy the company. ECHOREPLY. The ask lands in the first line.\n');
   r=await s.call('crew_register',{run:runEcho});
-  node('packet.js',['--run',runEcho,'--round','01-sparring','--seat','seat-2']);
+  node('packet.js',['--rate','--run',runEcho,'--round','01-sparring','--seat','seat-2']);
   r=await s.call('crew_answer',{run:runEcho,round:'01-sparring',seat:'seat-2'});
   var echoed=''; try{ echoed=fs.readFileSync(path.join(runEcho,'rounds','01-sparring','seat-2.answer.md'),'utf8'); }catch(e){}
   check(2,r.data.ok===true&&echoed.indexOf('RATING: 8/10')===0,'the fake should answer the packet with the key repeated in its text, got '+JSON.stringify(r.data).slice(0,200));
@@ -295,7 +295,7 @@ async function main(){
   s=await start(main,{groq_api_key:MODEL_KEY});
   r=await s.call('crew_register',{run:runModel});
   var nameBefore=(JSON.parse(fs.readFileSync(path.join(runModel,'seats.json'),'utf8')).seats.filter(function(x){ return x.id==='seat-2'; })[0]||{}).model;
-  node('packet.js',['--run',runModel,'--round','01-sparring','--seat','seat-2']);
+  node('packet.js',['--rate','--run',runModel,'--round','01-sparring','--seat','seat-2']);
   r=await s.call('crew_answer',{run:runModel,round:'01-sparring',seat:'seat-2'});
   var seatsAfter=fs.readFileSync(path.join(runModel,'seats.json'),'utf8'), logAfter=fs.readFileSync(path.join(runModel,'log.jsonl'),'utf8');
   var answeredModel=logAfter.split('\n').filter(Boolean).map(function(l){ return JSON.parse(l); }).filter(function(e){ return e.event==='crew.answered'; })[0]||{};
@@ -353,7 +353,7 @@ async function main(){
   run=newRun();
   s=await start(main,{groq_api_key:'prompt-groq-key'});
   await s.call('crew_register',{run:run});
-  node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-2']);
+  node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-2']);
   var BAD=['../x','seat-1/../../x','seat-2\n','','SEAT-1'];
   var sf=JSON.parse(read(path.join(run,'seats.json'))), model=sf.seats[1];
   BAD.forEach(function(id){ sf.seats.push(Object.assign({},model,{id:id})); });
@@ -436,7 +436,7 @@ async function main(){
 
   // ---- item 10: a round folder the add-on cannot look inside -------------------------------------
   run=newRun();
-  node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-2']);
+  node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-2']);
   fs.writeFileSync(path.join(run,'rounds','01-sparring','seat-2.answer.md'),'RATING: 6/10\nThe ask lands.\n');
   var seatsBefore=read(path.join(run,'seats.json'));
   fs.chmodSync(path.join(run,'rounds'),0o400);

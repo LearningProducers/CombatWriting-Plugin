@@ -70,7 +70,7 @@ function newRun(name,extra){ return node('new-run.js',['--draft','draft.md','--n
 
 // The run: seat-1 on the session's model, seat-2 named. One round, both packets built.
 var run=newRun('fall');
-['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run,'--round','01-sparring','--seat',s]); });
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat',s]); });
 check(lib.modelsLine(seatsOf(run),logOf(run))==='Not on this session\'s model ('+SM+'): seat-2 on Test Model B.','before any fallback: the Models line names seat-2 alone, got '+lib.modelsLine(seatsOf(run),logOf(run)));
 
 // The start call the host makes, fed to the real hook, which puts an allowed start on record in
@@ -153,7 +153,7 @@ check(f5.status===0&&e5.to===null&&e5.start==='session'&&seatsOf(runL)[1].model=
 
 // Refusals: exit 2, nothing appended, seats.json untouched.
 var runR=newRun('refuse');
-node('packet.js',['--run',runR,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',runR,'--round','01-sparring','--seat','seat-1']);
 var sj=JSON.parse(read(path.join(runR,'seats.json')));
 sj.seats.push({id:'seat-3',model:'Outside Model',company:'Example',provider:'example',served_by:'Example',source:'test fixture: an outside seat as the add-on would register it'});
 fs.writeFileSync(path.join(runR,'seats.json'),JSON.stringify(sj,null,2)+'\n');
@@ -216,7 +216,7 @@ check(fb(runC,['--seat','seat-2','--to','session','--reason',long]).status===0&&
 var runH=newRun('history',['--session-model','Test Alpha','--model-2','Test Beta']);
 function ans(round,seat,text){ var p=path.join(runH,'rounds',round,seat+'.answer.md'); fs.writeFileSync(p,text); return node('check-answer.js',[p,'--run',runH]); }
 fs.writeFileSync(path.join(proj,'sn.md'),'Answer each other on the ask.\n');
-['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',runH,'--seat',s,'--round','01-sparring']); });
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--rate','--run',runH,'--seat',s,'--round','01-sparring']); });
 ans('01-sparring','seat-1','RATING: 5/10\nAlpha found the ask late.\n');
 ans('01-sparring','seat-2','RATING: 6/10\nBeta saw no specific ask.\n');
 check(fb(runH,['--seat','seat-2','--to','Test Gamma','--reason','a usage limit was hit']).status===0,'history, the ground: the fallback to Test Gamma should be recorded');
@@ -224,7 +224,7 @@ node('render-board.js',['--run',runH]);
 var fig=(/<figure [^>]*data-seat="seat-2"[^]*?<\/figure>/.exec(read(path.join(runH,'board.html')))||[''])[0];
 check(/<figcaption>— Test Beta \(Anthropic\), seat-2 <span class="seat">· round 01-sparring/.test(fig),'history: the board names seat-2\'s round-01 read by Test Beta, who gave it; got '+(/<figcaption>[^]*?<\/figcaption>/.exec(fig)||[''])[0]);
 var pk1=read(node('packet.js',['--run',runH,'--seat','seat-1','--round','02-battle','--sn','sn.md']).stdout.trim());
-check(/### Test Beta \(Anthropic\), seat-2\n\nPassage \[2A\]: this seat's answer\.\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 6\/10\nBeta saw no specific ask\./.test(pk1),'history: a packet built after the fallback labels seat-2\'s round-01 answer Test Beta; got '+JSON.stringify((/### [^\n]*seat-2[^\n]*/.exec(pk1)||[''])[0]));
+check(/### Test Beta \(Anthropic\), seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 6\/10\nBeta saw no specific ask\./.test(pk1),'history: a packet built after the fallback labels seat-2\'s round-01 answer Test Beta; got '+JSON.stringify((/### [^\n]*seat-2[^\n]*/.exec(pk1)||[''])[0]));
 node('packet.js',['--run',runH,'--seat','seat-2','--round','02-battle','--sn','sn.md']);
 check(fb(runH,['--seat','seat-2','--to','Test Delta','--reason','Gamma did not start','--round','02-battle']).status===0,'history, the ground: the second fallback, to Test Delta, should be recorded');
 ans('02-battle','seat-2','Delta read the ask in the second line.\n');

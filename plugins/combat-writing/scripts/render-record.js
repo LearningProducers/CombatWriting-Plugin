@@ -5,10 +5,10 @@
 //
 // record.md opens with the crew line, then the drafts, the brief and the reader (Part 84: who
 // this one piece is for, from reader.md, shown under the brief), the
-// scoreboard (one row per seat, one column per round, every rating shown on its own, flips
-// marked valid or invalid with the earlier number kept visible, Stand marked, missing seats
+// scoreboard (one row per seat, one column per round, every rating shown on its own, a changed
+// number beside the earlier one ("was N") or "held", nothing judged, missing seats
 // marked missing, a seat the round was not put to marked "not asked" (a round of seat lines
-// alone goes to the named seats only), a battle round that asked for no rating marked "critique", an outside
+// alone goes to the named seats only), a round that asked for no rating marked "critique", an outside
 // seat's second overrun the add-on or the checker cut marked "truncated at N words", an outside seat's reply the
 // provider stopped marked "stopped at N tokens", the final round's S/N and
 // red-flag counts per seat), then every answer in full by round under its seat's name (a missing
@@ -77,11 +77,8 @@ function cell(seat,round){
   var tail=(c.copy?' · copy of '+c.copy.model:'')+(c.rewrite_missing?' · no rewrite':'')+truncMark(c.truncated)+stopMark(c.stopped);
   if(c.kind==='failed')return {text:'failed read ('+c.reasons[0]+')'+(c.wrote!==null&&c.wrote!==undefined?' · wrote '+c.wrote+'/10':'')+truncMark(c.truncated)+stopMark(c.stopped),rating:null,failed:true,reasons:c.reasons,truncated:c.truncated};
   if(c.kind==='critique')return {text:'critique'+tail,rating:null,critique:true,truncated:c.truncated,copy:c.copy};
-  // The sentence a quote was cut from rides in the full record only: the short form on the terminal holds no answer text.
-  // In the table cell its backslashes are escaped first and its pipes after, so a backslash in it never unescapes a pipe.
-  var mark={first:'',stand:' · Stand','held':' · held, no Stand',
-    'flip-valid':' · flip from '+c.from+', valid ('+(c.flip_credits||[]).map(function(x){ return lib.creditWords(x,args.short!==true,true); }).join('; ')+')',
-    'flip-invalid':' · flip from '+c.from+', INVALID ('+(c.flip_reason||'quote not found')+')'}[c.kind]||'';
+  // A changed number is shown beside the earlier one, nothing judged: the seat's reasons are in its read.
+  var mark=c.kind==='held'?' · held':c.kind==='changed'?' · was '+c.from+'/10':'';
   return {text:c.rating+'/10'+mark+tail,rating:c.rating,flip:c.flip,truncated:c.truncated,copy:c.copy};
 }
 

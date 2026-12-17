@@ -125,7 +125,7 @@ check(html.indexOf('<h2>Run details</h2>')<html.indexOf('<strong>Packets:</stron
 
 // 6. A run with the fresh reader alone.
 var run2=node('new-run.js',['--draft','draft.md','--brief','brief.md','--stage','sparring','--name','alone','--model','Test Model']).stdout.trim();
-node('packet.js',['--run',run2,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',run2,'--round','01-sparring','--seat','seat-1']);
 var r4=node('budget.js',['--run',run2,'--round','01-sparring']);
 var bp4=logOf(run2).filter(function(e){return e.event==='budget.measured';}).pop();
 check(r4.status===0&&r4.stdout===''&&!!bp4&&bp4.warning===null&&/^Round 01 packets: up to about \d+ tokens \(seat-1\): the prompt \d+, the brief \d+, the draft \d+, the contract \d+\. The fresh reader has no per-minute wall\.$/.test(bp4.line),'budget.js: with no outside seat, quiet, the sizes and no wall in the log, got '+JSON.stringify(bp4&&bp4.line));

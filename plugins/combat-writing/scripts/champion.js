@@ -19,8 +19,8 @@
 //   it by string; the rest of the words are the channel ("LinkedIn post", "email to Dana Ruiz").
 //   The page: the host opens the address once, by its own route (a shell fetch, or its web tool
 //   when it has no shell), and saves what came back whole; --page hands that file here and is
-//   the proof the link was live, an HTML page reduced to its text (lib.pageText) and measured by
-//   lib.canonMatch against the canon paragraph by paragraph; --page with --digest says the
+//   the proof the link was live, and its source is searched for the canon sentence by sentence
+//   (lib.canonMatch: N of M in the page's source, or cannot tell); --page with --digest says the
 //   host's tool returned a digest, not the page, which is recorded and never measured (issue 40);
 //   --live no says the host opened the address and got a response that was no page; --live unreached
 //   says no response came at all, which is recorded as not checked (reached: false), never as
@@ -151,11 +151,11 @@ if(kind==='shipped'){
   }
   var live=page?lib.statusLive(status):liveArg==='no'?false:null;
   var digest=args.digest===true;
-  // An HTML page is measured by its text (issue 40); a digest is recorded, never measured, and so is a
-  // page the fetch ended on a redirect or an error for.
-  var reduced=page&&!digest?lib.pageText(pageText):null;
-  var match=reduced&&live&&status!==206?lib.canonMatch(draftBuf.toString('utf8'),reduced):null;
-  var e={event:'champion.shipped',at:at,canon:canon,canon_new:canonNew,draft:draft,sha256:sha,url:url,host:host,channel:channel,page:page,page_kind:page?(digest?'digest':reduced.kind):null,digest:page?digest:null,live:live,reached:liveArg==='unreached'?false:undefined,status:status,match:match,source:source};
+  // The page's source is searched for canon's sentences (lib.canonMatch); a digest is recorded, never measured, and so
+  // is a page the fetch ended on a redirect or an error for.
+  var measured=page&&!digest;
+  var match=measured&&live&&status!==206?lib.canonMatch(draftBuf.toString('utf8'),pageText):null;
+  var e={event:'champion.shipped',at:at,canon:canon,canon_new:canonNew,draft:draft,sha256:sha,url:url,host:host,channel:channel,page:page,page_kind:page?(digest?'digest':match&&match.source||null):null,digest:page?digest:null,live:live,reached:liveArg==='unreached'?false:undefined,status:status,match:match,source:source};
   lib.appendLog(runDir,e);
   process.stdout.write(lib.shippedLine(e)+'\n');
 }else if(kind==='result'){

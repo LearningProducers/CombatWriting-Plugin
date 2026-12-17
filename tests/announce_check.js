@@ -116,7 +116,7 @@ check(e1.rewrite===false,'with no --prompt the log line carries rewrite false: g
 
 // The per-seat line: check-answer.js with --run leads with the seat and the round.
 fs.writeFileSync(path.join(run,'seats.json'),JSON.stringify({seats:sj.seats.slice(0,1)},null,2)+'\n');
-var pk=node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1']);
+var pk=node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-1']);
 check(pk.status===0,'packet.js failed: '+pk.stderr);
 var ans=path.join(run,'rounds','01-sparring','seat-1.answer.md');
 fs.writeFileSync(ans,'RATING: 8/10\nShips as is. The ask is in the first line.\n');

@@ -23,9 +23,9 @@
 // help card and of the help guide. A seat's answer is the seat's writing and opens with its contract's first line.
 
 var fs=require('fs'), path=require('path'), crypto=require('crypto');
-// The credit reader lives in credit.js; its names are read here as lib's own.
-var credit=require('./credit.js');
-var MOVED_BY_LABEL=credit.MOVED_BY_LABEL, REWRITE_BEGIN=credit.REWRITE_BEGIN, REWRITE_END=credit.REWRITE_END, bareLine=credit.bareLine, readAnswer=credit.readAnswer, ownLines=credit.ownLines, movedByOf=credit.movedByOf, movedByLines=credit.movedByLines, dropQuoted=credit.dropQuoted, WORD_CHAR=credit.WORD_CHAR, DIGIT_CHAR=credit.DIGIT_CHAR, SIGN_CHAR=credit.SIGN_CHAR, CURRENCY_CHAR=credit.CURRENCY_CHAR, whereWords=credit.whereWords, holdsWords=credit.holdsWords, whereQuote=credit.whereQuote, holdsQuote=credit.holdsQuote, quotePlace=credit.quotePlace, quoteSource=credit.quoteSource, CODE_HOLD=credit.CODE_HOLD, charBefore=credit.charBefore, charAt=credit.charAt, emphasisPass=credit.emphasisPass, holdCodeSpans=credit.holdCodeSpans, codeBody=credit.codeBody, dropEmphasis=credit.dropEmphasis, normalizeTracked=credit.normalizeTracked, normalizeQuote=credit.normalizeQuote;
+// The Markdown reader lives in markdown.js; its names are read here as lib's own.
+var md=require('./markdown.js');
+var REWRITE_BEGIN=md.REWRITE_BEGIN, REWRITE_END=md.REWRITE_END, bareLine=md.bareLine, readAnswer=md.readAnswer, ownLines=md.ownLines, CODE_HOLD=md.CODE_HOLD, charBefore=md.charBefore, charAt=md.charAt, emphasisPass=md.emphasisPass, holdCodeSpans=md.holdCodeSpans, codeBody=md.codeBody, dropEmphasis=md.dropEmphasis, freeMark=md.freeMark;
 
 var RUNS_DIR=path.join('combat-writing','runs');
 var DEFAULT_WORD_CAP=500;            // a read with no other seats' answers
@@ -40,11 +40,11 @@ var CREW_PASS_LINE='This is the second pass of this round. Every seat answered o
 var CREW_PASS_HEADING='To the crew (second pass)';
 // Who wrote which passage of a carried answer. A fresh reader that fell to another model between the two passes
 // of a round wrote the answer as one model and the second pass as another: the packet heads the answer with the
-// model that wrote it and names, on the line over the second pass (passageLine), the model that wrote that. A seat
+// model that wrote it and names, on the line over the second pass (crewPassLine), the model that wrote that. A seat
 // with no first-pass answer and a sound second pass is carried by that second pass alone, under the model that
-// wrote it. packetCarried reads the lines back; the flip check names a credited passage's writer from them.
+// wrote it. packetCarried reads the fences back.
 function nameOfModel(seat){ return !seat.model||seat.model===MODEL_UNREPORTED?'a model not reported':seat.model; }
-// A name as seatLabel and passageLine write it, read back: "<model> (<company>)" or "<model> (<company>, served by
+// A name as seatLabel and crewPassLine write it, read back: "<model> (<company>)" or "<model> (<company>, served by
 // <provider>)". The closing parenthesis is matched to its opening by count, from the end, so a parenthesis inside
 // the model's name, the company or the provider ("Ollama (local)") stays inside its own part; the provider is cut
 // at the last ", served by " outside every inner parenthesis. Null for a text of another shape.
@@ -289,226 +289,56 @@ function briefLine(created,text,log){
 // which shows an address as text and never as a link.
 function stripScheme(url){ return String(url||'').replace(/^https?:\/\//i,''); }
 function hostOf(url){ return stripScheme(url).replace(/^www\./i,'').split(/[\/?#]/)[0]; }
-// The match of a canon against a page's text (shipped with a link): paragraphs, not sentences.
-// Each canon paragraph is found when one paragraph of the page holds it word for word, whole words (holdsWords), in
-// the flip check's normal form (normalizeQuote): curly quotes to straight ones of their kind, emphasis pairs dropped,
-// edge punctuation trimmed but what belongs to a number or a grade kept. One definition of "word for word" in the
-// plugin: the one that judges a seat's quote. A page paragraph never runs into the next, so a canon paragraph is never
-// found across two. `page` is pageText's result, or a string read as plain text. Spaces: a run of them is read as one
-// on both sides (collapse), as a browser shows an HTML page and as a saved page's prose holds them, but inside a <pre>
-// element or a fenced block of a plain-text page, where every space is the page's own and is read as written. A page
-// the reader could not read for sure
-// (pageText's `unsure`) is indeterminate, whatever was found: {found, of, status: 'indeterminate', why}. The marks
-// are measured against the page text the host saved, nothing more.
+// THE SHIPPED CHECK: canon's sentences searched in the source of the page the host saved, and nothing more. Each
+// sentence of the canon (Intl.Segmenter, the runtime's own sentence rules) is looked for in the page's bytes as they
+// came back: in an HTML page with its &, < and > written as the page must write them (&amp;, &lt;, &gt;), with every
+// run of ASCII whitespace read as one space on both sides. A hit counts only where it stands alone: after the page's
+// start, whitespace or ">", and before the page's end, whitespace or "<", so "12 students only." is not found inside
+// "K–12 students only." Nothing is decoded and no tag is dropped, so the check never says the reader sees the words:
+// a hidden element, a comment, a script or a title counts as source. An HTML page with no closing </html> may be cut
+// short and an empty page holds nothing to read: both are "cannot tell". `page` is the saved page's text.
+var SHIP_SEGMENTER=new Intl.Segmenter('en',{granularity:'sentence'});
+function canonSentences(canon){
+  var out=[];
+  for(var it=SHIP_SEGMENTER.segment(String(canon||'').replace(/\r\n/g,'\n'))[Symbol.iterator](),r=it.next();!r.done;r=it.next()){
+    var t=r.value.segment.replace(/[ \t\n\r\f]+/g,' ').trim();
+    if(/[\p{L}\p{N}]/u.test(t))out.push(t);
+  }
+  return out;
+}
+var PAGE_HTML=/<!doctype\s+html\b|<html[\s>]|<\/html\s*>/i;
+function escapeSource(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function standsAlone(hay,needle){
+  for(var at=hay.indexOf(needle);at>=0;at=hay.indexOf(needle,at+1)){
+    var before=at?hay.charAt(at-1):'', after=hay.charAt(at+needle.length);
+    if((before===''||before===' '||before==='>')&&(after===''||after===' '||after==='<'))return true;
+  }
+  return false;
+}
 function canonMatch(canon,page){
-  var pg=page&&typeof page==='object'?page:{kind:'text',text:String(page||'')};
-  var blocks=(pg.paras||textParas(pg.text)).map(function(b){ return {literal:b.literal,hay:normalizeTracked(b.text,true,!b.literal).text}; });
-  var paras=String(canon||'').replace(/\r\n/g,'\n').split(/\n\s*\n/).filter(function(p){ return normalizeQuote(p,true); });
-  // A paragraph the canon repeats is looked for once.
-  var seen=new Map();
-  var found=paras.filter(function(p){
-    if(!seen.has(p)){ var lit=normalizeQuote(p), col=normalizeQuote(p,true); seen.set(p,blocks.some(function(b){ return holdsWords(b.hay,b.literal?lit:col); })); }
-    return seen.get(p);
+  var raw=String(page||'').replace(/^\uFEFF/,''), html=PAGE_HTML.test(raw);
+  var sentences=canonSentences(canon), seen=new Map();
+  if(!raw.trim())return {found:0,of:sentences.length,status:'indeterminate',why:'empty'};
+  if(html&&!/<\/html\s*>/i.test(raw))return {found:0,of:sentences.length,status:'indeterminate',why:'cut'};
+  var hay=raw.replace(/[ \t\n\r\f]+/g,' ');
+  var found=sentences.filter(function(t){
+    if(!seen.has(t))seen.set(t,standsAlone(hay,html?escapeSource(t):t));
+    return seen.get(t);
   }).length;
-  var out={found:found,of:paras.length,status:found&&found===paras.length?'matches':found?'partial':'not-found'};
-  if(pg.unsure&&pg.unsure.length){ out.status='indeterminate'; out.why=pg.unsure[0]; }
-  return out;
+  return {found:found,of:sentences.length,status:found&&found===sentences.length?'matches':found?'partial':'not-found',source:html?'html':'text'};
 }
-// A page's paragraphs: its text cut at each blank line, every space read as written when literal.
-function pageParas(text,literal){ return String(text||'').split(/\n[^\S\n]*\n/).filter(function(t){ return t.trim(); }).map(function(t){ return {text:t,literal:literal}; }); }
-// A plain-text page's paragraphs: the prose cut at each blank line, and each fenced block (three backticks or tildes,
-// closed by a run of the same mark as long or longer, or never) a paragraph of its own, read as written.
-function textParas(text){
-  var out=[], prose=[], fence=null, code=[];
-  function flush(){ if(prose.length)out=out.concat(pageParas(prose.join('\n'),false)); prose=[]; }
-  String(text||'').replace(/\r\n/g,'\n').split('\n').forEach(function(l){
-    var m=/^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(l);
-    if(fence){ if(m&&m[1].charAt(0)===fence.charAt(0)&&m[1].length>=fence.length&&!m[2].trim()){ if(code.join('').trim())out.push({text:code.join('\n'),literal:true}); fence=null; code=[]; } else code.push(l); return; }
-    if(m){ flush(); fence=m[1]; return; }
-    prose.push(l);
-  });
-  flush();
-  if(fence&&code.join('').trim())out.push({text:code.join('\n'),literal:true});
-  return out;
-}
-// The page's text (issue 40): a page the host saved whole is HTML on most
-// channels, so before the match the markup is dropped: scripts, styles and comments go, a block's
-// tag, opening or closing, becomes a paragraph break, an attribute's value is never text, a table cell's opening and closing tags become spaces (a cell needs
-// no closing tag, so "2" and "3" in two cells never read as "23"), every other tag goes, a bare "<"
-// in the text stays, the common entities are decoded. A page
-// with no markup is measured as it is. Returns {kind: 'html' | 'text', text}.
-// A walk over the characters that drops every tag: a "<", at least one character that is not ">",
-// then the first ">" after it. A "<" with ">" right after it, or with no ">" anywhere after it, is
-// kept, unless atEnd, where the first "<" with no ">" after it drops the rest of the text (an
-// unclosed tag at the end of the page).
-// Where the tag that opens at i ends: the first ">" outside a quoted attribute value (a quote right after "=",
-// spaces between allowed), so a value holding ">" is part of its tag, never text. gt is the first ">" after i,
-// found by the caller. -1 when the tag never ends: no ">" after it, or a value whose quote never closes; a
-// browser reads the rest of the page as that tag. Each value is crossed by indexOf, so the tag is read once.
-function tagEnd(s,i,gt){
-  var k=i+1;
-  while(gt>=0){
-    var q=-1;
-    for(var m=k;m<gt;m++){
-      var c=s.charAt(m);
-      if(c==='"'||c==="'"){ var b=m-1; while(b>i&&/\s/.test(s.charAt(b)))b--; if(s.charAt(b)==='='){ q=m; break; } }
-    }
-    if(q<0)return gt;
-    var e=s.indexOf(s.charAt(q),q+1);
-    if(e<0)return -1;
-    k=e+1;
-    if(k>gt)gt=s.indexOf('>',k);
-  }
-  return -1;
-}
-// The walk that drops every tag, in one pass over the page (the cross-read of 00faca3: a walk that began again
-// at every "<" after a tag that never ended read the page once per "<"). A "<" with ">" right after it is text.
-// A tag that never ends ends the walk: the rest is that tag, kept as text in a pass and dropped by the last
-// (atEnd), so no tag opening reaches the text.
-function dropTags(s,atEnd,unsure){
-  var out='',i=0,gt=-2;
-  while(i<s.length){
-    var lt=s.indexOf('<',i);
-    if(lt<0){ out+=s.slice(i); break; }
-    out+=s.slice(i,lt); i=lt;
-    if(gt===-2||(gt>=0&&gt<=i))gt=s.indexOf('>',i+1);
-    var j=gt<0?-1:tagEnd(s,i,gt);
-    if(j<0){ if(!atEnd)out+=s.slice(i); else if(unsure)unsure.push('markup'); break; }
-    if(j>i+1){ i=j+1; continue; }
-    out+='<'; i++;
-  }
-  return out;
-}
-// Script, style, the inert template and noscript, and comment, in one walk over the tags in order, as a browser reads
-// them: each tag read to its end with quoted values crossed (tagEnd), so a "<" or ">" in a value opens or closes
-// nothing; a comment ends at "-->" or "--!>"; a script, style or noscript at its own end tag (never "</scripture>");
-// a template at the end tag that closes the first, a template inside it counted, and a comment or a script inside it
-// read as such, so an end tag inside them closes nothing. Nothing in them is shown to a reader whose browser runs
-// scripts (Astra's rating of e447d34, finding 7). Anything never closed, or a tag that never ends, takes the rest of
-// the page: what cannot be read is dropped, so no word of it can be found.
-var PAGE_RAW_TEXT=/^(?:script|style|noscript)$/;
-// Nothing dropped stands in for a space (the ninth recheck: "un<!--x-->safe" reads "unsafe", as a browser shows it). A
-// textarea or a title holds text, never markup: its "<" is text, and inside a template it goes with the template.
-// What never closes is noted in `unsure`.
-function dropRaw(s,unsure){
-  var out='', i=0, n=s.length, depth=0, m;
-  while(i<n){
-    var lt=s.indexOf('<',i);
-    if(lt<0){ if(!depth)out+=s.slice(i); break; }
-    if(!depth)out+=s.slice(i,lt);
-    i=lt;
-    if(s.startsWith('<!--',i)){
-      var ce=/--!?>/g; ce.lastIndex=i+4; var c=ce.exec(s);
-      if(!c){ unsure.push('markup'); break; }
-      i=c.index+c[0].length;
-      continue;
-    }
-    if(!(m=/^<(\/?)([a-zA-Z][a-zA-Z0-9-]*)/.exec(s.slice(i,i+64)))){ if(!depth)out+='<'; i++; continue; }
-    var gt=s.indexOf('>',i+1), j=gt<0?-1:tagEnd(s,i,gt);
-    if(j<0){ unsure.push('markup'); break; }
-    var name=m[2].toLowerCase(), tag=s.slice(i,j+1);
-    i=j+1;
-    if(!m[1]&&(PAGE_RAW_TEXT.test(name)||name==='textarea'||name==='title')){
-      var re=new RegExp('<\\/'+name+'(?=[\\s\\/>])','gi'); re.lastIndex=i;
-      var e=re.exec(s), ge=e?s.indexOf('>',e.index):-1;
-      if(ge<0){ unsure.push('markup'); i=n; break; }
-      if(!depth&&!PAGE_RAW_TEXT.test(name))out+=tag+s.slice(i,e.index).replace(/</g,'&lt;')+s.slice(e.index,ge+1);
-      i=ge+1;
-      continue;
-    }
-    if(name==='template'){ if(!m[1])depth++; else if(depth)--depth; else out+=tag; continue; }
-    if(!depth)out+=tag;
-  }
-  if(depth)unsure.push('markup');
-  return out;
-}
-// A block's tag, opening or closing, is a paragraph break, so a paragraph or a list item whose closing tag is
-// left out (HTML allows it) never fuses with the next; a cell's tag is a space. A tag's attributes may hold ">"
-// inside quotes. A script or style ends at "</script" or "</style" and a space, "/" or ">" (never "</scripture>").
-// An attribute list stops at "<", so no pattern reads past the next tag looking for this one's end.
-var PAGE_ATTRS='(?:[^<>"\']|"[^"<]*"|\'[^\'<]*\')*';
-var PAGE_BLOCK_TAGS='p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|pre|ul|ol|dl|dt|dd|table|thead|tbody|tfoot|caption|main|aside|nav|figure|figcaption|address|details|summary|form|fieldset|hr';
-var PAGE_BLOCK=new RegExp('<\\/?(?:'+PAGE_BLOCK_TAGS+')(?=[\\s\\/>])'+PAGE_ATTRS+'>','gi');
-// A page is read as HTML when it holds a comment, a doctype, a closing tag, a tag of an element HTML names or a custom
-// element's (a hyphen in its name): a fragment, a table, a list, a run of links or one image with no page around it is
-// markup like the page it came from, and its attributes are never text. A placeholder in plain text ("Pay <price> per
-// day.") names no element, so the page is text and keeps it (the ninth recheck).
-var HTML_ELEMENTS='a|abbr|address|area|article|aside|audio|b|base|bdi|bdo|big|blockquote|body|br|button|canvas|caption|center|cite|code|col|colgroup|data|datalist|dd|del|details|dfn|dialog|div|dl|dt|em|embed|fieldset|figcaption|figure|font|footer|form|h[1-6]|head|header|hgroup|hr|html|i|iframe|img|input|ins|kbd|label|legend|li|link|main|map|mark|math|menu|meta|meter|nav|nobr|noscript|object|ol|optgroup|option|output|p|param|picture|pre|progress|q|rp|rt|ruby|s|samp|script|section|select|slot|small|source|span|strike|strong|style|sub|summary|sup|svg|table|tbody|td|template|textarea|tfoot|th|thead|time|title|tr|track|tt|u|ul|var|video|wbr';
-var PAGE_MARKUP=new RegExp('<!--|<!doctype\\b|<\\/[a-z][a-z0-9-]*\\s*>|<(?:'+HTML_ELEMENTS+')(?=[\\s\\/>])|<[a-z][a-z0-9]*-[a-z0-9-]*(?=[\\s\\/>])','i');
-var PAGE_CELL=new RegExp('<\\/?t[dh](?=[\\s\\/>])'+PAGE_ATTRS+'>','gi');
-function pageText(raw){
-  var s=String(raw||'').replace(/^\uFEFF/,''), unsure=[];
-  if(!PAGE_MARKUP.test(s))return {kind:'text',text:s,paras:textParas(s),unsure:unsure};
-  // A "<" that opens no tag (before a space, a digit, "=" or the end: "2 < 3") is text: it becomes its
-  // entity here and is decoded back with the others. A <pre> element's text is read on its own, every space kept
-  // (literal); the rest of the page as a browser shows it, each run of spaces in the markup one space.
-  // The text only feeds canonMatch; it is never written into a page.
-  s=s.replace(/<(?=[\s\d=]|$)/g,'&lt;');
-  var mark=credit.freeMark(s), pres=[];
-  // Each <pre> element is lifted out by a walk and a mark stands in its place.
-  var preRe=/<pre\b[^>]*>([\s\S]*?)<\/pre\s*>/gi, pm, lifted='', from=0;
-  while((pm=preRe.exec(s))){ pres.push(pageInner(pm[1],unsure,false).replace(/^\n/,'')); lifted+=s.slice(from,pm.index)+'\n\n'+mark+(pres.length-1)+mark+'\n\n'; from=preRe.lastIndex; }
-  s=lifted+s.slice(from);
-  var text=pageInner(s,unsure,true);
-  var paras=pageParas(text,false).map(function(b){ var t=b.text.trim(), k=t.charAt(0)===mark&&t.charAt(t.length-1)===mark?parseInt(t.slice(1,-1),10):NaN; return isNaN(k)?b:{text:pres[k],literal:true}; });
-  return {kind:'html',text:paras.map(function(b){ return b.text; }).join('\n\n'),paras:paras,unsure:unsure.filter(function(x,i){ return unsure.indexOf(x)===i; })};
-}
-// The markup goes pass after pass until a pass removes nothing. A script or style block ends at its end tag in any case
-// and with spaces before its ">", a comment at "-->" or "--!>", a cell's tag (self-closing too) is a space, a line break
-// (with its attributes) a line's end. An unclosed tag at the end goes, and any "<" left after that is markup and goes
-// too, so no tag opening reaches the text. The tags themselves go by a walk over the characters (dropTags), never by a
-// regex replace. Each character reference is decoded once (pageEntities); a soft hyphen and a zero-width space, which
-// a browser never shows, go.
-function pageInner(s,unsure,flow){
-  if(flow)s=s.replace(/\s+/g,' ');
-  var before;
-  do{
-    before=s;
-    s=dropRaw(s,unsure);
-    s=s.replace(PAGE_BLOCK,'\n\n').replace(/<br\b[^<>]*>/gi,'\n').replace(PAGE_CELL,' ');
-    s=dropTags(s,false);
-  }while(s!==before);
-  s=dropTags(s,true,unsure);
-  s=s.replace(/</g,' ');
-  // An opening block tag leads with a break; the page's text starts at its first character that is not space.
-  if(flow)s=s.replace(/ *\n */g,'\n').trimStart();
-  return pageEntities(s,unsure).replace(/[\u00AD\u200B]/g,'');
-}
-// The character references a page holds, each decoded once, in one pass ("&#38;quot;" is "&quot;", never a quote mark):
-// a number by its code point, a name from HTML's table of the common ones (a sign, a currency, a dash, a quote mark,
-// an accented letter). A name the table does not hold is left as written and noted, so the match is indeterminate.
-var ENTITY_NAMES={nbsp:'\u00A0',amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",minus:'\u2212',euro:'\u20AC',pound:'\u00A3',yen:'\u00A5',cent:'\u00A2',curren:'\u00A4',copy:'\u00A9',reg:'\u00AE',trade:'\u2122',hellip:'\u2026',mdash:'\u2014',ndash:'\u2013',lsquo:'\u2018',rsquo:'\u2019',ldquo:'\u201C',rdquo:'\u201D',sbquo:'\u201A',bdquo:'\u201E',laquo:'\u00AB',raquo:'\u00BB',lsaquo:'\u2039',rsaquo:'\u203A',times:'\u00D7',divide:'\u00F7',deg:'\u00B0',plusmn:'\u00B1',frac12:'\u00BD',frac14:'\u00BC',frac34:'\u00BE',sup1:'\u00B9',sup2:'\u00B2',sup3:'\u00B3',middot:'\u00B7',bull:'\u2022',shy:'\u00AD',ensp:'\u2002',emsp:'\u2003',thinsp:'\u2009',zwj:'\u200D',zwnj:'\u200C',lrm:'\u200E',rlm:'\u200F',iexcl:'\u00A1',iquest:'\u00BF',sect:'\u00A7',para:'\u00B6',micro:'\u00B5',permil:'\u2030',prime:'\u2032',Prime:'\u2033',larr:'\u2190',rarr:'\u2192',uarr:'\u2191',darr:'\u2193',harr:'\u2194',le:'\u2264',ge:'\u2265',ne:'\u2260',asymp:'\u2248',infin:'\u221E',szlig:'\u00DF',aelig:'\u00E6',AElig:'\u00C6',oslash:'\u00F8',Oslash:'\u00D8',eth:'\u00F0',ETH:'\u00D0',thorn:'\u00FE',THORN:'\u00DE',oelig:'\u0153',OElig:'\u0152',scaron:'\u0161',Scaron:'\u0160',Yuml:'\u0178',ordf:'\u00AA',ordm:'\u00BA',not:'\u00AC',dagger:'\u2020',Dagger:'\u2021'};
-var ENTITY_MARKS={grave:['\u0300','aeiouAEIOU'],acute:['\u0301','aeiouyAEIOUY'],circ:['\u0302','aeiouAEIOU'],tilde:['\u0303','anoANO'],uml:['\u0308','aeiouyAEIOU'],ring:['\u030A','aA'],cedil:['\u0327','cC']};
-function entityChar(name){
-  if(Object.prototype.hasOwnProperty.call(ENTITY_NAMES,name))return ENTITY_NAMES[name];
-  var m=/^([A-Za-z])(grave|acute|circ|tilde|uml|ring|cedil)$/.exec(name);
-  return m&&ENTITY_MARKS[m[2]][1].indexOf(m[1])>=0?(m[1]+ENTITY_MARKS[m[2]][0]).normalize('NFC'):null;
-}
-function pageEntities(s,unsure){
-  return s.replace(/&(#\d+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]{1,31});/g,function(all,body){
-    if(body.charAt(0)==='#')return codeChar(/^#[xX]/.test(body)?parseInt(body.slice(2),16):parseInt(body.slice(1),10));
-    var c=entityChar(body);
-    if(c===null){ unsure.push('entity'); return all; }
-    return c;
-  });
-}
-// The character a numeric code on a page names, by its code point, so one above the basic plane
-// (an emoji written as &#128640; or &#x1F680;) is the character and not its last sixteen bits.
-// A number that names no character (zero, half of a surrogate pair, anything past U+10FFFF) is
-// left out.
-function codeChar(n){ return n>0&&n<=0x10FFFF&&!(n>=0xD800&&n<=0xDFFF)?String.fromCodePoint(n):''; }
-// The words say what code measured (the Fable read of 10d4ea3, finding 7): canon's paragraphs in the page's text, read
-// from its markup with scripts, styles, templates and comments dropped. A hidden element, a title or a textarea is
-// still text there, so whether the reader sees it is not checked, and the words say so.
+// The words say what code measured: canon's sentences in the page's source, as the host saved it. Whether a reader
+// sees them is not checked, and the words say so.
 var VISIBILITY_NOT_CHECKED=' (visibility not checked)';
-// Why a page could not be read for sure, in the checker's words (the log holds a code, never a word of the page).
-var UNSURE_WORDS={markup:'its markup does not close',entity:'it holds a character reference the check cannot read'};
+// Why the check cannot tell, in the checker's words (the log holds a code, never a word of the page).
+var UNSURE_WORDS={cut:'the saved page has no closing </html> and may be cut short',empty:'the saved page is empty',markup:'its markup does not close',entity:'it holds a character reference the check cannot read'};
 function matchWords(m){
   if(!m)return 'not checked';
-  if(m.status==='indeterminate')return 'not measured: the page\'s text could not be read for sure ('+(UNSURE_WORDS[m.why]||'its markup could not be read')+')';
-  if(m.status==='matches')return 'canon in the page\'s text'+VISIBILITY_NOT_CHECKED;
-  if(m.status==='partial')return m.found+' of '+m.of+' paragraphs in the page\'s text'+VISIBILITY_NOT_CHECKED;
-  return 'not found in the page\'s text';
+  if(m.status==='indeterminate')return 'cannot tell: '+(UNSURE_WORDS[m.why]||'the page could not be read for sure');
+  // A line an earlier version logged measured paragraphs in the page's text, and says so.
+  var of=typeof m.of==='number'?m.of:0, unit=m.source?' canon sentence'+(of===1?'':'s'):' canon paragraph'+(of===1?'':'s'), where=m.source?' in the page\'s source':' in the page\'s text';
+  if(m.status==='matches'||m.status==='partial')return m.found+' of '+of+unit+where+VISIBILITY_NOT_CHECKED;
+  return '0 of '+of+unit+where;
 }
 // A time in words, UTC, to the minute: 2026-10-19 14:02 UTC. A champion line's time (its `at`:
 // shipped, result, insight) comes from the log, a file a hand can edit: one that is missing or
@@ -686,6 +516,9 @@ function fenceMarkLine(mark){
 var DRAFT_HEADING=/^## The draft(?: \(.*\))?$/m, DRAFT_FENCE_BEGIN=/^=== DRAFT BEGIN(?: [0-9a-f]{12})? ===$/m, CONTEXT_FENCE_BEGIN=/^=== (CONTEXT BRIEF|READER) BEGIN ([0-9a-f]{12}) ===$/;
 function packetHead(text){ var lines=String(text||'').split('\n'), kept=[], seen=false, i, b, e; for(i=0;i<lines.length;i++){ kept.push(lines[i]); if(seen&&DRAFT_FENCE_BEGIN.test(lines[i]))break; if(DRAFT_HEADING.test(lines[i]))seen=true; b=CONTEXT_FENCE_BEGIN.exec(lines[i]); if(!b||i<2||lines[i-1]!==''||!CONTEXT_LEADS[b[1]].some(function(l){ return b[1]==='READER'?lines[i-2].slice(-l.length)===l:lines[i-2]===l; }))continue; e=lines.indexOf('=== '+b[1]+' END '+b[2]+' ===',i+1); if(e>i)i=e-1; } text=kept.join('\n'); var h=DRAFT_HEADING.exec(text), from=h?h.index:0, m=DRAFT_FENCE_BEGIN.exec(text.slice(from)); return m?text.slice(0,from+m.index):text; }
 // The line a packet carries when the round asks for no rating; the checker and the add-on read it.
+// The rating, when the person asked for one: the first line, and how a changed number is said.
+var RATING_FIRST_LINE='Your first line must be exactly `RATING: X/10`, uppercase, X a whole number from 1 to 10, never 7, nothing else on that line.';
+var CHANGED_RATING_LINE='If your new number differs, say why in your own words.';
 var NO_RATING_LINE='No rating this round: do not write a RATING line. Open with your answer to the task.';
 // The two sections of a battle answer that shares (issue 80): a packet that carries the other seats' answers asks
 // for them in its Contract (SECTIONS_LINE, mirrored word for word in the add-on's crew-lib.js, which
@@ -693,17 +526,16 @@ var NO_RATING_LINE='No rating this round: do not write a RATING line. Open with 
 // with or without markdown marks or a colon (sectionLabelOf); answerSections cuts the answer by them;
 // checkAnswer holds a seat to both when asked (opts.sections), and check-answer.js turns the faults
 // into notes on the second check, so a read is never lost over a label; verdictLine frames the Answer.
-var SECTIONS_LINE='Two sections, each opened by a line holding only its label: `Answer`, your reply to the task, the verdict line first; then `To the crew`, where you agree or disagree with the other seats, each named by its model as the packet labels it (never by seat number alone), quoted word for word, or put a question to them. Nothing before the Answer label but the rating line when one is asked.';
+var SECTIONS_LINE='Two sections, each opened by a line holding only its label: `Answer`, your reply to the task; then `To the crew`, where you agree or disagree with the other seats, each named by its model as the packet labels it (never by seat number alone), quoted word for word, or put a question to them. Nothing before the Answer label but the rating line when one is asked.';
 var SECTION_LABELS={answer:'Answer',crew:'To the crew'};
-// The Contract follows the prompt (issue 103): on a round with the person's prompt and no rating, the packet asks for the answer as it asks and no
-// verdict on the draft; the verdict line stays where a number needs it (a rated round) and on a plain
-// round with no prompt. The sharing form of the sections line drops the verdict clause the same way.
+// The Contract follows the prompt (issue 103): on a round with the person's prompt the packet asks for the answer as it
+// asks, and no packet asks for a verdict or a readiness call the prompt did not ask for.
 // A prompt that asks for a rewrite (asksRewrite) gets REWRITE_LINE: the rewrite first, in full, inside
 // a fence the checker holds the seat to (rewriteReasons, sent back once like a label, then noted); the
 // board frames the rewrite's opening and shows it whole under a Rewrite badge; the record prints it.
 var PROMPT_FIRST_LINE='Answer the task above as it asks, first and in its own shape: a question gets the answer, guidance gets what it asks for, a judgment gets the judgment. No verdict on the draft unless the task asks for one. Evidence from the draft where the task calls for it.';
-var SECTIONS_LINE_PROMPTED=SECTIONS_LINE.replace('your reply to the task, the verdict line first','your reply to the task as it asks, first');
-var REWRITE_LINE='The task asks for a rewrite: write it in full between a line holding only `'+REWRITE_BEGIN+'` and a line holding only `'+REWRITE_END+'`, before anything else in your answer but the rating line and the verdict line when they are asked; then your rationale, under 120 words. Your rewrite is your own: one that repeats another seat\'s rewrite is recorded as a copy.';
+var SECTIONS_LINE_PROMPTED=SECTIONS_LINE.replace('your reply to the task;','your reply to the task as it asks, first;');
+var REWRITE_LINE='The task asks for a rewrite: write it in full between a line holding only `'+REWRITE_BEGIN+'` and a line holding only `'+REWRITE_END+'`, before anything else in your answer but the rating line when one is asked; then your rationale, under 120 words. Your rewrite is your own: one that repeats another seat\'s rewrite is recorded as a copy.';
 // How a rewrite is asked (issue 228): by the verb as an order, anywhere in the prompt, and never by a
 // word that describes the draft. An order is the verb where a clause starts (the start of the prompt,
 // or after a punctuation mark) or after a word that leads into one ("please", "then", "and", "to",
@@ -774,8 +606,9 @@ function rewriteReasons(text,contract){
   var sec=answerSections(text);
   var start=sec.answer_at>=0?sec.answer_at+1:0;
   var before=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/).slice(start,r.begin_at).filter(function(l){return l.trim();});
-  var allowed=contract==='rating'?(sec.answer_at>=0?1:2):0;
-  if(before.length>allowed)reasons.push('text before the rewrite: '+(contract==='rating'?'only the rating line and the verdict line go before it':'nothing goes before it; the rewrite opens the answer'));
+  // The rating line, asked or not (an unasked one is no error), is the one line that may stand before the rewrite.
+  var allowed=sec.answer_at<0&&(contract==='rating'||/^RATING: \d{1,2}\/10\s*$/.test(before[0]||''))?1:0;
+  if(before.length>allowed)reasons.push('text before the rewrite: '+(contract==='rating'?'only the rating line goes before it':'nothing goes before it; the rewrite opens the answer'));
   return reasons;
 }
 // Links are unread (issue 90). No seat can open a link: a fresh reader has Read and Write inside its run
@@ -926,7 +759,8 @@ function sectionReasons(text,contract){
   if(s.answer_at>=0&&s.crew_at>=0&&s.crew_at<s.answer_at)reasons.push('the To the crew section comes before the Answer section; the Answer comes first');
   if(s.answer_at>=0){
     var lines=String(text||'').replace(/^﻿/,'').split(/\r?\n/).slice(0,s.answer_at).filter(function(l){return l.trim();});
-    var allowed=contract==='rating'?1:0;
+    // A rating line the seat wrote where none was asked is no error: code ignores it.
+    var allowed=contract==='rating'||/^RATING: \d{1,2}\/10\s*$/.test(lines[0]||'')?1:0;
     if(lines.length>allowed)reasons.push('text before the Answer label: '+(contract==='rating'?'only the rating line goes before it':'nothing goes before it'));
   }
   if(s.answer!==null&&!s.answer)reasons.push('the Answer section is empty');
@@ -936,14 +770,10 @@ function sectionReasons(text,contract){
 
 // Every packet carries this line, hardwired, in its Contract section: a seat that thinks out loud in its answer is the wall of text the person reads.
 var SIGNAL_LINE='Do not be verbose. Do not ramble. Only high signal-to-noise responses, no cosplay explanations, no thinking out loud in the answer.';
-// The verdict sentence: the first sentence after the first line is the seat's
-// verdict on the draft, the line the board frames. The packet says so in these words.
-var VERDICT_SENTENCE_LINE='Your first sentence after it is your verdict on the draft, in one line.';
-var VERDICT_SENTENCE_LINE_CRITIQUE='Your first sentence is your verdict on the draft, in one line.';
 
 // The scoreboard legend, one paragraph: record.md carries it, and the short form prints it
 // once per run, the first time it prints, never again in that run.
-var SCOREBOARD_LEGEND='Every number is one seat\'s own. Nothing here is averaged. A flip shows the earlier number beside the new one; INVALID means the seat changed its rating with no MOVED BY line whose words stand in the passage it names. Missing means the seat gave no answer in that round. Not asked means the round was put to other seats only. Critique means the round asked for no rating (a battle round rates only on `rerate`). No rewrite means the task asked for a rewrite and the answer holds none. Failed read means the answer broke the contract it was sent, the rating line, the cap, or a number that contradicts the verdict. Truncated means the seat\'s second answer was over the cap and was cut at the cap, at the last sentence end before it, with its first line kept. Stopped means the provider ended the reply at the output tokens the call asked for, so it may end early. The bar is the seat\'s latest rating.';
+var SCOREBOARD_LEGEND='Every number is one seat\'s own. Nothing here is averaged. A changed rating shows the earlier number beside the new one (was N); held means the same number again. Missing means the seat gave no answer in that round. Not asked means the round was put to other seats only. Critique means the round asked for no rating (a seat rates only when the person asks: `rate`, `rerate`, or in their own words). No rewrite means the task asked for a rewrite and the answer holds none. Failed read means the answer broke the contract it was sent, the rating line or the cap. Truncated means the seat\'s second answer was over the cap and was cut at the cap, at the last sentence end before it, with its first line kept. Stopped means the provider ended the reply at the output tokens the call asked for, so it may end early. The bar is the seat\'s latest rating.';
 var BOARD_FILE='board.html';
 // The Windows opener, cmd, reads & | < > ^ % and a double quote in a path as its own, and may split
 // an unquoted path on , ; and = (not measured on Windows). Node quotes an argument that holds a
@@ -1121,8 +951,8 @@ function sessionModelOf(log){
 // replies, the choice passed and the session's own id; a run's log keeps such lines and they
 // are read as they were. The latest line per seat per round, as {seat: {round: line}}. A seat's
 // record, its label and its seat key are never rewritten from it: the seats quote each other by
-// the labels their packets carry, and a label that changed between rounds would break the
-// attribution the flip check holds. The measured id is shown beside the label instead.
+// the labels their packets carry, and a label that changed between rounds would break that
+// attribution. The measured id is shown beside the label instead.
 // The log is a file a hand can edit, and what it holds is printed on every result, so a line is
 // read only when its seat is a seat id, its round a round folder's name and its model a model
 // id by MODEL_ID_RE (letters, digits, dot, dash, underscore, slash, colon and square brackets,
@@ -1620,7 +1450,7 @@ function capSent(runDir,round,answerFile,log,answerSha){
 
 // The word cap an answer is held to in every view: the cap of the log's last check of it when there is one,
 // else the cap its packet sent (capSent), else null, which checkAnswer reads as the contract's default. The
-// record, the board, the state, roundAnswers and check-flip.js all read it here, so no two of them hold one
+// record, the board, the state and roundAnswers all read it here, so no two of them hold one
 // answer to two caps when its check was never logged.
 // The cap a check logged holds only the bytes it checked (holdsAnswer); a later answer is held to the cap sent.
 function capInForce(runDir,round,answerFile,logged,log){
@@ -1655,7 +1485,7 @@ function sectionsSent(runDir,round,answerFile,log,answerSha){
 // rewrite against the rewrites carried in its packet (a carried answer's fenced rewrite, else its whole
 // text): the share of the rewrite's three-word runs found in the carried text. At 60 in 100 or more it
 // is a copy, named with the seat and model copied; the board's badge and the record say so. The seat's
-// own earlier turn is never a copy: holding one's own rewrite is Stand, not theft.
+// own earlier turn is never a copy: a seat may hold its own rewrite.
 var COPY_SHARE=0.6;
 function wordRuns(text,n){
   var w=String(text||'').toLowerCase().replace(/[^a-z0-9$%']+/g,' ').trim().split(/\s+/).filter(Boolean);
@@ -1866,50 +1696,14 @@ function roundAnswers(runDir,round,seats){
 // A first-pass answer checked as check-answer.js checks it, from the files and the log: the cap, the sections
 // and the rewrite its packet asked for. A section fault fails the read until its second check has run, and only
 // then is it a note (secondCheckRan). roundAnswers and roundCell both read it, so what a packet carries and what
-// the scoreboard shows are one verdict.
+// the scoreboard shows are one judgment of the form.
 function liveCheck(runDir,round,seatId,p,text,cap,contract,log){
-  // No sendBack: a credit in the one form whose words or passage are wrong is sent back once by check-answer.js alone;
-  // the record, the board, the state and the flip check judge it as it stands, an INVALID change, never a failed read.
-  // The passages still tell whose words a credit's are, for the verdict.
-  var check=checkAnswer(text,cap,contract,{sections:sectionsSent(runDir,round,p,log),rewrite:rewriteSent(runDir,round,p,log),passages:function(){ return carriedPassages(runDir,round,seatId,log); },was:function(){ return earlierRating(runDir,round,seatId); }});
-  var notes=(check.section_reasons||[]).concat(check.credit_reasons||[]);
+  var check=checkAnswer(text,cap,contract,{sections:sectionsSent(runDir,round,p,log),rewrite:rewriteSent(runDir,round,p,log)});
+  var notes=check.section_reasons||[];
   if(notes.length&&secondCheckRan(round,seatId,'rounds/'+round+'/'+seatId+'.answer.md',log,sha256(Buffer.from(text,'utf8')))){
     check.reasons=check.reasons.filter(function(r){return notes.indexOf(r)<0;}); check.ok=check.reasons.length===0;
   }
   return check;
-}
-// The seat's earlier rating, the number its packet stated (flipInputs), or null: what a changed rating is held to.
-function earlierRating(runDir,round,seatId){
-  try{
-    var seats=readSeats(runDir).seats||[], seat=seats.filter(function(x){ return x.id===seatId; })[0]||{id:seatId};
-    var inp=flipInputs(runDir,seat,round,seats);
-    return inp.ownRated?parseRating(inp.ownRated.text):null;
-  }catch(e){ return null; }
-}
-// The send-back for a credit outside the one form, one reason a line, each naming the line to write in its place;
-// none when the rating did not change from the earlier one (`was`, a number or a function that gives it).
-// A credit in the one form whose passage the packet did not carry, or whose words that passage does not hold, is sent
-// back once too (the ninth recheck), when the carried passages are known (passages, as checkFlip reads them, or a
-// function that returns them): the reason names the line and the reference, never a word of the answer.
-function creditReasons(text,rating,was,passages){
-  var bad=[], good=[];
-  readAnswer(text).forEach(function(r,i){ if(r.credit&&!r.credit.ok)bad.push({line:i+1,text:r.text}); else if(r.credit)good.push({line:i+1,credit:r.credit}); });
-  if(!bad.length&&!(good.length&&passages))return [];
-  var w=typeof was==='function'?was():was;
-  if(w===null||w===undefined||w===rating)return [];
-  var out=bad.map(function(b){ return 'line '+b.line+' '+credit.CREDIT_FORM+'; write that line as '+credit.creditSuggestion(b.text)+' and nothing else on it'; });
-  if(good.length&&passages){
-    var ps=(typeof passages==='function'?passages():passages)||[], cache=new Map();
-    // A packet with no reference the check can read (an earlier version built it) carries no passage to copy from: a
-    // retry could fix nothing, so none is asked, and the flip check names the reason.
-    if(ps.length)good.forEach(function(g){
-      var p=ps.filter(function(x){ return x&&x.ref===g.credit.ref; })[0], q=normalizeQuote(g.credit.words);
-      if(!p)out.push('line '+g.line+' names ['+g.credit.ref+'], a passage this packet did not carry; use the reference printed over the passage that moved you');
-      else if(creditShort(q))out.push('line '+g.line+': the words after ['+g.credit.ref+'] are under three words or eight characters; copy at least three words from that passage');
-      else if(blockHolding(p,q,cache)===null)out.push('line '+g.line+': the words after ['+g.credit.ref+'] are not in that passage word for word; copy them from that passage character for character, between the double quote marks');
-    });
-  }
-  return out;
 }
 // Whether an answer's second check has run: a check logged after a failed one, or an answer the add-on cut
 // on its second overrun (crew.answered with truncated), which is a second answer by definition.
@@ -1959,7 +1753,7 @@ function latestOwnAnswer(runDir,seat,beforeRound){
   return null;
 }
 // The seat's own latest sound RATED answer in any earlier non-final round: the number a new
-// rating is held against or flipped from.
+// rating is shown beside.
 function latestOwnRating(runDir,seat,beforeRound){
   var rounds=listRounds(runDir).filter(function(r){return (!beforeRound||r<beforeRound)&&!isFinalRound(r);});
   for(var i=rounds.length-1;i>=0;i--){
@@ -1969,23 +1763,6 @@ function latestOwnRating(runDir,seat,beforeRound){
   return null;
 }
 
-// What a seat's packet in `round` read, for the flip check and the record: the round it read
-// (from the packet.built log line, else the previous round), the other seats' answers the packet
-// carried in that round, the seat's own earlier turn (from the log line, else its latest earlier answer), and
-// the seat's latest earlier rating (from the log line's own_rating, else looked up), which is
-// what a flip is measured from when the earlier turn carried no rating.
-// What a seat's saved packet carried (the record-integrity plan, item 1): every other seat's answer under its
-// "### <label>" heading between the packet's answer fence lines, the round they came from, and the earlier
-// rating its Contract stated ("Your latest rating was N/10, in round R."). Lines inside a fence are text the
-// packet carried, never its own structure; the fence mark is the one the draft's first fence states. Null for
-// a packet with no draft fence (written before the fences), which falls back to the files.
-// A carried seat's passages stand each in its own fence under its own reference line (passageLine): `passages`
-// holds them, [{ref, pass, by, text}], and `text` joins them as roundAnswers does. A packet an earlier version
-// built holds one fence a seat and no reference: `passages` is then empty and `text` is the fence as it stands.
-// `mark` is the build's own mark (packetMarkOf). A brief, a reader's page or a prompt stands above the draft and
-// can hold a fence-shaped line, so the first such line in the text is never taken for the packet's when the mark is
-// known; and a reference is read only then. With no mark (a packet built before the mark was logged) the first
-// draft fence states it, as it did, and no reference is read: no credit rests on a mark the text itself gave.
 // The fence mark of a packet, from the log line of the build that wrote these bytes (packet.js logs it with the
 // packet's hash): the one source no text inside a packet can state. Null for a packet built before the mark was
 // logged, or one whose bytes no build line holds.
@@ -2010,6 +1787,13 @@ function statedRating(build,earlier){
   if('own_rating_was' in build)return typeof build.own_rating_was==='number'&&build.own_rating?{rating:build.own_rating_was,round:build.own_rating}:null;
   return build.own_rating&&earlier&&earlier.round===build.own_rating?earlier:null;
 }
+// What a seat's saved packet carried (the record-integrity plan, item 1): every other seat's answer under its
+// "### <label>" heading between the packet's answer fence lines, the round they came from, and the earlier
+// rating its Contract stated ("Your latest rating was N/10, in round R."). Lines inside a fence are text the
+// packet carried, never its own structure; the fence mark is the one the build logged (`mark`, packetMarkOf), else
+// the one the draft's first fence states. A second fence under one heading is that seat's second pass, joined to
+// its answer as roundAnswers joins them; a seat carried by its second pass alone (crewOnlyLine) is marked crewOnly.
+// Null for a packet with no draft fence (written before the fences), which falls back to the files.
 var CARRIED_HEADING_RE=/^## The other seats' answers \((?:round (\d\d-[a-z][a-z0-9-]*)|this round, first pass)\)$/;
 function packetCarried(text,mark){
   var lines=String(text||'').replace(/\r\n/g,'\n').split('\n');
@@ -2021,7 +1805,7 @@ function packetCarried(text,mark){
     if(!mark)return null;
   }
   var out={shares:false,readsRound:null,carried:[],earlier:null,marked:marked};
-  var inFence=false, inCarried=false, label=null, capture=null, crewOnly=false, entry=null, pending=null;
+  var inFence=false, inCarried=false, label=null, capture=null, crewOnly=false, entry=null;
   var fence=new RegExp('^=== (?:'+Object.keys(FENCES).map(function(k){return FENCES[k];}).join('|')+') (BEGIN|END) '+mark.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' ===$');
   lines.forEach(function(l){
     var f=fence.exec(l);
@@ -2031,31 +1815,19 @@ function packetCarried(text,mark){
         inFence=false;
         if(capture){
           var body=capture.join('\n');
-          if(!entry){ entry={label:label,id:(/, (seat-\d+)$/.exec(label)||[])[1]||null,text:body,crewOnly:crewOnly,passages:[]}; out.carried.push(entry); }
-          // A reference counts when it is the heading's own seat's, and once: the packet prints each once.
-          if(pending&&marked&&entry.id&&pending.ref.slice(0,-1)===String(parseInt(entry.id.slice(5),10))&&!entry.passages.some(function(x){ return x.ref===pending.ref; })){
-            entry.passages.push({ref:pending.ref,pass:pending.pass,by:pending.by,text:body});
-            var ans=entry.passages.filter(function(x){ return x.pass==='answer'; })[0], crew=entry.passages.filter(function(x){ return x.pass==='crew'; })[0];
-            entry.text=ans&&crew?ans.text.trimEnd()+'\n\n'+CREW_PASS_HEADING+'\n\n'+crew.text:(ans||crew).text;
-            entry.crewOnly=!ans;
-          }
-          capture=null; pending=null;
+          if(!entry){ entry={label:label,id:(/, (seat-\d+)$/.exec(label)||[])[1]||null,text:body,crewOnly:crewOnly}; out.carried.push(entry); }
+          else if(!entry.crewOnly&&entry.text.indexOf('\n\n'+CREW_PASS_HEADING+'\n\n')<0)entry.text=entry.text.trimEnd()+'\n\n'+CREW_PASS_HEADING+'\n\n'+body;
+          capture=null;
         }
       }
       return;
     }
     if(inFence){ if(capture)capture.push(l); return; }
-    // The packet's own lines under a heading (passageLine, crewOnlyLine): outside every fence, so no carried
-    // text can write one.
-    if(inCarried&&label){
-      var pg=passageLineOf(l);
-      if(pg){ pending=pg; return; }
-      if(CREW_ONLY_RE.test(l)){ crewOnly=true; if(entry)entry.crewOnly=true; return; }
-    }
+    if(inCarried&&label&&CREW_ONLY_RE.test(l)){ crewOnly=true; if(entry)entry.crewOnly=true; return; }
     var h=CARRIED_HEADING_RE.exec(l);
     if(h){ inCarried=true; out.shares=true; out.readsRound=h[1]||null; return; }
-    if(/^## /.test(l)){ inCarried=false; label=null; crewOnly=false; entry=null; pending=null; return; }
-    if(inCarried&&/^### /.test(l)){ label=/ — (failed read|not asked|missing)$/.test(l)?null:l.slice(4); crewOnly=false; entry=null; pending=null; return; }
+    if(/^## /.test(l)){ inCarried=false; label=null; crewOnly=false; entry=null; return; }
+    if(inCarried&&/^### /.test(l)){ label=/ — (failed read|not asked|missing)$/.test(l)?null:l.slice(4); crewOnly=false; entry=null; return; }
     var r=/^Your latest rating was (\d+)\/10, in round (\d\d-[a-z][a-z0-9-]*)\./.exec(l);
     if(r)out.earlier={rating:parseInt(r[1],10),round:r[2]};
   });
@@ -2075,83 +1847,25 @@ function packetFor(runDir,round,seatId,log){
   if(fs.existsSync(k)){ var kt=readText(k); if(sha256(Buffer.from(kt,'utf8'))===bound)return {text:kt,file:path.join('rounds',round,path.basename(k)),kept:true}; }
   return {unverified:true,file:path.join('rounds',round,seatId+'.packet.md')};
 }
-// The other seats' passages the seat's packet carried, {ref, text}, for the answer check (ratedVerdict).
-function carriedPassages(runDir,round,seatId,log){
-  log=log||readLog(runDir);
-  var pv=packetFor(runDir,round,seatId,log), ev=pv&&!pv.unverified?packetCarried(pv.text,packetMarkOf(log,pv.text)):null, out=[];
-  if(ev)ev.carried.forEach(function(c){ if(c.id&&c.id!==seatId)c.passages.forEach(function(g){ out.push({ref:g.ref,text:g.text}); }); });
-  return out;
-}
-function flipInputs(runDir,seat,round,seats){
-  var log=readLog(runDir);
-  var reads=null, ownRound=null, ratedRound=null, line=null;
-  // The seat's first-pass packet line: a second pass (pass "crew") and the final reads are other packets.
-  log.forEach(function(e){ if(e.event==='packet.built'&&e.round===round&&e.seat===seat.id&&e.mode!=='final-sn'&&e.mode!=='final-redflag'&&e.pass!=='crew'){line=e;reads=e.reads_round||null;ownRound=e.own_previous||null;ratedRound=e.own_rating||null;} });
-  // The seats as the packet named them (its roster): a name in the answer is read against these, so a
-  // fallback logged later, which rewrites seats.json, never renames a seat in this round. A line written
-  // before the roster was logged reads the seats as they stand.
-  var roster=seats;
-  if(line&&Array.isArray(line.roster))roster=line.roster.filter(function(r){return r&&r.seat;}).map(function(r){return {id:r.seat,model:r.model,company:r.company};});
-  var named={}; roster.forEach(function(r){ named[r.id]=r; });
-  var own=null;
-  if(ownRound){var p=path.join(runDir,'rounds',ownRound,seat.id+'.answer.md');if(fs.existsSync(p))own={seat:seat,round:ownRound,file:p,text:readText(p)};}
-  if(!own)own=latestOwnAnswer(runDir,seat,round);
-  // The evidence is the packet the seat was sent: what it carried and the earlier rating it stated. A file
-  // changed, added or written later is never read in its place.
-  var pv=packetFor(runDir,round,seat.id,log);
-  var ev=pv&&!pv.unverified?packetCarried(pv.text,packetMarkOf(log,pv.text)):null;
-  if(ev){
-    // A carried answer is named by the heading the packet printed over it, the model that wrote it (lib.seatAt at
-    // the build): the round's roster holds the seat as it starts now, and a seat that fell to another model
-    // since is not the model that wrote these words. A second pass another model wrote is named by the packet's
-    // own line over it. Each passage keeps its reference, its pass and its writer from here to the record.
-    var heads={}, passages=[], legacy=false;
-    var prev=ev.carried.filter(function(c){return c.id&&c.id!==seat.id;}).map(function(c){
-      var label=c.label.replace(/, seat-\d+$/,''), pm=nameAndCompany(label), un=/^(.*) model, name not reported$/.exec(label);
-      var st=Object.assign({},named[c.id]||{id:c.id,company:DEFAULT_COMPANY},un?{model:MODEL_UNREPORTED,company:un[1]}:pm?{model:pm.model,company:pm.company}:named[c.id]?{}:{model:label});
-      heads[c.id]=st;
-      if(!c.passages.length)legacy=true;
-      c.passages.forEach(function(pg){ passages.push({ref:pg.ref,pass:pg.pass,round:ev.readsRound||round,text:pg.text,seat:pg.by?Object.assign({},st,{model:pg.by.model,company:pg.by.company}):st}); });
-      return {seat:st,round:ev.readsRound||round,text:c.text};
-    });
-    roster=roster.map(function(r){ return heads[r.id]||r; });
-    var was=statedRating(packetBuildOf(log,pv.text),ev.earlier);
-    var stated=was?{seat:seat,round:was.round,text:'RATING: '+was.rating+'/10\n',contract:'rating',rating:was.rating}:null;
-    return {readsRound:ev.shares?(ev.readsRound||round):null,own:own,ownRated:stated,prevAnswers:prev,passages:passages,noRefs:legacy?NO_REFS_LEGACY:null,roster:roster,evidence:'packet',packet:pv.file};
+// The earlier rating a seat's change is shown against: the number its packet stated (the build's own_rating_was), else
+// the seat's latest earlier rating on file. Code shows the two numbers and judges nothing between them.
+function earlierStated(runDir,seat,round){
+  var log=readLog(runDir), pv=packetFor(runDir,round,seat.id,log);
+  if(pv&&!pv.unverified){
+    var ev=packetCarried(pv.text,packetMarkOf(log,pv.text));
+    var was=statedRating(packetBuildOf(log,pv.text),ev?ev.earlier:null);
+    if(was||packetBuildOf(log,pv.text))return was;
   }
-  // No packet saved, or one written before the fence lines: the round it read and the earlier rating come from
-  // the files as they stand, and no passage has a reference, so a changed rating has no credit that can be verified.
-  // A packet rebuilt after the answer was checked, its earlier version gone: no evidence can be rebuilt.
-  var shared=line?line.shares!==false:true;
-  if(!reads&&!line)reads=previousRound(runDir,round);
-  var prevAnswers=(reads&&shared&&!(pv&&pv.unverified))?roundAnswers(runDir,reads,seats):[];
-  // Only what the packet carried is evidence: an answer that appeared after the packet was built (the
-  // line's `carried` list) was never read. A line written before the list was logged keeps every answer.
-  if(line&&Array.isArray(line.carried)){
-    var carriedIds={}; line.carried.forEach(function(c){ if(c&&c.seat)carriedIds[c.seat]=true; });
-    prevAnswers=prevAnswers.filter(function(a){ return carriedIds[a.seat.id]; });
-  }
-  prevAnswers=prevAnswers.map(function(a){ return named[a.seat.id]?Object.assign({},a,{seat:named[a.seat.id]}):a; });
-  var ownRated=null;
-  // The baseline holds the whole rating contract: a rating line out of 1 to 10, a 7, or a read that
-  // failed its contract is no number to flip from (roundAnswers checks it as the record does).
-  if(ratedRound){var rated=roundAnswers(runDir,ratedRound,[seat])[0];if(!rated.missing&&rated.contract==='rating')ownRated=rated;}
-  if(!ownRated)ownRated=latestOwnRating(runDir,seat,round);
-  return {readsRound:reads,own:own,ownRated:ownRated,prevAnswers:prevAnswers,passages:[],noRefs:prevAnswers.length?NO_REFS_FILES:null,roster:roster,evidence:pv&&pv.unverified?'unverified':'files',packet:pv?pv.file:null};
+  var r=latestOwnRating(runDir,seat,round);
+  return r?{rating:parseRating(r.text),round:r.round}:null;
 }
-// The flip of one answer, held to its evidence: checkFlip on flipInputs, the evidence named on the result.
-// A changed rating whose packet cannot be rebuilt is INVALID: no quote can be verified against it.
-var EVIDENCE_UNVERIFIED='the packet this answer read was rebuilt after its check and the version it read is not kept, so no quote can be verified';
+// A rated answer beside the seat's earlier number: first (no earlier number), held (the same number) or changed. Two
+// numbers, nothing judged: a seat that changes its number says why in its own words, and no code reads them.
 function flipOf(runDir,seat,round,seats,text){
-  var inputs=flipInputs(runDir,seat,round,seats);
-  // A fault in the reading of a credit stops no record, board or state: the rating is shown and the change is
-  // marked INVALID with the fault named.
-  var flip;
-  try{ flip=checkFlip(text,seat,inputs.ownRated?inputs.ownRated.text:null,inputs.passages,inputs.noRefs); }
-  catch(e){ var own=parseRating(text), was=inputs.ownRated?parseRating(inputs.ownRated.text):null; flip={status:own===null?'unrated':was===null?'first':own===was?'held':'flip-invalid',from:was,to:own,reason:'the flip check failed on this answer and no credit was read: '+String(e&&e.message||e).slice(0,120)}; }
-  flip.evidence=inputs.evidence;
-  if(inputs.evidence==='unverified'&&(flip.status==='flip-valid'||flip.status==='flip-invalid'))flip={status:'flip-invalid',from:flip.from,to:flip.to,reason:EVIDENCE_UNVERIFIED,evidence:'unverified'};
-  return {flip:flip,inputs:inputs};
+  var to=parseRating(text);
+  if(to===null)return {flip:{status:'unrated',from:null,to:null}};
+  var was=earlierStated(runDir,seat,round), from=was&&typeof was.rating==='number'?was.rating:null;
+  return {flip:{status:from===null?'first':from===to?'held':'changed',from:from,to:to,from_round:was?was.round:null}};
 }
 
 function wordCount(text){ return text.split(/\s+/).filter(Boolean).length; }
@@ -2402,120 +2116,6 @@ function truncateAnswer(text,cap,read,contract){
   return {text:out,truncated:{at:cap,words_returned:returned,words_kept:wordCount(out),first_line_moved:moved,cut_at:cutAt}};
 }
 
-// The verdict in an answer: a seat's number and its words must agree. 8 to 10 is a
-// working document, 1 to 6 a problem document (the seat's own rule); an 8 to 10 that says the
-// draft is not send-ready, or a 1 to 6 that says it ships as it is, is a failed read, and the
-// seat is sent back once with the reason, like an overrun. The phrases are these and no others;
-// the first one found, in reading order, is the verdict. A "ready" phrase with a negation in
-// the same clause before it ("is not ready to send") reads as not ready; one in a conditional
-// clause ("to make this ready to send", "until it is send-ready") is no verdict at all.
-var NOT_READY_RE=/\b(?:would|should|could|will)\s+not\s+(?:send|ship|publish)\b|\b(?:wouldn[’']t|shouldn[’']t|couldn[’']t|won[’']t|can[’']t|cannot)\s+(?:send|ship|publish)\b|\b(?:not|isn[’']t|never|nowhere near)\s+(?:yet\s+)?send[- ]ready\b|\bnot\s+(?:yet\s+)?ready\s+(?:to\s+(?:send|ship|publish|go)|as\s+(?:it\s+)?is)\b|\b(?:do\s+not|don[’']t)\s+(?:send|ship|publish)\b|\bback\s+to\s+the\s+drawing\s+board\b/i;
-var READY_RE=/\bships?\s+as[- ](?:it\s+)?is\b|\b(?:send|ship|publish)\s+(?:it\s+)?as[- ](?:it\s+)?is\b|\bready\s+to\s+(?:send|ship|publish)\b|\b(?:is|it[’']s|is\s+now|now)\s+send[- ]ready\b|\bsend[- ]ready\s+as[- ](?:it\s+)?is\b|\bships\s+(?:today|now)\b/i;
-var NEGATION_RE=/\b(?:not|n[’']t|never|nor|far\s+from|nowhere\s+near|anything\s+but|short\s+of|hardly|barely|scarcely|without|isn[’']t|aren[’']t|wasn[’']t)\b|n[’']t\b/i;
-// A ready phrase that is no verdict either way (the ninth recheck): "almost" or "nearly" before it, a condition after it
-// with no comma between ("ready to send if you fix the date"; "Ships as is, if you accept the risk" stays a verdict), or a
-// question around it ("Is it ready to send? No."). The rule takes no side.
-var NEARLY_RE=/\b(?:almost|nearly|close\s+to|practically|virtually|all\s+but)\b/i, READY_IF_RE=/^\s+(?:if|once|when|after|as\s+soon\s+as|provided|so\s+long\s+as|only\s+(?:if|once|when|after))\b/i;
-// A would-not-send phrase whose verb takes a named object that is not the piece is advice about a detail, not a verdict
-// (the Fable read of 10d4ea3, F1: "You should not publish the phone number beside it." failed an 8). With no object
-// named after the verb, the object is the piece, so the verdict stands: when nothing follows the verb in its clause,
-// when a comma or a dash does, when a word that opens a clause or a phrase does ("because", "and", "in this state",
-// "with that opener", "at all"), or when what follows names the piece: a pronoun for it, part of it ("any of this",
-// "what you have"), a noun for the piece itself after an article or a possessive ("a draft like this", "such a draft",
-// "your letter", "the article", "the thing"), or "something" or "anything" pointed at it, through one preposition or none ("something
-// this rough", "anything in this shape", "something with this many hedges"); "anything else" stays advice. The rule is for the would-not-send phrases alone: "not ready to send" is a verdict
-// whatever follows it (the Fable read of d130d62: "not ready to send because the ask is buried" passed an 8).
-var PIECE_OBJECT_RE=/^\s*(?:$|[,\u2014\u2013-]|(?:it|this|that|these|those|them|yet|now|today|out|off|anywhere|here|again|anymore|either|to|as|in|into|with|without|at|on|by|for|from|like|until|before|after|once|unless|if|because|since|when|while|though|although|and|but|or)\b|(?:something|anything)\s+(?:(?:with|in|like|of)\s+)?(?:this|that|these|those|so|such|its)\b|(?:something|anything)\s+like\s+it\b|(?:any|all|most|much|part|half|one)\s+of\s+(?:it|this|that|these|those|them)\b|what\s+(?:(?:you|we)\s+have|is\s+(?:here|on\s+the\s+page)|stands)\b|(?:the|your|my|its|our|an?|such\s+an?|any)\s+(?:\w+\s+)?(?:draft|letter|e-?mail|note|post|piece|message|version|pitch|memo|text|reply|copy|page|rewrite|revision|thing|article|essay|proposal|manuscript|speech|statement|document|story|announcement|newsletter|application|submission|release|report)s?\b)/i;
-// An object the list above does not open with is still the piece when its clause, up to a comma or a dash, holds a part
-// of the piece ("a word of it", "any part of this"), a time word ("anything yet") or the state it is in ("the opening
-// as written"): read anywhere in that clause.
-var PIECE_CLAUSE_RE=/\bof\s+(?:it|this|that|these)\b|\b(?:yet|now|today|as\s+is|as\s+written)\b/i;
-var VERB_PHRASE_RE=/(?:send|ship|publish)$/i, READY_PHRASE_RE=/\bready\s/i;
-var CONDITIONAL_RE=/\b(?:make|makes|making|made|until|before|once|if|unless|would\s+be|to\s+be|to\s+get|get|gets|become|becomes|becoming|so\s+(?:that\s+)?it|needs?\s+to\s+be|should\s+be|could\s+be|must\s+be|what\s+would)\b/i;
-function verdictPhrases(text){
-  var found=[];
-  var flat=String(text||'').replace(/\s+/g,' ');
-  // The clause before a phrase is its last 60 characters at most, so the walk back stops there. The clause after
-  // one is read through places kept from phrase to phrase (ahead): the phrases come in rising order, so the next
-  // clause end, comma or dash, and the next clause word stand until the reading passes them. Each phrase looked
-  // for them again over the rest of the text, so a long text of phrases with no point in it held the checker
-  // (200,000 characters: 16 s).
-  function clauseBefore(idx){
-    var start=idx, floor=Math.max(0,idx-60);
-    while(start>floor&&!/[.!?;:\n]/.test(flat[start-1]))start--;
-    return flat.slice(start,idx);
-  }
-  function ahead(re){ var at=-2; return function(from){ if(at!==-1&&at<from){ re.lastIndex=from; var x=re.exec(flat); at=x?x.index:-1; } return at; }; }
-  var nextStop=ahead(/[.!?;:\n]/g), nextCut=ahead(/[,\u2014\u2013]/g), nextPiece=ahead(new RegExp(PIECE_CLAUSE_RE.source,'gi')), nextEnd=ahead(/[.!?]/g);
-  var re=new RegExp(NOT_READY_RE.source+'|'+READY_RE.source,'gi'), m;
-  while((m=re.exec(flat))){
-    var phrase=m[0];
-    var notReady=NOT_READY_RE.test(phrase);
-    NOT_READY_RE.lastIndex=0;
-    if(notReady&&VERB_PHRASE_RE.test(phrase)&&!READY_PHRASE_RE.test(phrase)){
-      var from=m.index+phrase.length, stop=nextStop(from), end=stop<0?flat.length:stop, cut=nextCut(from), piece=nextPiece(from);
-      // The clause word counts up to the clause's first comma or dash; none of its words can hold one or a clause end.
-      if(!PIECE_OBJECT_RE.test(flat.slice(from,end))&&!(piece>=0&&piece<(cut>=0&&cut<end?cut:end)))continue;
-    }
-    var before=clauseBefore(m.index), endAt=nextEnd(m.index+phrase.length);
-    if(endAt>=0&&flat.charAt(endAt)==='?')continue;
-    if(!notReady){
-      if(NEGATION_RE.test(before))notReady=true;
-      else if(CONDITIONAL_RE.test(before)||NEARLY_RE.test(before)||READY_IF_RE.test(flat.slice(m.index+phrase.length,m.index+phrase.length+40)))continue;
-    }
-    found.push({verdict:notReady?'not-ready':'ready',phrase:phrase,index:m.index});
-  }
-  return found;
-}
-function verdictOf(text){ var f=verdictPhrases(text); return f.length?f[0]:null; }
-// A line that is a rating line and nothing else (the Fable read of 10d4ea3, finding 3's spellings; the Fable read of
-// d130d62, the marked ones): with or without a list mark, a dash or a heading mark before it; emphasis marks or a code
-// span around the line or around its label; a colon, a dash, an equals sign or nothing after the label; a closing
-// point; "out of 10" for "/10"; one or two of the words my, overall, final, new, updated, revised, current before the
-// label ("Overall rating: 7/10"), and no other word. A rating inside a sentence, a quoted line and a code fence are not
-// lines of the seat's own rating. Each run of spaces and marks is read by one class with a required character between two runs, so a line
-// is read once whatever its length (four optional runs side by side reread a long run of spaces from every place in it).
-var STRAY_RATING_RE=/^(?:\s*(?:[-•+–—]|\d{1,3}[.)]|#{1,6})\s)?[\s*_`]*(?:(?:my|overall|final|new|updated|revised|current)[ \t]{1,3}){0,2}RATING[\s*_`]*(?:[:=–—-][\s*_`]*)?\d{1,2}\s*(?:\/\s*10|out\s+of\s+10)[\s*_`.!]*$/i;
-// The verdict a rated answer gives, for its number to agree with (finding 8): the seat's designated verdict line
-// first (the first paragraph after the rating line, or of the Answer section), then the rest of its own words. Only
-// the seat's own lines are read (credit.readAnswer: no code, no rewrite, no quote), a paragraph at a time with its
-// quoted stretches blank (credit.dropQuoted, the pairs readAnswer read), a single-quoted stretch too (an apostrophe
-// between two letters inside it). A credit line whose words stand in the passage it names (`passages`, as checkFlip
-// reads them, or a function that returns them) is that seat's words whole, whatever they hold, in the one form or
-// outside it (creditParts reads the words as written); any other credit line is read as prose.
-function ownProse(text,passages){
-  var rows=readAnswer(text), out=[], para=[], ps, cache=new Map(), seen=new Map();
-  function held(ref,words){
-    var q=normalizeQuote(words), key=ref+'\n'+q;
-    if(!seen.has(key)){
-      if(ps===undefined)ps=(typeof passages==='function'?passages():passages)||[];
-      var p=ps.filter(function(x){ return x&&x.ref===ref; })[0];
-      seen.set(key,!!(p&&!creditShort(q)&&blockHolding(p,q,cache)!==null));
-    }
-    return seen.get(key);
-  }
-  function carried(r){
-    if(!r.credit||!passages)return false;
-    if(r.credit.ok)return held(r.credit.ref,r.credit.words);
-    var c=credit.creditParts(r.text);
-    return !!(c.ref&&c.words&&held(c.ref,c.words));
-  }
-  function flush(){ if(para.length)out.push(dropQuoted(para.join('\n').replace(/<!--[\s\S]*?(?:-->|$)/g,function(x){ return x.replace(/[^\n]/g,' '); }))); para=[]; }
-  rows.forEach(function(r,i){
-    if(i===0||!(r.kind==='own'||r.within)||!r.text.trim()){ flush(); return; }
-    para.push(carried(r)?'':r.text);
-  });
-  flush();
-  return out.join('\n').replace(/(^|[^\p{L}\p{N}])'(?:[^'\n]|(?<=[\p{L}\p{N}])'(?=[\p{L}\p{N}]))*[^\s'\n]'(?![\p{L}\p{N}])/gu,'$1 ');
-}
-// Words a credit needs at least: three words and eight characters, as the packet states.
-// A script written with no spaces (Han, kana, Thai, Lao, Khmer, Myanmar) counts each of its letters as a word.
-function creditShort(q){ var n=0; q.split(' ').forEach(function(w){ if(!/[\p{L}\p{N}]/u.test(w))return; var cj=w.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/gu); n+=cj?cj.length:1; }); return q.length<8||n<3; }
-function ratedVerdict(text,passages){
-  var mine=ownProse(text,passages);
-  return verdictOf(verdictLine('RATING\n'+mine,'rating'))||verdictOf(mine);
-}
-
 // HTML escaping for the board: every seat's words and every draft are text, never markup.
 function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 // A markdown subset for a seat's read on the board (outside seats write markdown
@@ -2529,10 +2129,10 @@ function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt
 function renderLite(text){
   // A code span is literal: it stands aside while bold and italic are read, so nothing inside it is formatted.
   // Bold takes the quote match's formatting place (dropEmphasis): a literal power such as 2**10 is no bold.
-  // The code spans stand aside under a mark the line does not hold (credit.freeMark), so a private-use character the
+  // The code spans stand aside under a mark the line does not hold (freeMark), so a private-use character the
   // seat wrote is text (the ninth recheck).
   function inline(l){
-    var e=escapeHtml(l), held=[], mark=credit.freeMark(e);
+    var e=escapeHtml(l), held=[], mark=freeMark(e);
     e=e.replace(/`([^`\n]+)`/g,function(m,c){ held.push('<code>'+c+'</code>'); return mark; });
     e=emphasisPass(e,[2],function(t){ return '<strong>'+t+'</strong>'; });
     e=e.replace(/(^|[^*\w])\*(\S(?:[^*\n]*?\S)?)\*(?![\w*])/g,'$1<em>$2</em>');
@@ -2560,11 +2160,10 @@ function renderLite(text){
   return out.join('');
 }
 
-// The one-line verdict the board frames: the first sentence or two of the answer after its
-// first line (the whole answer under the critique contract; the Answer section when the answer
-// carries the two labels, issue 80), cut at a sentence end before 200 characters, else at a word
-// with an ellipsis. Markdown list and heading marks are dropped. A MOVED BY line (movedByOf) is no part of it: the
-// paragraph ends before one, and one that opens the answer is passed over.
+// The opening the board frames: the seat's first paragraph after its rating line (the whole answer under the critique
+// contract; the Answer section when the answer carries the two labels, issue 80), cut at a sentence end before 200
+// characters, else at a word with an ellipsis. Markdown list and heading marks are dropped. It is shown as the seat
+// wrote it, never read for what it says.
 var VERDICT_MAX=200;
 function verdictLine(text,contract){
   var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/);
@@ -2579,16 +2178,15 @@ function verdictLine(text,contract){
     // paragraph's first line: on a later line it is the seat's character ("6\n- 2 = 4").
     var raw=body[i].replace(/<!--[\s\S]*?-->/g,' ');
     var l=(para?raw:raw.replace(/^(?:\s*(?:#{1,6}|>|[-*+]|\d{1,9}[.)])(?=\s|$))*/,'')).trim();
-    // A MOVED BY line is the seat's credit for a changed rating, never a sentence of its verdict; a rule line, code (a
-    // fence, a comment, an indented block) and a quote (a ">" line, its paragraph) are no sentence of the seat's either.
-    // A line inside a quotation the seat opened in its own sentence is that sentence's: the frame keeps it whole.
-    var kd=kinds[i]&&kinds[i].kind, inQuote=kd==='quote'&&kinds[i].within;
-    if(!l||/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(body[i])||kd==='code'||(kd==='quote'&&!(inQuote&&para))||movedByOf(body[i])){ if(para)break; else continue; }
+    // A rule line, code (a fence, a comment, an indented block) and a quote (a ">" line, its paragraph) are no sentence
+    // of the seat's own.
+    var kd=kinds[i]&&kinds[i].kind;
+    if(!l||/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(body[i])||kd==='code'||kd==='quote'){ if(para)break; else continue; }
     para+=(para?' ':'')+l;
   }
   // Emphasis goes by the formatting rule (a power such as 2**10 is no emphasis); a code span keeps its characters,
-  // its spaces too, under a mark the text does not hold (credit.freeMark).
-  var held=[], mark=credit.freeMark(para);
+  // its spaces too, under a mark the text does not hold (freeMark).
+  var held=[], mark=freeMark(para);
   para=dropEmphasis(holdCodeSpans(para,held,mark),mark).replace(/\s+/g,' ').trim().split(mark).map(function(x,k){ return k?codeBody(held[k-1])+x:x; }).join('');
   if(para.length<=VERDICT_MAX)return para;
   var head=para.slice(0,VERDICT_MAX+1);
@@ -2598,7 +2196,7 @@ function verdictLine(text,contract){
   return para.slice(0,sp>40?sp:VERDICT_MAX).replace(/[\s,;:]+$/,'')+'…';
 }
 
-// The board's frame: the verdict line, or, when the seat's own words give none (an answer that is all quotation or
+// The board's frame: the opening line, or, when the seat's own words give none (an answer that is all quotation or
 // code), neutral words that send the reader to the full read, never a line the seat did not write as its own.
 var NO_FRAME_EMPTY='(no words after the first line)', NO_FRAME_QUOTED='(no sentence of the seat\'s own to frame; the full read is below)';
 function verdictFrame(text,contract){
@@ -2642,12 +2240,13 @@ function parseRating(text){
 // A reason is the checker's own words and the numbers it measured (the rating, the S/N value, a
 // count of words), never a word of the answer: a reason goes into the retry task of a fresh
 // reader, into the add-on's retry note, onto the terminal line, the scoreboard and the board, and
-// into another seat's next packet, where a failed read is named outside any fence. A first line
-// that fails is named by what is wrong with it, and a number its verdict contradicts by which
-// way the verdict runs. The answer file holds the line itself.
-//   rating:   RATING: X/10, uppercase, X 1 to 10, never 7, nothing else on the line.
-//   critique: a battle round that asked for no rating: no RATING line
-//             anywhere on the first line; the critique opens the answer.
+// into another seat's next packet, where a failed read is named outside any fence. Only the first
+// line is read for its form; the words after it are counted, never read for their meaning.
+//   rating:   RATING: X/10, uppercase, X 1 to 10, never 7, nothing else on the line; asked only when the
+//             person asked for a rating.
+//   critique: a round that asked for no rating: the answer is the seat's reply as it stands. A rating line
+//             the seat wrote anyway is no error and no rating: code ignores it.
+//   crew:     the second pass, the same as a critique.
 //   sn:       S/N RATIO: XX%, XX 0 to 100, nothing else on the line. (The app's; no 7 ban.)
 //   redflag:  NO RED FLAGS, or RED FLAGS FOUND: X with X 1 or more, nothing else on the line. (The app's.)
 //   Trailing spaces or tabs on the first line are tolerated on every contract; trailing text is not.
@@ -2656,14 +2255,13 @@ function checkAnswer(text,wordCap,contract,opts){
   opts=opts||{};
   var reasons=[];
   var cap=wordCap||(contract==='rating'||contract==='critique'?DEFAULT_WORD_CAP:contract==='crew'?DEFAULT_CREW_WORD_CAP:DEFAULT_FINAL_WORD_CAP);
-  var lines=text.replace(/^﻿/,'').split(/\r?\n/);
-  // Trailing spaces or tabs on the first line are tolerated; trailing text is not.
+  var lines=text.replace(/^\uFEFF/,'').split(/\r?\n/);
   var first=lineEnd(lines[0]||'');
-  var rating=null, value=null, m;
-  if(first.trim()===''){
-    reasons.push(contract==='critique'?'first line is empty; open with your critique':contract==='crew'?'first line is empty; open with your reply to the other seats':'first line is empty; the '+(contract==='rating'?'rating':contract==='sn'?'S/N RATIO':'red-flag')+' line must come first');
-  }else if(contract==='critique'||contract==='crew'){
-    if(/^\s*rating\s*:/i.test(first)||STRAY_RATING_RE.test(first))reasons.push(contract==='crew'?'the second pass asks for no rating; remove the RATING line and open with your reply to the other seats':'this round asked for no rating; remove the RATING line and open with your critique');
+  var rating=null, value=null, m, open=contract==='critique'||contract==='crew';
+  if(open){
+    if(!text.trim())reasons.push(contract==='crew'?'no reply to the other seats':'no answer');
+  }else if(first.trim()===''){
+    reasons.push('first line is empty; the '+(contract==='rating'?'rating':contract==='sn'?'S/N RATIO':'red-flag')+' line must come first');
   }else if(contract==='rating'){
     m=/^RATING: (\d{1,2})\/10$/.exec(first);
     if(!m){
@@ -2673,11 +2271,6 @@ function checkAnswer(text,wordCap,contract,opts){
       rating=parseInt(m[1],10);
       if(rating<1||rating>10)reasons.push('rating '+rating+' is outside 1 to 10');
       else if(rating===7)reasons.push('rating is 7; 7 is forbidden, commit to 6 or 8');
-      else{
-        var v=ratedVerdict(text,opts.passages);
-        if(v&&rating>=8&&v.verdict==='not-ready')reasons.push('rating '+rating+'/10 calls the draft a working document (8 to 10), but the answer\'s words say it is not ready to send; make the number and the verdict agree');
-        if(v&&rating<=6&&v.verdict==='ready')reasons.push('rating '+rating+'/10 calls the draft a problem document (1 to 6), but the answer\'s words say it ships as it is; make the number and the verdict agree');
-      }
     }
   }else if(contract==='sn'){
     m=/^S\/N RATIO: (\d{1,3})%$/.exec(first);
@@ -2688,23 +2281,9 @@ function checkAnswer(text,wordCap,contract,opts){
     else if((m=/^RED FLAGS FOUND: (\d+)$/.exec(first))){value=parseInt(m[1],10);if(value<1)reasons.push('RED FLAGS FOUND: 0 is not a count; say NO RED FLAGS');}
     else reasons.push('first line is not the red-flag line; it must be exactly "NO RED FLAGS" or "RED FLAGS FOUND: X" with nothing else on the line');
   }else die('unknown contract '+contract);
-  // A rating line past the first (Astra's rating of e447d34, finding 3): a critique, a second pass or a final read with
-  // a RATING line on a later line passed, and the next round's packets carried the number, a 7 among them. Any line
-  // that is a rating line alone, outside the rewrite's fence and a code fence, fails the read; a rated answer holds
-  // one rating, on its first line.
-  var own=ownLines(lines), stray=[];
-  lines.forEach(function(l,i){ if(i>0&&own[i]&&STRAY_RATING_RE.test(l))stray.push(i+1); });
-  if(stray.length){
-    var at='line '+stray.join(', line ');
-    if(contract==='critique')reasons.push('this round asked for no rating, and a RATING line stands on '+at+'; remove it');
-    else if(contract==='crew')reasons.push('the second pass asks for no rating, and a RATING line stands on '+at+'; remove it');
-    else if(contract==='rating')reasons.push('a second rating line stands on '+at+'; the one rating is the first line');
-    else reasons.push('this read is not a rating, and a RATING line stands on '+at+'; remove it');
-  }
-  var body=lines.slice(contract==='critique'||contract==='crew'?0:1).join('\n');
   // NO RED FLAGS stands alone (finding 4): the packet carries the app's clause, "No analysis, no suggestions, no
   // summaries beyond the flags. It is completely acceptable to return NO RED FLAGS". A count needs its flags.
-  if(body.trim()===''&&!(contract==='redflag'&&value===0))reasons.push(contract==='critique'?'no critique':contract==='crew'?'no reply to the other seats':contract==='redflag'?'no flag after the count line; give each flag with its citation from the text':'no reasoning after the first line');
+  if(!open&&!reasons.length&&!lines.slice(1).join('\n').trim()&&!(contract==='redflag'&&value===0))reasons.push(contract==='redflag'?'no flag after the count line; give each flag with its citation from the text':'no reasoning after the first line');
   var words=wordCount(text);
   // The cap reason names the retry target; it reaches a fresh reader in its retry
   // task and an outside seat in its retry note, so both get the same number from this one line.
@@ -2716,11 +2295,7 @@ function checkAnswer(text,wordCap,contract,opts){
   var rewriteFaults=opts.rewrite&&held?rewriteReasons(text,contract):[];
   var sectionFaults=(opts.sections&&held?sectionReasons(text,contract):[]).concat(rewriteFaults);
   reasons=reasons.concat(sectionFaults);
-  // A changed rating whose credit is outside the one form is sent back once with the line to write; on the second
-  // check it is a note, and the flip check marks the change INVALID (check-answer.js, liveCheck).
-  var creditFaults=contract==='rating'&&rating!==null&&opts.was?creditReasons(text,rating,opts.was,opts.sendBack?opts.passages:null):[];
-  reasons=reasons.concat(creditFaults);
-  return {ok:reasons.length===0,contract:contract,rating:rating,value:value,words:words,reasons:reasons,sections:opts.sections?answerSections(text).labeled:null,rewrite:opts.rewrite?hasRewrite(text):null,section_reasons:sectionFaults,rewrite_reasons:rewriteFaults,credit_reasons:creditFaults};
+  return {ok:reasons.length===0,contract:contract,rating:rating,value:value,words:words,reasons:reasons,sections:opts.sections?answerSections(text).labeled:null,rewrite:opts.rewrite?hasRewrite(text):null,section_reasons:sectionFaults,rewrite_reasons:rewriteFaults};
 }
 
 // The record's line for a cut read, for either cutter: the checker (a fresh reader)
@@ -2732,123 +2307,12 @@ function truncationLine(t){
   return 'Truncated at '+t.at+' words by '+(t.by==='checker'?'the checker':'the crew add-on')+' '+cutWhen(t)+'; the seat returned '+t.words_returned+' words'+(t.cut_at==='sentence'?'; cut at the last sentence end before the cap':'')+(t.first_line_moved?'; its first line was found lower in the reply and moved to the top':'')+'.';
 }
 
-// A passage's reference: the seat's number and a letter, A for its answer and B for its second pass.
-function passageRef(seatId,pass){ var m=/^seat-(\d{1,4})$/.exec(String(seatId||'')); return m?String(parseInt(m[1],10))+(pass==='crew'?'B':'A'):null; }
-// The line a packet prints over a carried passage, outside every fence, so no carried text can write one.
-// `by` is the seat as it wrote the second pass when another model wrote it (a fallback between the two passes).
+// The line a packet prints over a carried second pass, outside every fence, so no carried text can write one. `by` is
+// the seat as it wrote the second pass when another model wrote it (a fallback between the two passes).
 var PASSAGE_BY_TAIL=' after it read the other seats. The seat changed models between the two passes.';
-function passageLine(ref,pass,by){
-  if(pass!=='crew')return 'Passage ['+ref+']: this seat\'s answer.';
-  return by?'Passage ['+ref+']: this seat\'s second pass, written by '+nameOfModel(by)+' ('+by.company+')'+PASSAGE_BY_TAIL
-    :'Passage ['+ref+']: this seat\'s second pass, written after it read the other seats.';
-}
-// That line read back: {ref, pass, by} or null. Read by its fixed words, never by a pattern over the name.
-function passageLineOf(line){
-  var l=String(line||''), m=/^Passage \[(\d{1,4}[AB])\]: this seat's /.exec(l.slice(0,40));
-  if(!m)return null;
-  var rest=l.slice(m[0].length), ref=m[1], crew=ref.charAt(ref.length-1)==='B';
-  if(!crew)return rest==='answer.'?{ref:ref,pass:'answer',by:null}:null;
-  if(rest==='second pass, written after it read the other seats.')return {ref:ref,pass:'crew',by:null};
-  var pre='second pass, written by ';
-  if(rest.indexOf(pre)!==0||rest.length<=pre.length+PASSAGE_BY_TAIL.length||rest.slice(-PASSAGE_BY_TAIL.length)!==PASSAGE_BY_TAIL)return null;
-  var nc=nameAndCompany(rest.slice(pre.length,rest.length-PASSAGE_BY_TAIL.length));
-  return nc?{ref:ref,pass:'crew',by:{model:nc.model==='a model not reported'?MODEL_UNREPORTED:nc.model,company:nc.company}}:null;
-}
-// What a rated packet that carries other seats tells the seat about a changed rating (packet.js prints it).
-var MOVED_BY_LINE='If your new rating differs from your latest one, write one line of its own that holds only this: `'+MOVED_BY_LABEL+' [reference]: "the words"`. The reference is the one in square brackets over the passage that moved you (a seat\'s answer and its second pass are two passages, each with its own reference). The words are copied from that passage word for word, in one piece, at least three words and eight characters. Write your reason on other lines. Code checks the words against that one passage, character for character, and names who wrote them; a credit written any other way, one naming a passage this packet did not carry, or one whose words that passage does not hold is sent back to you once with the reason, and if it comes back wrong again it backs no change, and the change is recorded as invalid with your rating still shown. If you hold your rating, say Stand and why.';
-// The blocks of a carried passage a quote may be found in: the passage cut at the lines the plugin's contract
-// or its own record puts there (the rating line that opens it, the section labels, the rewrite's fence lines, the
-// heading over a second pass), so no quote is found in a heading or across two blocks. The rating line is a block
-// of its own: words that begin on it would credit the other seat's number, and its two words back no change.
-function passageBlocks(text){ return passageBlocksAt(text).map(function(b){ return b.raw; }); }
-// The same blocks with the place each starts in the passage's text, its lines joined by "\n".
-function passageBlocksAt(text){
-  text=String(text||'');
-  var out=[], block=[], at=-1, starts=[0], re=/\r?\n/g, m;
-  while((m=re.exec(text)))starts.push(m.index+m[0].length);
-  function close(){ var b=block.join('\n'); if(b.trim())out.push({raw:b,start:at}); block=[]; at=-1; }
-  text.split(/\r?\n/).forEach(function(l,i){
-    var bare=l.trim();
-    if(i===0&&parseRating(l)!==null){ out.push({raw:l,start:0}); return; }
-    if(sectionLabelOf(l)||bare===REWRITE_BEGIN||bare===REWRITE_END||bare===CREW_PASS_HEADING)close();
-    else{ if(at<0)at=starts[i]; block.push(l); }
-  });
-  close();
-  return out;
-}
-
-// A passage's blocks are cut and normalized once, whatever the number of lines held against it (`cache`, a Map).
-function blockHolding(passage,quote,cache){
-  var blocks=cache&&cache.get(passage);
-  if(!blocks){ blocks=passageBlocksAt(passage.text).map(function(b){ return {raw:b.raw,start:b.start,tr:normalizeTracked(b.raw,true)}; }); if(cache)cache.set(passage,blocks); }
-  for(var i=0;i<blocks.length;i++){ var at=whereQuote(blocks[i].tr.text,quote); if(at>=0)return {block:blocks[i],at:at}; }
-  return null;
-}
-// The flip check for one seat's rating answer in one round.
-//   previousText: the seat's own latest rated answer (text), or null when it has none.
-//   passages:     the passages the seat's packet carried (flipInputs): [{ref, pass, seat, text}], `seat` the seat
-//                 as it wrote that passage. The words of a MOVED BY line are matched against the one it names.
-//   noRefs:       why no credit can be verified, when the packet printed no references (flipInputs), else null.
-// Returns {status, from, to, quote, cited, cited_ref, cited_pass, cited_model, source, credits, reason}. Statuses:
-// first (no earlier rating), stand (held and says Stand), held (held and does not say Stand), flip-valid (changed,
-// and every MOVED BY line names a carried passage that holds its words), flip-invalid (changed, and no such line,
-// or one that fails), unrated (first line not a rating).
-// What a valid flip names is the packet's: the seat, the passage and the model that wrote it. Every MOVED BY line
-// of the answer must hold; one that fails marks the change invalid whatever the others hold.
-// A reason is printed inside the record's own parentheses, INVALID (reason), so it holds none of its own.
-// Stand, the declaration (the ninth recheck: "Stand mixers" and a title "Stand By Me" are no declaration): Stand or "I
-// stand" opening a sentence or a line, with nothing after it in its clause ("Stand.", "Stand: the date holds.") or
-// "by", "at", "on" or "with" and the rating or the read ("I stand by my 8", "Stand by the read").
-var STAND_RE=/(?:^|[.!?;]\s+|\n\s*)(?:I\s+)?(?:Stand|stand|STAND)(?:\s*(?:[.!:;,\u2014\u2013]|-\s|$)|\s+(?:by|at|on|with)\s+(?:my|the|this|that|it|its|a|an|\d))/;
-var NO_REFS_LEGACY='the packet this answer read holds no passage reference the check can read: an earlier version built it, or it was changed after its build; no credit can be verified';
-var NO_REFS_FILES='no packet with passage references is saved for this answer, so no credit can be verified';
-function checkFlip(text,self,previousText,passages,noRefs){
-  var to=parseRating(text);
-  if(to===null)return {status:'unrated',from:null,to:null};
-  if(!previousText)return {status:'first',from:null,to:to};
-  var from=parseRating(previousText);
-  if(from===null)return {status:'first',from:null,to:to};
-  if(from===to){
-    // Stand is read in the seat's own words, never in a quotation ("Stand by your claim.").
-    var stands=STAND_RE.test(ownProse(text,passages));
-    return {status:stands?'stand':'held',from:from,to:to,reason:stands?null:'held the rating without saying Stand'};
-  }
-  function invalid(reason,more){ return Object.assign({status:'flip-invalid',from:from,to:to,reason:reason},more||{}); }
-  if(noRefs)return invalid(noRefs);
-  passages=(passages||[]).filter(function(p){ return p&&p.ref&&p.seat&&p.seat.id!==self.id; });
-  if(!passages.length)return invalid('rating changed with no quote attributed to another seat');
-  var lines=movedByLines(text);
-  if(!lines.length)return invalid('rating changed with no '+MOVED_BY_LABEL+' line');
-  var credits=[], cache=new Map();
-  // The sentence a credit was cut from is looked for once for each block and each set of words.
-  function placeOf(block,q,at){ if(!block.places)block.places=new Map(); if(!block.places.has(q))block.places.set(q,quotePlace(block.raw,q,block.tr,at)); return block.places.get(q); }
-  for(var i=0;i<lines.length;i++){
-    var ln=lines[i];
-    if(!ln.ok)return invalid('line '+ln.line+' '+(ln.form?ln.why:'opens on '+MOVED_BY_LABEL+' and '+ln.why));
-    var p=passages.filter(function(x){ return x.ref===ln.ref; })[0];
-    if(!p)return invalid(MOVED_BY_LABEL+' names ['+ln.ref+'], a passage this packet did not carry');
-    var q=normalizeQuote(ln.words);
-    if(creditShort(q))return invalid('the words after ['+ln.ref+'] on the '+MOVED_BY_LABEL+' line are under three words or eight characters',{cited:p.seat.id,cited_ref:p.ref});
-    var hit=blockHolding(p,q,cache), held=hit?hit.block:null;
-    if(held===null){
-      var there=passages.filter(function(x){ return x!==p&&blockHolding(x,q,cache)!==null; }).map(function(x){ return '['+x.ref+']'; });
-      return invalid('the words after ['+ln.ref+'] on the '+MOVED_BY_LABEL+' line are not in that passage word for word'+(there.length?'; they stand in '+there.join(' and ')+': misattributed':': altered or misattributed'),{quote:q,cited:p.seat.id,cited_ref:p.ref});
-    }
-    // The place the words were found, in the passage's text, rides with the credit: the sentence shown is cut there.
-    var pl=placeOf(held,q,hit.at);
-    credits.push({ref:p.ref,cited:p.seat.id,pass:p.pass,model:p.seat.model&&p.seat.model!==MODEL_UNREPORTED?p.seat.model:null,quote:q,source:pl.source,at:[held.start+pl.start,held.start+pl.end]});
-  }
-  var c=credits[0];
-  return {status:'flip-valid',from:from,to:to,quote:c.quote,cited:c.cited,cited_ref:c.ref,cited_model:c.model,cited_pass:c.pass,source:c.source,credits:credits};
-}
-// A verified credit in words, from the packet: the seat, the passage and the model that wrote it. `full` adds the
-// sentence the words were cut from; `cell` escapes it for a table cell of the record.
-function creditWords(c,full,cell){
-  function esc(s){ return cell?String(s).replace(/\\/g,'\\\\').replace(/\|/g,'\\|'):String(s); }
-  var out='quoted '+c.cited;
-  if(!full)return out;
-  out+=c.model?', '+(c.pass==='crew'?'the second pass by ':'written by ')+esc(c.model):c.pass==='crew'?', its second pass':'';
-  return out+(c.source?' from “'+esc(c.source)+'”':'');
+function crewPassLine(by){
+  return by?'This seat\'s second pass, written by '+nameOfModel(by)+' ('+by.company+')'+PASSAGE_BY_TAIL
+    :'This seat\'s second pass, written after it read the other seats.';
 }
 
 // The run as one object (Part 43): every presentation over a run reads this,
@@ -2916,9 +2380,9 @@ function missingReason(log,seatId,round,read){
   return r;
 }
 function missingWhy(reason){ return reason?'Why: '+reason+(/[.!?]$/.test(reason)?'':'.'):''; }
-// One seat in one non-final round: kind is missing, not-asked, failed, critique, first, stand,
-// held, flip-valid or flip-invalid; rating is the number or null (a 7 or a contradiction is a
-// failed read, so a rating here is always a sound one); text is the scoreboard cell's word.
+// One seat in one non-final round: kind is missing, not-asked, failed, critique, first, held or
+// changed; rating is the number or null (a 7 is a failed read, so a rating here is always a sound
+// one); text is the scoreboard cell's word.
 function roundCell(runDir,seat,round,seats,log){
   var rel=path.join('rounds',round,seat.id+'.answer.md'), p=path.join(runDir,rel);
   var q=path.join(runDir,'rounds',round,seat.id+'.question.md');
@@ -2938,17 +2402,15 @@ function roundCell(runDir,seat,round,seats,log){
   // A rewrite asked and not given, an empty fence among them (the second check accepts the read with a note):
   // marked, so it shows as missing.
   var noRw=!rw&&rewriteSent(runDir,round,p,log);
-  var base={file:rel,words:wordCount(text),word_cap:cap,contract:contract,answer:text,truncated:trunc,stopped:stop,note:note,verdict_line:verdictLine(text,contract),rewrite:rw?rw.text:null,rewrite_missing:noRw,copy:copy,from:null,cited:null,flip:null};
+  var base={file:rel,words:wordCount(text),word_cap:cap,contract:contract,answer:text,truncated:trunc,stopped:stop,note:note,verdict_line:verdictLine(text,contract),rewrite:rw?rw.text:null,rewrite_missing:noRw,copy:copy,from:null,flip:null};
   if(!check.ok)return Object.assign(base,{kind:'failed',text:'failed read',title:check.reasons.join('; '),rating:null,wrote:check.rating,mark:withStopped(withTrunc('',trunc),stop),reasons:check.reasons});
   if(contract==='critique')return Object.assign(base,{kind:'critique',text:'critique',title:copy?'the rewrite is a copy of '+copy.model+'\'s':noRw?'the task asked for a rewrite and the answer holds none':'this round asked for no rating',rating:null,mark:withStopped(withTrunc(withNoRewrite(copyMark(copy),noRw),trunc),stop),reasons:[]});
-  // Checked again on this answer as it stands, against the packet the seat was sent (flipOf): the answers it
-  // carried and the earlier rating it stated, never a line logged when one of them was different.
+  // The earlier number beside this one (flipOf): two numbers, nothing judged.
   var flip=flipOf(runDir,seat,round,seats,text).flip;
-  var kind={first:'first',stand:'stand',held:'held','flip-valid':'flip-valid','flip-invalid':'flip-invalid',unrated:'first'}[flip.status]||'first';
-  var mark={first:'',stand:'Stand',held:'held, no Stand','flip-valid':'flip from '+flip.from+', valid','flip-invalid':'flip from '+flip.from+', INVALID'}[kind]||'';
-  var credits=flip.status==='flip-valid'?flip.credits:[];
-  var title={'flip-valid':credits.map(function(c){ return 'quoted '+c.cited+(c.source?' from “'+c.source+'”':''); }).join('; '),'flip-invalid':flip.reason||'quote not found'}[kind]||'';
-  return Object.assign(base,{kind:kind,rating:check.rating,text:check.rating+'/10',mark:withStopped(withTrunc(withNoRewrite(copy?(mark?mark+' · ':'')+copyMark(copy):mark,noRw),trunc),stop),title:title,reasons:[],from:flip.from===undefined?null:flip.from,cited:flip.cited||null,flip:flip.status,flip_reason:flip.reason||null,flip_evidence:flip.evidence||null,flip_source:flip.source||null,flip_by:flip.cited_model||null,flip_pass:flip.cited_pass||null,flip_ref:flip.cited_ref||null,flip_credits:credits});
+  var kind=flip.status==='held'?'held':flip.status==='changed'?'changed':'first';
+  var mark=kind==='held'?'held':kind==='changed'?'was '+flip.from:'';
+  var title=kind==='changed'?'was '+flip.from+'/10'+(flip.from_round?' in round '+flip.from_round:'')+', now '+flip.to+'/10':kind==='held'?'the same number as '+(flip.from_round?'round '+flip.from_round:'its earlier rating'):'';
+  return Object.assign(base,{kind:kind,rating:check.rating,text:check.rating+'/10',mark:withStopped(withTrunc(withNoRewrite(copy?(mark?mark+' · ':'')+copyMark(copy):mark,noRw),trunc),stop),title:title,reasons:[],from:flip.from===undefined?null:flip.from,flip:flip.status,from_round:flip.from_round||null});
 }
 // One seat in a final round: its S/N read and its red-flag read, each missing, sound or failed.
 function finalCell(runDir,seat,round,log){
@@ -3072,16 +2534,16 @@ function runState(runDir){
   };
 }
 
-module.exports={
-  withLock:withLock, ownLines:ownLines, ratedVerdict:ratedVerdict, boundPacketSha:boundPacketSha, seatAt:seatAt, seatRowLabel:seatRowLabel, runBrief:runBrief,
+module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_RATING_LINE,crewPassLine:crewPassLine,earlierStated:earlierStated,freeMark:freeMark,
+  withLock:withLock, ownLines:ownLines,  boundPacketSha:boundPacketSha, seatAt:seatAt, seatRowLabel:seatRowLabel, runBrief:runBrief,
   refuseFolder:refuseFolder,refuseFileRoot:refuseFileRoot,
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
-  DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,passageRef:passageRef,passageLine:passageLine,passageLineOf:passageLineOf,MOVED_BY_LABEL:MOVED_BY_LABEL,CREDIT_FORM:credit.CREDIT_FORM,creditSuggestion:credit.creditSuggestion,creditReasons:creditReasons,earlierRating:earlierRating,MOVED_BY_LINE:MOVED_BY_LINE,movedByOf:movedByOf,movedByLines:movedByLines,creditWords:creditWords,NO_REFS_LEGACY:NO_REFS_LEGACY,NO_REFS_FILES:NO_REFS_FILES,nameAndCompany:nameAndCompany,crewOnlyLine:crewOnlyLine,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
+  DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,nameAndCompany:nameAndCompany,crewOnlyLine:crewOnlyLine,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,
   DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
-  SIGNAL_LINE:SIGNAL_LINE,VERDICT_SENTENCE_LINE:VERDICT_SENTENCE_LINE,VERDICT_SENTENCE_LINE_CRITIQUE:VERDICT_SENTENCE_LINE_CRITIQUE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictPhrases:verdictPhrases,verdictOf:verdictOf,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,
+  SIGNAL_LINE:SIGNAL_LINE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,
   seatStart:seatStart,sessionModelOf:sessionModelOf,modelsLine:modelsLine,SOURCE_NAMED:SOURCE_NAMED,SOURCE_SESSION:SOURCE_SESSION,seatFallbacks:seatFallbacks,fallbackWords:fallbackWords,FALLBACK_REASON_SHOWN:FALLBACK_REASON_SHOWN,
   MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,
   MAX_FRESH_READERS:MAX_FRESH_READERS,READERS_FILE:READERS_FILE,READERS_REL:READERS_REL,freshReaders:freshReaders,crewAloneWords:crewAloneWords,readersPicksPath:readersPicksPath,readReaderPicks:readReaderPicks,
@@ -3093,8 +2555,8 @@ module.exports={
   PROJECT_BRIEF_FILE:PROJECT_BRIEF_FILE,PROJECT_BRIEF_REL:PROJECT_BRIEF_REL,PROJECT_BRIEF_KEPT_LINE:PROJECT_BRIEF_KEPT_LINE,projectBriefPath:projectBriefPath,briefSourceOf:briefSourceOf,briefWords:briefWords,briefLine:briefLine,
   READER_FILE:READER_FILE,READER_HEADING:READER_HEADING,READER_SHOWN:READER_SHOWN,readerPath:readerPath,readReader:readReader,readerWords:readerWords,
   BRIEF_UPDATE_RE:BRIEF_UPDATE_RE,BRIEF_UPDATE_SHOWN:BRIEF_UPDATE_SHOWN,briefUpdateParagraph:briefUpdateParagraph,newestBriefUpdate:newestBriefUpdate,briefUpdateWords:briefUpdateWords,
-  URL_RE:URL_RE,liveCheck:liveCheck,crewPassRead:crewPassRead,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,pageText:pageText,pageInner:pageInner,pageParas:pageParas,textParas:textParas,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
-  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipInputs:flipInputs,carriedPassages:carriedPassages,flipOf:flipOf,packetPathOf:packetPathOf,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetBuildOf:packetBuildOf,statedRating:statedRating,whereWords:whereWords,movedByLines:movedByLines,packetFor:packetFor,EVIDENCE_UNVERIFIED:EVIDENCE_UNVERIFIED,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,cutWhen:cutWhen,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
-  normalizeQuote:normalizeQuote,verdictFrame:verdictFrame,cardRead:cardRead,NO_FRAME_QUOTED:NO_FRAME_QUOTED,NO_FRAME_EMPTY:NO_FRAME_EMPTY,bareLine:bareLine,dropQuoted:dropQuoted,readAnswer:readAnswer,ownProse:ownProse,quotePlace:quotePlace,normalizeTracked:normalizeTracked,passageBlocksAt:passageBlocksAt,holdCodeSpans:holdCodeSpans,codeBody:codeBody,quoteSource:quoteSource,holdsWords:holdsWords,passageBlocks:passageBlocks,checkFlip:checkFlip,
+  URL_RE:URL_RE,liveCheck:liveCheck,crewPassRead:crewPassRead,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,canonSentences:canonSentences,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
+  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipOf:flipOf,packetPathOf:packetPathOf,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetBuildOf:packetBuildOf,statedRating:statedRating,packetFor:packetFor,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,cutWhen:cutWhen,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
+  verdictFrame:verdictFrame,cardRead:cardRead,NO_FRAME_QUOTED:NO_FRAME_QUOTED,NO_FRAME_EMPTY:NO_FRAME_EMPTY,bareLine:bareLine,readAnswer:readAnswer,holdCodeSpans:holdCodeSpans,codeBody:codeBody,
   earlierDraftMark:earlierDraftMark,finalRoundDraft:finalRoundDraft,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
 };

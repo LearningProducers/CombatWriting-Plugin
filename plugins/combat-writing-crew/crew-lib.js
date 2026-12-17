@@ -352,17 +352,17 @@ function budgetFor(provider,systemPrompt,userText){
 }
 
 // What a packet asks of the seat, read from the packet file the listed plugin built: the word
-// cap from its "Under N words." line, and the contract from its no-rating line (a battle round asks for no rating unless the person asks with `rerate`). The
+// cap from its "Under N words." line, and the contract from its no-rating line (a round asks for no rating unless the person asks for one). The
 // no-rating line is the listed plugin's NO_RATING_LINE, mirrored here word for word because
 // the add-on never reaches into the other plugin's folder; crew_check.js pins the two equal.
 var NO_RATING_LINE='No rating this round: do not write a RATING line. Open with your answer to the task.';
 // The two sections of a battle answer that shares (issue 80): the listed plugin's SECTIONS_LINE,
 // mirrored word for word for the same reason, so the system line can say it when the packet asks.
-var SECTIONS_LINE='Two sections, each opened by a line holding only its label: `Answer`, your reply to the task, the verdict line first; then `To the crew`, where you agree or disagree with the other seats, each named by its model as the packet labels it (never by seat number alone), quoted word for word, or put a question to them. Nothing before the Answer label but the rating line when one is asked.';
-var SECTIONS_LINE_PROMPTED=SECTIONS_LINE.replace('your reply to the task, the verdict line first','your reply to the task as it asks, first');
+var SECTIONS_LINE='Two sections, each opened by a line holding only its label: `Answer`, your reply to the task; then `To the crew`, where you agree or disagree with the other seats, each named by its model as the packet labels it (never by seat number alone), quoted word for word, or put a question to them. Nothing before the Answer label but the rating line when one is asked.';
+var SECTIONS_LINE_PROMPTED=SECTIONS_LINE.replace('your reply to the task;','your reply to the task as it asks, first;');
 // The rewrite (issue 103): the listed plugin's REWRITE_LINE, mirrored word for word for the same reason,
 // so the system line says the fence when the packet asks for a rewrite.
-var REWRITE_LINE='The task asks for a rewrite: write it in full between a line holding only `=== REWRITE BEGIN ===` and a line holding only `=== REWRITE END ===`, before anything else in your answer but the rating line and the verdict line when they are asked; then your rationale, under 120 words. Your rewrite is your own: one that repeats another seat\'s rewrite is recorded as a copy.';
+var REWRITE_LINE='The task asks for a rewrite: write it in full between a line holding only `=== REWRITE BEGIN ===` and a line holding only `=== REWRITE END ===`, before anything else in your answer but the rating line when one is asked; then your rationale, under 120 words. Your rewrite is your own: one that repeats another seat\'s rewrite is recorded as a copy.';
 // Links are unread (issue 90): the listed plugin's LINKS_UNREAD_LINE, mirrored word for word for the
 // same reason, so the system line says it when the packet carries an address.
 var LINKS_UNREAD_LINE='No seat can open a link. Every address in the brief, the draft or the prompt is unread text: never state what its page says, and never charge the author with misreading a page you have not read. A claim about a page holds only when the page\'s text is in this packet; otherwise say the page is unread and ask for its text.';
@@ -391,7 +391,7 @@ function packetHead(text){ var lines=String(text||'').split('\n'), kept=[], seen
 function packetRules(packetText){
   packetText=packetHead(packetText);
   var m=/Under (\d+) words( in all)?\./.exec(packetText||'');
-  return {cap:m?parseInt(m[1],10):null,contract:(packetText||'').indexOf(NO_RATING_LINE)>=0?'critique':'rating',sections:(packetText||'').indexOf(SECTIONS_LINE)>=0||(packetText||'').indexOf(SECTIONS_LINE_PROMPTED)>=0,verdict_first:(packetText||'').indexOf(SECTIONS_LINE)>=0,rewrite:(packetText||'').indexOf(REWRITE_LINE)>=0,links:(packetText||'').indexOf(LINKS_UNREAD_LINE)>=0};
+  return {cap:m?parseInt(m[1],10):null,contract:(packetText||'').indexOf(NO_RATING_LINE)>=0?'critique':'rating',sections:(packetText||'').indexOf(SECTIONS_LINE)>=0||(packetText||'').indexOf(SECTIONS_LINE_PROMPTED)>=0,rewrite:(packetText||'').indexOf(REWRITE_LINE)>=0,links:(packetText||'').indexOf(LINKS_UNREAD_LINE)>=0};
 }
 function wordCount(text){ return String(text||'').split(/\s+/).filter(Boolean).length; }
 

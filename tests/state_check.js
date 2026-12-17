@@ -3,7 +3,7 @@
 // one source every presentation reads, built by lib.runState from the same functions the
 // record and the board use.
 //
-// Runs the REAL new-run.js, packet.js, check-answer.js, check-flip.js, add-draft.js,
+// Runs the REAL new-run.js, packet.js, check-answer.js, add-draft.js,
 // champion.js, render-board.js and render-state.js from plugins/combat-writing/scripts as
 // child processes in a temporary project (never a re-implementation), on the fixture
 // board_check.js builds: three seats, a sparring round, two rerate battle rounds with a valid
@@ -19,9 +19,9 @@
 //     fresh_reader; the seat key equals lib.seatKey.
 //   - Every round in order with its kind, task line and rating line, who it was put to and who
 //     answered, the packets built; a final round is marked final with S/N and red-flag cells.
-//   - The cells: a sound rating, a missing seat, a valid flip with the earlier number, the
-//     cited seat and the passage its MOVED BY line names (flip_ref, flip_pass, flip_by,
-//     flip_source, flip_credits), an invalid flip with its reason, Stand, a critique, a failed read with its reasons, a 7
+//   - The cells: a sound rating, a missing seat, a changed number with the earlier one (flip "changed", from), the
+//     same number held (flip "held"), nothing judged and no credit field, a critique (a RATING line where none was
+//     asked included, no number read), a failed read with its reasons, a 7
 //     rendered as a failed read with rating null (never a rating anywhere), a not-asked seat.
 //   - latest is each seat's own newest sound rating; there is no band field on any run
 //     (issue 175), measured on four fixtures.
@@ -51,7 +51,7 @@ fs.writeFileSync(path.join(proj,'draft.md'),'Dear board, buy the company.\n');
 fs.writeFileSync(path.join(proj,'brief.md'),'CEO. Get a yes.\n');
 var run=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--brief','brief.md','--name','board','--stage','sparring','--model','Test Model']).stdout.trim(),3,'Test Model');
 var S2LINE='The board will ask for numbers and find none.';
-['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','01-sparring','--seat',s]); });
+['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat',s]); });
 var r1=path.join(run,'rounds','01-sparring');
 write(path.join(r1,'seat-1.answer.md'),'RATING: 8/10\nThe ask lands in the first line.\n');
 write(path.join(r1,'seat-2.answer.md'),'RATING: 4/10\n'+S2LINE+'\n');
@@ -61,12 +61,12 @@ var r2=path.join(run,'rounds','02-battle');
 write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nMOVED BY [2A]: "'+S2LINE+'"\nThat line of seat-2 moved me.\n'));
 write(path.join(r2,'seat-2.answer.md'),sect('RATING: 4/10\nStand. Nothing new.\n'));
 write(path.join(r2,'seat-3.answer.md'),sect('RATING: 7/10\nHedging on purpose.\n'));
-['seat-1','seat-2','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(r2,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','02-battle','--seat',s]); });
+['seat-1','seat-2','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(r2,s+'.answer.md'),'--run',run]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','03-battle','--seat',s,'--rerate']); });
 var r3=path.join(run,'rounds','03-battle');
 write(path.join(r3,'seat-1.answer.md'),sect('RATING: 8/10\nMOVED BY [2A]: "the numbers are all there"\nSo I moved back up.\n'));
 write(path.join(r3,'seat-2.answer.md'),sect('RATING: 4/10\nStand.\n'));
-['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r3,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','03-battle','--seat',s]); });
+['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r3,s+'.answer.md'),'--run',run]); });
 // 04-battle without --rerate: a critique round; seat-3 alone gets a seat line.
 write(path.join(proj,'q3.md'),'Is the close too soft?\n');
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','04-battle','--seat',s].concat(s==='seat-3'?['--question','q3.md']:[])); });
@@ -128,14 +128,16 @@ check(R['02-battle']&&R['02-battle'].announced===null,'state: no announce.js ran
 var c=function(r,s){ return (R[r]&&R[r].cells&&R[r].cells[s])||{}; };
 check(c('01-sparring','seat-1').kind==='first'&&c('01-sparring','seat-1').rating===8&&c('01-sparring','seat-1').text==='8/10'&&c('01-sparring','seat-1').verdict_line==='The ask lands in the first line.'&&c('01-sparring','seat-1').words===9&&c('01-sparring','seat-1').file===path.join('rounds','01-sparring','seat-1.answer.md')&&c('01-sparring','seat-1').answer.indexOf('RATING: 8/10')===0,'state: 01-sparring seat-1 cell wrong: '+JSON.stringify(c('01-sparring','seat-1')));
 check(c('01-sparring','seat-3').kind==='missing'&&c('01-sparring','seat-3').text==='missing'&&c('01-sparring','seat-3').rating===null,'state: 01-sparring seat-3 should be missing');
-check(c('02-battle','seat-1').kind==='flip-valid'&&c('02-battle','seat-1').rating===6&&c('02-battle','seat-1').from===8&&c('02-battle','seat-1').cited==='seat-2'&&c('02-battle','seat-1').mark==='flip from 8, valid'&&c('02-battle','seat-1').title==='quoted seat-2 from “'+S2LINE+'”'&&c('02-battle','seat-1').flip_ref==='2A'&&c('02-battle','seat-1').flip_pass==='answer'&&c('02-battle','seat-1').flip_by==='Test Model'&&c('02-battle','seat-1').flip_source===S2LINE&&c('02-battle','seat-1').flip_evidence==='packet'&&JSON.stringify(c('02-battle','seat-1').flip_credits)===JSON.stringify([{ref:'2A',cited:'seat-2',pass:'answer',model:'Test Model',quote:S2LINE.replace(/\.$/,''),source:S2LINE,at:['RATING: 4/10\n'.length,'RATING: 4/10\n'.length+S2LINE.length-1]}]),'state: 02-battle seat-1 should be a valid flip from 8, credited to passage [2A]: '+JSON.stringify(c('02-battle','seat-1')));
-check(c('02-battle','seat-2').kind==='stand'&&c('02-battle','seat-2').rating===4&&c('02-battle','seat-2').mark==='Stand','state: 02-battle seat-2 should Stand');
+var cf=c('02-battle','seat-1');
+check(cf.kind==='changed'&&cf.flip==='changed'&&cf.rating===6&&cf.from===8&&cf.mark==='was 8'&&cf.title==='was 8/10 in round 01-sparring, now 6/10'&&!('cited' in cf)&&!('flip_ref' in cf)&&!('flip_reason' in cf),'state: 02-battle seat-1 is a changed number, was 8, nothing judged: '+JSON.stringify(cf));
+check(c('02-battle','seat-2').kind==='held'&&c('02-battle','seat-2').rating===4&&c('02-battle','seat-2').mark==='held','state: 02-battle seat-2 holds its number');
 var seven=c('02-battle','seat-3');
 check(seven.kind==='failed'&&seven.rating===null&&seven.text==='failed read'&&seven.wrote===7&&/7 is forbidden/.test(seven.title)&&seven.reasons.length>=1,'state: the 7/10 answer must be a failed read with rating null: '+JSON.stringify(seven));
-check(c('03-battle','seat-1').kind==='flip-invalid'&&c('03-battle','seat-1').rating===8&&c('03-battle','seat-1').from===6&&c('03-battle','seat-1').mark==='flip from 6, INVALID'&&c('03-battle','seat-1').flip_reason==='the words after [2A] on the MOVED BY line are not in that passage word for word: altered or misattributed'&&c('03-battle','seat-1').title===c('03-battle','seat-1').flip_reason&&c('03-battle','seat-1').flip_ref==='2A'&&JSON.stringify(c('03-battle','seat-1').flip_credits)==='[]','state: 03-battle seat-1 should be an invalid flip from 6, its MOVED BY words not in passage [2A]: '+JSON.stringify(c('03-battle','seat-1')));
+var ci=c('03-battle','seat-1');
+check(ci.kind==='changed'&&ci.rating===8&&ci.from===6&&ci.mark==='was 6','state: 03-battle seat-1 changed back, whatever its words quoted: '+JSON.stringify(ci));
 check(c('03-battle','seat-3').kind==='missing','state: 03-battle seat-3 should be missing');
 check(c('04-battle','seat-1').kind==='critique'&&c('04-battle','seat-1').rating===null&&c('04-battle','seat-1').contract==='critique'&&c('04-battle','seat-1').verdict_line==='The close is the problem, as seat-2 said.','state: 04-battle seat-1 should be a critique with its verdict line');
-check(c('04-battle','seat-3').kind==='failed'&&/asked for no rating/.test(c('04-battle','seat-3').title),'state: a RATING line in a no-rating round should be a failed read');
+check(c('04-battle','seat-3').kind==='critique'&&c('04-battle','seat-3').rating===null,'state: a RATING line in a no-rating round is a critique, no number read: '+JSON.stringify(c('04-battle','seat-3')));
 var f1=c('05-final','seat-1'), f3=c('05-final','seat-3');
 check(f1.sn&&f1.sn.ok===true&&f1.sn.value===70&&f1.redflag.ok===true&&f1.redflag.value===1&&f1.text==='S/N 70% · 1 red flag'&&f1.sn.answer.indexOf('S/N RATIO: 70%')===0,'state: 05-final seat-1 cell wrong: '+JSON.stringify(f1));
 check(c('05-final','seat-2').text==='S/N 55% · no red flags'&&f3.sn&&f3.sn.missing===true&&f3.text==='S/N missing · red flags missing','state: 05-final seat-2 or seat-3 cell wrong');
@@ -144,7 +146,7 @@ check(!anySeven,'state: a 7 appears as a rating');
 
 // 5. latest, latest_turn; no band.
 check(st.latest['seat-1']&&st.latest['seat-1'].round==='03-battle'&&st.latest['seat-1'].rating===8&&st.latest['seat-2'].round==='03-battle'&&st.latest['seat-2'].rating===4&&st.latest['seat-3']===null,'state: latest wrong: '+JSON.stringify(st.latest));
-check(st.latest_turn['seat-1']&&st.latest_turn['seat-1'].round==='04-battle'&&st.latest_turn['seat-1'].kind==='critique'&&st.latest_turn['seat-2'].kind==='missing'&&st.latest_turn['seat-3'].kind==='failed','state: latest_turn wrong: '+JSON.stringify(st.latest_turn));
+check(st.latest_turn['seat-1']&&st.latest_turn['seat-1'].round==='04-battle'&&st.latest_turn['seat-1'].kind==='critique'&&st.latest_turn['seat-2'].kind==='missing'&&st.latest_turn['seat-3'].kind==='critique','state: latest_turn wrong: '+JSON.stringify(st.latest_turn));
 check(!('band' in st),'state: no band field (issue 175)');
 var html=fs.readFileSync(path.join(run,'board.html'),'utf8');
 check(!/class="verdict/.test(html),'state: the board carries no verdict box');
@@ -162,7 +164,7 @@ check(sr.event==='state.rendered'&&sr.file==='state.json'&&sr.rounds===5,'render
 
 // 7. No band on any fixture: every rated seat at 8 or more; no rating; final reads; no round.
 var send=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--brief','brief.md','--name','send','--model','Test Model']).stdout.trim(),2,'Test Model');
-['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',send,'--round','01-sparring','--seat',s]); });
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--rate','--run',send,'--round','01-sparring','--seat',s]); });
 write(path.join(send,'rounds','01-sparring','seat-1.answer.md'),'RATING: 9/10\nShips as is.\n');
 write(path.join(send,'rounds','01-sparring','seat-2.answer.md'),'RATING: 8/10\nReady to send.\n');
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(send,'rounds','01-sparring',s+'.answer.md'),'--run',send]); });
@@ -207,7 +209,7 @@ check(none.status===2&&/--run is required/.test(none.stderr),'render-state with 
 // (the board did; the state's rated cell did not, until the three read one cell).
 var cp9=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','copy-rated','--model','Test Model']).stdout.trim(),2,'Copy Source');
 var CP9RW='Dana,\n\nVote yes before Friday: the deal dies at the quarter close, and the board loses its one chance.\n\nThe rest holds.';
-['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',cp9,'--round','01-sparring','--seat',s]); });
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--rate','--run',cp9,'--round','01-sparring','--seat',s]); });
 fs.writeFileSync(path.join(cp9,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
 fs.writeFileSync(path.join(cp9,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nThe ask is late. My version:\n=== REWRITE BEGIN ===\n'+CP9RW+'\n=== REWRITE END ===\n');
 write(path.join(proj,'cp9.md'),'Rate it, then rewrite it.\n');

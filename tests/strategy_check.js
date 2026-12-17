@@ -162,7 +162,7 @@ check(/^No rounds yet\. The draft is stored; no seat has read it\. Next: \/cw:sp
 check(/^Started at: strategy: the draft and no brief stored first\. No round yet\.$/m.test(s2.stdout),'short form (no brief): the Started-at line must say no brief');
 
 // The bare-sparring path: the first packet from the run folder alone.
-var p=node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1']);
+var p=node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-1']);
 check(p.status===0,'packet (bare sparring after strategy): exit '+p.status+' '+p.stderr);
 var packet=read(path.join(run,'rounds','01-sparring','seat-1.packet.md'));
 check(packet.indexOf(draftText.trim())>=0,'packet: must carry the stored draft');

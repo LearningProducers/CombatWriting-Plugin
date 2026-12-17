@@ -41,9 +41,10 @@ Any of these can sit anywhere in what you type or paste, in any order. The first
 | `sfq:` | | battle | SFQ, synthesis focus question: everyone reads each other plus your question |
 | `seat-2:` | `seat 2:`, `seat2:`, the seat's short name | sparring, battle | a note or question to one seat only; combines with any round word |
 | `run:` | | sparring, battle, champion | returns to a run by a word of its id, or a folder path |
+| `rate` | anywhere in the line | sparring | this read asks for a rating, 1 to 10, never 7, the rating line first; with no `rate` the seats give feedback and no number |
 | `rerate` | anywhere in the line | battle | this round asks for a new rating, the rating line first |
 | `cold` | | sparring | a read with no brief |
-| `debate` | | sparring | the seats read each other's answers and rate again |
+| `debate` | | sparring | the seats read each other's answers; with `rate`, they rate again |
 | `final` | | battle | the two final reads on the draft alone: S/N ratio and red flags; not ratings |
 | `picker on` | | battle, sparring | turns the picker that ends every round back on for this project; runs no round |
 | `shipped` | | champion | the piece went out: a link, `email to <whom>`, or any channel in words |
@@ -210,7 +211,7 @@ The files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The
 | Script | Called when | What it writes |
 |---|---|---|
 | `lib.js` | by every other script | nothing; the shared rules (the contract lines, the paste keywords, the draft's counts, the word caps, the bands) |
-| `credit.js` | by `lib.js` | nothing; the credit reader: the one form of a `MOVED BY` line, the seat's own lines apart from quotes, code and a rewrite, the words a seat quoted, and the normal form a credit is matched in |
+| `markdown.js` | by `lib.js` | nothing; the Markdown reader: each line of an answer as the seat's own, a quote, code or a rewrite, and the emphasis and code-span rules the board and the spoken read use |
 | `new-run.js` | a run starts | the run folder, `draft.md`, `brief.md`, `reader.md`, `seats.json`; the project's brief; the gitignore on the first run; nothing at all for a draft with no words, which it refuses |
 | `add-draft.js` | `draft:` or `reader:` on an existing run | `draft-N.md`, `reader.md`; nothing for a draft with no words, which it refuses |
 | `brief.js` | `brief update:` | one dated line on the project's or the named brief, and on the run's |
@@ -224,7 +225,6 @@ The files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The
 | `budget.js` | every packet of a round is built | one log line with each packet's size and each provider's room; prints a line only when a packet is over a provider's wall, or a fresh reader's packet is over the size the plugin counts on for one read |
 | `packet.js` | before any seat starts | each seat's `packet.md`, from files on disk only: the brief and the reader, each fenced as the author's context, and the draft with its counts and parts, fenced as untrusted content, every fence on one mark drawn for that packet; the previous round's answers, the seat's own earlier turn, the contract |
 | `check-answer.js` | a seat's answer lands | the log line, its reasons in the checker's own words with no word of the answer; on a second overrun, the answer cut at the cap |
-| `check-flip.js` | after a rated round | the log line: first, Stand, held, flip valid, flip invalid, unrated, missing, no rating, or failed (an answer the checker refuses) |
 | `champion.js` | `/cw:champion` | `canon.md`, the result line, the vault line; with `--next`, nothing: it prints the Next line |
 | `render-record.js` | after every round; `--short` prints the terminal's short form | `record.md`, with a Log line when a line of the run's log could not be read |
 | `render-board.js` | after every round | `board.html` (the four faces under `fonts/` embedded as data) |
@@ -255,8 +255,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/draft_facts_check.js` | the draft's counts, measured by code |
 | `tests/draft_parts_check.js` | the labeled draft: greeting, opening sentence, body, closer |
 | `tests/fallback_check.js` | a fresh reader's start that fell to another model: the log line, the seat record, the Models line naming when and why, the hook allowing the new start |
-| `tests/credit_check.js` | the credit reader in one form: each case of the seventh recheck, and a changed unit, sign or code character, emphasis elsewhere, an example, a verified quotation and two hundred credits across combinations; a credit outside the form sent back once with the line to write, a second miss INVALID on the board |
-| `tests/flip_check.js` | a changed rating's `MOVED BY` line must hold in the passage it names |
+| `tests/flip_check.js` | a changed rating is two numbers, the earlier beside the new, and nothing judges the change; no rating unless the person asks |
 | `tests/font_check.js` | the four fonts read as WOFF2 with the built-in Brotli: NOTICE holds each font's copyright line exactly and names its file; no name record but the copyright holds a Reserved Font Name the font declares; the serif, a subset of Source Serif 4 renamed Board Serif, differs from the file it was cut from in its name table alone; the board's family for each file is the font's own |
 | `tests/gitignore_check.js` | the gitignore on the first run in a git repository: the folder out, one line to share each thing |
 | `tests/help_check.js` | the card, the bare rule with no tool call, the guide's opening and its one live line, the picker, the README's copy of the card |
