@@ -106,6 +106,32 @@ check(u.kind==='critique'&&u.rating===null,'a RATING line where none was asked i
 var agentText=read(path.join(root,'plugins','combat-writing','agents','seat.md'));
 check(/Rate only when it asks/.test(agentText)&&/Feedback is the default\./.test(agentText)&&/If the packet names your latest earlier rating and your new number differs, say why in your own words\./.test(agentText),'seat.md: rate only when asked, feedback the default, a changed number explained in the seat\'s own words');
 check(!/MOVED BY|\bStand\b|invalid flip|verdict line|The number and the verdict must agree/.test(agentText),'seat.md: no credit line, no Stand, no verdict line, no agreement rule');
+// A rated cold reread (cloud Astra on 5591958): the packet stays blind, and the record, the board and the state still
+// show the seat's latest earlier rating from the run beside the new one. Rounds: 01 rated 6, 02 feedback, 03 cold rated.
+var cr=node('new-run.js',['--readers','1','--draft','draft.md','--name','coldre','--model','Test Model']).stdout.trim();
+node('packet.js',['--run',cr,'--round','01-sparring','--seat','seat-1','--rate']);
+fs.writeFileSync(path.join(cr,'rounds','01-sparring','seat-1.answer.md'),'RATING: 6/10\nThe ask is late.\n');
+node('check-answer.js',[path.join(cr,'rounds','01-sparring','seat-1.answer.md'),'--run',cr]);
+node('packet.js',['--run',cr,'--round','02-sparring','--seat','seat-1']);
+fs.writeFileSync(path.join(cr,'rounds','02-sparring','seat-1.answer.md'),'The close still apologizes.\n');
+node('check-answer.js',[path.join(cr,'rounds','02-sparring','seat-1.answer.md'),'--run',cr]);
+node('packet.js',['--run',cr,'--round','03-sparring','--seat','seat-1','--cold','--rate']);
+var coldPk=read(path.join(cr,'rounds','03-sparring','seat-1.packet.md'));
+fs.writeFileSync(path.join(cr,'rounds','03-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands now.\n');
+node('check-answer.js',[path.join(cr,'rounds','03-sparring','seat-1.answer.md'),'--run',cr]);
+node('render-record.js',['--run',cr]); node('render-board.js',['--run',cr]);
+var crRec=read(path.join(cr,'record.md')), crHtml=read(path.join(cr,'board.html'));
+var crState=JSON.parse(node('render-state.js',['--run',cr]).stdout), crCell=crState.rounds[2].cells['seat-1'];
+check(!/Your latest rating was/.test(coldPk)&&coldPk.indexOf('6/10')<0,'cold reread: the packet stays blind to the earlier rating');
+check(/\| 6\/10 \| critique \| 8\/10 · was 6\/10 \|/.test(crRec),'cold reread: the record shows the earlier number beside the new one; row '+((crRec.match(/\| [^|\n]*seat-1 \|[^\n]*/)||[''])[0]));
+check(crCell.kind==='changed'&&crCell.from===6&&crCell.from_round==='01-sparring','cold reread: the state reads changed from 6 in 01-sparring, got '+JSON.stringify({kind:crCell.kind,from:crCell.from,from_round:crCell.from_round}));
+check(/Rating 8\/10<span class="mark">was 6<\/span>/.test(crHtml),'cold reread: the board badge carries the earlier number');
+node('packet.js',['--run',cr,'--round','04-sparring','--seat','seat-1','--cold','--rate']);
+fs.writeFileSync(path.join(cr,'rounds','04-sparring','seat-1.answer.md'),'RATING: 8/10\nStill lands.\n');
+node('check-answer.js',[path.join(cr,'rounds','04-sparring','seat-1.answer.md'),'--run',cr]);
+var crHeld=JSON.parse(node('render-state.js',['--run',cr]).stdout).rounds[3].cells['seat-1'];
+check(crHeld.kind==='held'&&crHeld.from===8,'cold reread at the same number: held, got '+JSON.stringify({kind:crHeld.kind,from:crHeld.from}));
+
 failures.forEach(function(f){ console.log('FAIL '+f); });
 console.log('flip_check: '+(failures.length?failures.length+' failure(s), ':'all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);

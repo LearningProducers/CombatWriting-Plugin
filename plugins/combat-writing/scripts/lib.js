@@ -1869,6 +1869,10 @@ function packetFor(runDir,round,seatId,log){
 // the seat's latest earlier rating on file. Code shows the two numbers and judges nothing between them.
 function earlierStated(runDir,seat,round){
   var log=readLog(runDir), pv=packetFor(runDir,round,seat.id,log);
+  // A cold packet is blind by design and states no earlier rating; its silence is not "no earlier rating", so the
+  // number beside a cold reread's rating is the seat's latest earlier sound rating in the run (cloud Astra on 5591958).
+  var build=pv&&!pv.unverified?packetBuildOf(log,pv.text):null;
+  if(build&&build.mode==='cold'){ var c=latestOwnRating(runDir,seat,round); return c?{rating:parseRating(c.text),round:c.round}:null; }
   if(pv&&!pv.unverified){
     var ev=packetCarried(pv.text,packetMarkOf(log,pv.text));
     var was=statedRating(packetBuildOf(log,pv.text),ev?ev.earlier:null);
