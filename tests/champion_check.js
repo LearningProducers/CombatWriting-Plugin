@@ -209,8 +209,9 @@ check(eHtml.page_kind==='html'&&eHtml.digest===false&&eHtml.match&&eHtml.match.s
 // Finding 7 (the Fable read of 10d4ea3): a page whose only copy of the canon is in a hidden paragraph, a hidden style,
 // the title or a textarea read "matches canon" while the page showed "Cancelled.". The line says what code measured:
 // canon is in the page's text, and whether that text is shown was not checked.
+// A textarea holds text, never markup, so its canon is the paragraphs as typed, never tags.
 ['<p hidden>X</p>','<p style="display:none">X</p>','<textarea>X</textarea>'].forEach(function(shape){
-  var hp=inboxFile('hidden.page.md','<html><body>'+shape.replace('X',fs.readFileSync(path.join(run,'canon-2.md'),'utf8').trim().split(/\n\n+/).join('</p><p>'))+'<p>Cancelled.</p></body></html>\n');
+  var hp=inboxFile('hidden.page.md','<html><body>'+shape.replace('X',fs.readFileSync(path.join(run,'canon-2.md'),'utf8').trim().split(/\n\n+/).join(/textarea/.test(shape)?'\n\n':'</p><p>'))+'<p>Cancelled.</p></body></html>\n');
   var sh=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',hp,'--status','200']);
   check(sh.status===0&&!/matches canon/.test(sh.stdout)&&/visibility not checked\)$/.test(sh.stdout.trim()),'finding 7 ('+shape+'): the line must say what was measured, never "matches canon"; got '+JSON.stringify(sh.stdout.trim()));
 });
@@ -272,7 +273,8 @@ check(up.indexOf('var y')<0&&up.indexOf('b{}')<0&&up.indexOf(' a ')<0&&/two/.tes
 // one delete-by-regex): every replace of a pattern opening on "<" puts something in its place, and the
 // tags themselves go by the walk, dropTags.
 var ptSrc=fs.readFileSync(path.join(scripts,'lib.js'),'utf8');
-ptSrc=ptSrc.slice(ptSrc.indexOf('function pageText('),ptSrc.indexOf('\n}\n',ptSrc.indexOf('function pageText('))+2);
+// pageText hands each stretch of the page to pageInner, which runs the walk; both are read.
+ptSrc=['function pageText(','function pageInner('].map(function(h){ var a=ptSrc.indexOf(h); return a<0?'':ptSrc.slice(a,ptSrc.indexOf('\n}\n',a)+2); }).join('\n');
 check(ptSrc.length>200&&!/replace\(\/<[^\n]*?\/[gimsuy]*\s*,\s*''\)/.test(ptSrc)&&/dropTags\(s,false\)/.test(ptSrc),'pageText: no regex replace deletes markup; the tags go by dropTags');
 check(libq.pageText('<html><body><p>un<b>bold</b> and in<i>line</i></p></body></html>').text.indexOf('unbold and inline')===0,'pageText: a tag inside a word leaves the word whole');
 check(/^Hello world\s*$/.test(libq.pageText('<html><body><p>Hello world</p><b').text),'pageText: an unclosed tag at the end of the page leaves nothing');

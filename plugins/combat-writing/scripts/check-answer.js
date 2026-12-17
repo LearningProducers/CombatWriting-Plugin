@@ -69,11 +69,14 @@ if(runDir&&round){
   second=lib.readLog(runDir).some(function(e){return (e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false)||(e.event==='crew.answered'&&e.round===round&&e.seat===seatId&&e.file===relFile&&!!e.truncated);});
   if(second&&lib.wordCount(text)>capInForce){
     var cut=lib.truncateAnswer(text,capInForce,contract==='sn'?'sn':contract==='redflag'?'redflag':contract==='crew'?'crew':'rating',contract);
-    if(cut){text=cut.text+'\n';bytes=Buffer.from(text,'utf8');fs.writeFileSync(file,bytes);truncated=Object.assign({by:'checker'},cut.truncated);}
+    // The first answer's own fault: an overrun, or another reason (the cut then comes on a second answer, not a second
+    // overrun, and the record says so).
+    var overrunBefore=lib.readLog(runDir).some(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false&&(e.reasons||[]).some(function(r){return / over the cap of /.test(String(r));});});
+    if(cut){text=cut.text+'\n';bytes=Buffer.from(text,'utf8');fs.writeFileSync(file,bytes);truncated=Object.assign({by:'checker'},cut.truncated,overrunBefore?{}:{after:'other'});}
   }
 }
 // A credit's words found in the passage it names are that seat's, never this seat's verdict (lib.ratedVerdict).
-var result=lib.checkAnswer(text,cap,contract,{sections:sections,rewrite:rewrite,passages:runDir&&round?function(){ return lib.carriedPassages(runDir,round,seatId); }:null,was:runDir&&round?function(){ return lib.earlierRating(runDir,round,seatId); }:null});
+var result=lib.checkAnswer(text,cap,contract,{sections:sections,rewrite:rewrite,passages:runDir&&round?function(){ return lib.carriedPassages(runDir,round,seatId); }:null,was:runDir&&round?function(){ return lib.earlierRating(runDir,round,seatId); }:null,sendBack:true});
 // The copy check (issue 107): a rewrite measured against the rewrites carried in the seat's packet.
 var copy=(rewrite&&runDir&&round&&result.rewrite)?lib.rewriteCopy(runDir,round,seatId,text,lib.readSeats(runDir).seats||[],lib.readLog(runDir)):null;
 // On the second check a section fault is a note, not a failure (issue 80): the seat was sent back once
@@ -102,8 +105,8 @@ var rewriteOnly=sectionNotes.filter(function(r){return (result.rewrite_reasons||
 var creditOnly=sectionNotes.filter(function(r){return (result.credit_reasons||[]).indexOf(r)>=0;});
 var sectionOnly=sectionNotes.filter(function(r){return rewriteOnly.indexOf(r)<0&&creditOnly.indexOf(r)<0;});
 var headline=result.ok
-  ?('OK '+(contract==='rating'?'rating '+result.rating+'/10':contract==='critique'?'critique, no rating this round':contract==='crew'?'to the crew, second pass':contract==='sn'?'S/N '+result.value+'%':(result.value===0?'no red flags':result.value+' red flag(s)'))+', '+result.words+' words'+(truncated?', truncated at '+truncated.at+' words on the second overrun (cut at '+(truncated.cut_at==='sentence'?'the last sentence end':'the word')+'; the seat returned '+truncated.words_returned+')':'')+(sectionOnly.length?', accepted without its two sections on the second check ('+sectionOnly.join('; ')+')':'')+(rewriteOnly.length?', accepted without its rewrite on the second check ('+rewriteOnly.join('; ')+')':'')+(creditOnly.length?', accepted with a credit outside the one form on the second check, the change INVALID ('+creditOnly.join('; ')+')':'')+(copy?'; the rewrite is a copy of '+copy.model+'\'s ('+Math.round(copy.share*100)+' in 100 of its three-word runs)':''))
-  :('FAIL '+result.reasons.join('; ')+(truncated?' (cut at '+truncated.at+' words on the second overrun first)':''));
+  ?('OK '+(contract==='rating'?'rating '+result.rating+'/10':contract==='critique'?'critique, no rating this round':contract==='crew'?'to the crew, second pass':contract==='sn'?'S/N '+result.value+'%':(result.value===0?'no red flags':result.value+' red flag(s)'))+', '+result.words+' words'+(truncated?', truncated at '+truncated.at+' words '+lib.cutWhen(truncated).replace('on the seat\'s ','on the ')+' (cut at '+(truncated.cut_at==='sentence'?'the last sentence end':'the word')+'; the seat returned '+truncated.words_returned+')':'')+(sectionOnly.length?', accepted without its two sections on the second check ('+sectionOnly.join('; ')+')':'')+(rewriteOnly.length?', accepted without its rewrite on the second check ('+rewriteOnly.join('; ')+')':'')+(creditOnly.length?', accepted with a credit outside the one form on the second check, the change INVALID ('+creditOnly.join('; ')+')':'')+(copy?'; the rewrite is a copy of '+copy.model+'\'s ('+Math.round(copy.share*100)+' in 100 of its three-word runs)':''))
+  :('FAIL '+result.reasons.join('; ')+(truncated?' (cut at '+truncated.at+' words '+lib.cutWhen(truncated).replace('on the seat\'s ','on the ')+' first)':''));
 var who='';
 if(runDir&&round){
   var seatRec=null; try{var sf=path.join(runDir,'seats.json'); if(fs.existsSync(sf))seatRec=(lib.holdSeats(JSON.parse(lib.readText(sf))).seats||[]).filter(function(s){return s.id===seatId;})[0]||null;}catch(e){}

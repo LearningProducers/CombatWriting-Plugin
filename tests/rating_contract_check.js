@@ -482,7 +482,7 @@ check(/\| 01-sparring \|/.test(soRec)&&/seat-1 \| 6\/10 · truncated at 500 word
 check(/\*Truncated at 500 words by the checker on the seat's second overrun; the seat returned 51\d words; cut at the last sentence end before the cap\.\*/.test(soRec),'record: the answer should carry the checker\'s cut line');
 check(/\*Truncated at 500 words by the checker on the seat's second overrun; the seat returned 52\d words; its first line was found lower in the reply and moved to the top\.\*/.test(soRec),'record: the rating-last cut should say the first line was moved');
 check(/6\/10<br><span class="mark"[^>]*>truncated at 500 words<\/span>/.test(soHtml),'board: the checker\'s cut should be marked with the rating shown');
-check(/Truncated means the seat's second overrun was cut at the cap, at the last sentence end before it, with its first line kept\./.test(soRec),'record: the legend should state the one rule');
+check(/Truncated means the seat's second answer was over the cap and was cut at the cap, at the last sentence end before it, with its first line kept\./.test(soRec),'record: the legend should state the one rule');
 fs.rmSync(tmp,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'rating_contract_check: '+failures.length+' failure(s), ':'rating_contract_check: all passed, ')+passes+' checks');

@@ -154,7 +154,7 @@ if(kind==='shipped'){
   // An HTML page is measured by its text (issue 40); a digest is recorded, never measured, and so is a
   // page the fetch ended on a redirect or an error for.
   var reduced=page&&!digest?lib.pageText(pageText):null;
-  var match=reduced&&live&&status!==206?lib.canonMatch(draftBuf.toString('utf8'),reduced.text):null;
+  var match=reduced&&live&&status!==206?lib.canonMatch(draftBuf.toString('utf8'),reduced):null;
   var e={event:'champion.shipped',at:at,canon:canon,canon_new:canonNew,draft:draft,sha256:sha,url:url,host:host,channel:channel,page:page,page_kind:page?(digest?'digest':reduced.kind):null,digest:page?digest:null,live:live,reached:liveArg==='unreached'?false:undefined,status:status,match:match,source:source};
   lib.appendLog(runDir,e);
   process.stdout.write(lib.shippedLine(e)+'\n');

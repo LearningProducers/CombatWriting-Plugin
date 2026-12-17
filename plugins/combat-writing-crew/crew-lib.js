@@ -417,7 +417,14 @@ function truncateAnswer(text,cap,read,contract){
   var re=read==='sn'?/^S\/N RATIO: \d{1,3}%$/:read==='redflag'?/^(NO RED FLAGS|RED FLAGS FOUND: \d+)$/:(contract==='critique'||contract==='crew'||read==='crew')?null:/^RATING: \d{1,2}\/10$/;
   var lines=text.split('\n'), head=null, moved=false;
   if(re){
+    // The seat's own line only: never one inside a code fence, a quotation (">") or an indented block, which is an
+    // example or another review's.
+    var fence=null;
     for(var i=0;i<lines.length;i++){
+      var fm=/^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines[i]);
+      if(fence){if(fm&&fm[1].charAt(0)===fence.charAt(0)&&fm[1].length>=fence.length&&!fm[2].trim())fence=null;continue;}
+      if(fm){fence=fm[1];continue;}
+      if(/^\s{0,3}>/.test(lines[i])||/^(?: {4}|\t)/.test(lines[i]))continue;
       if(re.test(lines[i].trim())){head=lines[i].trim();moved=i>0;lines.splice(i,1);break;}
     }
   }

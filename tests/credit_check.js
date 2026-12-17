@@ -197,6 +197,27 @@ check(/^MOVED BY \[<the reference printed over that passage, such as 2A>\]: "The
   node('render-board.js',['--run',run]);
   var board=fs.readFileSync(path.join(run,'board.html'),'utf8');
   check(/flip from 8, INVALID/.test(board)&&board.indexOf('<span class="flip-why">line 9 '+lib.CREDIT_FORM+'</span>')>=0,'the second miss: the board shows INVALID with the reason');
+  // The ninth recheck, through the scripts. Case three: a credit in the one form whose words its passage does not hold
+  // is sent back once; the second check keeps the read with a note and the change reads INVALID.
+  fresh();
+  var wrongWords=reader(6,'The ask is not clear as it stands.',mb('2A','The address is missing from it.'));
+  fs.writeFileSync(f,wrongWords);
+  var w1=node('check-answer.js',[f,'--run',run]);
+  fs.writeFileSync(f,wrongWords);
+  var w2=node('check-answer.js',[f,'--run',run]), wf=node('check-flip.js',['--run',run,'--round',R2,'--seat','seat-1']);
+  check(w1.status===1&&/not in that passage word for word; copy them from that passage/.test(w1.stdout)&&w1.stdout.indexOf('address')<0,'the ninth recheck, through the scripts: wrong words in form are sent back once, with no word of the answer; got '+w1.stdout.split('\n')[0]);
+  check(w2.status===0&&/accepted with a credit outside the one form on the second check, the change INVALID|on the second check/.test(w2.stdout)&&wf.status===1&&/^FLIP 8 to 6, INVALID: the words after \[2A\]/.test(wf.stdout),'the ninth recheck: the second miss keeps the read and the change is INVALID; got '+w2.stdout.split('\n')[0]+' / '+wf.stdout.split('\n')[0]);
+  // Case four: the first answer sent back for its credit, the retry over the cap: cut on a second answer, not a second
+  // overrun, in the log, on the terminal and in the record.
+  fresh();
+  fs.writeFileSync(f,body);
+  node('check-answer.js',[f,'--run',run]);
+  fs.writeFileSync(f,reader(6,'The ask is not clear as it stands. '+Array(130).join('We still need the date. '),mb('2A',LACKS)));
+  var o2=node('check-answer.js',[f,'--run',run]);
+  var cutLine=fs.readFileSync(path.join(run,'log.jsonl'),'utf8').split('\n').filter(function(l){ return /"answer\.checked"/.test(l)&&/"truncated":\{/.test(l); }).map(JSON.parse)[0];
+  node('render-record.js',['--run',run]);
+  var rec=fs.readFileSync(path.join(run,'record.md'),'utf8');
+  check(!!cutLine&&cutLine.truncated.after==='other'&&/on the second answer \(its first was sent back for another reason\)/.test(o2.stdout)&&/on the seat's second answer \(its first was sent back for another reason\)/.test(rec)&&rec.indexOf('second overrun')<0,'the ninth recheck: a cut after a non-overrun first failure is no second overrun; got '+(cutLine?JSON.stringify(cutLine.truncated):'no cut')+' / '+o2.stdout.split('\n')[0]);
   projs.forEach(function(p){ fs.rmSync(p,{recursive:true,force:true}); });
 })();
 
@@ -293,8 +314,9 @@ check(lib.verdictLine('RATING: 6/10\n\nUse `__init__` here.\n','rating')==='Use 
 check(lib.verdictLine('RATING: 6/10\n\nAnswer\n\n> It ships as it is.\n\nThe date is wrong.\n','rating')==='The date is wrong.','the eighth recheck, the board: a quoted line is not the seat\'s verdict');
 var fenced=reader(6,'The date is wrong.','~~~\n=== REWRITE BEGIN ===\nIt ships as it is.\n=== REWRITE END ===\n~~~\n'+mb('2A',LACKS));
 check(lib.rewriteOf(fenced)===null&&lib.verdictLine(fenced,'rating')==='The date is wrong.','the eighth recheck, the board: a rewrite\'s fence shown in a code fence is no rewrite; got '+JSON.stringify(lib.rewriteOf(fenced)));
-// A sentence's first capital written small by the quoting seat is the same word; any other case change is another word.
-check(credit('First. That is a second ask here.','that is a second ask').status==='flip-valid'&&credit('Use the Token here today.','token here today').status==='flip-invalid'&&credit('B is the unit we use.','b is the unit').status==='flip-invalid'&&credit('The rate is m per second.','The rate is M per second').status==='flip-invalid','the eighth recheck: only a sentence\'s first capital, written small, reads alike');
+// The named loss of the ninth recheck: a letter in the other case is another word, a sentence's first capital written
+// small by the quoting seat included ("Mg" is not "mg").
+check(credit('First. That is a second ask here.','that is a second ask').status==='flip-invalid'&&credit('Use the Token here today.','token here today').status==='flip-invalid'&&credit('B is the unit we use.','b is the unit').status==='flip-invalid'&&credit('The rate is m per second.','The rate is M per second').status==='flip-invalid','the ninth recheck: no letter reads alike in the other case, a sentence\'s first capital included');
 // The third outside probe: a credit indented under a list item or a paragraph is the seat's own; two references name
 // no words; the line to write is built in one pass however long its marks run; a one-letter opener is never folded.
 ['- item\n\n    ','1. a\n\n    ','Para\n    '].forEach(function(lead){
@@ -323,6 +345,132 @@ check(ent[0]===ent[1]&&ent[1]===ent[2]&&ent[0]!=='matches','the eighth recheck, 
   var t=require('fs').readFileSync(path.join(__dirname,'..','plugins','combat-writing','skills',sk,'SKILL.md'),'utf8');
   check(/seat's words into the agent's task[^\n]*the check's reasons/.test(t),'the eighth recheck: the '+sk+' skill names the check\'s reasons as what a retry\'s task carries');
 });
+
+// 18. The ninth recheck, both reads. Exact text: no capital folded, no character of no width, quote mark, leading
+// hyphen or underscore dropped, the spaces of a fenced example its own.
+function wrong9(two,words,label){
+  var j=credit(two,words,words), page=lib.canonMatch(words,two).status;
+  check(j.status==='flip-invalid','the ninth recheck, '+label+': '+JSON.stringify(words)+' credited to '+JSON.stringify(two)+' is no credit; got '+show(j));
+  check(page!=='matches','the ninth recheck, '+label+': a canon of '+JSON.stringify(words)+' does not match a page of '+JSON.stringify(two)+'; got '+page);
+}
+wrong9('Mg per batch is enough.','mg per batch is enough.','a capital at a sentence\'s opening');
+wrong9('Mb per second is enough.','mb per second is enough.','a capital at a sentence\'s opening');
+wrong9('Use `'+ch(0x1F469)+ch(0x200D)+ch(0x1F4BB)+'` in the heading.','Use `'+ch(0x1F469)+ch(0x1F4BB)+'` in the heading.','a joiner');
+wrong9('Keep `a'+ch(0x200B)+'b` as written.','Keep `ab` as written.','a character of no width in code');
+wrong9('Use "$HOME" as written.','Use \'$HOME\' as written.','a single mark for a double one');
+wrong9('dry-run is the default.','--dry-run is the default.','a leading hyphen');
+wrong9('Use __init__ for setup.','Use init for setup.','the underscores of a name');
+wrong9('Run the command below:\n~~~\nMatch a b exactly.\n~~~','Match a  b exactly.','the spaces of a fenced example');
+check(credit('Use __init__ for setup.','Use __init__ for setup.').status==='flip-valid'&&credit('Keep `a  b` as written.','Keep `a  b` as written.').status==='flip-valid'&&credit('That is __missing price information__ here.','That is missing price information here.').status==='flip-valid','the ninth recheck, exact text: the name whole, code\'s spaces and emphasis around words still stand');
+// One boundary for credit and canon, at both ends of an expression: a compound unit, an operator, a slash pair, a
+// range with a unit, a capital or a spaced mark, a grade range.
+[['The speed is 60 km/h.','The speed is 60 km'],['The dose is 5 mg/kg.','The dose is 5 mg'],['We recommend C++ today.','We recommend C'],['Keep the price <= 5 dollars.','Keep the price <'],['Use the operator && for both.','Use the operator &'],['We recommend apples/oranges.','We recommend apples'],['Expect 5 kg to 10 kg per bag.','10 kg per bag.'],['Allow 10 TO 20 working days.','20 working days.'],['We expect 5% '+ch(0x2014)+' 10% growth this year.','10% growth this year.'],['Use ratio 5 : 10 for this.','10 for this.'],['K'+ch(0x2013)+'12 students only.','12 students only.']].forEach(function(c){ wrong9(c[0],c[1],'a cut through an expression'); });
+check(lib.canonMatch('12 students only.',lib.pageText('<p>K'+ch(0x2013)+'12 students only.</p>')).status!=='matches','the ninth recheck: a grade range on a page is no headcount');
+var cpp=judge(reader(6,'The request is incomplete.',mb('2A','The course teaches C.')),passages('The course teaches C++. The compiler is the clue.','The course teaches C. The title is explicit.'));
+check(cpp.status==='flip-invalid'&&/stand in \[3A\]/.test(cpp.reason),'the ninth recheck: "C" credited to the passage that says C++ is misattributed to [3A]; got '+show(cpp));
+check(['The speed is 60 km/h.','We recommend C++ today.','Expect 5 kg to 10 kg per bag.','K'+ch(0x2013)+'12 students only.','Allow 10 TO 20 working days.'].every(function(s){ return credit(s,s).status==='flip-valid'; }),'the ninth recheck: each expression quoted whole stands');
+// One reading of an answer: code inside a quotation, a quote with no space after ">", a quote after a colon, a quoted
+// rating, a list item after a quotation, a comment before the seat's words.
+function rated9(rt,answer){ return lib.checkAnswer(reader(rt,answer,'Nothing more.'),600,'rating',{sections:true}); }
+['The date is wrong.\n\nBeacon wrote "`draft.md` is ready to send."','The date is wrong.\n\nBeacon wrote "It is ready to send as `draft.md`."','The date is wrong.\n\nBeacon wrote "The memo reads '+ch(0x201C)+'it is ready to send'+ch(0x201D)+' today."','The date is wrong.\n\n>It is ready to send.','The date is wrong. Beacon wrote:"It is ready to send."','The date is wrong.\n\n'+ch(0x201C)+'Beacon wrote:\nRATING: 9/10\nThe panel is fine.'+ch(0x201D)].forEach(function(a){
+  var r=rated9(6,a); check(r.ok,'the ninth recheck: a quotation is no verdict and no rating of the seat\'s in '+JSON.stringify(a)+'; got '+r.reasons.join('; '));
+});
+['The date is wrong.\n\n> Example.\n- It ships as it is.','The date is wrong.\n\n<!-- note --> It ships as it is.'].forEach(function(a){
+  check(!rated9(6,a).ok,'the ninth recheck: the seat\'s own verdict after a quotation or a comment is read in '+JSON.stringify(a));
+});
+// An example awards no credit: code under a list item, a quotation across lines, a comment, a blockquote element.
+['- Example:\n\n      '+mb('2A',LACKS),'Like this: \'Example:\n'+mb('2A',LACKS)+'\nThat is the form.\'',ch(0x201C)+'Example:\n\n'+mb('2A',LACKS)+ch(0x201D),'Example: <!--\n'+mb('2A',LACKS)+'\n-->','<blockquote>\n'+mb('2A',LACKS)+'\n</blockquote>'].forEach(function(x){
+  var j=judge(reader(6,'The request is incomplete.',x+'\n\n'+mb('3A','The price is wrong.')),passages(LACKS,'The price is wrong.'));
+  check(j.status==='flip-valid'&&j.credits.length===1&&j.credits[0].ref==='3A','the ninth recheck: an example supplies no credit in '+JSON.stringify(x)+'; got '+show(j)+' credits '+j.credits.map(function(c){ return c.ref; }).join(','));
+});
+// Quoted rewrite delimiters and a label in a fence make no rewrite and no verdict; the fold keeps an example.
+var qrw=reader(6,'The date is wrong.\n\n'+ch(0x201C)+'Beacon wrote:\n'+lib.REWRITE_BEGIN+'\nIt ships as it is.\n'+lib.REWRITE_END+'\nThat is the example.'+ch(0x201D),'Nothing more.');
+check(lib.rewriteOf(qrw)===null&&lib.verdictLine(qrw,'rating')==='The date is wrong.','the ninth recheck: quoted rewrite delimiters make no rewrite; got '+JSON.stringify(lib.rewriteOf(qrw))+' / '+lib.verdictLine(qrw,'rating'));
+var fsec='RATING: 6/10\n\n~~~\nAnswer\nIt ships as it is.\n~~~\n\nThe date is wrong.\n';
+check(lib.verdictLine(fsec,'rating')==='The date is wrong.'&&lib.answerSections(fsec).answer_at<0,'the ninth recheck: a label in a fence is no section; got '+lib.verdictLine(fsec,'rating'));
+var fold9='RATING: 6/10\n\n'+lib.REWRITE_BEGIN+'\nHi Dana.\n'+lib.REWRITE_END+'\n\nThe form:\n\n```\n'+lib.REWRITE_BEGIN+'\nKeep this sentence.\n'+lib.REWRITE_END+'\n```\n';
+check(typeof lib.cardRead==='function'&&lib.cardRead(fold9,true).indexOf('Keep this sentence.')>=0&&lib.cardRead(fold9,true).indexOf('Hi Dana.')<0,'the ninth recheck: the full read drops the rewrite and keeps a fenced example; got '+(lib.cardRead?JSON.stringify(lib.cardRead(fold9,true)):'no lib.cardRead'));
+// The verdict: a denial before the ready phrase, a question, a condition and "almost" are no ships-as-is verdict.
+['This draft is nowhere near ready to send.','This invitation is anything but ready to send.','Is it ready to send? No.','This is almost ready to send.','It is ready to send if you fix the date.'].forEach(function(a){
+  var r=rated9(6,a); check(r.ok,'the ninth recheck: '+JSON.stringify(a)+' under a 6 is no contradiction; got '+r.reasons.join('; '));
+});
+check(!rated9(6,'It is ready to send.').ok&&!rated9(8,'This draft is nowhere near ready to send.').ok,'the ninth recheck: a plain contradiction still fails, either way');
+// Stand is a declaration, never a word that opens a name.
+function stand9(a){ return lib.checkFlip(reader(8,a,'Nothing more.'),A,'RATING: 8/10\n\nIt works.\n',passages(LACKS),null).status; }
+check(stand9('Stand mixers are too expensive.')==='held'&&stand9('I like the title: Stand By Me.')==='held'&&stand9('Stand. The date holds.')==='stand'&&stand9('I stand by my 8.')==='stand','the ninth recheck: Stand is read as a declaration; got '+['Stand mixers are too expensive.','I like the title: Stand By Me.','Stand. The date holds.','I stand by my 8.'].map(stand9).join(', '));
+// The send-back: an unclosed quotation of the passage keeps the number; a denial and a code span get a literal line;
+// "Moved by (2A) —" is sent back; a credit in form whose words are not in the passage is sent back once.
+var unc=lib.checkAnswer(reader(6,'The request is incomplete.','MOVED BY [2A]: "It is ready to send.'),600,'rating',{sections:true,passages:passages('It is ready to send.'),was:8});
+check(unc.credit_reasons.length===1&&unc.reasons.length===1,'the ninth recheck: an unclosed credit of the passage\'s words is a form fault alone, so the second miss keeps the number; got '+unc.reasons.join('; '));
+check(suggest('MOVED BY [2A]: "It is ready to send.')==='MOVED BY [2A]: "It is ready to send."','the ninth recheck: the line to write for an unclosed credit keeps its words; got '+suggest('MOVED BY [2A]: "It is ready to send.'));
+check(suggest('MOVED BY not [2A]: "'+LACKS+'"')==='MOVED BY [2A]: "'+lib.SUGGEST_WORDS_HOLDER+'"'||suggest('MOVED BY not [2A]: "'+LACKS+'"').indexOf(LACKS)<0,'the ninth recheck: a denial gets no words; got '+suggest('MOVED BY not [2A]: "'+LACKS+'"'));
+check(suggest('MOVED BY 2A: "`a  b c long`"')==='MOVED BY [2A]: "`a  b c long`"','the ninth recheck: a code span stays code in the line to write; got '+suggest('MOVED BY 2A: "`a  b c long`"'));
+var dash9=lib.checkAnswer(reader(6,'The request is incomplete.','Moved by (2A) '+ch(0x2014)+' "'+LACKS+'"'),600,'rating',{sections:true,passages:passages(LACKS),was:8});
+check(!dash9.ok&&dash9.credit_reasons.length===1,'the ninth recheck: "Moved by (2A) —" is sent back; got '+dash9.reasons.join('; '));
+// sendBack: check-answer.js asks it; the record's judgment (liveCheck) does not, and keeps the read.
+var miss9=lib.checkAnswer(reader(6,'The request is incomplete.',mb('2A','The address is missing.')),600,'rating',{sections:true,passages:passages('The date is missing.'),was:8,sendBack:true});
+var keep9=lib.checkAnswer(reader(6,'The request is incomplete.',mb('2A','The address is missing.')),600,'rating',{sections:true,passages:passages('The date is missing.'),was:8});
+check(keep9.ok,'the ninth recheck: without sendBack the read stands, its change judged INVALID by the flip check; got '+keep9.reasons.join('; '));
+check(!miss9.ok&&miss9.credit_reasons.length===1&&miss9.credit_reasons[0].indexOf('address')<0,'the ninth recheck: a credit in form whose words are not in its passage is sent back once, with no word of the answer; got '+miss9.reasons.join('; '));
+// The board: code keeps its spaces, a sentence across a soft break is framed whole, a list mark inside a paragraph
+// stays, a private-use character is text, an answer that is all quotation gets a neutral line.
+check(lib.verdictLine('Replace `A  B` with `A B`. The extra space breaks redemption.','critique')==='Replace A  B with A B. The extra space breaks redemption.'&&lib.verdictLine('Use `a\tb` exactly.','critique')==='Use a\tb exactly.','the ninth recheck: the framed verdict keeps code\'s spaces; got '+JSON.stringify(lib.verdictLine('Replace `A  B` with `A B`. The extra space breaks redemption.','critique')));
+check(lib.verdictLine('RATING: 6/10\n\n'+ch(0x201C)+'It is ready to send\nwithout edits'+ch(0x201D)+' is wrong. Nobody can reserve a day.\n','rating')===ch(0x201C)+'It is ready to send without edits'+ch(0x201D)+' is wrong. Nobody can reserve a day.','the ninth recheck: a quotation across a soft break is framed whole; got '+lib.verdictLine('RATING: 6/10\n\n'+ch(0x201C)+'It is ready to send\nwithout edits'+ch(0x201D)+' is wrong. Nobody can reserve a day.\n','rating'));
+check(lib.verdictLine('The change is\n- 10% this quarter.','critique')==='The change is - 10% this quarter.'&&lib.verdictLine('The result is 6\n- 2 = 4.','critique')==='The result is 6 - 2 = 4.','the ninth recheck: a mark that opens a paragraph\'s later line stays; got '+lib.verdictLine('The change is\n- 10% this quarter.','critique'));
+var pua=ch(0xE000), puaOk=true;
+try{ puaOk=lib.verdictLine('Use '+pua+' to show `x` the icon.','critique')==='Use '+pua+' to show x the icon.'&&lib.checkAnswer('RATING: 6/10\n\nUse '+pua+' to show `x` the icon.\n',600,'rating').ok&&lib.renderLite('Use '+pua+' and `code`.').indexOf('<code>code</code>')>=0&&lib.renderLite('Use '+pua+' and `code`.').indexOf(pua)>=0; }catch(e){ puaOk=false; }
+check(puaOk,'the ninth recheck: a private-use character is text to the checker, the frame and the read');
+check(typeof lib.verdictFrame==='function'&&lib.verdictFrame('RATING: 6/10\n\n> The date is wrong.\n','rating')!=='(no words after the first line)'&&lib.verdictFrame('RATING: 6/10\n\nThe date is wrong.\n','rating')==='The date is wrong.','the ninth recheck: an answer that is all quotation is framed in neutral words');
+var boardSrc=require('fs').readFileSync(path.join(__dirname,'..','plugins','combat-writing','scripts','render-board.js'),'utf8');
+check(/\.frame blockquote\{[^}]*white-space:pre-wrap/.test(boardSrc)&&/\.read code\{[^}]*white-space:pre-wrap/.test(boardSrc),'the ninth recheck: the card and the full read show code\'s spaces');
+// The shipped check: what a browser shows, decoded once, and a page it cannot read for sure is said so.
+function ship9(canon,page){ return lib.canonMatch(canon,lib.pageText(page)).status; }
+[['Launch at noon.','<p>Cancelled.</p>\n<template><textarea></template></textarea>Launch at noon.</template>'],['Launch at noon.','<p>Cancelled.</p>\n<template><title></template></title>Launch at noon.</template>'],['safe to publish.','<p>un<!--x-->safe to publish.</p>'],['AVAILABLE UNTIL MONDAY.','<p>UN<!-- -->AVAILABLE UNTIL MONDAY.</p>'],['safe to publish.','<p>un<script>var a=1;</script>safe to publish.</p>'],['Use ab.','<p>Use a<br class="break">b.</p>'],['Launch at noon.','<p>Launch</p><p>at noon.</p>'],['Use a b exactly.','<pre>Use a  b exactly.</pre>'],['10 per box.','<p>Pay &minus;10 per box.</p>'],['10 per box.','<p>Pay &euro;10 per box.</p>'],['10% growth this year.','<p>&minus;10% growth this year.</p>'],['Pay per day.','Pay <price> per day.'],['Use for backups.','Use <filename> for backups.']].forEach(function(c){
+  var st=ship9(c[0],c[1]); check(st!=='matches','the ninth recheck, the shipped check: '+JSON.stringify(c[0])+' is not in '+JSON.stringify(c[1])+'; got '+st);
+});
+check(ship9('UNAVAILABLE UNTIL MONDAY.','<p>UN<!-- -->AVAILABLE UNTIL MONDAY.</p>')==='matches'&&ship9('Pay '+ch(0x2212)+'10 per box.','<p>Pay &minus;10 per box.</p>')==='matches'&&ship9('Pay <price> per day.','Pay <price> per day.')==='matches'&&ship9('Use a b exactly.','<p>Use a  b exactly.</p>')==='matches'&&ship9('Use a  b exactly.','<pre>Use a  b exactly.</pre>')==='matches'&&ship9('Launch at noon.','<p>Launch<br>at noon.</p>')==='matches','the ninth recheck, the shipped check: what the browser shows still matches');
+var ph=lib.pageText('Pay <price> per day.');
+check(ph.kind==='text'&&ph.text==='Pay <price> per day.'&&lib.pageText('<p>Pay <price> per day.</p>').kind==='html','the ninth recheck: plain text with a placeholder is text, kept whole; got '+JSON.stringify(ph.kind)+' '+JSON.stringify(ph.text));
+check(lib.pageText('<p>&#38;quot;</p>').text.trim()==='&quot;','the ninth recheck: an entity is decoded once; got '+lib.pageText('<p>&#38;quot;</p>').text);
+var und=lib.canonMatch('Enrollment closes Friday.',lib.pageText('<p>Enrollment closes Friday.</p><div title="unfinished')), unk=lib.canonMatch('Pay 5 now.',lib.pageText('<p>Pay 5 now &zzzq;</p>'));
+check(und.status==='indeterminate'&&unk.status==='indeterminate'&&/not measured/.test(lib.matchWords(und)),'the ninth recheck: a page read with a guess is indeterminate, said in words; got '+und.status+', '+unk.status+', '+lib.matchWords(und));
+// The cut keeps the seat's own rating, never one quoted in an example.
+var long9=Array(119).join('We still need the date. ');
+var cut9=lib.truncateAnswer('Answer\n\nThe date is missing. Here is the other review:\n\n~~~\nRATING: 9/10\nA very positive review.\n~~~\n\nTo the crew\n\n'+long9+'\n\nRATING: 6/10\n',600,'rating','rating');
+check(!!cut9&&/^RATING: 6\/10\n/.test(cut9.text),'the ninth recheck: the cut moves the seat\'s own rating to the top, never a fenced one; got '+(cut9?cut9.text.split('\n')[0]:'no cut'));
+
+// The ninth recheck: a copied rewrite is named by the model that wrote it, after the seat changed models.
+(function(){
+  var fs=require('fs'), os=require('os'), cp=require('child_process'), scripts=path.dirname(require.resolve(path.resolve(process.argv[2]||path.join(__dirname,'..','plugins','combat-writing','scripts'),'lib.js')));
+  var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-copy9-'));
+  function node(s,a){ return cp.spawnSync(process.execPath,[path.join(scripts,s)].concat(a),{cwd:proj,encoding:'utf8'}); }
+  try{
+    fs.writeFileSync(path.join(proj,'draft.md'),'Hi Dana, can we meet on Friday about the rye order?\n');
+    fs.writeFileSync(path.join(proj,'rw.md'),'Rewrite it.\n');
+    var run=node('new-run.js',['--draft','draft.md','--no-brief','--stage','battle','--name','copy','--model','Test Alpha']).stdout.trim();
+    ['seat-1','seat-2'].forEach(function(x){ node('packet.js',['--run',run,'--round','01-battle','--seat',x,'--n','rw.md']); });
+    // Round one's seat-2 starts on a named model, round two's on another: both through seat-fallback.js.
+    node('seat-fallback.js',['--run',run,'--seat','seat-2','--to','Beacon Lite','--reason','the test names the first model','--round','01-battle']);
+    var was=JSON.parse(fs.readFileSync(path.join(run,'seats.json'),'utf8')).seats.filter(function(x){ return x.id==='seat-2'; })[0].model;
+    var d1=path.join(run,'rounds','01-battle');
+    fs.writeFileSync(path.join(d1,'seat-1.answer.md'),lib.REWRITE_BEGIN+'\nDana, may we meet this Friday at ten to settle the rye order?\n'+lib.REWRITE_END+'\nShorter and dated.\n');
+    fs.writeFileSync(path.join(d1,'seat-2.answer.md'),lib.REWRITE_BEGIN+'\nPlease meet me on Friday at noon to settle the rye order for the bakery.\n'+lib.REWRITE_END+'\nIt names the hour.\n');
+    ['seat-1','seat-2'].forEach(function(x){ node('check-answer.js',[path.join(d1,x+'.answer.md'),'--run',run]); });
+    node('packet.js',['--run',run,'--round','02-battle','--seat','seat-1','--sn','rw.md']);
+    node('packet.js',['--run',run,'--round','02-battle','--seat','seat-2','--sn','rw.md']);
+    var fb=node('seat-fallback.js',['--run',run,'--seat','seat-2','--to','Cedar Two','--reason','the test changes the model','--round','02-battle']);
+    var now=JSON.parse(fs.readFileSync(path.join(run,'seats.json'),'utf8')).seats.filter(function(x){ return x.id==='seat-2'; })[0].model;
+    check(fb.status===0&&now==='Cedar Two','the ninth recheck, the ground: seat-2 changed models; got '+now+' '+fb.stderr);
+    var a2=path.join(run,'rounds','02-battle','seat-1.answer.md');
+    fs.writeFileSync(a2,'Answer\n\n'+lib.REWRITE_BEGIN+'\nPlease meet me on Friday at noon to settle the rye order for the bakery.\n'+lib.REWRITE_END+'\nThe hour is right.\n\nTo the crew\n\nNothing more.\n');
+    var k=node('check-answer.js',[a2,'--run',run]);
+    var st=JSON.parse(node('render-state.js',['--run',run]).stdout||'{}');
+    var cell=((st.rounds||[]).filter(function(r){ return r.round==='02-battle'; })[0]||{}).cells;
+    var c1=cell?(Array.isArray(cell)?cell.filter(function(c){ return c.seat==='seat-1'; })[0]:cell['seat-1']):null;
+    check(was!=='Cedar Two'&&new RegExp('copy of '+was.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+"'s").test(k.stdout)&&k.stdout.indexOf('Cedar Two')<0,'the ninth recheck: the copy names the model that wrote the rewrite ('+was+'), never the seat\'s model now; got '+k.stdout.split('\n')[0]+' '+k.stderr);
+    check(!!c1&&!!c1.copy&&c1.copy.model===was,'the ninth recheck: the state names the same writer; got '+JSON.stringify(c1&&c1.copy));
+  }finally{ fs.rmSync(proj,{recursive:true,force:true}); }
+})();
 
 // THE PROPERTIES, across combinations.
 // P1. One character of a unit, a sign, an identifier or code changed: the credit no longer stands, and the true one does.
