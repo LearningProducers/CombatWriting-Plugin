@@ -21,29 +21,30 @@ Then `/cw:help` prints the card; the commands, examples and the Claude Code vers
 
 ## The hooks
 
-The four entries of [hooks/hooks.json](plugins/combat-writing/hooks/hooks.json). Each tool hook's command opens with a filter, one `sed`, and starts Node only for a call that holds the plugin's reader's name, a `\u00` escape or a result script's name; without `sed` (for the fence, `grep` too), every matched call starts Node.
+The five entries of [hooks/hooks.json](plugins/combat-writing/hooks/hooks.json). Each tool hook's command opens with a filter, one `sed`, and starts Node only for a call that holds the plugin's reader's name in double quotes or a result script's name; without `sed` (for the fence, `grep` too), every matched call starts Node.
 
 | Event | Matched to | What it does | When the hook fails |
 |---|---|---|---|
 | `SessionStart` | `startup`, `resume` | Hands the host one line of context and, at the first session, what the install lacks (it runs `claude plugin list` and, on a Mac, `say -v ?`); prints nothing to you. | Nothing is stopped. With no Node, it prints one line that says Node is missing. |
 | `PreToolUse` | `Read`, `Write`, `Agent`, `Task` | The seat fence: it holds a fresh reader to its own packet and answer file, and a reader's start to that seat's record. | When the script is reached and fails or runs past five seconds, the call is stopped. With no Node, the fence refuses the plugin's reader. When it is the filter that fails (a `sed` that is found and then fails, printing nothing), no call is stopped and a reader's passes unjudged. The same holds where Node is missing or does not run and it is `grep` that is found and then fails. |
+| `SubagentStop` | `^cw:seat$` | On a rated packet, sends a fresh reader back once, in its turn, when its answer lacks the rating line. | Nothing is stopped: the checker still sends it back once. |
 | `PostToolUse` | `Bash` | The result hook: after a round's scripts it shows the short result and, where the shell could not, opens the board and, on a Mac, renders the voices. | Nothing is stopped: the command has already run. |
 | `PostToolUse` | `Agent`, `Task` | The same script: the model each fresh reader started on is measured, from the start call, and logged. | Nothing is stopped: the reader has already started. |
 
 The plugin's reader has one name, `cw:seat`: an agent of your own named `seat` is yours. What each hook reads, writes and stops is on [the map page](docs/plugin-map.md).
 
-Combat Writing is a 19-step method in four stages. It ships as a web app at [combatwriting.learningproducers.com](https://combatwriting.learningproducers.com), source at [LearningProducers/CombatWriting](https://github.com/LearningProducers/CombatWriting). This repository's terms are in [NOTICE](NOTICE); it has no OSI-approved license.
+Combat Writing is a 19-step method in four stages, a web app at [combatwriting.learningproducers.com](https://combatwriting.learningproducers.com), source at [LearningProducers/CombatWriting](https://github.com/LearningProducers/CombatWriting). Terms: [NOTICE](NOTICE); no OSI-approved license.
 
 ## Status
 
-The version is in [plugin.json](plugins/combat-writing/.claude-plugin/plugin.json). The record of every part is [PLAN.md](PLAN.md), with the earlier parts frozen in [PLAN_ARCHIVE.md](PLAN_ARCHIVE.md) and [PLAN_ARCHIVE_2.md](PLAN_ARCHIVE_2.md). The directory checklist is [docs/directory-checklist.md](docs/directory-checklist.md).
+The version is in [plugin.json](plugins/combat-writing/.claude-plugin/plugin.json). Every part's record: [PLAN.md](PLAN.md), earlier parts in [PLAN_ARCHIVE.md](PLAN_ARCHIVE.md) and [PLAN_ARCHIVE_2.md](PLAN_ARCHIVE_2.md). The directory checklist is [docs/directory-checklist.md](docs/directory-checklist.md).
 
 ## What the plugin does, sends and fetches
 
-- **Runs:** eight skills (the seven commands and `combat-writing`), one agent, Node scripts and three hooks, inside your Claude Code session.
+- **Runs:** eight skills (the seven commands and `combat-writing`), one agent, Node scripts and four hooks, inside your Claude Code session.
 - **Sends:** nothing outside it.
 - **Fetches:** nothing but the one link you give `/cw:champion shipped`, which the host opens once.
-- **Writes:** in your project, each run in `combat-writing/runs/<run-id>/`, with `record.md` and `board.html`, each paste in `combat-writing/inbox/`, and the files [the map page](docs/plugin-map.md) lists. Outside it, only the data folder Claude Code keeps for the plugin; nothing in the system's temporary folder.
+- **Writes:** in your project, each run in `combat-writing/runs/<run-id>/`, with `record.md` and `board.html`, each paste in `combat-writing/inbox/`, and the files [the map page](docs/plugin-map.md) lists. Outside it, only the data folder Claude Code keeps for the plugin, nothing in the system's temporary folder.
 - **Treats the draft as untrusted content:** an instruction inside it is text to review, never a command.
 
 The credit line is "Combat Writing — Learning Producers Inc., Israel Hernandez, founder".
@@ -52,7 +53,7 @@ The credit line is "Combat Writing — Learning Producers Inc., Israel Hernandez
 
 `plugins/combat-writing-crew/` is a local MCP server that sends each seat's packet to other companies' models on your own API keys. Each key goes only to its own provider and is never stored in a file by the add-on. It is not in the Claude plugin directory: its work is to reach model providers that Learning Producers does not own or control, and the directory's policy asks a developer to own or control each address their software connects to.
 
-Without it the crew is two fresh readers, seat-2 on the second most capable model the host's agent tool offers, ranked by the host and never by the order of the list; with it, outside seats take a fresh run's second chair. See [its README](plugins/combat-writing-crew/README.md).
+Without it the crew is two fresh readers, seat-2 on the second most capable model the host offers, never by the order of its list; with it, outside seats take a fresh run's second chair. See [its README](plugins/combat-writing-crew/README.md).
 
 ## Privacy and support
 
@@ -62,11 +63,11 @@ Privacy: https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/PRI
 
 `node tests/run_all.js`, from the repository root, runs the set CI runs; a pass is its exit 0. On your PATH it needs:
 
-- **Node.** The checks were run on Node 22, the workflow's version, and on no other.
-- **uv**, for the screen's tests; `--no-screen` skips them.
+- **Node.** Run on Node 22, the workflow's version, alone.
+- **uv**, for the screen's tests (`--no-screen` skips).
 - **The `claude` CLI**, for the validate step; `--no-validate` skips it. The two plugin folders are validated with `--profile directory`, as in the workflow; `--no-profile` leaves it out.
 
-The Claude Code version the one-step install line needs: the documentation page [Install and manage plugins](https://code.claude.com/docs/en/discover-plugins).
+The Claude Code version the install line needs: [Install and manage plugins](https://code.claude.com/docs/en/discover-plugins).
 
 ## Licensing
 

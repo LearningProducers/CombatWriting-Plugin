@@ -65,3 +65,11 @@ Id: KL-segment
 Canon is cut into sentences by the runtime's own sentence segmenter. It cuts after an abbreviation: "Dr. Lee will call." is two sentences, "Dr." and "Lee will call.", each searched alone, and the count says two.
 
 Held by: `tests/champion_check.js`
+
+### The filter reads the name as plain letters
+
+Id: KL-escape
+
+Each tool hook's command starts Node only when the call holds the reader's name between double quotes, `"cw:seat"`, as Claude Code writes the agent type of a reader's calls and of its start. A call whose name was written with escapes, `cw\u003aseat`, would pass the filter unjudged. The live proofs, run before a release, hold the spelling the host writes.
+
+Held by: `tests/no_node_check.js`
