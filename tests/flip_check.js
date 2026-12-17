@@ -77,7 +77,7 @@ check(c2.kind==='held'&&c2.from===4&&c2.rating===4&&c2.mark==='held','the same n
 var plain=bodies['seat-1'].replace(/MOVED BY[^\n]*\n/,'I was moved.\n');
 fs.writeFileSync(path.join(run,'rounds','02-battle','seat-1.answer.md'),plain);
 var c1b=lib.roundCell(run,seats.seats[0],'02-battle',seats.seats,lib.readLog(run));
-check(c1b.kind===c1.kind&&c1b.mark===c1.mark&&c1b.title===c1.title,'the words under the header change nothing: a MOVED BY line or none, the cell is the same');
+check(c1b.kind===c1.kind&&c1b.mark===c1.mark&&c1b.title===c1.title,'KL-reason: the words under the header change nothing: a MOVED BY line or none, the cell is the same');
 node('render-record.js',['--run',run]); node('render-board.js',['--run',run]); node('render-state.js',['--run',run,'--write']);
 var rec=read(path.join(run,'record.md')), board=read(path.join(run,'board.html')), st=JSON.parse(read(path.join(run,'state.json')));
 var row1=rec.split('\n').filter(function(l){ return /^\| Test Model \(Anthropic\), seat-1 \|/.test(l); })[0]||'';
@@ -102,6 +102,10 @@ fs.writeFileSync(path.join(r2,'rounds','02-battle','seat-1.answer.md'),'RATING: 
 var u=lib.roundCell(r2,s2[0],'02-battle',s2,lib.readLog(r2));
 check(u.kind==='critique'&&u.rating===null,'a RATING line where none was asked is no error and no number; got '+JSON.stringify({k:u.kind,r:u.rating,why:u.reasons}));
 
+// 5. The seat's own file says the same: rate only when asked, say why a number changed, no credit and no verdict.
+var agentText=read(path.join(root,'plugins','combat-writing','agents','seat.md'));
+check(/Rate only when it asks/.test(agentText)&&/Feedback is the default\./.test(agentText)&&/If the packet names your latest earlier rating and your new number differs, say why in your own words\./.test(agentText),'seat.md: rate only when asked, feedback the default, a changed number explained in the seat\'s own words');
+check(!/MOVED BY|\bStand\b|invalid flip|verdict line|The number and the verdict must agree/.test(agentText),'seat.md: no credit line, no Stand, no verdict line, no agreement rule');
 failures.forEach(function(f){ console.log('FAIL '+f); });
 console.log('flip_check: '+(failures.length?failures.length+' failure(s), ':'all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);

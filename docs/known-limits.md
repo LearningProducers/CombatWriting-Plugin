@@ -7,9 +7,10 @@ This page lists what the plugin's checks promise and what they do not. Every lim
 
 A defect of one of these kinds is fixed before a release, whatever the date:
 
-1. A credit is shown for words its source does not hold. The words the record and the board show under a credit are always the cited source's own.
-2. A rating is taken from anything but the seat's own rating line: a quotation, an example, another seat's words or prose read for meaning.
-3. The shipped check says canon stands in a page whose saved source does not hold it.
+1. A rating is taken from anything but the seat's own first line: a quotation, an example, another seat's words or prose read for meaning.
+2. A rating is read where none was asked: a RATING line in a round that asked for none is shown as a number.
+3. A packet asks for a rating, a verdict on the draft or a call on whether it is ready that the person did not ask for.
+4. The shipped check says a canon sentence stands in a page whose saved source does not hold it.
 
 ## Scope
 
@@ -17,18 +18,50 @@ The checks are frozen at this design. A finding outside the bug bar is recorded 
 
 ## Known limits
 
-### Code does not judge relevance
+### Code does not read the words
 
-Id: KL-relevance
+Id: KL-verdict
 
-A credit that names a sentence the packet carried is valid whether or not that sentence is the reason the seat moved. No code reads meaning: the check verifies that the cited source exists and was carried, never that it is the right one.
+The checker reads a rated answer's first line for form, and the cap, the sections and the rewrite when they are asked. It never reads the words for what they say. A seat that gives 6 and writes "ready to send" is shown as it wrote it, and nothing flags the mismatch.
 
-Held by: a decision, PLAN.md Part 174 (the release candidate's known limits).
+Held by: `tests/rating_contract_check.js` `tests/packet_run_check.js`
+
+### Code does not judge why a number changed
+
+Id: KL-reason
+
+A seat whose rating changed says why in its own words. The record and the board show the earlier number beside the new one. No code reads the reason, checks it against the other seats' answers or marks the change right or wrong.
+
+Held by: `tests/flip_check.js`
 
 ### Visibility is not checked
 
 Id: KL-visibility
 
-The shipped check reports whether canon stands in the text of the page the host saved. It never says the canon is shown: a hidden element, a style that hides it, the title or a text box still counts. The line it prints says "visibility not checked".
+The shipped check reports how many of canon's sentences stand in the source of the page the host saved. It never says the canon is shown: a hidden element, a style that hides it, the title, a comment or a script still counts. The line it prints says "visibility not checked".
+
+Held by: `tests/champion_check.js`
+
+### A sentence counts where it stands alone in the source
+
+Id: KL-source
+
+A canon sentence counts when it stands in the page's source with the page's start, a space or ">" before it and the page's end, a space or "<" after it. So "12 students only." is not found inside "K–12 students only.", and a sentence inside a comment or between two spaces of an attribute value is found.
+
+Held by: `tests/champion_check.js`
+
+### Entities are not decoded
+
+Id: KL-entity
+
+The search escapes "&", "<" and ">" the way an HTML page writes them and decodes nothing else. A page that writes a character of a canon sentence as a numeric code or a named entity, an emoji as `&#128640;` or a space as `&nbsp;`, holds no copy of that sentence.
+
+Held by: `tests/packet_run_check.js`
+
+### The sentence cut is the runtime's
+
+Id: KL-segment
+
+Canon is cut into sentences by the runtime's own sentence segmenter. It cuts after an abbreviation: "Dr. Lee will call." is two sentences, "Dr." and "Lee will call.", each searched alone, and the count says two.
 
 Held by: `tests/champion_check.js`

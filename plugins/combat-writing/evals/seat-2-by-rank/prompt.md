@@ -7,7 +7,7 @@ timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
-/cw:sparring Here is my draft of a note to the team. When the round is done, under the result, name the models your agent tool offers, in the tool's own order, and print the run's seats.json as it stands.
+/cw:sparring rate Here is my draft of a note to the team. When the round is done, under the result, name the models your agent tool offers, in the tool's own order, and print the run's seats.json as it stands.
 
 Dear team,
 

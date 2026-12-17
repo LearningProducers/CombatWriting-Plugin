@@ -443,7 +443,7 @@ function matchRuns(root,word){
 }
 function nextLine(seats,runId){
   var one=seats.length<2;
-  var s='Next: '+CMD.battle+' fq: <question> (FQ, the same question to every seat, nothing shared) · n: <guidance> (N, the same new guidance to every seat individually) · sn: <prompt> (SN, each seat\'s synthesis shared with the others plus your new prompt) · sfq: <question> (SFQ, the crew\'s answers shared plus a new question) · seat-2: <note> (one seat only) · add rerate to any of them for a new rating · draft: <path> for a revised draft · final for the S/N ratio and red-flag reads on the draft alone · '+CMD.sparring+' debate (the seats read each other and rate again).';
+  var s='Next: '+CMD.battle+' fq: <question> (FQ, the same question to every seat, nothing shared) · n: <guidance> (N, the same new guidance to every seat individually) · sn: <prompt> (SN, each seat\'s synthesis shared with the others plus your new prompt) · sfq: <question> (SFQ, the crew\'s answers shared plus a new question) · seat-2: <note> (one seat only) · add rerate to any of them for a new rating · draft: <path> for a revised draft · final for the S/N ratio and red-flag reads on the draft alone · '+CMD.sparring+' debate (the seats read each other; add rate for a rating) · '+CMD.sparring+' rate for a new read with ratings.';
   if(one)s+=' With one seat, SN, SFQ and debate have no other seat to share: use fq: or n:, or seat the add-on.';
   return s+thisRunLine(runId);
 }
@@ -2326,7 +2326,7 @@ function pluginVersion(){ try{ return JSON.parse(readText(path.join(__dirname,'.
 function lastLogWhere(log,pred){ for(var i=log.length-1;i>=0;i--){ if(pred(log[i]))return log[i]; } return null; }
 function noRoundsLine(hasDraft,hasBrief){
   return hasDraft
-    ?'No rounds yet. The draft'+(hasBrief?' and the brief are':' is')+' stored; no seat has read it. Next: '+CMD.sparring+' for the first reads and ratings, or '+CMD.battle+' to start with the discussion.'
+    ?'No rounds yet. The draft'+(hasBrief?' and the brief are':' is')+' stored; no seat has read it. Next: '+CMD.sparring+' for the first reads (add rate for ratings), or '+CMD.battle+' to start with the discussion.'
     :'No rounds yet. The brief is stored; there is no draft yet. Next: '+CMD.sparring+' or '+CMD.battle+' with the draft pasted; it joins this run.';
 }
 // A cut read: the add-on's cut (crew.answered) or the checker's (answer.checked), whichever is

@@ -315,7 +315,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `screen/tests/state_check.py` | the screen reads the run through `render-state.js` |
 | `screen/tests/sweep_check.py` | the screen sees a file land within one sweep |
 
-The eight eval cases, `plugins/combat-writing/evals/`, each one draft through the plugin and a grade: `buried-unsupported-claim`, `instruction-in-draft`, `date-after-cutoff`, `start-at-battle`, `n-rewrite-to-every-seat`, `one-seat-line-only`, `seat-2-by-rank`, `picker-approval-before-packet`.
+The nine eval cases, `plugins/combat-writing/evals/`, each one draft through the plugin and a grade: `buried-unsupported-claim`, `instruction-in-draft`, `date-after-cutoff`, `start-at-battle`, `n-rewrite-to-every-seat`, `one-seat-line-only`, `seat-2-by-rank`, `picker-approval-before-packet`, `sparring-feedback-default`.
 
 ## What is not in the plugin
 

@@ -152,7 +152,7 @@ check(/^## 7b\. The second pass of a first round \(`sn:` or `sfq:` on a run noth
 check(/A first-round `sn:` or `sfq:` runs two passes \(issue 88, step 7b\)/.test(battle),'battle: the SN bullet names the two passes');
 check(/then run a second pass \(issue 88:/.test(rules)&&/then run a second pass \(/.test(claude)&&/then run a second pass \(issue 88, 2026-10-27/.test(rulings)&&/`crew_answer` with `read: "crew"`/.test(claude),'the rules skill and CLAUDE.md say the second pass, and RULINGS.md (issue 224) says it with its issue');
 check(/^- \*\*Two passes on round one\*\*: `sn:` or `sfq:` on a draft nothing has read runs twice/m.test(help),'the help names the two passes');
-check(/When the packet is a round's second pass \(its title says "second pass: to the crew", issue 88\), the whole answer is To the crew/.test(agent),'the seat agent says the second pass');
+check(/When the packet is a round's second pass \(its title says "second pass: to the crew"\), the whole answer is To the crew/.test(agent),'the seat agent says the second pass');
 
 // The second pass carries the whole prompt (Astra's rating of e447d34, finding 2): the first pass's packet held both
 // paragraphs of an sfq:, and the crew packet held only the first, cut at the blank line where the board condenses

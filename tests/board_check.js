@@ -237,7 +237,7 @@ var fresh=node('new-run.js',['--readers','1','--draft','draft.md','--brief','bri
 node('render-board.js',['--run',fresh]);
 var freshHtml=fs.readFileSync(path.join(fresh,'board.html'),'utf8');
 check(!/class="verdict/.test(freshHtml)&&!/NO RATING/.test(freshHtml),'board (no rounds): there must be no verdict box at all');
-check(/<h2>The draft<\/h2>\s*<p class="meta">No rounds yet\. The draft and the brief are stored; no seat has read it\. Next: \/cw:sparring for the first reads and ratings, or \/cw:battle to start with the discussion\.<\/p>/.test(freshHtml),'board (no rounds): the no-rounds line should sit under the draft heading');
+check(/<h2>The draft<\/h2>\s*<p class="meta">No rounds yet\. The draft and the brief are stored; no seat has read it\. Next: \/cw:sparring for the first reads \(add rate for ratings\), or \/cw:battle to start with the discussion\.<\/p>/.test(freshHtml),'board (no rounds): the no-rounds line should sit under the draft heading');
 check(!/<p class="round">/.test(freshHtml),'board (no rounds): no round strip');
 
 // A run whose one round asked for no rating (a first battle round with an SN): no box, the

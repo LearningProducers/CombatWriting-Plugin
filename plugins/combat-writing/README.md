@@ -3,9 +3,9 @@
 
 **Reading is Peace. Writing is War.**
 
-Combat Writing is a method for drafts that make decisions, move money, and have consequences for actual people. This plugin is built for Claude Code. A crew of AI seats attacks your draft: two fresh readers, plus, with the add-on, one seat per outside model you hold a key for, which take a fresh run's second chair. In sparring each seat rates the draft 1 to 10 on its first line; 7 is forbidden: no seat can hedge.
+Combat Writing is a method for drafts that make decisions, move money, and have consequences for actual people. This plugin is built for Claude Code. A crew of AI seats attacks your draft: two fresh readers, plus, with the add-on, one seat per outside model you hold a key for, which take a fresh run's second chair. A seat rates the draft 1 to 10 only when you ask (`rate`); 7 is forbidden: no seat can hedge.
 
-![The board after the first round of the run below: the draft, the round's prompt, one card per reader with its rating and its verdict](images/board.png)
+![The board after the first round of the run below: the draft, the round's prompt, one card per reader with its rating and its opening line](images/board.png)
 
 ## Install
 
@@ -45,7 +45,7 @@ brief: I run a small writing workshop for adults. I want one free trial evening 
 ```
 **Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). Seat names come from the agent configuration, not from an API field.
 
-No rounds yet. The draft and the brief are stored; no seat has read it. Next: /cw:sparring for the first reads and ratings, or /cw:battle to start with the discussion.
+No rounds yet. The draft and the brief are stored; no seat has read it. Next: /cw:sparring for the first reads (add rate for ratings), or /cw:battle to start with the discussion.
 
 Started at: strategy: the draft and a pasted brief stored first. No round yet.
 
@@ -56,10 +56,10 @@ Brief: stored, pasted with the draft.
 Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 ```
 
-Spar, no second paste:
+Spar and ask for ratings, no second paste:
 
 ```
-/cw:sparring
+/cw:sparring rate
 ```
 
 ```
@@ -125,7 +125,7 @@ Reading is Peace. Writing is War.
 Combat Writing: the methodology that uses an AI crew to battle-test drafts before publishing.
 
 - Strategy /cw:strategy stores your draft and your brief (who you are, what you want, the stakes).
-- Sparring /cw:sparring every seat reads the draft alone and rates it, 1 to 10, 7 forbidden, with its critique.
+- Sparring /cw:sparring every seat reads the draft alone and gives its critique; rate asks for 1 to 10, 7 forbidden.
 - Battle /cw:battle the seats discuss structure and content, read each other when you share them, and rate again on rerate.
 - Champion /cw:champion the piece went out: shipped, result:, insight:.
 
@@ -139,7 +139,8 @@ One command per stage, with `/cw:help`, and `/cw:briefs` and `/cw:runs`, which l
 
 - `/cw:help` prints the card, then one keypress picks a stage. `/cw:help all` is the guide; `/cw:help <topic>` one section.
 - `/cw:strategy` stores your draft and your brief (`brief:`). A brief you type is the project's from then on; `brief update:` adds a line.
-- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No rating is asked or recorded without `rerate`; a rewrite the forming line marks as asked comes first, in full, framed on the board under a Rewrite badge.
+- `/cw:sparring` reads the draft; `rate` asks for ratings.
+- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No rating without `rerate`; an asked rewrite comes first, in full, under a Rewrite badge.
 - `/cw:briefs` lists your briefs.
 - `/cw:runs` lists every run in the project, OPEN or SHIPPED.
 

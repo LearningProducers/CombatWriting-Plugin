@@ -3,7 +3,7 @@
 
 **Reading is Peace. Writing is War.**
 
-Combat Writing is a plugin for Claude Code, named `cw`. A crew of fresh AI readers attacks your draft: each rates it 1 to 10, 7 forbidden, and says why. In battle they read each other in the sharing rounds, and rate again when you ask.
+Combat Writing is a plugin for Claude Code, named `cw`. A crew of fresh AI readers attacks your draft; ask, and each rates it 1 to 10, 7 forbidden. In battle they read each other in the sharing rounds, and rate again when you ask.
 
 It runs inside your session: two fresh readers, on models of the company your session runs on. The plugin itself holds no keys, and its scripts make no outside call.
 

@@ -102,7 +102,7 @@ check(crewLib.packetRules(read(p1)).links===true&&crewLib.packetRules(read(q1)).
 
 // 5. The text.
 var agent=read(path.join(plugin,'agents','seat.md'));
-check(/You cannot open a link, and no seat can \(issue 90\)/.test(agent)&&/say the page is unread and ask for its text/.test(agent),'the seat agent says a seat cannot open a link and what to do instead');
+check(/You cannot open a link, and no seat can:/.test(agent)&&/say the page is unread and ask for its text/.test(agent),'the seat agent says a seat cannot open a link and what to do instead');
 check(/No seat can open a link \(issue 90\)/.test(skill('battle'))&&/pasted into the brief, or into the round's prompt/.test(skill('battle')),'the battle skill says the seats cannot open a link and how a page reaches the crew');
 check(/cannot open a link/.test(skill('sparring')),'the sparring skill says the seats cannot open a link');
 check(/No seat can open a link/.test(skill('combat-writing')),'the rules skill says the seats cannot open a link');
