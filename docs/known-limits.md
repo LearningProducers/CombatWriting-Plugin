@@ -46,7 +46,7 @@ Held by: `tests/champion_check.js`
 
 Id: KL-source
 
-A canon sentence counts when it stands in the page's source with the page's start, a space or ">" before it and the page's end, a space or "<" after it. So "12 students only." is not found inside "K–12 students only.", and a sentence inside a comment or between two spaces of an attribute value is found.
+A canon sentence counts when it stands in the page's source with the page's start, a space or ">" before it and the page's end, a space or "<" after it. So "12 students only." is not found inside "K–12 students only.", and a sentence inside a comment or between two spaces of an attribute value is found. A comment that splits a word counts its second half as standing alone: in `UN<!-- -->AVAILABLE.`, the shape some page frameworks render, "AVAILABLE." is reported in the page's source.
 
 Held by: `tests/champion_check.js`
 
