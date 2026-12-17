@@ -262,6 +262,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/help_check.js` | the card, the bare rule with no tool call, the guide's opening and its one live line, the picker, the README's copy of the card |
 | `tests/hook_check.js` | the three hooks are declared as ruled, each command asking first whether `node` runs |
 | `tests/key_route_check.js` | where a key comes from, as the shipped files and the public pages say it: a provider's key name stands beside the key file or a word that it is not read, a sentence on an environment variable names one the code reads, and the configure command is the bare one the add-on prints |
+| `tests/known_limits_check.js` | `docs/known-limits.md`: the bug bar, the scope, and every limit naming the test that pins it by id or the PLAN.md Part that records its decision |
 | `tests/license_check.js` | the right license header on every file by path |
 | `tests/lists_check.js` | the board shows the numbers a seat wrote, blank lines between the items or not |
 | `tests/live_all.js` | not in CI: the five live proofs in one command; when all five pass on one Claude Code version it prints the record line `tests/proved_check.js` reads, the version, the hash of the hook files and the date |

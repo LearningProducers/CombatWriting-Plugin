@@ -213,7 +213,7 @@ check(eHtml.page_kind==='html'&&eHtml.digest===false&&eHtml.match&&eHtml.match.s
 ['<p hidden>X</p>','<p style="display:none">X</p>','<textarea>X</textarea>'].forEach(function(shape){
   var hp=inboxFile('hidden.page.md','<html><body>'+shape.replace('X',fs.readFileSync(path.join(run,'canon-2.md'),'utf8').trim().split(/\n\n+/).join(/textarea/.test(shape)?'\n\n':'</p><p>'))+'<p>Cancelled.</p></body></html>\n');
   var sh=node('champion.js',['--run',run,'--kind','shipped','--file',ship5,'--page',hp,'--status','200']);
-  check(sh.status===0&&!/matches canon/.test(sh.stdout)&&/visibility not checked\)$/.test(sh.stdout.trim()),'finding 7 ('+shape+'): the line must say what was measured, never "matches canon"; got '+JSON.stringify(sh.stdout.trim()));
+  check(sh.status===0&&!/matches canon/.test(sh.stdout)&&/visibility not checked\)$/.test(sh.stdout.trim()),'finding 7 ('+shape+'), KL-visibility: the line must say what was measured, never "matches canon"; got '+JSON.stringify(sh.stdout.trim()));
 });
 // The statuses a page is live for (Astra's recheck of 0f0d0dc, items 4, 13, 14): live means a final status with
 // content, 200 to 299 but 204 and 205. A 1xx, a 204 or a 205 is no page; a 206 is part of a page, live and not
