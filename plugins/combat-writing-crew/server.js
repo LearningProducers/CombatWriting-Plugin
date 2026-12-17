@@ -350,7 +350,10 @@ function answer(args){
       }
       var choice=res.json&&res.json.choices&&res.json.choices[0];
       var text=choice&&choice.message&&typeof choice.message.content==='string'?choice.message.content:'';
-      text=text.replace(/<think>[\s\S]*?<\/think>\s*/g,'').replace(/^﻿/,'').replace(/^\s+/,'');
+      // The reply's own first line is kept as the seat wrote it (Astra round 11 on 2477f02): a reasoning block and the
+      // blank lines after it are dropped, and nothing else before the first word, so an indented example's RATING line
+      // never becomes the first line. A reply that opens on a blank line fails the contract, as a fresh reader's does.
+      text=text.replace(/<think>[\s\S]*?<\/think>(?:[ \t]*\r?\n)*/g,'').replace(/^﻿/,'');
       // The reply's model field is the provider's text. It becomes the seat's name only when it is
       // a model id and holds none of the keys the add-on holds (a key can have a model id's shape); when it is not, the
       // name stays, and the log says the field was refused and holds none of its text.

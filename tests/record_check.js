@@ -207,6 +207,21 @@ check(soShort.indexOf('not asked')>=0&&soShort.indexOf('missing')<0,'seat-only r
 check(JSON.stringify(soRows['seat-3']).indexOf('9/10')<0&&soShort.indexOf('9/10')<0,'seat-only round: a stray answer from a seat not asked must never be scored, got '+JSON.stringify(soRows['seat-3']));
 check(/#### Test Model \(Anthropic\), seat-3\n\n\*Not asked this round; this file has no packet behind it, so nothing in it is scored\.\*\n\nRATING: 9\/10\nWho\?/.test(soR2),'seat-only round: a stray answer is shown under the not-asked line, never as a read');
 
+// A second-pass packet alone (Astra round 11 on 2477f02): seat-2 has a crew packet in round 03 and no first-pass
+// packet; its stray first answer is not asked, never scored, and never its latest rating.
+var cr=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','crewonly','--model','Test Model']).stdout.trim(),2,'Test Model');
+node('packet.js',['--run',cr,'--round','01-battle','--seat','seat-1']);
+write(path.join(cr,'rounds','01-battle','seat-1.answer.md'),'The opening.\n');
+node('packet.js',['--run',cr,'--round','01-battle','--seat','seat-2','--crew']);
+write(path.join(cr,'rounds','01-battle','seat-2.answer.md'),'RATING: 9/10\nOther seat.\n');
+var crLog=fs.readFileSync(path.join(cr,'log.jsonl'),'utf8');
+var crShort=node('render-record.js',['--run',cr,'--short']).stdout;
+var crRec=fs.readFileSync(path.join(cr,'record.md'),'utf8');
+var crRows={}; crRec.split('\n').forEach(function(l){var m=/^\| Test Model \(Anthropic\), (seat-\d) \| (.*) \|$/.exec(l); if(m)crRows[m[1]]=m[2];});
+check(/"pass":"crew"/.test(crLog)&&/^not asked \| —$/.test(crRows['seat-2']||'')&&crShort.indexOf('9/10')<0,'crew packet alone: a first answer no first-pass packet asked for is not asked; got '+JSON.stringify(crRows)+(/"pass":"crew"/.test(crLog)?'':' (no crew packet was built)'));
+var crBoard=(node('render-board.js',['--run',cr]),fs.readFileSync(path.join(cr,'board.html'),'utf8'));
+check(crBoard.indexOf('9/10')<0,'crew packet alone: the board never scores the stray first answer');
+
 // A final round put to seat-1's S/N read alone (the cross-read of a5f2e16): a stray S/N file from seat-2, never asked,
 // and a stray red-flag file from seat-1, asked for S/N only, are never scored.
 var fo=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','finalonly','--model','Test Model']).stdout.trim(),2,'Test Model');

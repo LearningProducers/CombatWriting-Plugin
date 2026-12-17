@@ -38,7 +38,7 @@ Held by: `tests/flip_check.js`
 
 Id: KL-visibility
 
-The shipped check reports how many of canon's sentences stand in the source of the page the host saved. It never says the canon is shown: a hidden element, a style that hides it, the title, a comment or a script still counts. The line it prints says "visibility not checked".
+The shipped check reports how many of canon's sentences stand in the source of the page the host saved. It never says the canon is shown: a hidden element, a style that hides it, the title, a comment or a script still counts. Beside a count of one or more sentences found, the line it prints says "visibility not checked"; a count of none ("0 of N canon sentences in the page's source") carries no such words, since it claims no sentence is there.
 
 Held by: `tests/champion_check.js`
 
@@ -70,6 +70,6 @@ Held by: `tests/champion_check.js`
 
 Id: KL-escape
 
-Each tool hook's command starts Node only when the call holds the reader's name between double quotes, `"cw:seat"`, as Claude Code writes the agent type of a reader's calls and of its start. A call whose name was written with escapes, `cw\u003aseat`, would pass the filter unjudged. The live proofs, run before a release, hold the spelling the host writes.
+The hooks before a Read, a Write or an agent's start, and the hook after an agent's start, start Node only when the call holds the reader's name between double quotes, `"cw:seat"`, as Claude Code writes the agent type of a reader's calls and of its start. The result hook on the shell is filtered another way: it starts on the names of the result scripts (`render-record.js`, `open-board.js`, `speak.js`), never on the reader's name. A call whose name was written with escapes, `cw\u003aseat`, would pass the filter unjudged. The live proofs, run before a release, hold the spelling the host writes.
 
 Held by: `tests/no_node_check.js`

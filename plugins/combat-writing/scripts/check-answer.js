@@ -48,6 +48,14 @@ var seatId=path.basename(file).replace(/(\.sn|\.redflag|\.crew)?\.answer\.md$/,'
 // The answer is read once (the Fable read of 10d4ea3, F3): the contract it was sent is found by these bytes' hash, the
 // check reads them, and answer.checked binds them (or the cut written from them), so a writer between two reads is
 // never checked against one version and logged as another.
+// A file no packet asked for (Astra round 11 on 2477f02): with --run, an answer whose own packet was never built in a
+// round that holds packets is not asked. It is not checked, not scored and not logged, and the exit is 1.
+if(runDir&&round&&!lib.fileAsked(runDir,round,path.resolve(file))){
+  var naSeat=null; try{ naSeat=(lib.holdSeats(JSON.parse(lib.readText(path.join(runDir,'seats.json')))).seats||[]).filter(function(s){return s.id===seatId;})[0]||null; }catch(e){}
+  var naReason='not asked: no packet was built for this file in round '+round+'; nothing in it is scored';
+  process.stdout.write(seatId+(naSeat?' '+lib.seatShortName(naSeat):'')+' finished round '+round+': FAIL '+naReason+'\n'+JSON.stringify({file:path.basename(file),contract:null,ok:false,not_asked:true,rating:null,value:null,reasons:[naReason]})+'\n');
+  process.exit(1);
+}
 var bytes=fs.readFileSync(file), readSha=lib.sha256(bytes);
 var contract=args.contract&&args.contract!==true?args.contract:(runDir&&round)?lib.contractSent(runDir,round,path.resolve(file),undefined,readSha):lib.contractOf(file);
 if(['rating','critique','sn','redflag','crew'].indexOf(contract)<0)lib.die('--contract must be rating, critique, sn, redflag or crew');

@@ -326,6 +326,19 @@ var s8=soCheck(soAns6), cut6=fs.readFileSync(soAns6,'utf8');
 var s8log=soLog().filter(function(e){return e.event==='answer.checked'&&e.round==='06-sparring';}).pop();
 check(s8.code===1&&/: FAIL /.test(s8.first)&&s8log.ok===false&&!/^RATING:/.test(cut6)&&!(s8log.truncated&&s8log.truncated.first_line_moved),'second overrun, first line not the rating: a failed read, never a rating moved up; got '+s8.first+' first line '+JSON.stringify(cut6.split('\n')[0]));
 check(lib.checkAnswer('Example only:\nRATING: 10/10\nShort.\n',500,'rating').ok===false,'the same shape under the cap is a failed read (the rule the cut must match)');
+// A stray answer (Astra round 11 on 2477f02): the checker never scores a file no packet asked for. Round 07 is put to
+// seat-1 alone; seat-2's file there is not asked, its exit 1, no rating, no log line. A round with no packet line at all
+// (built by hand) still checks every file, as before.
+cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',soRun,'--round','07-battle','--seat','seat-1'],{encoding:'utf8'});
+var stray=path.join(soRun,'rounds','07-battle','seat-2.answer.md');
+fs.writeFileSync(stray,'RATING: 9/10\nOther seat.\n');
+var logBefore=soLog().length, s9=soCheck(stray);
+check(s9.code===1&&/finished round 07-battle: FAIL not asked: no packet was built for this file in round 07-battle; nothing in it is scored/.test(s9.first)&&s9.summary.rating===null&&s9.summary.ok===false&&soLog().length===logBefore,'stray answer: the checker should read not asked, score nothing and log nothing; got '+s9.first);
+fs.mkdirSync(path.join(soRun,'rounds','08-battle'));
+var hand=path.join(soRun,'rounds','08-battle','seat-2.answer.md');
+fs.writeFileSync(hand,'RATING: 8/10\nThe close is soft.\n');
+var s10=soCheck(hand);
+check(s10.code===0&&/OK rating 8\/10/.test(s10.first),'a round built by hand (no packet line) still checks its file; got '+s10.first);
 fs.rmSync(tmp,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'rating_contract_check: '+failures.length+' failure(s), ':'rating_contract_check: all passed, ')+passes+' checks');

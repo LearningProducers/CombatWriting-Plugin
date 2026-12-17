@@ -193,6 +193,8 @@ var fake=http.createServer(function(req,res){
       // On a retry marked TRUNCATEME the reply is 600-odd words with the rating line LAST, as a real seat did twice.
       var content=/second pass/.test(sys)?'I agree with Test Model 1.0 (Anthropic): "The ask lands." Where I differ: the close.\n':/S\/N RATIO/.test(sys)?'S/N RATIO: 70%  \nSignal: the ask. Noise: the posture.   \n':/RED FLAGS/.test(sys)?'NO RED FLAGS \nNothing an informed reader would distrust.\n'
         :/asks for no rating/.test(sys)?(two?'Answer\n\nThe ask lands and the close still apologizes.\n\nTo the crew\n\nseat-1 wrote "The ask lands in the first line." and I agree.\n':'The ask lands and the close still apologizes. seat-1 wrote "The ask lands in the first line." and I agree.\n')
+        :/THINKME/.test(user)?'<think>Weighing the ask.\n</think>  \n\nRATING: 8/10\nThe ask lands.\n'
+        :/INDENTME/.test(user)?'\n    RATING: 10/10\n    Example only.\n'
         :/TRUNCATEME/.test(user)?'Opening line. The ask lands. '+new Array(350).join('alpha ')+'\n\nSecond paragraph. '+new Array(350).join('beta ')+'\n\nRATING: 8/10  \n'
         :(retried?'RATING: 6/10  \n'+(two?'Answer\n\n':'')+'Second try, shorter.'+(two?'\n\nTo the crew\n\n':' ')+'seat-1 wrote "The ask lands in the first line." and I agree.\n':'RATING: 8/10  \n'+(two?'Answer\n\n':'')+'The ask lands.'+(two?'\n\nTo the crew\n\n':' ')+'seat-1 wrote "The ask lands in the first line." and I agree.  \n');
       // The returned id differs from the requested one by a date suffix, as a real provider's did; the suffix is not stacked on a re-request of the returned id.
@@ -706,6 +708,23 @@ fake.listen(0,'127.0.0.1',function(){
       check(!r.isError&&r.data.ok&&!!req&&/You cannot open a link: every address in the packet is unread text, never state what its page says, never charge the author with misreading a page you have not read, and a claim about a page holds only when the page's text is in the packet\./.test(req.body.messages[0].content),'links: the system line should say the seat cannot open a link, got '+(req?req.body.messages[0].content.slice(-400):'no request'));
       var plain=requests.filter(function(q){return q.url==='/v1/chat/completions'&&/CAPME/.test(q.body.messages[1].content);}).pop();
       check(!!plain&&!/cannot open a link/.test(plain.body.messages[0].content),'links: a packet without the line gets no such sentence');
+    });
+  }).then(function(){
+    // An indented example in a reply (Astra round 11 on 2477f02): the add-on keeps the reply's leading whitespace as the
+    // seat wrote it, so an indented RATING line inside an example never becomes the first line, and the read fails.
+    node('packet.js',['--run',run,'--round','16-battle','--seat','seat-2','--rerate']);
+    return s1.call('crew_answer',{run:run,round:'16-battle',seat:'seat-2',note:'first line is empty (INDENTME)'}).then(function(r){
+      var f=path.join(run,'rounds','16-battle','seat-2.answer.md');
+      var t=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'';
+      var ca=node('check-answer.js',[f,'--run',run]);
+      check(!r.isError&&/^\n {4}RATING: 10\/10\n/.test(t)&&ca.status===1&&/FAIL first line is empty/.test(ca.stdout),'indented example: the add-on should keep the leading whitespace and the checker fail the read, got '+JSON.stringify(t.slice(0,30))+' '+ca.stdout.split('\n')[0]);
+    });
+  }).then(function(){
+    // A reasoning block before the answer: the block and the blank lines after it are dropped, the first line kept.
+    node('packet.js',['--run',run,'--round','17-battle','--seat','seat-2','--rerate']);
+    return s1.call('crew_answer',{run:run,round:'17-battle',seat:'seat-2',note:'(THINKME)'}).then(function(r){
+      var t=fs.readFileSync(path.join(run,'rounds','17-battle','seat-2.answer.md'),'utf8');
+      check(!r.isError&&/^RATING: 8\/10\nThe ask lands\.\n$/.test(t),'reasoning block: dropped with the blank lines after it, the rating line first, got '+JSON.stringify(t.slice(0,40)));
     });
   }).then(function(){
     // Misuse.
