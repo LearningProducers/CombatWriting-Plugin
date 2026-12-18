@@ -326,10 +326,11 @@ check(renderWait===60000&&boardWait===15000,'show-result.js: the render window i
 // Node process starts on any other call; behind the filter, and with no sed, the judge as it was.
 var RESULT_JUDGE='if node --version >/dev/null 2>&1; then node "${CLAUDE_PLUGIN_ROOT}/hooks/show-result.js"; fi';
 function behind(re){ return 'if command -v sed >/dev/null 2>&1; then LC_ALL=C sed -n -E \'/'+re+'/=;/'+re+'/p\' | if read -r first; then '+RESULT_JUDGE+'; fi; else '+RESULT_JUDGE+'; fi'; }
-// The names in the filter after a shell command are the scripts the hook acts on, read from the hook's own patterns.
+// The names in the filter after a shell command are the scripts the hook acts on, read from the hook's own patterns,
+// each dot escaped so it matches a dot alone.
 var hookSrc=fs.readFileSync(hook,'utf8'), acted=['SHORT_RE','OPENER_RE','SPEAK_RE'].map(function(n){ return ((new RegExp('\\b'+n+'=/([a-z-]+)\\\\\\.js')).exec(hookSrc)||[])[1]; });
 check(acted.join(',')==='render-record,open-board,speak','the test\'s own ground: the three scripts the hook acts on, read from its patterns, got '+JSON.stringify(acted));
-var RESULT_CMD=behind(acted.map(function(n){ return n+'.js'; }).join('|')), START_CMD=behind('"cw:seat"');
+var RESULT_CMD=behind(acted.map(function(n){ return n+'\\.js'; }).join('|')), START_CMD=behind('"cw:seat"');
 check(postEntries.length===2&&postEntries[0].matcher==='Bash'&&postEntries[0].hooks.length===1&&postEntries[0].hooks[0].type==='command'&&postEntries[0].hooks[0].command===RESULT_CMD&&typeof postEntries[0].hooks[0].timeout==='number'&&postEntries[0].hooks[0].timeout*1000>=renderWait+boardWait&&postEntries[0].hooks[0].timeout<=90,'hooks.json: the first PostToolUse entry is on Bash, runs show-result.js when node is there, and its timeout covers the render window and the board: '+JSON.stringify(postEntries[0]));
 // THE MEASURED MODEL (issue 255): the second entry, on the tool that starts an agent by its two names, the same script, a short timeout.
 check(postEntries.length===2&&postEntries[1].matcher==='Agent|Task'&&postEntries[1].hooks.length===1&&postEntries[1].hooks[0].type==='command'&&postEntries[1].hooks[0].command===START_CMD&&typeof postEntries[1].hooks[0].timeout==='number'&&postEntries[1].hooks[0].timeout<=10,'hooks.json: the second PostToolUse entry is on Agent|Task, runs show-result.js when node is there, with a short timeout: '+JSON.stringify(postEntries[1]));

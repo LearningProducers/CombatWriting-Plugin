@@ -459,6 +459,9 @@ fake.listen(0,'127.0.0.1',function(){
     var words=t.split(/\s+/).filter(Boolean).length;
     // The packet carried the other seats, so the cap it was sent is 600; the cut is at that cap.
     check(!r.isError&&r.data.ok&&r.data.truncated&&r.data.truncated.at===600&&r.data.truncated.words_returned>600&&!('first_line_moved' in r.data.truncated)&&/cut at 600 words/.test(r.data.next),'truncation: the result should say the reply was cut at the cap sent, got '+JSON.stringify(r.data));
+    // The next line names the listed plugin's scripts for the host to run; each one it names is a script the plugin ships.
+    var named=(String(r.data.next||'').match(/[a-z][a-z-]*\.js\b/g)||[]);
+    check(named.length>0&&named.every(function(n){ return fs.existsSync(path.join(scripts,n)); }),'next line: every script it tells the host to run must be in the listed plugin\'s scripts folder, named '+JSON.stringify(named));
     check(/^Opening line\. The ask lands\. alpha/.test(t)&&words===600&&(t.match(/RATING:/g)||[]).length===0,'truncation: the file should open with the seat\'s own first line, hold 600 words and no rating line moved up, got '+words+' words, first line '+JSON.stringify(t.split('\n')[0]));
     var req=requests.filter(function(q){return q.url==='/v1/chat/completions';}).pop();
     check(/Under 600 words in all/.test(req.body.messages[0].content),'truncation: the system line should state the cap sent, 600');

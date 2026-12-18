@@ -43,7 +43,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if command -v sed >/dev/null 2>&1; then LC_ALL=C sed -n -E '/render-record.js|open-board.js|speak.js/=;/render-record.js|open-board.js|speak.js/p' | if read -r first; then if node --version >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/hooks/show-result.js\"; fi; fi; else if node --version >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/hooks/show-result.js\"; fi; fi",
+            "command": "if command -v sed >/dev/null 2>&1; then LC_ALL=C sed -n -E '/render-record\\.js|open-board\\.js|speak\\.js/=;/render-record\\.js|open-board\\.js|speak\\.js/p' | if read -r first; then if node --version >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/hooks/show-result.js\"; fi; fi; else if node --version >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/hooks/show-result.js\"; fi; fi",
             "timeout": 80
           }
         ]
