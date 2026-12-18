@@ -239,8 +239,12 @@ fs.rmSync(proj,{recursive:true,force:true});
   var cw=path.join(op,'combat-writing'), pb=path.join(cw,'brief.md'), nb=path.join(cw,'briefs','board.md'), lock=path.join(op,'locked.md');
   refused('the project brief a folder',[],function(){ fs.mkdirSync(pb,{recursive:true}); },function(){ fs.rmdirSync(pb); });
   refused('a named brief a folder',['--brief-name','board'],function(){ fs.mkdirSync(nb,{recursive:true}); },function(){ fs.rmdirSync(nb); });
+  // Root reads a file with mode 0, so the two unreadable cases mean nothing there: skipped with a line saying so.
+  if(typeof process.getuid==='function'&&process.getuid()===0)console.log('brief_check: skipped the two unreadable-brief cases: running as root, which reads a file with mode 0');
+  else{
   refused('the project brief unreadable',[],function(){ fs.writeFileSync(pb,'The rules.\n'); fs.chmodSync(pb,0); },function(){ fs.chmodSync(pb,0o600); fs.unlinkSync(pb); });
   refused('a given brief unreadable',['--brief','locked.md'],function(){ fs.writeFileSync(lock,'The rules.\n'); fs.chmodSync(lock,0); },function(){ fs.chmodSync(lock,0o600); });
+  }
 })();
 
 // A brief added to a run made with none is named everywhere (Astra's rating of e447d34, finding 6): the update wrote

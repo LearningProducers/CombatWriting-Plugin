@@ -34,7 +34,7 @@ Or in one step, on Claude Code 2.1.275 or later:
 
 Node must be on your PATH: the add-on's server is started with `node`. Its checks were run on Node 22, and on no other version.
 
-Install the `cw` plugin the same way; the add-on does nothing on its own.
+Install the `cw` plugin the same way; the add-on does nothing on its own. Update the two together: an add-on older than the `cw` beside it can tell the host to run a script `cw` no longer ships.
 
 ## Keys and where the prompt appears
 

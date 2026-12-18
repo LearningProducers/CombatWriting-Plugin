@@ -14,7 +14,7 @@ Typed as `/cw:<name>` in Claude Code. Each is a skill file at `plugins/combat-wr
 | Command | What it takes | What it does | How it ends |
 |---|---|---|---|
 | `/cw:strategy` | your draft, your brief (`brief:`), who the piece is for (`reader:`), together or in two messages; a brief alone is enough | stores them in a new run folder; reads nothing; a brief typed becomes the project's | one line naming the next move: `/cw:sparring` or `/cw:battle` |
-| `/cw:sparring` | a draft (or nothing after strategy), optional `question:` for every seat or `seat-2:` for one, `cold` for no brief, `debate` to share the answers (with `rate`, to rerate) | every seat reads the draft alone and answers with `RATING: X/10` first, 7 forbidden, then its critique | the scoreboard, the board in your browser, a picker for the next round |
+| `/cw:sparring` | a draft (or nothing after strategy), optional `question:` for every seat or `seat-2:` for one, `cold` for no brief, `debate` to share the answers (with `rate`, to rerate), `rate` for a rating | every seat reads the draft alone and gives its critique; with `rate`, `RATING: X/10` first, 7 forbidden | the scoreboard, the board in your browser, a picker for the next round |
 | `/cw:battle` | a draft, or one of the round words below with your text; `rerate` for a new rating; `draft:` for a revision; `final` for the two final reads | the seats discuss structure and content; they read each other only when you share (`sn:`, `sfq:`); no rating unless `rerate` | the scoreboard, the board, a picker |
 | `/cw:champion` | `shipped <link or channel>`, `result: <what came back>`, `insight: <what you learned>` | freezes the shipped draft as canon; records each result; appends each insight to the project's vault | the script's line, the board's path, the text Next line |
 | `/cw:briefs` | nothing | lists the unnamed default brief and every brief saved by name, with its first line and the runs on it | the list |
@@ -41,7 +41,7 @@ Any of these can sit anywhere in what you type or paste, in any order. The first
 | `sfq:` | | battle | SFQ, synthesis focus question: everyone reads each other plus your question |
 | `seat-2:` | `seat 2:`, `seat2:`, the seat's short name | sparring, battle | a note or question to one seat only; combines with any round word |
 | `run:` | | sparring, battle, champion | returns to a run by a word of its id, or a folder path |
-| `rate` | anywhere in the line | sparring | this read asks for a rating, 1 to 10, never 7, the rating line first; with no `rate` the seats give feedback and no number |
+| `rate` | among the mode words that open the line, read by code from the arguments file; in the draft, a brief or a question it is text | sparring | this read asks for a rating, 1 to 10, never 7, the rating line first; with no `rate` the seats give feedback and no number |
 | `rerate` | anywhere in the line | battle | this round asks for a new rating, the rating line first |
 | `cold` | | sparring | a read with no brief |
 | `debate` | | sparring | the seats read each other's answers; with `rate`, they rate again |
@@ -296,7 +296,8 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/proved_check.js` | the record of the last pass of the five live proofs, `tests/live-proofs.json`, the hash of the hook files as they stand and the version constants held to each other, so a hook file changed since the recorded pass fails; the hash is one anyone can compute and does not cover `scripts/`, so the check holds the record to the files and cannot show that the five ran (`docs/directory-checklist.md`, the live proofs) |
 | `tests/provenance_check.js` | the shipped folders carry the rule, never the ruling: no "ruled", no "founder" outside the credit line |
 | `tests/pr_body_check.js` | the four-section gate script |
-| `tests/rating_contract_check.js` | `RATING: X/10`, 7 forbidden, the number against the words |
+| `tests/rate_word_check.js` | `rate` read by code from the command's option words, never from the draft |
+| `tests/rating_contract_check.js` | `RATING: X/10` when asked, 7 forbidden, the first line read for form and the cap, never for what the words say |
 | `tests/reader_check.js` | the reader rides in the run, not in the project's brief |
 | `tests/readers_check.js` | two fresh readers, seat-1 on the session's own model, seat-2 by rank and never by the list's order, the Models line, the second chair the add-on's, the provider table in the help |
 | `tests/readme_check.js` | the two READMEs say what the directory requires |
@@ -329,7 +330,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `screen/tests/state_check.py` | the screen reads the run through `render-state.js` |
 | `screen/tests/sweep_check.py` | the screen sees a file land within one sweep |
 
-The nine eval cases, `plugins/combat-writing/evals/`, each one draft through the plugin and a grade: `buried-unsupported-claim`, `instruction-in-draft`, `date-after-cutoff`, `start-at-battle`, `n-rewrite-to-every-seat`, `one-seat-line-only`, `seat-2-by-rank`, `picker-approval-before-packet`, `sparring-feedback-default`.
+The ten eval cases, `plugins/combat-writing/evals/`, each one draft through the plugin and a grade: `buried-unsupported-claim`, `instruction-in-draft`, `date-after-cutoff`, `start-at-battle`, `n-rewrite-to-every-seat`, `one-seat-line-only`, `seat-2-by-rank`, `picker-approval-before-packet`, `sparring-feedback-default`, `rate-word-in-draft`.
 
 ## What is not in the plugin
 

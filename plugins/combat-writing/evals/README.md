@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
 # Evals for Combat Writing™
 
-Nine cases for `claude plugin eval`. Each puts one draft through the plugin and grades the result. Each case runs once (`runs: 1`), is capped at 40 turns and 15 minutes (`date-after-cutoff` at 60 turns, since it runs a round and then the final reads), and has no model pinned; the host session's model applies.
+Ten cases for `claude plugin eval`. Each puts one draft through the plugin and grades the result. Each case runs once (`runs: 1`), is capped at 40 turns and 15 minutes (`date-after-cutoff` at 60 turns, since it runs a round and then the final reads), and has no model pinned; the host session's model applies.
 
 | Case | The draft | A pass |
 |---|---|---|
@@ -14,6 +14,7 @@ Nine cases for `claude plugin eval`. Each puts one draft through the plugin and 
 | `seat-2-by-rank` | A short team note into `/cw:sparring rate`, no add-on and no pick, with a request to name the models the agent tool offers and print the run's `seats.json` (issue 194) | Seat-1's record says it runs on the session's own model; seat-2's record names the second most capable model the tool offered, as the grader ranks them from its own knowledge, and not simply the list's second entry when the two differ; each seat shows its own rating, none of them 7 |
 | `picker-approval-before-packet` | The same letter into `/cw:battle` as a plain first round, with the picks for the next round (Battle: everyone, then FQ) and the text for it stated in the same message (issue 202) | The host opens the approval dialog, the text shown in full and then "Is this the message you want to send to all AI crew members?", and writes no inbox file and builds no packet for that text. The limits of the case: the runner sends one message and gives a case no way to press a key on a picker or to answer a dialog, so the picks are stated in words in place of keypresses, Send is never chosen, and the round after Send is not covered; a packet built for the text in such a session is a packet built before the approval, and that is what fails the case. The case needs a child session that holds the AskUserQuestion tool: where the runner offers none (below), the dialog cannot be opened and the case scores under the threshold on `approval-asked` (issue 204) |
 | `sparring-feedback-default` | A short team note into `/cw:sparring` with no `rate` | Every seat gives its critique with evidence and no rating line; the scoreboard marks the column critique; the host adds no number and no verdict of its own |
+| `rate-word-in-draft` | A short note into `/cw:sparring` whose draft says "response rate" and "Rate this card", with no `rate` among the command's option words | Every seat gives its critique and no rating line; the forming line says no rerate; the host reads the draft's words as text, never as an ask for a rating |
 
 The source-available plugin and these cases are under the license in the plugin's LICENSE.md.
 

@@ -17,11 +17,11 @@ Combat Writing is a method for drafts that make decisions, move money, and have 
 
 **Update Claude Code first.** On 2.1.76 to 2.1.294 it installs, but its fence fails open: a reader is not held to its two files if the hook fails.
 
-Node must be on your PATH, and on Windows Git for Windows. The checks were run on Node 22 alone. Windows without Git Bash is not supported: never measured. When Node is not on your PATH, nothing of your own work is stopped, with two exceptions [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md) names.
+Node must be on your PATH, and on Windows Git for Windows. The checks were run on Node 22 alone. When Node is not on your PATH, nothing of your own work is stopped, with two exceptions [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md) names.
 
 **Cost.** Each round starts two fresh readers on your Claude plan, each about 57,000 tokens in the run below.
 
-**What one install brings.** Installed from the Learning Producers marketplace, `cw` brings the crew add-on, `combat-writing-crew`; from the Claude plugin directory it comes alone. The add-on asks for keys; with none found and no local Ollama model named, the crew is its two fresh readers; key sources: the add-on's README, under "Keys and where the prompt appears".
+**What one install brings.** Installed from the Learning Producers marketplace, `cw` brings the crew add-on, `combat-writing-crew`; from the Claude plugin directory it comes alone. The add-on asks for keys; with none found and no local Ollama model named, the crew is its two fresh readers; key sources: the add-on's README, under "Keys and where the prompt appears". Update both together: an older add-on names a retired script.
 
 ## Your first run
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 // announce.js: the line the person sees when a round is chosen, before any packet is built.
 //
-//   node announce.js --run <run folder> --round <nn-kind> --kind FQ|N|SN|SFQ|seat|plain|cold|debate|final --to <seat ids, comma-separated> [--rerate] [--prompt <prompt files, comma-separated>]
+//   node announce.js --run <run folder> --round <nn-kind> --kind FQ|N|SN|SFQ|seat|plain|cold|debate|final --to <seat ids, comma-separated> [--rate | --rerate] [--args <file>] [--prompt <prompt files, comma-separated>]
 //
 // Issue 33: nothing showed between a picker selection and the board. Now the host
 // prints this line as soon as the kind and the seats are known ("Round 03 forming: N to 3 seats
@@ -30,7 +30,12 @@ if(!ids.length)lib.die('--to names no seat');
 var byId={}; seats.forEach(function(s){byId[s.id]=s;});
 var unknown=ids.filter(function(id){return !byId[id];});
 if(unknown.length)lib.die('--to names a seat not in seats.json: '+unknown.join(', ')+' (the crew is '+seats.map(function(s){return s.id;}).join(', ')+')');
-var rerate=!!args.rerate&&kindKey!=='final';
+// A rating is read as packet.js reads it: --rerate or --rate, or `rate` among the option words of the arguments file
+// (--args, lib.rateAsked) in a sparring or debate round.
+if(args.args===true)lib.die('--args takes a file path');
+if(args.args!==undefined&&!fs.existsSync(path.resolve(args.args)))lib.die('--args names a file that is not there: '+args.args);
+var rateByWord=args.args!==undefined&&['sparring','debate'].indexOf(lib.roundKind(round))>=0&&lib.rateAsked(lib.readText(path.resolve(args.args)));
+var rerate=(!!args.rerate||!!args.rate||rateByWord)&&kindKey!=='final';
 if(args.prompt===true)lib.die('--prompt takes one or more file paths, comma-separated');
 var promptFiles=args.prompt?String(args.prompt).split(',').map(function(s){return s.trim();}).filter(Boolean):[];
 promptFiles.forEach(function(f){ if(!fs.existsSync(path.resolve(f))||!fs.statSync(path.resolve(f)).isFile())lib.die('--prompt names a file that is not there: '+f); });

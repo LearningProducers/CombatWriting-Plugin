@@ -48,6 +48,15 @@ var RUN='run `node tests/live_all.js` from a plain terminal and hand its LIVE-PR
 // The runner and the folder agree on which files are live proofs.
 var onDisk=fs.readdirSync(__dirname).filter(function(n){ return /_live\.js$/.test(n); }).map(function(n){ return n.replace(/\.js$/,''); }).sort();
 check(onDisk.join(',')===live.PROOFS.slice().sort().join(','),'tests/live_all.js runs '+live.PROOFS.join(', ')+'; the folder holds '+onDisk.join(', ')+': the two must be the same files');
+// KL-stop: the stop hook is hashed into the record, and no live proof runs it. While no *_live.js file names
+// SubagentStop, the known limit and the README's hook row must say so, so the record is not read as a proof of it.
+var stopProved=onDisk.some(function(n){ return /SubagentStop/.test(fs.readFileSync(path.join(__dirname,n+'.js'),'utf8')); });
+if(!stopProved){
+  var kl=fs.readFileSync(path.join(__dirname,'..','docs','known-limits.md'),'utf8'), rm=fs.readFileSync(path.join(__dirname,'..','README.md'),'utf8');
+  var stopRow=(/^\| `SubagentStop` \|[^\n]*/m.exec(rm)||[''])[0];
+  check(/\nId: KL-stop\n/.test(kl)&&/no live proof/.test(kl.slice(kl.indexOf('Id: KL-stop'))),'KL-stop: no live proof runs the stop hook, and docs/known-limits.md must say so under KL-stop');
+  check(/no live proof/i.test(stopRow),'KL-stop: no live proof runs the stop hook, and the README\'s SubagentStop row must say so');
+}
 
 // The hash's own rule, tried on text of the test's own.
 function reader(change){ return function(rel){ var t=fs.readFileSync(path.join(plugin,rel),'utf8'); return change?change(rel,t):t; }; }

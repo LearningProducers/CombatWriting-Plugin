@@ -3,7 +3,7 @@
 //
 //   node packet.js --run <run folder> --round <nn-kind> --seat <seat id>
 //                  [--draft <draft file name in the run>] [--question <file>]
-//                  [--sfq <file>] [--sn <file>] [--n <file>] [--fq <file>] [--rate | --rerate]
+//                  [--sfq <file>] [--sn <file>] [--n <file>] [--fq <file>] [--rate | --rerate] [--args <file>]
 //                  [--cold] [--final sn|redflag] [--word-cap <n>]
 //
 // Reads the draft (the newest draft file in the run unless --draft names one), brief.md and
@@ -106,7 +106,13 @@ var question=fileArg('question'), sfq=fileArg('sfq'), sn=fileArg('sn'), nav=file
 if([sfq,sn,nav,fq].filter(Boolean).length>1)lib.die('--sfq, --sn, --n and --fq do not ride together; pick one');
 if((sfq||sn||nav||fq)&&(cold||finalMode))lib.die('--sfq, --sn, --n and --fq do not ride with --cold or --final');
 if(question&&finalMode)lib.die('--question has no place in a final read');
-var rerate=args.rerate===true||args.rate===true;
+// --args: the arguments as the person typed them, written whole by the host to an inbox file. In a sparring or debate
+// round code reads `rate` there, among the option words alone (lib.rateAsked); in the draft, a brief, a question or a
+// seat line the word is text. --rate stays for the person's own words asking for a rating.
+if(args.args===true)lib.die('--args takes a file path');
+if(args.args!==undefined&&!fs.existsSync(args.args))lib.die('--args file not found: '+args.args);
+var rateByWord=args.args!==undefined&&['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args));
+var rerate=args.rerate===true||args.rate===true||rateByWord;
 if(rerate&&finalMode)lib.die('--rate has no place in a final read');
 // The second pass of a first round (issue 88): --crew builds <seat>.crew.packet.md carrying this same
 // round's first-pass answers, asking for To the crew alone; it rides with nothing else.
@@ -392,7 +398,7 @@ fs.writeFileSync(packetPath,packetText);
 var size=lib.packetSize(out,marks);
 lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:seat.model,company:seat.company,
   mode:finalMode?'final-'+finalMode:crewPass?'crew':cold?'cold':nav?'navigation':fq?'focus':seatAlone?'seat':(synthesis||synthesisTerm)?'synthesis':'read',
-  contract:contract,rerate:rerate,shares:shares,sections:sections,prompted:prompted,rewrite:rewrite,first_round:firstRound,pass:crewPass?'crew':null,links_unread:linked,
+  contract:contract,rerate:rerate,rate_by:rerate?(args.rerate===true||args.rate===true?'flag':'option word'):null,shares:shares,sections:sections,prompted:prompted,rewrite:rewrite,first_round:firstRound,pass:crewPass?'crew':null,links_unread:linked,
   // The fence mark of this build, beside the hash of the bytes it wrote: the flip check reads the mark here and never
   // from the packet's text, where a brief, a reader's page or a prompt can state another (lib.packetMarkOf).
   file:path.relative(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),mark:mark,kept:kept,

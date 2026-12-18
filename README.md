@@ -27,7 +27,7 @@ The five entries of [hooks/hooks.json](plugins/combat-writing/hooks/hooks.json).
 |---|---|---|---|
 | `SessionStart` | `startup`, `resume` | Hands the host one line of context and, at the first session, what the install lacks (it runs `claude plugin list` and, on a Mac, `say -v ?`); prints nothing to you. | Nothing is stopped. With no Node, it prints one line that says Node is missing. |
 | `PreToolUse` | `Read`, `Write`, `Agent`, `Task` | The seat fence: it holds a fresh reader to its own packet and answer file, and a reader's start to that seat's record. | When the script is reached and fails or runs past five seconds, the call is stopped. With no Node, the fence refuses the plugin's reader. When it is the filter that fails (a `sed` that is found and then fails, printing nothing), no call is stopped and a reader's passes unjudged. The same holds where Node is missing or does not run and it is `grep` that is found and then fails. |
-| `SubagentStop` | `^cw:seat$` | On a rated packet, sends a fresh reader back once, in its turn, when its answer lacks the rating line. | Nothing is stopped: the checker still sends it back once. |
+| `SubagentStop` | `^cw:seat$` | Sends a reader back once, in its turn, when a rated answer lacks the rating line; no live proof (KL-stop). | Nothing is stopped: the checker still sends it back once. |
 | `PostToolUse` | `Bash` | The result hook: after a round's scripts it shows the short result and, where the shell could not, opens the board and, on a Mac, renders the voices. | Nothing is stopped: the command has already run. |
 | `PostToolUse` | `Agent`, `Task` | The same script: the model each fresh reader started on is measured, from the start call, and logged. | Nothing is stopped: the reader has already started. |
 

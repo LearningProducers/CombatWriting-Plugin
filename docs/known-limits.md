@@ -58,6 +58,22 @@ The search escapes "&", "<" and ">" the way an HTML page writes them and decodes
 
 Held by: `tests/packet_run_check.js`
 
+### A tag inside a sentence hides it
+
+Id: KL-tag
+
+A canon sentence counts only where its words stand in the page's source as written. A page that puts a link, bold or italic inside the sentence, `The <em>plan</em> is simple.`, holds no copy of it: the count reads one short for each such sentence, the shape most published pages take. No tag is dropped before the search.
+
+Held by: `tests/champion_check.js`
+
+### The stop hook has no live proof
+
+Id: KL-stop
+
+The stop hook, `hooks/seat-stop.js`, is tested on the real fence and the real scripts in CI, and no live proof runs it in a real Claude Code session. Its file is in the hash the live proofs record, so the record covers its bytes, not a run of it. If the host hands it another shape, it is silent, and the checker still sends the seat back once after the round.
+
+Held by: `tests/proved_check.js`
+
 ### The sentence cut is the runtime's
 
 Id: KL-segment

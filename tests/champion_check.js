@@ -218,6 +218,8 @@ check(ms('10% growth this year.','<html><body><p>10% growth this year.</p></body
 // The escape: & < > as the page must write them; nothing else is decoded.
 check(ms('Fish & chips < 5 > 3.','<html><body><p>Fish &amp; chips &lt; 5 &gt; 3.</p></body></html>').status==='matches'&&ms('Fish & chips.','<html><body><p>Fish & chips.</p></body></html>').status==='not-found','an HTML page holds & < > escaped, and only so');
 check(ms('Dear board, buy the company.','<html><body><p>Dear <b>board</b>, buy the&nbsp;company.</p></body></html>').status==='not-found','no tag is dropped and no entity decoded: a sentence with markup inside it is not found');
+var tagged=ms('We do not ship on Fridays. The plan is simple.','<html><body><p>We do not ship on Fridays. The <em>plan</em> is simple.</p></body></html>');
+check(tagged.status==='partial'&&tagged.found===1&&tagged.of===2,'KL-tag: a sentence with a tag inside it is not found, so the count reads one short; got '+JSON.stringify(tagged));
 check(ms('Dear board.','Dear   board.').status==='matches'&&ms('Dear board.','<html><body><p>Dear\n  board.</p></body></html>').status==='matches','whitespace runs are one space on both sides');
 check(ms('Dear board.','<html><body><p style="display:none">Dear board.</p></body></html>').status==='matches','KL-visibility: a hidden copy counts as source');
 check(ms('Go now.','<html><body><!-- Go now. --><p>x</p></body></html>').status==='matches','KL-source: a sentence inside a comment, between two spaces, is found');

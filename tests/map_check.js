@@ -125,5 +125,11 @@ var NUMS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,
   if(n!==evals.length)fail('item 18b: the map says "'+hit+'" and plugins/combat-writing/evals/ holds '+evals.length);
 });
 
+// The cloud audit of 7eaa8d8 (L5): two rows still told the old method, a sparring read that rates first and a check of
+// the number against the words. Feedback is the default, and no check reads a rating against what the words say.
+var sparRow=(/^\| `\/cw:sparring` \|[^\n]*/m.exec(map)||[''])[0], ratingRow=(/^\| `tests\/rating_contract_check\.js` \|[^\n]*/m.exec(map)||[''])[0];
+if(!sparRow||/answers with `RATING: X\/10` first/.test(sparRow)||!/with `rate`/.test(sparRow))fail('L5: the /cw:sparring row must say feedback by default and the rating line only with `rate`');
+if(!ratingRow||/number against the words/.test(ratingRow))fail('L5: the rating_contract_check row must not say the number is held against the words');
+
 if(fails.length){ fails.forEach(function(f){ console.log('FAIL '+f); }); process.exit(1); }
 console.log('map_check: pass ('+skills.length+' commands, '+hookFiles.length+' hooks, '+tools.length+' tools, '+fields.length+' key fields, '+scripts.length+' scripts, '+(tests.length+screenTests.length)+' checks, '+evals.length+' evals)');

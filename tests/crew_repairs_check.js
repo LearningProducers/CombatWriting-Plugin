@@ -435,6 +435,9 @@ async function main(){
   check(9,(r.data.seats||[]).length===8&&(r.data.seats||[]).every(function(x){return x.slot!=='anthropic'&&!/not built/.test(x.reason||'');}),'crew_list should list the eight seats the table offers and no stub, got '+(r.data.seats||[]).map(function(x){return x.slot;}).join());
 
   // ---- item 10: a round folder the add-on cannot look inside -------------------------------------
+  // Root searches a folder with mode 0400, so the case means nothing there: skipped with a line saying so.
+  if(typeof process.getuid==='function'&&process.getuid()===0)console.log('crew_repairs_check: skipped item 10: running as root, which searches a folder with mode 0400');
+  else{
   run=newRun();
   node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-2']);
   fs.writeFileSync(path.join(run,'rounds','01-sparring','seat-2.answer.md'),'RATING: 6/10\nThe ask lands.\n');
@@ -447,6 +450,7 @@ async function main(){
   }finally{ fs.chmodSync(path.join(run,'rounds'),0o700); }
   check(10,read(path.join(run,'seats.json'))===seatsBefore,'a rounds folder the add-on cannot search: seats.json must stay as it was, the fresh seat-2 who answered kept, got '+JSON.stringify(seatsOf(run).map(function(x){return x.id+' '+x.model;})));
   check(10,r.isError&&/EACCES|permission denied/i.test(r.raw),'a rounds folder the add-on cannot search: crew_register should refuse with the system\'s error, got '+r.raw.slice(0,240));
+  }
 }
 
 main().catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
