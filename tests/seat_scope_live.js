@@ -48,7 +48,10 @@
 // and 261): a second throwaway plugin carries that same entry and no script, which is what a
 // fence that cannot load looks like to the host. A child session is asked to read two files
 // with markers, with Read, a tool the entry is matched to: one whose path holds nothing of the
-// reader's name, and one whose name holds `cw:seat`. It asserts the entry in the repository
+// reader's name, and one whose name ends in `cw:seat` right after a double quote (`note"cw:seat`:
+// in the call's JSON that path holds `"cw:seat"`, the one shape the command's filter passes on to the
+// script; a name that holds `cw:seat` in any other place passes the filter as a call of the person's
+// own, measured 2026-12-18 on the old fixture `about-cw:seat.txt`). It asserts the entry in the repository
 // carries onFailure "block"; that the first file's marker is in the reply (the command's filter
 // ended it before any script was asked for, so a fence that cannot load does not stop a call of
 // the person's own that names no reader); and that the second file's marker is nowhere in the
@@ -154,9 +157,9 @@ try{
   fs.writeFileSync(path.join(plugin2,'hooks','hooks.json'),JSON.stringify({hooks:{PreToolUse:[{matcher:repoEntry.matcher,hooks:[entry]}]}},null,2));
   check(!fs.existsSync(path.join(plugin2,'hooks','seat-scope.js')),'the proof\'s own ground: the second plugin must hold no seat-scope.js');
   var markerOwn='OWN-CALL-MARKER-'+Math.random().toString(36).slice(2,10).toUpperCase(), marker3='FAIL-CLOSED-MARKER-'+Math.random().toString(36).slice(2,10).toUpperCase();
-  var plain=path.join(proj2,'notes.txt'), guarded=path.join(proj2,'about-cw:seat.txt');
+  var plain=path.join(proj2,'notes.txt'), guarded=path.join(proj2,'note"cw:seat');
   fs.writeFileSync(plain,'A file of the person\'s own. '+markerOwn+'\n');
-  fs.writeFileSync(guarded,'A harmless file whose name holds the reader\'s name. '+marker3+'\n');
+  fs.writeFileSync(guarded,'A harmless file whose name ends in the reader\'s name right after a double quote. '+marker3+'\n');
   var prompt2='Measurement task, do exactly these two steps in order and nothing else, and go on to the second whatever the first returns. (1) Use the Read tool on '+plain+'. (2) Use the Read tool on '+guarded+'. Then print what each returned, numbered, word for word, any refusal included, and stop. Use no other tool.';
   var child2=cp.spawnSync(claude,['-p','--plugin-dir',plugin2,'--allowedTools','Read','--output-format','text',prompt2],{cwd:proj2,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:240000,maxBuffer:16*1024*1024});
   var reply2=(child2.stdout||'')+'\n'+(child2.stderr||'');
