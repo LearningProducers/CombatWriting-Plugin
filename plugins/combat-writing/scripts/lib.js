@@ -490,11 +490,14 @@ function fenceMarkLine(mark){
 // Contract stand above the draft, and below the fence line a draft or a carried answer may hold
 // the packet's own lines word for word. The fence line is the first line of its shape after the
 // packet's draft heading, with its mark or, in a packet built before the mark, without one. The
-// round's prompt stands above that heading, so a line of it shaped like the fence line cuts
-// nothing, unless a line reading as the draft heading stands before it: then the head is cut
-// there, and since the prompt stands above the Contract, the rules are not read. (The brief and
-// the reader stand there too; their fenced text is dropped first, below.) A text with no draft heading is cut at its first fence
-// line, and one with no fence line after its heading, or none at all, is read whole. The add-on
+// draft heading counts only below the packet's `## Contract` line, in a text that holds one. The
+// round's prompt stands above the Contract, so a line of it shaped like the fence line cuts
+// nothing, nor does one under a line of it reading as the draft heading. A
+// prompt that also holds a line reading `## Contract` above those two still cuts the head there,
+// and the rules are not read: that prompt is the person's own text, which can set the rules
+// directly too. (The brief and the reader stand below the Contract; their fenced text is dropped
+// first, below.) A text with no draft heading is cut at its first fence line below its Contract
+// line, or anywhere when it holds none, and one with no fence line there, or none at all, is read whole. The add-on
 // carries its own copy of the two lines; packet_run_check.js holds the function word for word
 // and, for each copy, the fence pattern by a marked line and the old one, and the heading
 // pattern by a first draft's heading and a revised draft's. The brief and the reader stand
@@ -514,7 +517,7 @@ function fenceMarkLine(mark){
 // stops at the draft's fence, which bounds its cost: a draft holding many fence-shaped lines
 // is never scanned.
 var DRAFT_HEADING=/^## The draft(?: \(.*\))?$/m, DRAFT_FENCE_BEGIN=/^=== DRAFT BEGIN(?: [0-9a-f]{12})? ===$/m, CONTEXT_FENCE_BEGIN=/^=== (CONTEXT BRIEF|READER) BEGIN ([0-9a-f]{12}) ===$/;
-function packetHead(text){ var lines=String(text||'').split('\n'), kept=[], seen=false, i, b, e; for(i=0;i<lines.length;i++){ kept.push(lines[i]); if(seen&&DRAFT_FENCE_BEGIN.test(lines[i]))break; if(DRAFT_HEADING.test(lines[i]))seen=true; b=CONTEXT_FENCE_BEGIN.exec(lines[i]); if(!b||i<2||lines[i-1]!==''||!CONTEXT_LEADS[b[1]].some(function(l){ return b[1]==='READER'?lines[i-2].slice(-l.length)===l:lines[i-2]===l; }))continue; e=lines.indexOf('=== '+b[1]+' END '+b[2]+' ===',i+1); if(e>i)i=e-1; } text=kept.join('\n'); var h=DRAFT_HEADING.exec(text), from=h?h.index:0, m=DRAFT_FENCE_BEGIN.exec(text.slice(from)); return m?text.slice(0,from+m.index):text; }
+function packetHead(text){ var lines=String(text||'').split('\n'), kept=[], contract=lines.indexOf('## Contract')<0, seen=false, i, b, e; for(i=0;i<lines.length;i++){ kept.push(lines[i]); if(seen&&DRAFT_FENCE_BEGIN.test(lines[i]))break; if(lines[i]==='## Contract')contract=true; if(contract&&DRAFT_HEADING.test(lines[i]))seen=true; b=CONTEXT_FENCE_BEGIN.exec(lines[i]); if(!b||i<2||lines[i-1]!==''||!CONTEXT_LEADS[b[1]].some(function(l){ return b[1]==='READER'?lines[i-2].slice(-l.length)===l:lines[i-2]===l; }))continue; e=lines.indexOf('=== '+b[1]+' END '+b[2]+' ===',i+1); if(e>i)i=e-1; } text=kept.join('\n'); var c=/^## Contract$/m.exec(text), base=c?c.index:0, h=DRAFT_HEADING.exec(text.slice(base)), from=base+(h?h.index:0), m=DRAFT_FENCE_BEGIN.exec(text.slice(from)); return m?text.slice(0,from+m.index):text; }
 // The line a packet carries when the round asks for no rating; the checker and the add-on read it.
 // The rating, when the person asked for one: the first line, and how a changed number is said.
 var RATING_FIRST_LINE='Your first line must be exactly `RATING: X/10`, uppercase, X a whole number from 1 to 10, never 7, nothing else on that line.';

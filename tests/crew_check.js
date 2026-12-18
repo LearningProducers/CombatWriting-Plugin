@@ -192,6 +192,8 @@ var fake=http.createServer(function(req,res){
       var two=/Two sections, each opened by a line holding only its label/.test(sys);
       // On a retry marked TRUNCATEME the reply is 600-odd words with the rating line LAST, as a real seat did twice.
       var content=/second pass/.test(sys)?'I agree with Test Model 1.0 (Anthropic): "The ask lands." Where I differ: the close.\n':/S\/N RATIO/.test(sys)?'S/N RATIO: 70%  \nSignal: the ask. Noise: the posture.   \n':/RED FLAGS/.test(sys)?'NO RED FLAGS \nNothing an informed reader would distrust.\n'
+        :/THINKLEAD/.test(user)?'\n<think>Check the date.</think>\n\n"Friday" needs a time.\n'
+        :/THINKINDENT/.test(user)?' \t\n<think>Example only.</think>\n\n    RATING: 10/10\n    Example only.\n'
         :/asks for no rating/.test(sys)?(two?'Answer\n\nThe ask lands and the close still apologizes.\n\nTo the crew\n\nseat-1 wrote "The ask lands in the first line." and I agree.\n':'The ask lands and the close still apologizes. seat-1 wrote "The ask lands in the first line." and I agree.\n')
         :/JOINLONG/.test(user)?'RATING: 1<think>Example only.</think>\n0/10\nThe ask lands. '+new Array(620).join('word ')+'\n'
         :/JOINME/.test(user)?'RATING: 1<think>Example only.</think>\n0/10\nThe ask lands.\n'
@@ -740,6 +742,28 @@ fake.listen(0,'127.0.0.1',function(){
     }).then(function(r){
       var f=path.join(run,'rounds','19-battle','seat-2.answer.md'), t=fs.readFileSync(f,'utf8'), ca=node('check-answer.js',[f,'--run',run]);
       check(!r.isError&&r.data.truncated&&/^RATING: 1<think>/.test(t)&&ca.status===1&&!/OK rating 10/.test(ca.stdout),'joined rating after the cut: still the first line as written and a failed read, got '+JSON.stringify(t.slice(0,40))+' '+ca.stdout.split('\n')[0]);
+    });
+  }).then(function(){
+    // A reasoning block after leading whitespace (a template that puts a newline before the block): the whitespace, the
+    // block and the blank lines after it are dropped, so the block reaches neither the answer file, the record, the board
+    // nor the next round's packet that carries the answer.
+    node('packet.js',['--run',run,'--round','20-sparring','--seat','seat-2']);
+    return s1.call('crew_answer',{run:run,round:'20-sparring',seat:'seat-2',note:'(THINKLEAD)'}).then(function(r){
+      var f=path.join(run,'rounds','20-sparring','seat-2.answer.md'), t=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'', ca=node('check-answer.js',[f,'--run',run]);
+      check(!r.isError&&t==='"Friday" needs a time.\n'&&ca.status===0&&/OK critique/.test(ca.stdout),'reasoning block after leading whitespace: the answer file should hold the answer alone, got '+JSON.stringify(t.slice(0,60))+' '+ca.stdout.split('\n')[0]);
+      node('render-record.js',['--run',run]); node('render-board.js',['--run',run]);
+      node('packet.js',['--run',run,'--round','21-battle','--seat','seat-1']);
+      var rec=fs.readFileSync(path.join(run,'record.md'),'utf8'), board=fs.readFileSync(path.join(run,'board.html'),'utf8');
+      var pk=path.join(run,'rounds','21-battle','seat-1.packet.md'), next=fs.existsSync(pk)?fs.readFileSync(pk,'utf8'):'';
+      check(rec.indexOf('needs a time')>=0&&rec.indexOf('Check the date')<0,'reasoning block after leading whitespace: the record should carry the answer and not the block');
+      check(board.indexOf('needs a time')>=0&&board.indexOf('Check the date')<0,'reasoning block after leading whitespace: the board should carry the answer and not the block');
+      check(next.indexOf('needs a time')>=0&&next.indexOf('Check the date')<0,'reasoning block after leading whitespace: the next sharing packet should carry the answer and not the block');
+      // The first line stays the seat's own: after the block, an indented rating line is not lifted into the first line.
+      node('packet.js',['--run',run,'--round','22-sparring','--seat','seat-2','--rate']);
+      return s1.call('crew_answer',{run:run,round:'22-sparring',seat:'seat-2',note:'(THINKINDENT)'});
+    }).then(function(r){
+      var f=path.join(run,'rounds','22-sparring','seat-2.answer.md'), t=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'', ca=node('check-answer.js',[f,'--run',run]);
+      check(!r.isError&&/^ {4}RATING: 10\/10\n/.test(t)&&ca.status===1&&!/OK rating 10/.test(ca.stdout),'reasoning block after leading whitespace, then an indented rating: the indent kept and the read failed, got '+JSON.stringify(t.slice(0,40))+' '+ca.stdout.split('\n')[0]);
     });
   }).then(function(){
     // Misuse.

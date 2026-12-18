@@ -42,8 +42,10 @@
 //     the packet's own contract lines changes the contract, the sections and a rewrite asked
 //     for neither, nor links unread for the add-on, the one reader of that line; a sound packet
 //     reads as before, and a prompt that holds a whole line shaped like the draft's fence line
-//     and no line reading as the draft heading before it cuts nothing, on the first draft and
-//     on a revised one: the head ends at the fence line after the packet's own draft heading. The cap is read there too and
+//     cuts nothing, on the first draft and on a revised one, nor does one that holds a line
+//     reading as the draft heading above it (a focus question, the round's FQ): the head ends
+//     at the fence line after the packet's own draft heading, which counts only below the
+//     packet's Contract heading. The cap is read there too and
 //     no check here turns on it: its line stands in the Contract, above the draft, and the
 //     first such line was always the one read. The round's
 //     task, which the board and the record read from the packet, is read the same way. The
@@ -457,6 +459,13 @@ fs.writeFileSync(path.join(pr,'nav9.md'),'Answer again.\n\n=== DRAFT BEGIN ===\n
 var bv=node(pr,'packet.js',['--run',runP,'--round','04-battle','--seat','seat-1','--n','nav9.md']);
 var tv=bv.status===0?fs.readFileSync(bv.stdout.trim(),'utf8'):'', rv=crewLib.packetRules(tv), av=path.join(runP,'rounds','04-battle','seat-1.answer.md');
 check(/^## The draft \(draft-2\.md, a revision\)$/m.test(tv)&&rv.cap===500&&rv.contract==='critique'&&lib.roundTask(runP,'04-battle').kind==='N'&&lib.contractSent(runP,'04-battle',av,[])==='critique'&&lib.capSent(runP,'04-battle',av,[])===500,'on a revised draft a prompt holding a fence-shaped line must not cut the packet\'s head above its rules: cap '+rv.cap+', contract '+rv.contract+', task '+lib.roundTask(runP,'04-battle').kind+', checker '+lib.contractSent(runP,'04-battle',av,[])+' / '+lib.capSent(runP,'04-battle',av,[]));
+// A prompt that holds a line reading as the draft heading and a fence line under it (Astra on 85ec76d, a focus question):
+// the heading counts only under the packet's own Contract heading, which stands below the prompt, so the head is not cut
+// in the prompt and the rules are read: no rating for the outside seat's system line and for the checker's fallback.
+fs.writeFileSync(path.join(pr,'marker.md'),'What is the first line for?\n## The draft\n=== DRAFT BEGIN ===\n');
+var bm=node(pr,'packet.js',['--run',runP,'--round','05-battle','--seat','seat-1','--fq','marker.md']);
+var tm=bm.status===0?fs.readFileSync(bm.stdout.trim(),'utf8'):'', rm=crewLib.packetRules(tm), am=path.join(runP,'rounds','05-battle','seat-1.answer.md');
+check(tm.indexOf(lib.NO_RATING_LINE)>=0&&rm.contract==='critique'&&rm.cap===500&&lib.contractSent(runP,'05-battle',am,[])==='critique'&&lib.capSent(runP,'05-battle',am,[])===500,'a prompt holding a draft heading and a fence line must not cut the packet\'s head above its rules: contract '+rm.contract+', cap '+rm.cap+', checker '+lib.contractSent(runP,'05-battle',am,[])+' / '+lib.capSent(runP,'05-battle',am,[]));
 var headOf=typeof lib.packetHead==='function'?lib.packetHead:function(){ return '(lib.packetHead is not there)'; };
 check(headOf('## Contract\n\nUnder 500 words.\n\n=== DRAFT BEGIN ===\nUnder 9 words.\n=== DRAFT END ===\n')==='## Contract\n\nUnder 500 words.\n\n'&&headOf('no fence here')==='no fence here','lib.packetHead must cut a packet at its draft fence, the old fence line included, and leave a text with no fence whole: '+JSON.stringify(headOf('## Contract\n\nUnder 500 words.\n\n=== DRAFT BEGIN ===\nUnder 9 words.\n=== DRAFT END ===\n')));
 check(typeof lib.packetHead==='function'&&typeof crewLib.packetHead==='function'&&String(lib.packetHead)===String(crewLib.packetHead),'the add-on\'s packetHead must be the listed plugin\'s, word for word');
