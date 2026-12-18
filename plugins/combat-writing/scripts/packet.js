@@ -108,9 +108,10 @@ if((sfq||sn||nav||fq)&&(cold||finalMode))lib.die('--sfq, --sn, --n and --fq do n
 if(question&&finalMode)lib.die('--question has no place in a final read');
 // --args: the arguments as the person typed them, written whole by the host to an inbox file. In a sparring or debate
 // round code reads `rate` there, among the option words alone (lib.rateAsked); in the draft, a brief, a question or a
-// seat line the word is text. --rate stays for the person's own words asking for a rating.
+// seat line the word is text. --rate stays for the person's own words asking for a rating. An --args that is no file
+// is refused.
 if(args.args===true)lib.die('--args takes a file path');
-if(args.args!==undefined&&!fs.existsSync(args.args))lib.die('--args file not found: '+args.args);
+if(args.args!==undefined&&(!fs.existsSync(args.args)||!fs.statSync(args.args).isFile()))lib.die('--args file not found: '+args.args);
 var rateByWord=args.args!==undefined&&['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args));
 var rerate=args.rerate===true||args.rate===true||rateByWord;
 if(rerate&&finalMode)lib.die('--rate has no place in a final read');

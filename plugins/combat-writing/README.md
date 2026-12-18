@@ -138,11 +138,11 @@ Combat Writing — Learning Producers Inc., Israel Hernandez, founder · combatw
 One command per stage, with `/cw:help`, and `/cw:briefs` and `/cw:runs`, which list your briefs and your runs. The first three run in any order.
 
 - `/cw:help` prints the card, then one keypress picks a stage. `/cw:help all` is the guide; `/cw:help <topic>` one section.
-- `/cw:strategy` stores your draft and your brief (`brief:`). A brief you type is the project's from then on; `brief update:` adds a line.
-- `/cw:sparring` reads the draft; `rate` asks for ratings.
+- `/cw:strategy` stores your draft and brief (`brief:`). A brief you type is the project's from then on; `brief update:` adds a line.
+- `/cw:sparring` reads the draft; `rate` on its own line asks for ratings.
 - `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No rating without `rerate`; an asked rewrite comes first, in full, under a Rewrite badge.
 - `/cw:briefs` lists your briefs.
-- `/cw:runs` lists every run in the project, OPEN or SHIPPED.
+- `/cw:runs` lists every run in the project.
 
 The pieces of a paste go in any order; with no keyword, a one-keypress picker asks. Every command word and every picker is on [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md).
 

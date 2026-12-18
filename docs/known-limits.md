@@ -66,6 +66,14 @@ A canon sentence counts only where its words stand in the page's source as writt
 
 Held by: `tests/champion_check.js`
 
+### A first line of option words is the ask
+
+Id: KL-rate-line
+
+Code reads `rate` from the first non-blank line of what the person typed after the command. A draft whose own first line is made of option words, a one-word title `Rate`, `Cold Rate`, or `Rate question: can we lock the price?`, reads as the command's words, and the round asks every seat for a rating. The forming line ends ", rerate" before any seat starts, so the person sees it then.
+
+Held by: `tests/rate_word_check.js`
+
 ### The stop hook has no live proof
 
 Id: KL-stop

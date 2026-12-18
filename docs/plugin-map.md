@@ -41,7 +41,7 @@ Any of these can sit anywhere in what you type or paste, in any order. The first
 | `sfq:` | | battle | SFQ, synthesis focus question: everyone reads each other plus your question |
 | `seat-2:` | `seat 2:`, `seat2:`, the seat's short name | sparring, battle | a note or question to one seat only; combines with any round word |
 | `run:` | | sparring, battle, champion | returns to a run by a word of its id, or a folder path |
-| `rate` | among the mode words that open the line, read by code from the arguments file; in the draft, a brief or a question it is text | sparring | this read asks for a rating, 1 to 10, never 7, the rating line first; with no `rate` the seats give feedback and no number |
+| `rate` | among the mode words that open the line, read by code from the arguments file; on its own line when the draft follows, since with the draft's words after it it is text and the forming line says so; in the draft, a brief or a question it is text | sparring | this read asks for a rating, 1 to 10, never 7, the rating line first; with no `rate` the seats give feedback and no number |
 | `rerate` | anywhere in the line | battle | this round asks for a new rating, the rating line first |
 | `cold` | | sparring | a read with no brief |
 | `debate` | | sparring | the seats read each other's answers; with `rate`, they rate again |
