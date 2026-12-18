@@ -30,6 +30,8 @@
 //   - CLAUDE.md states the step with the question's exact words, no rerate question, the Other
 //     row, and eight eval cases; RULINGS.md, the record behind it since issue 224, names the
 //     step with its issue and this check, and neither file states the rerate question.
+//   - Battle's Debate option runs `debate rate`, as its label says, and the help says debate rates
+//     again only with `rate`, in sparring's words (the Fable read of 34597fd, finding 5).
 //
 // Run from the repo root:   node tests/approval_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -127,6 +129,9 @@ check(!/yes or no for rerate/i.test(map)&&/then one line for your text, shown ba
 check(/`rerate` counts wherever it sits in the line/.test(battle),'battle: the word `rerate` in the command still counts');
 check(/Pass `--rerate` only when the person asked for `rerate`/.test(battle),'battle: packet.js --rerate is still passed when the person asked');
 files.forEach(function(f){ check(/\*\*Debate: seats re-read and rerate\*\*/.test(f[1]),f[0]+': Debate stays on screen one of the Next picker'); });
+// The Fable read of 34597fd (finding 5): the Debate option is labeled re-read and rerate in all three skills, so each runs `debate rate`.
+check(/Debate runs `\/cw:sparring debate rate` on this run at once \(the option asks for the rating\)/.test(read(path.join(plugin,'skills','battle','SKILL.md'))),'battle: the Debate option runs debate rate, as its label says');
+check(/`debate` shows the seats each other's answers \(with `rate`, they rate again\)/.test(read(path.join(plugin,'skills','help','SKILL.md'))),'help: debate rates again only with rate, in sparring\'s words');
 check(/Debate runs `\/cw:sparring debate rate` on the run at once and asks nothing more \(the option asks for the rating\)/.test(rules),'the rules skill: Debate runs at once, with the rating its label asks for');
 
 // 7. The eval case and its row.

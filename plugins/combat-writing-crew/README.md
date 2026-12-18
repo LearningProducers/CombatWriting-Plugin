@@ -83,7 +83,9 @@ No model id is written in the add-on. For each provider, a seat names a family a
 | openai | OpenAI | GPT line, newest live | OpenAI |
 | mistral | Mistral AI | large and medium lines, newest live | Mistral AI |
 | gemini | Google | Gemini line, newest live, through the OpenAI-compatible endpoint | Google |
-| ollama | Ollama (local) | the model you name in `ollama_model` or `OLLAMA_MODEL`; off when empty | local, not reported by the server |
+| ollama | Ollama (local) | the model you name in `ollama_model` or `OLLAMA_MODEL`; off when both are empty | local, not reported by the server |
+
+Measured live: the two Groq seats, on real rounds (2026-10-24 to 2026-10-27, the measurements under Rate limits and size). Every other provider has no live answer recorded in this repository, and the tests run it against a fake server on localhost. Each is sent the same request body, with `max_tokens` and a temperature of 0.3, and one whose API refuses that body shows as missing every round, with the provider's reason.
 
 ## What it sends where
 

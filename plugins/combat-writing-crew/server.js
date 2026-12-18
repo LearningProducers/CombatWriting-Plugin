@@ -121,7 +121,7 @@ function listSeats(){
         return;
       }
       if(provider.keyless){
-        var named=(process.env[provider.model_prompt_env]||'').trim()||(process.env[provider.model_env]||'').trim();
+        var named=localModelNamed(provider);
         provider.seats.forEach(function(s){
           if(!named){out.push({slot:s.slot,provider:provider.id,provider_name:provider.name,family:s.family,available:false,reason:'off: name the local model in the plugin\'s settings (ollama_model) or in '+provider.model_env+' to turn this seat on'});return;}
           // The name is typed by the person or stands in a variable; it is held to a model id like any other.
@@ -291,6 +291,9 @@ function callProvider(provider,key,seat,systemPrompt,userText,budget,capWords){
 // A seat id is `seat-` and digits, the pattern the listed plugin's seat hook holds a seat to. It is
 // checked before anything else in crew_answer, so an id that is not one never reaches a path.
 var SEAT_ID=/^seat-\d+$/;
+// The local model a keyless seat is named for: the plugin's setting, else the provider's usual variable; empty when neither.
+function localModelNamed(provider){ return (process.env[provider.model_prompt_env]||'').trim()||(process.env[provider.model_env]||'').trim(); }
+
 function answer(args){
   var seatId=String(args.seat===undefined||args.seat===null?'':args.seat);
   if(!SEAT_ID.test(seatId))throw new Error('seat must look like seat-2');
@@ -318,6 +321,13 @@ function answer(args){
   if(!k){
     lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,reason:'no key for '+provider.name+': '+lib.keyHint(provider),key_shape:lib.keyShape(provider),next:lib.keyField(provider).next,field:lib.keyField(provider).field});
     return Promise.resolve({ok:false,seat:seatId,missing:true,reason:'no key for '+provider.name+': '+lib.keyHint(provider)+' The seat is missing this round.'});
+  }
+  // A keyless seat (the local model) is off until a model is named for it, here as at crew_list: a seats.json that
+  // already holds the seat sends nothing while the setting and the variable are both empty.
+  if(provider.keyless&&!localModelNamed(provider)){
+    var offReason='off: name the local model in the plugin\'s settings (ollama_model) or in '+provider.model_env+' to turn this seat on';
+    lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,reason:offReason});
+    return Promise.resolve({ok:false,seat:seatId,missing:true,reason:offReason+'. The seat is missing this round.'});
   }
   // The run folder's wall, before anything is sent: the packet is read and the answer file's place is judged now.
   var packet=lib.readRunText(runDir,packetPath);
@@ -467,6 +477,8 @@ process.stdin.on('data',function(chunk){
     if(!line)return;
     var msg;
     try{msg=JSON.parse(line);}catch(e){send({jsonrpc:'2.0',id:null,error:{code:-32700,message:'parse error'}});return;}
+    // A line that parses to no request object (null, a number, a string, a list) is an invalid request, answered as one.
+    if(!msg||typeof msg!=='object'||Array.isArray(msg)){send({jsonrpc:'2.0',id:null,error:{code:-32600,message:'invalid request: not a JSON object'}});return;}
     if(msg.id===undefined||msg.id===null){ // a notification: nothing to answer
       if(msg.method==='notifications/initialized')log('ready');
       return;

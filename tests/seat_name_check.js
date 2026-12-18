@@ -16,7 +16,9 @@
 //      the log says the field was refused and holds none of its text. A token count that is
 //      no whole number from 0 to a thousand million is not kept, and 0 is kept as 0.
 //   3. THE LOCAL SEAT. A local model named with a line break is not seated. A reply that
-//      renames the local seat leaves it its maker, written for the new name.
+//      renames the local seat leaves it its maker, written for the new name. A local seat
+//      already in seats.json, with no model named in the setting or the variable, is sent
+//      nothing: missing, with the reason, logged.
 //   4. THE FILE. A seats file that already holds such a name (an older add-on wrote it, or a
 //      hand) is held when the plugin reads it: the packet's crew lines, the record, the short
 //      form and the state carry no line of the name's making. An outside seat's name that
@@ -273,6 +275,14 @@ setTimeout(function(){ console.log('FAIL the test did not finish in 150 seconds'
   await s.stop();
   var lo2=outside(runO)[0]||{};
   var crewO=read(node('packet.js',['--rate','--run',runO,'--round','01-sparring','--seat','seat-1']).stdout.trim().split('\n').pop());
+  // The Fable read of 34597fd (finding 8): the local seat already in seats.json, then a server started with no local model
+  // named anywhere. The seat is off: no call goes to the local address, the seat is missing with the reason, and the log says so.
+  s=await start(staged,{});
+  var callsBefore=chatCalls;
+  var off=await s.call('crew_answer',{run:runO,round:'01-sparring',seat:lo.id});
+  await s.stop();
+  var offLine=logOf(runO).split('\n').filter(function(l){return l.indexOf('"crew.failed"')>=0&&l.indexOf('"ollama"')>=0;}).pop()||'';
+  check(3,chatCalls===callsBefore&&off.data.ok===false&&off.data.missing===true&&/^off: /.test(String(off.data.reason))&&/ollama_model/.test(String(off.data.reason))&&/"reason":"off: /.test(offLine),'a local seat in seats.json with no model named should be off: no call, missing with the reason, logged: '+JSON.stringify([chatCalls-callsBefore,off.data,offLine.slice(0,160)]));
   check(3,lo2.model==='llama-test:latest'&&crewO.indexOf('llama-test:latest (the maker of llama-test:latest (local, not reported by the server), served by Ollama (local))')>=0,'a renamed local seat should keep its maker, named for the new id: '+JSON.stringify([lo2.model,lo2.company]));
 
   // ---- 4. THE FILE ---------------------------------------------------------------------------

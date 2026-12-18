@@ -57,6 +57,8 @@
 //     address", the log holds live null and reached false; refused beside --status or --page; any word but no
 //     or unreached is refused; --status 000 points at it; the record, the board and the state carry it; the
 //     skill sends curl's 000 there and keeps --live no for an address that answered.
+//   - The skill's `at:` sentence: the date is cut out of the words and passed as --at (the Fable
+//     read of 34597fd, finding 7); the shell fetch writes to a path in single quotes (finding 13).
 //
 // Run from the repo root:   node tests/champion_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -251,6 +253,9 @@ check(/<h2>The draft · draft-4\.md, a revision · canon-2\.md froze draft-3\.md
 // (6) result, twice; and on a run with no canon.
 var r1=node('champion.js',['--run',run,'--kind','result','--file',inboxFile('r1.result.md','Two replies in a day,\none asking for the appendix.\n')]);
 check(r1.status===0&&/^Result recorded \d{4}-\d\d-\d\d: Two replies in a day, one asking for the appendix\.$/.test(r1.stdout.trim()),'result (1): got '+JSON.stringify(r1.stdout.trim())+' '+r1.stderr);
+// The Fable read of 34597fd (finding 7): the skill said `at:` dates the line but never said to cut it out of the words and pass it as
+// --at, which is the only place champion.js reads a date.
+check(/`result: at: 2026-10-28 Silence\.` dates the line: cut `at: <date>` out of the words, write the words after it to the result file and pass the date as `--at 2026-10-28`; the words after the date are the result\)/.test(fs.readFileSync(path.join(__dirname,'..','plugins','combat-writing','skills','champion','SKILL.md'),'utf8')),'champion skill: an at: date is cut out of the words and passed as --at');
 var r2=node('champion.js',['--run',run,'--kind','result','--file',inboxFile('r2.result.md','Silence.\n'),'--at','2026-10-28']);
 check(r2.status===0&&r2.stdout.trim()==='Result recorded 2026-10-28: Silence.','result (2): got '+JSON.stringify(r2.stdout.trim()));
 var results=champLines(run).filter(function(e){return e.event==='champion.result';});
@@ -303,7 +308,7 @@ check(/Three lines on screen after a `shipped`: the Shipped line, the opener's l
 check(/\.paste\.md/.test(skill)&&/Parse only after that file exists/.test(skill)&&/<slug>\.shipped\.md/.test(skill)&&/<slug>\.result\.md/.test(skill)&&/<slug>\.insight\.md/.test(skill)&&/<slug>\.page\.md/.test(skill),'champion skill: the inbox cut');
 check(/One fetch: never a second, never any other address, never a fetch for `result` or `insight`, never by a script\./.test(skill),'champion skill: one fetch, by the host, for shipped alone');
 // The route (issue 40): a shell fetch when there is a shell, the web tool when there is none, --digest for a digest.
-check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --fail --globoff --proto =http,https --proto-redir =http,https --max-time 30 -w '%{http_code}' -o combat-writing/inbox/<slug>.page.md -- '<address>'`")>=0&&/add `--digest`/.test(skill)&&/pass them as `--status <code>` beside `--page` or `--live no`/.test(skill)&&/`000`[^.]*no response[^.]*pass `--live unreached` and no `--status`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
+check(/by whichever route of your own returns the page as it is/.test(skill)&&skill.indexOf("`curl -sL --fail --globoff --proto =http,https --proto-redir =http,https --max-time 30 -w '%{http_code}' -o 'combat-writing/inbox/<slug>.page.md' -- '<address>'`")>=0&&/add `--digest`/.test(skill)&&/pass them as `--status <code>` beside `--page` or `--live no`/.test(skill)&&/`000`[^.]*no response[^.]*pass `--live unreached` and no `--status`/.test(skill),'champion skill: the route must name the shell fetch, the web tool as the fallback, and --digest');
 // An error status is no page (card 625): --fail makes curl exit with an error on a 404 or a 500 and keep the
 // error page out of the file, and the skill names that exit among the cases for --live no.
 check(/an HTTP error status, which `--fail` turns into an error exit/.test(skill),'champion skill: must say an HTTP error status is a fetch that exits with an error, so --live no');

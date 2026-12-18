@@ -7,7 +7,7 @@ Combat Writing is a plugin for Claude Code, named `cw`. A crew of fresh AI reade
 
 It runs inside your session: two fresh readers, on models of the company your session runs on. The plugin itself holds no keys, and its scripts make no outside call.
 
-It is source-available and not made or endorsed by Anthropic.
+It is source-available.
 
 ## Install
 
@@ -75,6 +75,7 @@ The Claude Code version the install line needs: [Install and manage plugins](htt
 |---|---|---|
 | Scripts, skills, agents, prompts, configuration, tests, workflows, and the Markdown files outside the paths below | PolyForm Shield 1.0.0 | `LicenseRef-PolyForm-Shield-1.0.0` |
 | Methodology prose and documentation under `docs/` and `plugins/combat-writing/method/` | CC BY-NC-SA 4.0 | `CC-BY-NC-SA-4.0` |
+| Fonts under `plugins/combat-writing/fonts/` | SIL Open Font License 1.1 | `OFL-1.1` |
 
 Full texts in [LICENSES/](LICENSES/); the notices and what Learning Producers Inc. claims in [NOTICE](NOTICE). Combat Writing is a brand of Learning Producers Inc.; no trademark license is granted. Contributions are not accepted yet: [CONTRIBUTING.md](CONTRIBUTING.md).
 

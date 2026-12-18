@@ -126,6 +126,9 @@
 //     the counts, the listed plugin's checker fails the cut file on its first line, and the record and the board
 //     mark the failed read "truncated at N words" (600 there, the cap that packet was sent). A critique read through the add-on carries no
 //     RATING line and passes the critique contract.
+//   - A line on stdin that parses to no object (null, a number, a string, a list) is answered
+//     -32600 with id null, and the server answers the next request (the Fable read of 34597fd,
+//     finding 11).
 //
 // Run from the repo root:   node tests/crew_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -1026,6 +1029,25 @@ fake.listen(0,'127.0.0.1',function(){
     check(!!scrubbedCap&&scrubbedCap.kind==='output'&&scrubbedCap.limit===1000&&scrubbedCap.requested===1513&&lib.scrubIds(capMessage('qwen/x',1000)).indexOf('TESTORG')<0,'scrubIds: the cap refusal\'s numbers survive the scrub and the id does not');
     var src=fs.readFileSync(path.join(crewDir,'server.js'),'utf8')+fs.readFileSync(path.join(crewDir,'crew-lib.js'),'utf8')+fs.readFileSync(path.join(crewDir,'providers.json'),'utf8');
     check(!/gpt-oss-120b|qwen3|grok-\d|sonar-[a-z]|gpt-4|gpt-5|mistral-large-\d|gemini-\d/.test(src),'a model id is pinned in the add-on');
+  }).then(function(){
+    // The Fable read of 34597fd (finding 11): a line that parses to no object (null, a number, a string, a list) ended the
+    // server on its `msg.id`. Each is answered -32600 with id null, and the server still answers the request after them.
+    return new Promise(function(resolve){
+      var child=cp.spawn(process.execPath,[path.join(staged,'server.js')],{cwd:proj,env:baseEnv,stdio:['pipe','pipe','pipe'],timeout:CHILD_MS});
+      var out='', err='';
+      child.stdout.setEncoding('utf8'); child.stdout.on('data',function(d){out+=d;});
+      child.stderr.setEncoding('utf8'); child.stderr.on('data',function(d){err+=d;});
+      child.stdin.on('error',function(){});
+      child.on('exit',function(){
+        var msgs=out.split('\n').filter(Boolean).map(function(l){try{return JSON.parse(l);}catch(e){return {};}});
+        var invalid=msgs.filter(function(m){return m.id===null&&m.error&&m.error.code===-32600;}).length;
+        var answered=msgs.filter(function(m){return m.id===7&&m.result;}).length;
+        check(invalid===4&&answered===1&&!/TypeError/.test(err),'a line that is no object: four -32600 answers with id null and the next request answered, got '+invalid+' and '+answered+(/TypeError/.test(err)?', and a TypeError: '+err.split('\n').filter(function(l){return /TypeError/.test(l);})[0]:''));
+        resolve();
+      });
+      child.stdin.write('null\n5\n"x"\n[]\n'+JSON.stringify({jsonrpc:'2.0',id:7,method:'initialize',params:{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'crew_check',version:'1'}}})+'\n');
+      setTimeout(function(){ child.stdin.end(); },500);
+    });
   }).catch(function(err){
     failures.push('unexpected: '+(err&&err.stack||err));
   }).then(function(){

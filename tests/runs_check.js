@@ -21,6 +21,9 @@
 //     sparring and champion skills read `run:` as a folder or a word; the help has "Returning and
 //     starting fresh", the command and the topic; the rules skill, both READMEs and CLAUDE.md name
 //     the seventh command and the runs script.
+//   - runs.js --pick names a run left after a debate as the sparring stage and one left after the
+//     final reads as the battle stage, so every stage is one the runs skill names (the Fable read of
+//     34597fd, finding 6).
 //
 // Run from the repo root:   node tests/runs_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -118,6 +121,12 @@ check(pe.status===0&&pe.stdout==='[]\n','runs.js --pick on an empty project: [] 
 fs.rmSync(emptyRoot,{recursive:true,force:true});
 var before3=read(path.join(run3,'log.jsonl')); node('runs.js',['--pick']);
 check(read(path.join(run3,'log.jsonl'))===before3,'runs.js --pick logs nothing');
+// The Fable read of 34597fd (finding 6): a run left after a debate or the final reads gave the stage `debate` or `final`, which
+// the runs skill has no rule for. A debate is a sparring round and the final reads are battle's, so --pick names those two stages.
+fs.mkdirSync(path.join(run4,'rounds','02-debate'),{recursive:true}); fs.mkdirSync(path.join(run3,'rounds','02-final'),{recursive:true});
+var pkd=JSON.parse(node('runs.js',['--pick']).stdout), byId={}; pkd.forEach(function(e){byId[e.id]=e;});
+check(byId[path.basename(run4)]&&byId[path.basename(run4)].stage==='sparring'&&byId[path.basename(run3)]&&byId[path.basename(run3)].stage==='battle','runs.js --pick: a debate round is the sparring stage and a final round the battle stage: '+pkd.map(function(e){return e.slug+'='+e.stage;}).join(' '));
+check(pkd.every(function(e){return ['sparring','battle','none'].indexOf(e.stage)>=0;}),'runs.js --pick: every stage is one the runs skill names');
 
 // 3. The Next line names the run.
 var n2=node('render-record.js',['--run',run2,'--next']);

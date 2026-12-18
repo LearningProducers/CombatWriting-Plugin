@@ -32,6 +32,9 @@
 //     plugins/, tests/, .github/ or screen/ (folders whose names open with a dot are not entered) marks a
 //     quoted span as the words a decision was made in (the markers are listed below). CLAUDE.md
 //     is held like the rest since its two such spans were restated on the owner's word (issue 252).
+//   - The add-on's README names the provider seats measured live and says the rest have no live
+//     answer recorded; the ollama_model text and the README row say the seat is off only when the
+//     variable OLLAMA_MODEL names no model either (the Fable read of 34597fd, findings 12 and 8).
 //
 // Run from the repo root:   node tests/truth_pages_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -183,6 +186,10 @@ check(!!declared&&JSON.stringify(declared)===JSON.stringify(hosts.slice().sort()
 // where the model is named, must not promise for Ollama that nothing leaves the machine.
 var ollamaText=String(((crew.userConfig||{}).ollama_model||{}).description||'');
 check(ollamaText.length>0&&!/nothing leaves/i.test(ollamaText)&&/to localhost only/.test(ollamaText)&&/is Ollama's/.test(ollamaText),'the add-on\'s plugin.json: the ollama_model text must say the packet goes to localhost only and that what Ollama does with it is Ollama\'s, and must not say nothing leaves the machine: '+JSON.stringify(ollamaText));
+// The Fable read of 34597fd (finding 12): the README says which provider seats were measured live and that the rest have no live answer recorded.
+check(/^Measured live: the two Groq seats, on real rounds \(2026-10-24 to 2026-10-27, the measurements under Rate limits and size\)\. Every other provider has no live answer recorded in this repository, and the tests run it against a fake server on localhost\. Each is sent the same request body, with `max_tokens` and a temperature of 0\.3, and one whose API refuses that body shows as missing every round, with the provider's reason\.$/m.test(crewReadme)&&/temperature:0\.3/.test(read(PLUGINS[1]+'/server.js')),'the add-on README: which provider seats were measured live, the rest named as having no live answer recorded');
+// The Fable read of 34597fd (finding 8b): the server reads OLLAMA_MODEL when the option is empty, so empty alone does not turn the seat off.
+check(/Empty leaves the Ollama seat off, unless the variable OLLAMA_MODEL names a model\./.test(ollamaText)&&/`ollama_model` or `OLLAMA_MODEL`; off when both are empty/.test(crewReadme),'the ollama_model text and the add-on README: empty leaves the seat off only when OLLAMA_MODEL is unset too');
 manifests.forEach(function(m,i){ check(!/nothing leaves your machine|never leaves your machine/i.test(JSON.stringify(m)),PLUGINS[i]+'/.claude-plugin/plugin.json: says nothing leaves your machine; a manifest says where the plugin sends and no more'); });
 check(/What Ollama does with a packet is Ollama's\./.test(privacy),'PRIVACY.md: must say that what Ollama does with a packet is Ollama\'s');
 check(!!cw.network&&Array.isArray(cw.network.hosts)&&cw.network.hosts.length===0,'the cw plugin\'s plugin.json: network.hosts must be an empty list, the plugin reaches no host: '+JSON.stringify(cw.network));
