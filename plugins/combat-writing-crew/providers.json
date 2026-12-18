@@ -85,7 +85,7 @@
       "key_prompt_env": "CW_CREW_MISTRAL_KEY",
       "key_name": "MISTRAL_API_KEY",
       "key_option": "mistral_api_key",
-      "seats": [ { "slot": "mistral", "family": "Mistral's large line", "vendor": "mistral", "match": "^mistral-(large|medium)", "prefer": "newest" } ],
+      "seats": [ { "slot": "mistral", "family": "Mistral's large and medium lines", "vendor": "mistral", "match": "^mistral-(large|medium)", "prefer": "newest" } ],
       "budget": { "tpm_ceiling": 7700, "hard_cap": 8000, "floor": 1200, "ceiling": 2800, "rpm": 30 }
     },
     {

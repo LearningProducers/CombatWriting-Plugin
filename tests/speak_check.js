@@ -201,6 +201,18 @@ check(/voice file for seat-2 not rendered: fake say: refused Ava \(Premium\); th
 check(J(Object.keys(vj3.renders['seat-1']))===J(['Allison (Enhanced)','Zoe (Premium)','Nathan (Enhanced)'])&&vj3.renders_failed['seat-1']['Ava (Premium)']==='fake say: refused Ava (Premium)'&&!vj3.renders['seat-2']&&!fs.existsSync(path.join(rd,'seat-1.ava-premium.m4a')),'a failed extra voice: recorded in renders_failed and skipped, the seat keeps its other voices; a seat whose own voice failed gets no extras: '+J([vj3.renders['seat-1']&&Object.keys(vj3.renders['seat-1']),vj3.renders_failed]));
 check(logOf(run).some(function(e){return e.event==='voices.rendered'&&e.failed&&e.failed['seat-2'];}),'a failed seat: on the log line');
 
+// 3b. The reason is the engine's own, whatever the pipe did (the review of 1908b99: under load the reason read
+// EPIPE). An engine that refuses a voice exits before it has read its text; with a text longer than a pipe holds,
+// the call carries a pipe error beside the engine's exit every time, and the reason recorded is still the
+// engine's words. One word of 300,000 letters is one word to every cap.
+var shortAnswer=read(path.join(rd,'seat-2.answer.md'));
+write(path.join(rd,'seat-2.answer.md'),'RATING: 6/10\nNot send-ready: '+'a'.repeat(300000)+'.\n');
+var r3b=speak(['--run',run,'--round','01-battle'],{FAKE_SAY_FAIL_VOICE:'Ava (Premium)'},fake);
+var vj3b=JSON.parse(read(path.join(rd,'voices.json')));
+check(r3b.status===0&&vj3b.failed['seat-2']==='fake say: refused Ava (Premium)','a refusal before the text is read: the reason is the engine\'s words, never the pipe\'s error: '+J(vj3b.failed));
+check(/voice file for seat-2 not rendered: fake say: refused Ava \(Premium\);/.test(r3b.stderr)&&!/EPIPE/.test(r3b.stderr),'a refusal before the text is read: stderr names the engine\'s words: '+J(r3b.stderr.slice(0,300)));
+write(path.join(rd,'seat-2.answer.md'),shortAnswer);
+
 // 4. No quality voice installed
 var r4=speak(['--run',run,'--round','01-battle'],{FAKE_SAY_NONE:'1'},fake);
 var sk=logOf(run).filter(function(e){return e.event==='voices.skipped';});
@@ -267,6 +279,19 @@ fs.rmSync(tmp,{recursive:true,force:true});
 var slib=require(path.join(scripts,'lib.js'));
 [['Use `2**10` seats.','Use 2**10 seats.'],['Call `__init__` first.','Call __init__ first.'],['The seats are 2**10 in all.','The seats are 2**10 in all.'],['The close is **soft** and *late*.','The close is soft and late.'],['Keep a_snake_case_word.','Keep a_snake_case_word.']].forEach(function(c){
   check(slib.spokenPlain(c[0])===c[1],'spoken text: '+JSON.stringify(c[0])+' should read '+JSON.stringify(c[1])+', got '+JSON.stringify(slib.spokenPlain(c[0])));
+});
+// A code span with backticks inside it keeps them, and a long run of backticks with no partner is read at once
+// (the cross-read of a2a59d2: the voice's reader kept its own copy of a pattern that reread such a run once for
+// every character of it and every length under it; 4,000 backticks took 6.2 s and 8,000 took 49 s). Each run is
+// timed in a process of its own under a limit, so a stall fails here and never holds the suite.
+[['Read ``a`b`` aloud.','Read a`b aloud.'],['Odd ```x`` run.','Odd `x run.'],['A lone ` mark and `one` span.','A lone  mark and one span.'],['Keep `*stars*` and drop *these*.','Keep *stars* and drop these.']].forEach(function(c){
+  check(slib.spokenPlain(c[0])===c[1],'spoken text, code spans: '+JSON.stringify(c[0])+' should read '+JSON.stringify(c[1])+', got '+JSON.stringify(slib.spokenPlain(c[0])));
+});
+[['8,000 backticks',"'`'.repeat(8000)"],['200,000 backticks',"'`'.repeat(200000)"],['200,000 backticks after a letter each',"'a`'.repeat(100000)"],['runs of every length up to 600',"(function(){ var o=''; for(var q=1;q<=600;q++)o+='`'.repeat(q)+'a'; return o; })()"]].forEach(function(c){
+  var src='var lib=require('+JSON.stringify(path.join(scripts,'lib.js'))+'); var t=Date.now(); var out=lib.spokenPlain("RATING: 4/10\\nThe ask hides. "+'+c[1]+',"I hold. "+'+c[1]+'); process.stdout.write(String(Date.now()-t)+" "+(out.indexOf("`")<0?"clean":"backticks left"));';
+  var r=cp.spawnSync(process.execPath,['-e',src],{encoding:'utf8',timeout:20000});
+  var parts=String(r.stdout||'').split(' ');
+  check(r.status===0&&parseInt(parts[0],10)<5000&&parts.slice(1).join(' ')==='clean','spoken text, '+c[0]+': read at once with every backtick dropped; got status '+r.status+(r.error?' '+r.error.code:'')+', '+JSON.stringify(r.stdout)+' '+String(r.stderr||'').slice(0,200));
 });
 if(failures.length){ console.log('speak_check: '+failures.length+' failure(s), '+(passes+failures.length)+' checks'); failures.forEach(function(f){console.log('  FAIL '+f);}); }
 else console.log('speak_check: all passed, '+passes+' checks');

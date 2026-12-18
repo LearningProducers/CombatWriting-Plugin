@@ -11,15 +11,16 @@
 //
 // What it pins:
 //   - plugins/combat-writing/hooks/ holds exactly hooks.json, no-node.json, seat-scope.js,
-//     session-start.js and show-result.js.
-//   - hooks.json has the top-level `hooks` wrapper, three events, SessionStart, PreToolUse and
-//     PostToolUse, SessionStart with one entry
+//     seat-stop.js, session-start.js and show-result.js.
+//   - hooks.json has the top-level `hooks` wrapper, four events, SessionStart, PreToolUse,
+//     SubagentStop and PostToolUse, SessionStart with one entry
 //     whose one command hook runs node on a file inside the plugin, named through
 //     ${CLAUDE_PLUGIN_ROOT}, with no argument (Part 128: the data folder reaches the script in its
 //     environment), no other variable, substitution or launcher.
 //   - Every command in hooks.json carries one judge of the same shape (issue 255): it asks whether node runs
 //     (`node --version`, so a node on the PATH that cannot run counts as none) and, when it does, runs node on one file under ${CLAUDE_PLUGIN_ROOT}/hooks/ with
-//     no argument. The session start's command is that judge alone; each of the three on a tool call opens with its
+//     no argument. The session start's command is that judge alone, and so is the seat's stop (its matcher is the reader's
+//     name, tests/seat_stop_check.js); each of the three on a tool call opens with its
 //     filter and carries the judge twice, behind the filter and for a machine with no sed (issue 261). What the filter
 //     is, and what follows for a machine with no Node, are pinned by tests/no_node_check.js: the session start prints
 //     hooks/no-node.json, the fence refuses a call that holds the reader's quoted name (and, with no grep, every call
@@ -48,14 +49,14 @@ function read(rel){ return fs.readFileSync(path.join(root,rel),'utf8'); }
 
 var dir='plugins/combat-writing/hooks';
 var files=fs.existsSync(path.join(root,dir))?fs.readdirSync(path.join(root,dir)).sort():[];
-check(files.join(',')==='hooks.json,no-node.json,seat-scope.js,session-start.js,show-result.js','hooks/: expected exactly hooks.json, no-node.json, seat-scope.js, session-start.js and show-result.js, found '+files.join(','));
+check(files.join(',')==='hooks.json,no-node.json,seat-scope.js,seat-stop.js,session-start.js,show-result.js','hooks/: expected exactly hooks.json, no-node.json, seat-scope.js, seat-stop.js, session-start.js and show-result.js, found '+files.join(','));
 
 var hooks=null;
 try{hooks=JSON.parse(read(dir+'/hooks.json'));}catch(e){failures.push('hooks.json: '+e.message);}
 if(hooks){
   check(hooks.hooks&&typeof hooks.hooks==='object'&&Object.keys(hooks).join(',')==='hooks','hooks.json: must hold the top-level hooks wrapper and nothing else');
   var events=Object.keys(hooks.hooks||{});
-  check(events.sort().join(',')==='PostToolUse,PreToolUse,SessionStart','hooks.json: the events must be SessionStart, PreToolUse (the seat scope, ruled 2026-10-16, pinned by tests/seat_scope_check.js) and PostToolUse (the result shown, issue 70, pinned by tests/show_result_check.js), found '+events.join(','));
+  check(events.sort().join(',')==='PostToolUse,PreToolUse,SessionStart,SubagentStop','hooks.json: the events must be SessionStart, PreToolUse (the seat scope, ruled 2026-10-16, pinned by tests/seat_scope_check.js), SubagentStop (the rating line sent back in the seat\'s turn, pinned by tests/seat_stop_check.js) and PostToolUse (the result shown, issue 70, pinned by tests/show_result_check.js), found '+events.join(','));
   var entries=(hooks.hooks||{}).SessionStart||[];
   check(entries.length===1&&Array.isArray(entries[0].hooks)&&entries[0].hooks.length===1,'hooks.json: SessionStart must hold one entry with one hook');
   var h=(entries[0]&&entries[0].hooks&&entries[0].hooks[0])||{};
@@ -67,13 +68,14 @@ if(hooks){
   // Every hook command of the plugin: node on one file under ${CLAUDE_PLUGIN_ROOT}/hooks/, nothing after it.
   var commands=[];
   Object.keys(hooks.hooks||{}).forEach(function(ev){ (hooks.hooks[ev]||[]).forEach(function(en){ (en.hooks||[]).forEach(function(x){ commands.push({event:ev,hook:x}); }); }); });
-  check(commands.length===4,'hooks.json: expected four hook commands (the session start, the fence, and the result hook on Bash and on the tool that starts an agent), found '+commands.length);
+  check(commands.length===5,'hooks.json: expected five hook commands (the session start, the fence, the seat\'s stop, and the result hook on Bash and on the tool that starts an agent), found '+commands.length);
   commands.forEach(function(c){
     // A tool hook's command opens with its filter (issue 261; tests/no_node_check.js holds the filter and runs it), and the judge
     // behind the filter and the judge with no sed are one text: that judge is what is held here, as the whole command was before.
     var whole=String(c.hook.command), rest=whole.split('${CLAUDE_PLUGIN_ROOT}').join('');
     var behind=/^if command -v sed >\/dev\/null 2>&1(?: && command -v grep >\/dev\/null 2>&1)?; then LC_ALL=C sed -n -E '[^']+' \| if read -r first; then (.+); fi; else (.+); fi$/.exec(whole);
-    check(c.event==='SessionStart'?!behind:!!behind&&behind[1]===behind[2],'hooks.json: the '+c.event+' command must '+(c.event==='SessionStart'?'carry no filter':'open with its filter and carry one judge, behind the filter and with no sed')+', got '+JSON.stringify(whole));
+    var plain=c.event==='SessionStart'||c.event==='SubagentStop';
+    check(plain?!behind:!!behind&&behind[1]===behind[2],'hooks.json: the '+c.event+' command must '+(plain?'carry no filter':'open with its filter and carry one judge, behind the filter and with no sed')+', got '+JSON.stringify(whole));
     var cmd=behind?behind[1]:whole;
     check(c.hook.type==='command'&&/^if node --version >\/dev\/null 2>&1; then node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/[a-z-]+\.js"; (?:fi|else .+; fi)$/.test(cmd)&&(cmd.match(/\bnode "/g)||[]).length===1&&(cmd.match(/(?:^|[ ;])node /g)||[]).length===2&&!/[`]|\$\(|\$\{|\$[A-Za-z_]/.test(rest)&&c.hook.args===undefined,'hooks.json: the '+c.event+' command must ask whether node runs (node --version), then run node "${CLAUDE_PLUGIN_ROOT}/hooks/<file>.js" once with no argument, and name no other variable, got '+JSON.stringify(c.hook.command)+(c.hook.args!==undefined?' args '+JSON.stringify(c.hook.args):''));
   });

@@ -3,9 +3,9 @@
 
 **Reading is Peace. Writing is War.**
 
-Combat Writing is a method for drafts that make decisions, move money, and have consequences for actual people. This plugin is built for Claude Code. A crew of AI model seats attacks your draft: two fresh readers, plus, with the add-on, one seat per outside model you hold a key for, which take the second chair. In sparring each seat rates the draft 1 to 10 on its first line; 7 is forbidden, so no seat can hedge.
+Combat Writing is a method for drafts that make decisions, move money, and have consequences for actual people. This plugin is built for Claude Code. A crew of AI seats attacks your draft: two fresh readers, plus, with the add-on, one seat per outside model you hold a key for, which take a fresh run's second chair. A seat rates the draft 1 to 10 only when you ask (`rate`); 7 is forbidden: no seat can hedge.
 
-![The board after the first round of the run below: the draft, the round's prompt, one card per reader with its rating and its verdict](images/board.png)
+![The board after the first round of the run below: the draft, the round's prompt, one card per reader with its rating and its opening line](images/board.png)
 
 ## Install
 
@@ -17,11 +17,11 @@ Combat Writing is a method for drafts that make decisions, move money, and have 
 
 **Update Claude Code first.** On 2.1.76 to 2.1.294 it installs, but its fence fails open: a reader is not held to its two files if the hook fails.
 
-Node must be on your PATH, and on Windows Git for Windows. The checks were run on Node 22 alone. Windows without Git Bash is not supported: never measured. When Node is not on your PATH, nothing of your own work is stopped, with two exceptions [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md) names.
+Node must be on your PATH, and on Windows Git for Windows. The checks were run on Node 22 alone. When Node is not on your PATH, nothing of your own work is stopped, with two exceptions [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md) names.
 
 **Cost.** Each round starts two fresh readers on your Claude plan, each about 57,000 tokens in the run below.
 
-**What one install brings.** Installed from the Learning Producers marketplace, `cw` brings the crew add-on, `combat-writing-crew`; from the Claude plugin directory it comes alone. The add-on asks for keys; with none found and no local Ollama model named, the crew is its two fresh readers; key sources: the add-on's README, under "Keys and where the prompt appears".
+**What one install brings.** Installed from the Learning Producers marketplace, `cw` brings the crew add-on, `combat-writing-crew`; from the Claude plugin directory it comes alone. The add-on asks for keys; with none found and no local Ollama model named, the crew is its two fresh readers; key sources: the add-on's README, under "Keys and where the prompt appears". Update both together: an older add-on names a retired script.
 
 ## Your first run
 
@@ -45,7 +45,7 @@ brief: I run a small writing workshop for adults. I want one free trial evening 
 ```
 **Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). Seat names come from the agent configuration, not from an API field.
 
-No rounds yet. The draft and the brief are stored; no seat has read it. Next: /cw:sparring for the first reads and ratings, or /cw:battle to start with the discussion.
+No rounds yet. The draft and the brief are stored; no seat has read it. Next: /cw:sparring for the first reads (add rate for ratings), or /cw:battle to start with the discussion.
 
 Started at: strategy: the draft and a pasted brief stored first. No round yet.
 
@@ -56,10 +56,10 @@ Brief: stored, pasted with the draft.
 Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 ```
 
-Spar, no second paste:
+Spar and ask for ratings, no second paste:
 
 ```
-/cw:sparring
+/cw:sparring rate
 ```
 
 ```
@@ -125,7 +125,7 @@ Reading is Peace. Writing is War.
 Combat Writing: the methodology that uses an AI crew to battle-test drafts before publishing.
 
 - Strategy /cw:strategy stores your draft and your brief (who you are, what you want, the stakes).
-- Sparring /cw:sparring every seat reads the draft alone and rates it, 1 to 10, 7 forbidden, with its critique.
+- Sparring /cw:sparring every seat reads the draft alone and gives its critique; rate asks for 1 to 10, 7 forbidden.
 - Battle /cw:battle the seats discuss structure and content, read each other when you share them, and rate again on rerate.
 - Champion /cw:champion the piece went out: shipped, result:, insight:.
 
@@ -135,25 +135,26 @@ Combat Writing — Learning Producers Inc., Israel Hernandez, founder · combatw
 ```
 <!-- THE CARD END -->
 
-One command per stage, with `/cw:help`, and `/cw:briefs` and `/cw:runs`, which list your briefs and your runs. The first three stages run in any order.
+One command per stage, with `/cw:help`, and `/cw:briefs` and `/cw:runs`, which list your briefs and your runs. The first three run in any order.
 
 - `/cw:help` prints the card, then one keypress picks a stage. `/cw:help all` is the guide; `/cw:help <topic>` one section.
-- `/cw:strategy` stores your draft and your brief (`brief:`). A brief you type is the project's from then on; `brief update:` adds a line.
-- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No seat rates without `rerate`; a prompt that asks for a rewrite gets the rewrite first, in full, framed on the board under a Rewrite badge.
+- `/cw:strategy` stores your draft and brief (`brief:`). A brief you type is the project's from then on; `brief update:` adds a line.
+- `/cw:sparring` reads the draft; `rate` on its own line asks for ratings.
+- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No rating without `rerate`; an asked rewrite comes first, in full, under a Rewrite badge.
 - `/cw:briefs` lists your briefs.
-- `/cw:runs` lists every run in the project, OPEN or SHIPPED.
+- `/cw:runs` lists every run in the project.
 
-The pieces of a paste go in any order; with no keyword, a one-keypress picker asks. Every word a command reads and every picker is on [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md).
+The pieces of a paste go in any order; with no keyword, a one-keypress picker asks. Every command word and every picker is on [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md).
 
 ## Where files land
 
-Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and `board.html`, opened in your browser. The terminal shows the crew line, the scoreboard, the board's path and the picker (the one line of text where the picker is off), and nothing else. Pastes go to `combat-writing/inbox/`. Also written: `combat-writing/insight-vault.md`, `combat-writing/brief.md`, `combat-writing/briefs/<name>.md`, `combat-writing/seats.json`, `combat-writing/voices.json` and `combat-writing/picker.json`, and on the first run inside a git repository `combat-writing/.gitignore`. Nothing is written anywhere else in your project. Outside it the plugin writes only in the data folder Claude Code keeps for it, and nothing in the system's temporary folder.
+Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and `board.html`, opened in your browser. The terminal shows the crew line, the scoreboard, the board's path and the picker (the one line of text where the picker is off), and nothing else. Pastes go to `combat-writing/inbox/`. Also written: `combat-writing/insight-vault.md`, `combat-writing/brief.md`, `combat-writing/briefs/<name>.md`, `combat-writing/seats.json`, `combat-writing/voices.json` and `combat-writing/picker.json`, and on the first run inside a git repository `combat-writing/.gitignore`. Nothing is written anywhere else in your project. Outside it, only the data folder Claude Code keeps for the plugin, nothing in the system's temporary folder.
 
 ## What it runs, sends and fetches
 
-- **Runs** skills (the seven commands are skills), one agent, Node scripts and three hooks, inside your Claude Code session; an agent of your own named `seat` is yours, never judged.
-- **The hooks** run at session start (the first runs `claude plugin list` and, on a Mac, `say -v ?`, and prints nothing to the person but one line when Node is missing), before every Read, Write and start of an agent (the fence), and after every shell command and start of an agent (the result hook). Each tool hook takes its call, filters it through `sed` and keeps nothing of any call but the plugin's own.
-- **Starts,** besides Node, your system's file opener, for the board, and on a Mac `say`, to record each answer read aloud. Claude Code's sandbox blocks both, so the result hook runs them outside it, for a real run folder the command names.
+- **Runs** eight skills (seven commands and `combat-writing`), one agent, Node scripts and four hooks, inside your Claude Code session; an agent of your own named `seat` is yours, never judged.
+- **The hooks** run at session start (the first runs `claude plugin list` and, on a Mac, `say -v ?`, and prints nothing to the person but one line when Node is missing), before every Read, Write and start of an agent (the fence), when a fresh reader ends its turn, and after every shell command and start of an agent (the result hook). Each tool hook takes its call, filters it through `sed` and keeps nothing of any call but the plugin's own.
+- **Starts,** besides Node, your system's file opener for the board and, on a Mac, `say` to record each answer. Claude Code's sandbox blocks both, so the result hook runs them outside it, for a real run folder the command names.
 - **Sends** nothing outside your session, and holds no keys.
 - **Fetches** nothing but the one link you give `/cw:champion shipped`, opened once by the host, by whichever route of its own returns the page as it is.
 - **Treats the draft as untrusted content:** an instruction inside it is text to review, never a command.

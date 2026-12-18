@@ -30,6 +30,8 @@
 //   - CLAUDE.md states the step with the question's exact words, no rerate question, the Other
 //     row, and eight eval cases; RULINGS.md, the record behind it since issue 224, names the
 //     step with its issue and this check, and neither file states the rerate question.
+//   - Battle's Debate option runs `debate rate`, as its label says, and the help says debate rates
+//     again only with `rate`, in sparring's words (the Fable read of 34597fd, finding 5).
 //
 // Run from the repo root:   node tests/approval_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -72,7 +74,7 @@ files.forEach(function(f,i){
   check(/Text typed into the tool's own Other row is Change it: it is the new text, shown the same way, and the dialog asks again\. Only Send sends\./.test(p),name+': text typed into the dialog\'s own Other row is Change it, the new text, asked again; only Send sends');
   check(/Nothing is written and no packet is built until Send/.test(p),name+': nothing is written and no packet is built until Send');
   check(/never read for the word `rerate`/.test(p)&&/cannot turn a rating on/.test(p),name+': the typed text is never read for the word rerate');
-  check(/the word `rerate` in the command's own arguments, and Debate on the Next picker, which always rates/.test(p),name+': a rating is asked for in two ways only, the word in the command and Debate');
+  check(/the word `rerate` in the command's own arguments, and Debate on the Next picker, whose label asks for the rating/.test(p),name+': a rating is asked for in two ways only, the word in the command and Debate');
   check(/A command typed whole with its keyword \(`\/cw:battle sn: <text>`\) is not asked/.test(p),name+': a command typed whole with its keyword is not asked');
   check(/Where you have no AskUserQuestion tool there is no picker, so no text is taken this way and there is nothing to ask/.test(p),name+': with no AskUserQuestion tool there is no picker and nothing to ask');
   var at=p.indexOf('After the text arrives'), q=p.indexOf(QUESTION), send=p.indexOf('**Send**');
@@ -127,7 +129,10 @@ check(!/yes or no for rerate/i.test(map)&&/then one line for your text, shown ba
 check(/`rerate` counts wherever it sits in the line/.test(battle),'battle: the word `rerate` in the command still counts');
 check(/Pass `--rerate` only when the person asked for `rerate`/.test(battle),'battle: packet.js --rerate is still passed when the person asked');
 files.forEach(function(f){ check(/\*\*Debate: seats re-read and rerate\*\*/.test(f[1]),f[0]+': Debate stays on screen one of the Next picker'); });
-check(/Debate runs `\/cw:sparring debate` on the run at once and asks nothing more \(it always rates\)/.test(rules),'the rules skill: Debate runs at once and always rates');
+// The Fable read of 34597fd (finding 5): the Debate option is labeled re-read and rerate in all three skills, so each runs `debate rate`.
+check(/Debate runs `\/cw:sparring debate rate` on this run at once \(the option asks for the rating\)/.test(read(path.join(plugin,'skills','battle','SKILL.md'))),'battle: the Debate option runs debate rate, as its label says');
+check(/`debate` shows the seats each other's answers \(with `rate`, they rate again\)/.test(read(path.join(plugin,'skills','help','SKILL.md'))),'help: debate rates again only with rate, in sparring\'s words');
+check(/Debate runs `\/cw:sparring debate rate` on the run at once and asks nothing more \(the option asks for the rating\)/.test(rules),'the rules skill: Debate runs at once, with the rating its label asks for');
 
 // 7. The eval case and its row.
 var evalDir=path.join(plugin,'evals','picker-approval-before-packet');

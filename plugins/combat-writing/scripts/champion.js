@@ -4,7 +4,7 @@
 // only writer of canon, results and the vault.
 //
 //   node champion.js --run <run folder> --kind shipped|result|insight --file <inbox file>
-//                    [--page <inbox file> [--digest]] [--live no] [--at <time>]
+//                    [--page <inbox file> [--digest]] [--live no|unreached] [--at <time>]
 //   node champion.js --run <run folder> --next
 //
 // Everything the person typed reaches this script as a file cut from the inbox, never as inline
@@ -19,11 +19,12 @@
 //   it by string; the rest of the words are the channel ("LinkedIn post", "email to Dana Ruiz").
 //   The page: the host opens the address once, by its own route (a shell fetch, or its web tool
 //   when it has no shell), and saves what came back whole; --page hands that file here and is
-//   the proof the link was live, an HTML page reduced to its text (lib.pageText) and measured by
-//   lib.canonMatch against the canon paragraph by paragraph; --page with --digest says the
+//   the proof the link was live, and its source is searched for the canon sentence by sentence
+//   (lib.canonMatch: N of M in the page's source, or cannot tell); --page with --digest says the
 //   host's tool returned a digest, not the page, which is recorded and never measured (issue 40);
-//   --live no says the host opened the address and got no page; neither, with an address, is
-//   recorded as not checked. This script never fetches. Logs champion.shipped with page_kind
+//   --live no says the host opened the address and got a response that was no page; --live unreached
+//   says no response came at all, which is recorded as not checked (reached: false), never as
+//   not live; neither flag, with an address, is recorded as not checked. This script never fetches. Logs champion.shipped with page_kind
 //   (text, html or digest); prints the Shipped line (lib.shippedLine).
 // result: one dated line in the person's words, silence included (steps 16 to 18 all land here;
 //   the plugin computes and fetches no metric). Logs champion.result; prints "Result recorded
@@ -40,7 +41,7 @@
 //
 // Refusals, exit 2 with one line on stderr: a missing --run, --kind or --file; a kind not among
 // the three; a missing or empty file; an --at that is not a date; shipped on a run with no draft;
-// --page or --live with no address in the text; --live not "no"; --live no with --page; a missing
+// --page or --live with no address in the text; --live not "no" or "unreached"; --live with --page; --live unreached with --status; a missing
 // or empty page file; --page or --live on result or insight; insight on a run not under
 // combat-writing/runs/; --next with any flag but --run, or with a value. No network module, no fetch, no address literal of its own.
 
@@ -92,7 +93,7 @@ if(kind!=='shipped'){
 var status=null;
 if(args.status!==undefined){
   // curl prints 000 when no response came at all: that is no status, and no page.
-  if(String(args.status).trim()==='000')lib.die('--status 000 is the fetch\'s code for no response at all: pass --live no without --status; nothing was recorded');
+  if(String(args.status).trim()==='000')lib.die('--status 000 is the fetch\'s code for no response at all: pass --live unreached without --status; nothing was recorded');
   if(!/^[1-5][0-9][0-9]$/.test(String(args.status).trim()))lib.die('--status takes the HTTP status the fetch ended on, three digits from 100 to 599; got '+args.status);
   status=parseInt(String(args.status).trim(),10);
   if(args.page===undefined&&args.live===undefined)lib.die('--status goes with --page or --live no: it is the status of the fetch that gave the page, or gave none');
@@ -107,10 +108,15 @@ if(kind==='shipped'){
   var m=re.exec(text);
   var url=m?m[0].replace(/[.,;:!?]+$/,''):null;
   var host=url?lib.hostOf(url):null;
-  var channel=oneLine(m?text.slice(0,m.index)+' '+text.slice(m.index+m[0].length):text)||null;
+  var channel=oneLine(m?text.slice(0,m.index)+' '+text.slice(m.index+m[0].length).replace(/^[.,;:!?]+/,''):text)||null;
   if(!url&&(args.page!==undefined||args.live!==undefined))lib.die('--page and --live need an address in the text; without a link there is no page to check');
-  if(args.live!==undefined&&String(args.live).trim().toLowerCase()!=='no')lib.die('--live takes only "no" (the address gave no page); a page that came back goes in --page');
-  if(args.live!==undefined&&args.page!==undefined)lib.die('--live no and --page together say two things; give one');
+  // --live no: a response came and it was no page. --live unreached: no response came at all (a timeout, a
+  // refused or failed connection, a certificate that did not verify, a fetch the sandbox or the tool refused),
+  // which proves nothing about the page, so it is recorded as not checked and never as not live.
+  var liveArg=args.live!==undefined?String(args.live).trim().toLowerCase():null;
+  if(liveArg!==null&&liveArg!=='no'&&liveArg!=='unreached')lib.die('--live takes "no" (the address answered and gave no page) or "unreached" (no response came at all); a page that came back goes in --page');
+  if(liveArg!==null&&args.page!==undefined)lib.die('--live '+liveArg+' and --page together say two things; give one');
+  if(liveArg==='unreached'&&status!==null)lib.die('--live unreached says no response came, and a status is a response: pass --live no with the status; nothing was recorded');
   var page=null, pageText=null;
   if(args.page!==undefined){
     if(args.page===true)lib.die('--page needs a file');
@@ -143,13 +149,13 @@ if(kind==='shipped'){
     while((got=claim(canon))==='taken')canon='canon-'+(++n)+'.md';
     canonNew=got==='new';
   }
-  var live=page?lib.statusLive(status):args.live!==undefined?false:null;
+  var live=page?lib.statusLive(status):liveArg==='no'?false:null;
   var digest=args.digest===true;
-  // An HTML page is measured by its text (issue 40); a digest is recorded, never measured, and so is a
-  // page the fetch ended on a redirect or an error for.
-  var reduced=page&&!digest?lib.pageText(pageText):null;
-  var match=reduced&&live&&status!==206?lib.canonMatch(draftBuf.toString('utf8'),reduced.text):null;
-  var e={event:'champion.shipped',at:at,canon:canon,canon_new:canonNew,draft:draft,sha256:sha,url:url,host:host,channel:channel,page:page,page_kind:page?(digest?'digest':reduced.kind):null,digest:page?digest:null,live:live,status:status,match:match,source:source};
+  // The page's source is searched for canon's sentences (lib.canonMatch); a digest is recorded, never measured, and so
+  // is a page the fetch ended on a redirect or an error for.
+  var measured=page&&!digest;
+  var match=measured&&live&&status!==206?lib.canonMatch(draftBuf.toString('utf8'),pageText):null;
+  var e={event:'champion.shipped',at:at,canon:canon,canon_new:canonNew,draft:draft,sha256:sha,url:url,host:host,channel:channel,page:page,page_kind:page?(digest?'digest':match&&match.source||null):null,digest:page?digest:null,live:live,reached:liveArg==='unreached'?false:undefined,status:status,match:match,source:source};
   lib.appendLog(runDir,e);
   process.stdout.write(lib.shippedLine(e)+'\n');
 }else if(kind==='result'){

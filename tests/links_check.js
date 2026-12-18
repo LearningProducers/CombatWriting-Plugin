@@ -68,7 +68,7 @@ check(carries(pc)&&packetLine(run,'01-battle','seat-1',true).links_unread===true
 // A sharing round, a sparring round, a final read.
 node('packet.js',['--run',run,'--round','02-battle','--seat','seat-1','--sn','sn.md']);
 check(carries(path.join(run,'rounds','02-battle','seat-1.packet.md')),'a sharing round carries the line');
-node('packet.js',['--run',run,'--round','03-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',run,'--round','03-sparring','--seat','seat-1']);
 check(carries(path.join(run,'rounds','03-sparring','seat-1.packet.md'))&&packetLine(run,'03-sparring','seat-1').links_unread===true,'a sparring round carries the line');
 // A final read is the draft alone, no brief: with no address in the draft, no line.
 node('packet.js',['--run',run,'--round','04-final','--seat','seat-1','--final','sn']);
@@ -102,7 +102,7 @@ check(crewLib.packetRules(read(p1)).links===true&&crewLib.packetRules(read(q1)).
 
 // 5. The text.
 var agent=read(path.join(plugin,'agents','seat.md'));
-check(/You cannot open a link, and no seat can \(issue 90\)/.test(agent)&&/say the page is unread and ask for its text/.test(agent),'the seat agent says a seat cannot open a link and what to do instead');
+check(/You cannot open a link, and no seat can:/.test(agent)&&/say the page is unread and ask for its text/.test(agent),'the seat agent says a seat cannot open a link and what to do instead');
 check(/No seat can open a link \(issue 90\)/.test(skill('battle'))&&/pasted into the brief, or into the round's prompt/.test(skill('battle')),'the battle skill says the seats cannot open a link and how a page reaches the crew');
 check(/cannot open a link/.test(skill('sparring')),'the sparring skill says the seats cannot open a link');
 check(/No seat can open a link/.test(skill('combat-writing')),'the rules skill says the seats cannot open a link');
@@ -125,7 +125,7 @@ check(shortOf(fresh).indexOf(NOTE_DRAFT)>0,'the first result, before any round: 
 var plain=node('new-run.js',['--draft','draft-plain.md','--brief','brief-plain.md','--stage','strategy','--name','toldnothing','--model','Test Model']).stdout.trim();
 check(shortOf(plain).join('\n').indexOf('No seat can open a link')<0,'the first result: a draft and a brief with no address must bring no line about links');
 // A run that began at a round: the note rides with the legend in the first short form, and not in the second.
-node('packet.js',['--run',fresh,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',fresh,'--round','01-sparring','--seat','seat-1']);
 fs.writeFileSync(path.join(fresh,'rounds','01-sparring','seat-1.answer.md'),'RATING: 6/10\nThe page is unread.\n');
 var first=shortOf(fresh), second=shortOf(fresh);
 check(first.indexOf(NOTE_DRAFT)>0&&first.indexOf(lib.SCOREBOARD_LEGEND)>=0&&second.indexOf(NOTE_DRAFT)<0&&second.indexOf(lib.SCOREBOARD_LEGEND)<0,'the first result after a round: the note rides once, with the legend, and not in the next short form');

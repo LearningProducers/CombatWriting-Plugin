@@ -23,7 +23,7 @@
 //
 // The hash (hooksHash, also used by tests/proved_check.js): sha256 over the files a live proof
 // proves against the host, in a fixed order, each as its path and its bytes: the hooks folder's
-// hooks.json, no-node.json and three scripts, and agents/seat.md. The lines that hold a version
+// hooks.json, no-node.json and four scripts, and agents/seat.md. The lines that hold a version
 // constant (PROVED_ON, START_READ_ON, STARTED_READ_ON) are read with the version left out, so
 // moving a constant to the version of a new pass does not itself ask for another pass.
 //
@@ -33,7 +33,7 @@
 var fs=require('fs'), path=require('path'), cp=require('child_process'), crypto=require('crypto');
 var repo=path.join(__dirname,'..'), plugin=path.join(repo,'plugins','combat-writing');
 var PROOFS=['no_node_live','seat_scope_live','session_start_live','show_result_live','start_model_live'];
-var PROVED_FILES=['hooks/hooks.json','hooks/no-node.json','hooks/seat-scope.js','hooks/session-start.js','hooks/show-result.js','agents/seat.md'];
+var PROVED_FILES=['hooks/hooks.json','hooks/no-node.json','hooks/seat-scope.js','hooks/seat-stop.js','hooks/session-start.js','hooks/show-result.js','agents/seat.md'];
 var VERSION_LINE=/^(var (?:PROVED_ON|START_READ_ON|STARTED_READ_ON)=)'[^'\n]*';$/gm;
 // `read` is the reader of a file by its place in the plugin folder; the test hands its own to try the rule on changed text.
 function hooksHash(read){

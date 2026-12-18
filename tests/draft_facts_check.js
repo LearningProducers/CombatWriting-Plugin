@@ -68,6 +68,14 @@ check(fn.links.length===2&&fn.links[0].in_sentence===true&&fn.links[0].alone_on_
 check(lib.draftFacts('One line no end\n').sentences===0&&/0 sentences · /.test(lib.draftFactsFull(lib.draftFacts('One line no end\n')))&&/ · no link$/.test(lib.draftFactsFull(lib.draftFacts('One line no end\n'))),'no end mark: zero sentences, no link');
 check(lib.draftFacts('Ask him. "Really?" she said. Yes!\n').sentences===4,'an end mark before a closing quote counts, by the stated rule');
 check(lib.FACTS_HEADING==='Measured by code (facts, not a judgment)','the heading changed');
+// Item 12 (Astra's report of 2026-12-13, on the Fable read of 10d4ea3): an address takes no closing point and keeps a
+// balanced pair of parentheses, so "We won. See https://example.org. Call today." is three sentences, and an address
+// ending "_(Chicago)" keeps it.
+var f12=lib.draftFacts('We won. See https://example.org. Call today.\n');
+check(f12.sentences===3&&f12.links.length===1&&f12.links[0].in_sentence===true,'item 12: an address before a closing point leaves the point to the sentence, 3 sentences; got '+JSON.stringify(f12));
+var u12=function(t){var m=new RegExp(lib.URL_RE.source,'i').exec(t);return m?m[0]:null;};
+check(u12('see https://example.org/wiki/Workshop_(Chicago) today')==='https://example.org/wiki/Workshop_(Chicago)','item 12: a balanced pair of parentheses stays in the address; got '+u12('see https://example.org/wiki/Workshop_(Chicago) today'));
+check(u12('(see https://example.org/a)')==='https://example.org/a'&&u12('Go to www.example.org/b, then call.')==='www.example.org/b'&&u12('https://example.org/x?y=1!')==='https://example.org/x?y=1','item 12: an unbalanced closing parenthesis and a closing comma or mark stay out of the address');
 
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'draft_facts_check: '+failures.length+' failure(s), ':'draft_facts_check: all passed, ')+passes+' checks');

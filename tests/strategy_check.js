@@ -120,7 +120,7 @@ var sparring=read(cmd('sparring'));
 check(/no repaste/.test(sparring)&&/whose `rounds\/` is empty/.test(sparring),'sparring.md: must use the run strategy made (the newest run whose rounds/ is empty) with no repaste');
 check(/A bare command then runs the plain round on that draft with the default prompt and no picker/.test(sparring),'sparring.md: a bare command after strategy must run with no picker');
 check(/A draft pasted or given as a path always starts a new run/.test(sparring),'sparring.md: a pasted draft must still start a new run');
-check(/^\[cold\|debate\] \[<draft path or pasted draft>\]/.test(headerValue(sparring,'argument-hint')||''),'sparring.md: the argument-hint must show the draft as optional');
+check(/^\[cold\|debate\] \[rate\] \[<draft path or pasted draft>\]/.test(headerValue(sparring,'argument-hint')||''),'sparring.md: the argument-hint must show the draft as optional');
 
 // The scripts, for real, in a temporary project.
 var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-strategy-'));
@@ -139,18 +139,18 @@ var s=node('render-record.js',['--run',run,'--short']);
 check(s.status===0,'render-record --short on a run with no rounds: exit '+s.status+' '+s.stderr);
 var shortLines=s.stdout.trim().split('\n');
 check(/^\*\*Crew:\*\* Test Model 1\.0 \(Anthropic\), seat-1\./.test(shortLines[0]),'short form: must open with the crew line; got: '+shortLines[0]);
-check(/^No rounds yet\. The draft and the brief are stored; no seat has read it\. Next: \/cw:sparring for the first reads and ratings, or \/cw:battle to start with the discussion\.$/m.test(s.stdout),'short form: must say the draft and the brief are stored and name /cw:sparring and /cw:battle as the next moves');
+check(/^No rounds yet\. The draft and the brief are stored; no seat has read it\. Next: \/cw:sparring for the first reads \(add rate for ratings\), or \/cw:battle to start with the discussion\.$/m.test(s.stdout),'short form: must say the draft and the brief are stored and name /cw:sparring and /cw:battle as the next moves');
 check(/^Started at: strategy: the draft and the brief stored first\. No round yet\.$/m.test(s.stdout),'short form: must say the run started at strategy with the draft and the brief; got: '+s.stdout);
 check(shortLines[shortLines.length-1]==='Seat key: seat-1 Test Model','short form: must end with the seat key; got: '+shortLines[shortLines.length-1]);
 var record=read(path.join(run,'record.md'));
-check(/No rounds yet\. The draft and the brief are stored; no seat has read it\. Next: \/cw:sparring for the first reads and ratings, or \/cw:battle to start with the discussion\./.test(record),'record.md: must carry the no-rounds line with the next moves');
+check(/No rounds yet\. The draft and the brief are stored; no seat has read it\. Next: \/cw:sparring for the first reads \(add rate for ratings\), or \/cw:battle to start with the discussion\./.test(record),'record.md: must carry the no-rounds line with the next moves');
 check(/\*\*Started at:\*\* strategy: the draft and the brief stored first\. No round yet\./.test(record),'record.md: must say the run started at strategy');
 check(!/\*\*Next:\*\*/.test(record),'record.md: a run with no rounds carries no round Next line (the no-rounds line names the moves)');
 check(record.indexOf(briefText.trim())>=0,'record.md: must show the brief');
 var b=node('render-board.js',['--run',run]);
 check(b.status===0,'render-board on a run with no rounds: exit '+b.status+' '+b.stderr);
 var board=read(path.join(run,'board.html'));
-check(/No rounds yet\. The draft and the brief are stored; no seat has read it\. Next: \/cw:sparring for the first reads and ratings, or \/cw:battle to start with the discussion\./.test(board),'board.html: must carry the no-rounds line with the next moves');
+check(/No rounds yet\. The draft and the brief are stored; no seat has read it\. Next: \/cw:sparring for the first reads \(add rate for ratings\), or \/cw:battle to start with the discussion\./.test(board),'board.html: must carry the no-rounds line with the next moves');
 check(/<strong>Started at:<\/strong> strategy: the draft and the brief stored first\. No round yet\./.test(board),'board.html: must say the run started at strategy');
 check(!/https?:\/\//.test(board),'board.html: makes an outside request');
 
@@ -158,11 +158,11 @@ check(!/https?:\/\//.test(board),'board.html: makes an outside request');
 var r2=node('new-run.js',['--readers','1','--draft','inbox-draft.md','--stage','strategy','--name','no brief','--no-brief','--model','Test Model 1.0']);
 check(r2.status===0,'new-run (no brief): exit '+r2.status);
 var s2=node('render-record.js',['--run',r2.stdout.trim(),'--short']);
-check(/^No rounds yet\. The draft is stored; no seat has read it\. Next: \/cw:sparring for the first reads and ratings, or \/cw:battle to start with the discussion\.$/m.test(s2.stdout),'short form (no brief): must say the draft is stored, without a brief');
+check(/^No rounds yet\. The draft is stored; no seat has read it\. Next: \/cw:sparring for the first reads \(add rate for ratings\), or \/cw:battle to start with the discussion\.$/m.test(s2.stdout),'short form (no brief): must say the draft is stored, without a brief');
 check(/^Started at: strategy: the draft and no brief stored first\. No round yet\.$/m.test(s2.stdout),'short form (no brief): the Started-at line must say no brief');
 
 // The bare-sparring path: the first packet from the run folder alone.
-var p=node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1']);
+var p=node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-1']);
 check(p.status===0,'packet (bare sparring after strategy): exit '+p.status+' '+p.stderr);
 var packet=read(path.join(run,'rounds','01-sparring','seat-1.packet.md'));
 check(packet.indexOf(draftText.trim())>=0,'packet: must carry the stored draft');

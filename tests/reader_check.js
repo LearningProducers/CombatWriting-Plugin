@@ -161,7 +161,7 @@ check(packetLine(run,'04-battle','seat-1').links_unread===false,'with no address
 var r2=node('new-run.js',['--draft','draft.md','--name','plain','--stage','sparring','--model','Test Model']);
 var run2=r2.stdout.trim();
 check(!fs.existsSync(path.join(run2,'reader.md')),'a run made with no --reader has no reader.md');
-var p2=node('packet.js',['--run',run2,'--round','01-sparring','--seat','seat-1']);
+var p2=node('packet.js',['--rate','--run',run2,'--round','01-sparring','--seat','seat-1']);
 check(read(p2.stdout.trim()).indexOf(lib.READER_HEADING)<0&&packetLine(run2,'01-sparring','seat-1').reader_included===false&&!packetLine(run2,'01-sparring','seat-1').size.parts.reader,'no reader: no heading, reader_included false, no reader part');
 node('render-record.js',['--run',run2]); node('render-board.js',['--run',run2]);
 check(read(path.join(run2,'record.md')).indexOf('**Reader**')<0&&read(path.join(run2,'board.html')).indexOf('meta reader')<0,'no reader: the record and the board carry no Reader line');

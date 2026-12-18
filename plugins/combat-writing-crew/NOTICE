@@ -22,3 +22,5 @@ Fonts. The board page embeds four typefaces so that every reader sees the same b
 - JetBrains Mono, jetbrains-mono.woff2: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 - Inter, inter.woff2: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 Each is licensed under the SIL Open Font License, Version 1.1, whose text is in LICENSES/OFL-1.1.txt. The fonts are not owned by Learning Producers Inc. and are not covered by the licenses above.
+
+Where these files are. The paths in this notice are paths in the Combat Writing repository (https://github.com/LearningProducers/CombatWriting-Plugin). Each plugin folder carries this notice whole. The add-on, combat-writing-crew, ships no methodology text and no font: the methodology and font lines do not apply to its files, and the texts they name are in the repository and in the cw plugin's folder.

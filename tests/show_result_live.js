@@ -90,7 +90,7 @@ try{
   function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
   fs.writeFileSync(path.join(proj,'draft.md'),'Dear board,\n\nBuy the company. It is cheap.\n\nYours.\n');
   var run=node('new-run.js',['--draft','draft.md','--name','live','--stage','sparring','--model','live proof']).stdout.trim();
-  node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1']);
+  node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-1']);
   var answer=path.join(run,'rounds','01-sparring','seat-1.answer.md');
   fs.writeFileSync(answer,'RATING: 8/10\nThe ask lands in the first line.\n');
   node('check-answer.js',[answer,'--run',run]);

@@ -9,12 +9,13 @@
 // them (lib.sectionsSent with --run; --sections without one): a missing label fails the first
 // check and is sent back with the reason; on the second check it is a note (section_notes in
 // the summary and the log line), the answer accepted, so a read is never lost over a label.
-//   <seat>.answer.md          rating:   RATING: X/10, uppercase, X 1 to 10, never 7, nothing else on the line
-//                             critique: a battle round that asked for no rating:
-//                                       no RATING line; the critique opens the answer
+//   <seat>.answer.md          rating:   RATING: X/10, uppercase, X 1 to 10, never 7, nothing else on the line,
+//                                       when the person asked for a rating
+//                             critique: a round that asked for no rating: the answer as the seat wrote it
 //   <seat>.sn.answer.md       sn:       S/N RATIO: XX%, XX 0 to 100 (the app's final read; no 7 rule)
 //   <seat>.redflag.answer.md  redflag:  NO RED FLAGS, or RED FLAGS FOUND: X with X 1 or more (the app's)
-// Reasoning must follow the first line, and the whole answer must be within the word cap.
+// Under a rating or a final read, reasoning must follow the first line; every answer must be within the word cap.
+// Only the first line is read for its form; nothing below it is read for its meaning.
 // Prints one line: with --run, "<seat> <short name> finished round <nn-kind>: " then OK or FAIL
 // with the reasons (issue 33: the host prints it as each seat finishes, so the person
 // sees one line per seat before the board opens); without --run, OK or FAIL alone. Then a JSON
@@ -29,7 +30,7 @@
 // The second overrun (one rule for every seat): with --run, when the log already
 // holds a failed answer.checked line for this same file (so this is the retry's check) and the answer
 // is over the cap, the file is cut at the cap, at the last sentence end before it, with its
-// first line kept (lib.truncateAnswer, the add-on's rule for an outside seat), written back,
+// text cut as it stands, no line moved (lib.truncateAnswer, the add-on's rule for an outside seat), written back,
 // and checked as cut; the log line and the summary carry `truncated`, and the record marks the
 // read. Any other fault on the second answer still fails. A first check never writes the file.
 
@@ -44,26 +45,41 @@ var runDir=(args.run&&args.run!==true)?path.resolve(args.run):null;
 var rel=runDir?path.relative(runDir,path.resolve(file)).split(path.sep):[];
 var round=rel.length>=3&&rel[0]==='rounds'?rel[1]:null;
 var seatId=path.basename(file).replace(/(\.sn|\.redflag|\.crew)?\.answer\.md$/,'');
-var contract=args.contract&&args.contract!==true?args.contract:(runDir&&round)?lib.contractSent(runDir,round,path.resolve(file)):lib.contractOf(file);
+// The answer is read once (the Fable read of 10d4ea3, F3): the contract it was sent is found by these bytes' hash, the
+// check reads them, and answer.checked binds them (or the cut written from them), so a writer between two reads is
+// never checked against one version and logged as another.
+// A file no packet asked for (Astra round 11 on 2477f02): with --run, an answer whose own packet was never built in a
+// round that holds packets is not asked. It is not checked, not scored and not logged, and the exit is 1.
+if(runDir&&round&&!lib.fileAsked(runDir,round,path.resolve(file))){
+  var naSeat=null; try{ naSeat=(lib.holdSeats(JSON.parse(lib.readText(path.join(runDir,'seats.json')))).seats||[]).filter(function(s){return s.id===seatId;})[0]||null; }catch(e){}
+  var naReason='not asked: no packet was built for this file in round '+round+'; nothing in it is scored';
+  process.stdout.write(seatId+(naSeat?' '+lib.seatShortName(naSeat):'')+' finished round '+round+': FAIL '+naReason+'\n'+JSON.stringify({file:path.basename(file),contract:null,ok:false,not_asked:true,rating:null,value:null,reasons:[naReason]})+'\n');
+  process.exit(1);
+}
+var bytes=fs.readFileSync(file), readSha=lib.sha256(bytes);
+var contract=args.contract&&args.contract!==true?args.contract:(runDir&&round)?lib.contractSent(runDir,round,path.resolve(file),undefined,readSha):lib.contractOf(file);
 if(['rating','critique','sn','redflag','crew'].indexOf(contract)<0)lib.die('--contract must be rating, critique, sn, redflag or crew');
 var capSource='default', cap=null;
 if(args['word-cap']&&args['word-cap']!==true){cap=parseInt(args['word-cap'],10);capSource='--word-cap';}
-else if(runDir&&round){var fromRun=lib.capSent(runDir,round,path.resolve(file));if(fromRun!==null){cap=fromRun;capSource='packet';}}
-var text=lib.readText(file);
+else if(runDir&&round){var fromRun=lib.capSent(runDir,round,path.resolve(file),undefined,readSha);if(fromRun!==null){cap=fromRun;capSource='packet';}}
+var text=bytes.toString('utf8');
 var capInForce=cap||(contract==='rating'||contract==='critique'?lib.DEFAULT_WORD_CAP:contract==='crew'?lib.DEFAULT_CREW_WORD_CAP:lib.DEFAULT_FINAL_WORD_CAP);
 var truncated=null, second=false;
 // The two sections (issue 80): held when the packet asked for them (--sections says so without a run).
-var sections=(runDir&&round)?lib.sectionsSent(runDir,round,path.resolve(file)):args.sections===true;
+var sections=(runDir&&round)?lib.sectionsSent(runDir,round,path.resolve(file),undefined,readSha):args.sections===true;
 // The rewrite (issue 103): held when the packet asked for one (--rewrite says so without a run); its faults ride with the section faults.
-var rewrite=(runDir&&round)?lib.rewriteSent(runDir,round,path.resolve(file)):args.rewrite===true;
+var rewrite=(runDir&&round)?lib.rewriteSent(runDir,round,path.resolve(file),undefined,readSha):args.rewrite===true;
 if(runDir&&round){
   var relFile=rel.join('/');
   // A second answer: one whose first check failed, or one the add-on already cut on the seat's second
   // overrun (crew.answered with truncated), which is a second answer by definition.
   second=lib.readLog(runDir).some(function(e){return (e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false)||(e.event==='crew.answered'&&e.round===round&&e.seat===seatId&&e.file===relFile&&!!e.truncated);});
   if(second&&lib.wordCount(text)>capInForce){
-    var cut=lib.truncateAnswer(text,capInForce,contract==='sn'?'sn':contract==='redflag'?'redflag':contract==='crew'?'crew':'rating',contract);
-    if(cut){text=cut.text+'\n';fs.writeFileSync(file,text);truncated=Object.assign({by:'checker'},cut.truncated);}
+    var cut=lib.truncateAnswer(text,capInForce);
+    // The first answer's own fault: an overrun, or another reason (the cut then comes on a second answer, not a second
+    // overrun, and the record says so).
+    var overrunBefore=lib.readLog(runDir).some(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false&&(e.reasons||[]).some(function(r){return / over the cap of /.test(String(r));});});
+    if(cut){text=cut.text+'\n';bytes=Buffer.from(text,'utf8');fs.writeFileSync(file,bytes);truncated=Object.assign({by:'checker'},cut.truncated,overrunBefore?{}:{after:'other'});}
   }
 }
 var result=lib.checkAnswer(text,cap,contract,{sections:sections,rewrite:rewrite});
@@ -73,7 +89,7 @@ var copy=(rewrite&&runDir&&round&&result.rewrite)?lib.rewriteCopy(runDir,round,s
 // for it, as for an overrun, and a read is never lost over a label.
 var sectionNotes=[];
 if(second&&result.section_reasons.length){
-  sectionNotes=result.section_reasons;
+  sectionNotes=result.section_reasons.slice();
   result.reasons=result.reasons.filter(function(r){return sectionNotes.indexOf(r)<0;});
   result.ok=result.reasons.length===0;
 }
@@ -85,7 +101,7 @@ if(runDir&&fs.existsSync(path.join(runDir,'log.jsonl'))){
   summary.packet_sha256=pk&&fs.existsSync(pk)?lib.sha256(fs.readFileSync(pk)):null;
   // The answer it checked, by its sha256 (after any cut): the check binds those bytes, never the file name, so
   // an answer written again later is not held to this check.
-  summary.answer_sha256=lib.sha256(fs.readFileSync(file));
+  summary.answer_sha256=lib.sha256(bytes);
   lib.appendLog(runDir,Object.assign({event:'answer.checked',round:round,seat:seatId},summary,{file:rel.join('/')}));
 }
 // Each note named by its kind (the record-integrity plan, item 6): a missing or broken rewrite is never called
@@ -93,8 +109,8 @@ if(runDir&&fs.existsSync(path.join(runDir,'log.jsonl'))){
 var rewriteOnly=sectionNotes.filter(function(r){return (result.rewrite_reasons||[]).indexOf(r)>=0;});
 var sectionOnly=sectionNotes.filter(function(r){return rewriteOnly.indexOf(r)<0;});
 var headline=result.ok
-  ?('OK '+(contract==='rating'?'rating '+result.rating+'/10':contract==='critique'?'critique, no rating this round':contract==='crew'?'to the crew, second pass':contract==='sn'?'S/N '+result.value+'%':(result.value===0?'no red flags':result.value+' red flag(s)'))+', '+result.words+' words'+(truncated?', truncated at '+truncated.at+' words on the second overrun (cut at '+(truncated.cut_at==='sentence'?'the last sentence end':'the word')+'; the seat returned '+truncated.words_returned+')':'')+(sectionOnly.length?', accepted without its two sections on the second check ('+sectionOnly.join('; ')+')':'')+(rewriteOnly.length?', accepted without its rewrite on the second check ('+rewriteOnly.join('; ')+')':'')+(copy?'; the rewrite is a copy of '+copy.model+'\'s ('+Math.round(copy.share*100)+' in 100 of its three-word runs)':''))
-  :('FAIL '+result.reasons.join('; ')+(truncated?' (cut at '+truncated.at+' words on the second overrun first)':''));
+  ?('OK '+(contract==='rating'?'rating '+result.rating+'/10':contract==='critique'?'critique, no rating this round':contract==='crew'?'to the crew, second pass':contract==='sn'?'S/N '+result.value+'%':(result.value===0?'no red flags':result.value+' red flag(s)'))+', '+result.words+' words'+(truncated?', truncated at '+truncated.at+' words '+lib.cutWhen(truncated).replace('on the seat\'s ','on the ')+' (cut at '+(truncated.cut_at==='sentence'?'the last sentence end':'the word')+'; the seat returned '+truncated.words_returned+')':'')+(sectionOnly.length?', accepted without its two sections on the second check ('+sectionOnly.join('; ')+')':'')+(rewriteOnly.length?', accepted without its rewrite on the second check ('+rewriteOnly.join('; ')+')':'')+(copy?'; the rewrite is a copy of '+copy.model+'\'s ('+Math.round(copy.share*100)+' in 100 of its three-word runs)':''))
+  :('FAIL '+result.reasons.join('; ')+(truncated?' (cut at '+truncated.at+' words '+lib.cutWhen(truncated).replace('on the seat\'s ','on the ')+' first)':''));
 var who='';
 if(runDir&&round){
   var seatRec=null; try{var sf=path.join(runDir,'seats.json'); if(fs.existsSync(sf))seatRec=(lib.holdSeats(JSON.parse(lib.readText(sf))).seats||[]).filter(function(s){return s.id===seatId;})[0]||null;}catch(e){}

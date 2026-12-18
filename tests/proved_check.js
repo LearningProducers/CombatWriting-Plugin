@@ -11,7 +11,7 @@
 //   - tests/live-proofs.json is there and whole: the Claude Code version, the hash of the hook
 //     files the pass ran on, the five proofs by name, the date.
 //   - The hash in the record is the hash of the hook files as they stand (hooksHash in
-//     tests/live_all.js: hooks.json, no-node.json, the three hook scripts and agents/seat.md).
+//     tests/live_all.js: hooks.json, no-node.json, the four hook scripts and agents/seat.md).
 //     A hook file changed since the recorded pass fails this check, with the command to run.
 //   - The version constants name the record's version: PROVED_ON and START_READ_ON in
 //     hooks/seat-scope.js, PROVED_ON and STARTED_READ_ON in hooks/show-result.js, PROVED_ON in
@@ -21,12 +21,17 @@
 //   - Every *_live.js file of this folder is one of the five the runner runs, and the reverse.
 //
 // What it does not pin, said so that its pass is read for what it is:
-//   - That the five ran. The record's hash is one anyone can compute from the six files with no
+//   - That the five ran. The record's hash is one anyone can compute from the seven files with no
 //     proof run, so this check cannot tell a line written after a pass from one written with
 //     none: that the five ran is the word of whoever ran them.
-//   - The files under scripts/. The hash covers the five files under hooks/ and agents/seat.md;
-//     hooks/session-start.js loads scripts/lib.js and hooks/show-result.js starts three scripts,
-//     and a change to any of those leaves this check passing.
+//   - The files under scripts/. The hash covers the six files under hooks/ and agents/seat.md.
+//     hooks/session-start.js and hooks/seat-stop.js load scripts/lib.js, which loads
+//     scripts/markdown.js, and hooks/show-result.js starts three scripts (speak.js,
+//     render-board.js, render-record.js); a change to any of those leaves this check passing.
+//     They are left out on purpose. The live proofs prove what the host hands a hook, and these
+//     files do not change that. lib.js changes far more often than the hooks, so hashing it would
+//     ask for a live pass by hand on most changes. And CI's seat_stop_check.js and
+//     session_start_check.js run both hooks on the real lib.js.
 //   - The Claude Code on the machine. The record is compared to the files, never to a host: a
 //     Claude Code newer than the record's version leaves this check passing.
 //
@@ -43,6 +48,15 @@ var RUN='run `node tests/live_all.js` from a plain terminal and hand its LIVE-PR
 // The runner and the folder agree on which files are live proofs.
 var onDisk=fs.readdirSync(__dirname).filter(function(n){ return /_live\.js$/.test(n); }).map(function(n){ return n.replace(/\.js$/,''); }).sort();
 check(onDisk.join(',')===live.PROOFS.slice().sort().join(','),'tests/live_all.js runs '+live.PROOFS.join(', ')+'; the folder holds '+onDisk.join(', ')+': the two must be the same files');
+// KL-stop: the stop hook is hashed into the record, and no live proof runs it. While no *_live.js file names
+// SubagentStop, the known limit and the README's hook row must say so, so the record is not read as a proof of it.
+var stopProved=onDisk.some(function(n){ return /SubagentStop/.test(fs.readFileSync(path.join(__dirname,n+'.js'),'utf8')); });
+if(!stopProved){
+  var kl=fs.readFileSync(path.join(__dirname,'..','docs','known-limits.md'),'utf8'), rm=fs.readFileSync(path.join(__dirname,'..','README.md'),'utf8');
+  var stopRow=(/^\| `SubagentStop` \|[^\n]*/m.exec(rm)||[''])[0];
+  check(/\nId: KL-stop\n/.test(kl)&&/no live proof/.test(kl.slice(kl.indexOf('Id: KL-stop'))),'KL-stop: no live proof runs the stop hook, and docs/known-limits.md must say so under KL-stop');
+  check(/no live proof/i.test(stopRow),'KL-stop: no live proof runs the stop hook, and the README\'s SubagentStop row must say so');
+}
 
 // The hash's own rule, tried on text of the test's own.
 function reader(change){ return function(rel){ var t=fs.readFileSync(path.join(plugin,rel),'utf8'); return change?change(rel,t):t; }; }
@@ -55,7 +69,7 @@ live.PROVED_FILES.forEach(function(file){
 check(now!==live.hooksHash(reader(function(rel,t){ return rel==='hooks/seat-scope.js'?t.replace("var SEAT_TYPE='cw:seat';","var SEAT_TYPE='cw:seat' ;"):t; })),'hooksHash: a change on a line that holds no version constant must change the hash');
 var a=live.PROVED_FILES[2], b=live.PROVED_FILES[4];
 check(now!==live.hooksHash(reader(function(rel,t){ return rel===a?fs.readFileSync(path.join(plugin,b),'utf8'):rel===b?fs.readFileSync(path.join(plugin,a),'utf8'):t; })),'hooksHash: two files\' text swapped must change the hash');
-check(live.PROVED_FILES.join(',')==='hooks/hooks.json,hooks/no-node.json,hooks/seat-scope.js,hooks/session-start.js,hooks/show-result.js,agents/seat.md'&&fs.readdirSync(path.join(plugin,'hooks')).sort().join(',')==='hooks.json,no-node.json,seat-scope.js,session-start.js,show-result.js','hooksHash: the files hashed are every file of the hooks folder and the agent file; the folder holds '+fs.readdirSync(path.join(plugin,'hooks')).sort().join(','));
+check(live.PROVED_FILES.join(',')==='hooks/hooks.json,hooks/no-node.json,hooks/seat-scope.js,hooks/seat-stop.js,hooks/session-start.js,hooks/show-result.js,agents/seat.md'&&fs.readdirSync(path.join(plugin,'hooks')).sort().join(',')==='hooks.json,no-node.json,seat-scope.js,seat-stop.js,session-start.js,show-result.js','hooksHash: the files hashed are every file of the hooks folder and the agent file; the folder holds '+fs.readdirSync(path.join(plugin,'hooks')).sort().join(','));
 
 // The record.
 var recordFile=path.join(__dirname,'live-proofs.json'), record=null, raw=null;

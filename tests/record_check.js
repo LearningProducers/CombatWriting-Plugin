@@ -2,7 +2,7 @@
 // record_check.js: record.md is rendered from the run's files and log, opens with its
 // title and the crew line, shows every seat's number on its own, and averages nothing.
 //
-// Runs the REAL new-run.js, packet.js, check-answer.js, check-flip.js, add-draft.js and
+// Runs the REAL new-run.js, packet.js, check-answer.js, add-draft.js and
 // render-record.js from plugins/combat-writing/scripts as child processes in a temporary
 // project (never a re-implementation).
 //
@@ -13,10 +13,10 @@
 //   - The scoreboard has one row per seat and one column per round in round order
 //     (01-sparring, 02-battle, 03-battle, 04-final), plus a Latest bar column.
 //   - A battle round built without --rerate (ruled 2026-10-09) shows "critique" for a sound
-//     answer, a failed read for one that wrote a RATING line anyway, and missing for none;
+//     answer, a critique too for one that wrote a RATING line anyway (no number read), and missing for none;
 //     the round line says no rating was asked; the Latest bar keeps the latest rating.
-//   - A valid flip shows the new number with the earlier number beside it and the cited
-//     seat; an invalid flip shows INVALID with the rating still shown; Stand is marked;
+//   - A changed number shows the earlier one beside it ("6/10 · was 8/10") and the same number
+//     "held", nothing judged, whatever the answer's words say (a MOVED BY line, a quote, Stand);
 //     a seat with no answer in a round reads "missing"; a failed read says so.
 //   - The final round's cell carries each seat's S/N percentage and red-flag count.
 //   - No averaged number anywhere: no "average", "mean", "overall", "consensus" or
@@ -57,7 +57,7 @@ fs.writeFileSync(path.join(proj,'draft.md'),'Dear board, buy the company.\n');
 fs.writeFileSync(path.join(proj,'brief.md'),'CEO. Get a yes.\n');
 var run=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--brief','brief.md','--name','record','--model','Test Model']).stdout.trim(),3,'Test Model');
 var S2LINE='The board will ask for numbers and find none.';
-['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','01-sparring','--seat',s]); });
+['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat',s]); });
 var r1=path.join(run,'rounds','01-sparring');
 write(path.join(r1,'seat-1.answer.md'),'RATING: 8/10\nThe ask lands in the first line.\n');
 write(path.join(r1,'seat-2.answer.md'),'RATING: 4/10\n'+S2LINE+'\n');
@@ -65,16 +65,16 @@ write(path.join(r1,'seat-2.answer.md'),'RATING: 4/10\n'+S2LINE+'\n');
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(r1,s+'.answer.md'),'--run',run]); });
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
 var r2=path.join(run,'rounds','02-battle');
-write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+S2LINE+'" and that moved me.\n'));
+write(path.join(r2,'seat-1.answer.md'),sect('RATING: 6/10\nMOVED BY [2A]: "'+S2LINE+'"\nThat line of seat-2 moved me.\n'));
 write(path.join(r2,'seat-2.answer.md'),sect('RATING: 4/10\nStand. Nothing new.\n'));
-write(path.join(r2,'seat-3.answer.md'),sect('RATING: 9/10\nseat-2 wrote "the numbers are all there" so I moved up.\n'));
-['seat-1','seat-2','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(r2,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','02-battle','--seat',s]); });
+write(path.join(r2,'seat-3.answer.md'),sect('RATING: 9/10\nMOVED BY [2A]: "the numbers are all there"\nSo I moved up.\n'));
+['seat-1','seat-2','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(r2,s+'.answer.md'),'--run',run]); });
 // 03-battle without --rerate: a critique round. seat-1 critiques; seat-2 writes a RATING line anyway (a failed read); seat-3 never answers.
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','03-battle','--seat',s]); });
 var rc=path.join(run,'rounds','03-battle');
 write(path.join(rc,'seat-1.answer.md'),sect('The close still reads like an apology. seat-2 wrote "Stand. Nothing new." and I agree.\n'));
 write(path.join(rc,'seat-2.answer.md'),sect('RATING: 4/10\nStand again.\n'));
-['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(rc,s+'.answer.md'),'--run',run]); node('check-flip.js',['--run',run,'--round','03-battle','--seat',s]); });
+['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(rc,s+'.answer.md'),'--run',run]); });
 fs.writeFileSync(path.join(proj,'rev.md'),'Dear board, buy the company: revenue up 40%.\n');
 var added=node('add-draft.js',['--run',run,'--file','rev.md']).stdout.trim();
 check(added==='draft-2.md','add-draft: expected draft-2.md, got '+added);
@@ -118,15 +118,15 @@ var rows={}; lines.forEach(function(l){var m=/^\| Test Model \(Anthropic\), (sea
 check(Object.keys(rows).length===3,'record: expected 3 scoreboard rows, got '+Object.keys(rows).length);
 var s1=rows['seat-1']||[], s2=rows['seat-2']||[], s3=rows['seat-3']||[];
 check(s1[0]==='8/10','seat-1 round 1 cell: '+s1[0]);
-check(s1[1]==='6/10 · flip from 8, valid (quoted seat-2 from “'+S2LINE+'”)','seat-1 round 2 cell: '+s1[1]);
+check(s1[1]==='6/10 · was 8/10','seat-1 round 2 cell: '+s1[1]);
 check(s1[2]==='critique','seat-1 round 3 (no rating) cell: '+s1[2]);
 check(s1[3]==='S/N 70% · 1 red flag','seat-1 final cell: '+s1[3]);
 check(/^██████░░░░ 6\/10$/.test(s1[4]||''),'seat-1 latest bar should keep the latest rating across the critique round: '+s1[4]);
-check(s2[1]==='4/10 · Stand','seat-2 round 2 cell: '+s2[1]);
-check(/^failed read \(this round asked for no rating/.test(s2[2]||'')&&!/4\/10/.test(s2[2]||''),'seat-2 round 3 cell: a RATING line in a no-rating round should be a failed read with no number shown, got '+s2[2]);
+check(s2[1]==='4/10 · held','seat-2 round 2 cell: '+s2[1]);
+check(s2[2]==='critique','seat-2 round 3 cell: a RATING line in a no-rating round is a critique, no number read, got '+s2[2]);
 check(s2[3]==='S/N 55% · no red flags','seat-2 final cell: '+s2[3]);
 check(s3[0]==='missing','seat-3 round 1 cell: '+s3[0]);
-check(/^9\/10 · flip from .* INVALID/.test(s3[1]||'')||/^9\/10$/.test(s3[1]||''),'seat-3 round 2 cell: '+s3[1]);
+check(s3[1]==='9/10','seat-3 round 2 cell: a first number stands alone, got '+s3[1]);
 check(s3[2]==='missing','seat-3 round 3 cell: '+s3[2]);
 check(s3[3]==='S/N failed read · red flags missing','seat-3 final cell: '+s3[3]);
 check(/Critique means the round asked for no rating/.test(rec)&&/Truncated means/.test(rec),'record: the scoreboard note should explain critique and truncated');
@@ -144,7 +144,7 @@ check(r2idx>0&&rcidx>r2idx&&r3idx>rcidx,'record: round sections out of order');
 var r2sec=rec.slice(r2idx,rcidx);
 var rcsec=rec.slice(rcidx,r3idx);
 check(/Draft read: draft\.md\. Answers carried from round 02-battle\. No rating this round\./.test(rcsec)&&rcsec.indexOf('The close still reads like an apology.')>=0,'record: the critique round should say no rating was asked and hold the critique in full');
-check(r2sec.indexOf('#### Test Model (Anthropic), seat-1')>=0&&r2sec.indexOf('seat-2 wrote "'+S2LINE+'" and that moved me.')>=0,'record: seat-1 round 2 answer not in full');
+check(r2sec.indexOf('#### Test Model (Anthropic), seat-1')>=0&&r2sec.indexOf('MOVED BY [2A]: "'+S2LINE+'"\nThat line of seat-2 moved me.')>=0,'record: seat-1 round 2 answer not in full');
 check(/Draft read: draft\.md\. Answers carried from round 01-sparring\. Rerate: a new rating asked\./.test(r2sec),'record: round 2 does not say what it read');
 // The draft's counts (2026-10-15, Part 21): the record carries the line every packet carries.
 check(/\*\*Measured by code \(facts, not a judgment\):\*\* 8 words · 1 paragraph · 1 line · \d+ sentences? · 0 em dashes, 0 en dashes, 0 double hyphens · no link\. Every packet carries this line\./.test(rec),'record: the measured-by-code line is missing or wrong; got '+((rec.match(/\*\*Measured by code[^\n]*/)||[''])[0]));
@@ -187,11 +187,13 @@ check(sh.stdout.trim().split('\n').pop()==='Seat key: seat-1 Test Model · seat-
 
 // A round of seat lines alone (ruled 2026-10-09): round 2 goes to seat-2 only.
 var so=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','seatonly','--model','Test Model']).stdout.trim(),3,'Test Model');
-['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',so,'--round','01-sparring','--seat',s]); write(path.join(so,'rounds','01-sparring',s+'.answer.md'),'RATING: 8/10\nRound one.\n'); node('check-answer.js',[path.join(so,'rounds','01-sparring',s+'.answer.md'),'--run',so]); });
+['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--rate','--run',so,'--round','01-sparring','--seat',s]); write(path.join(so,'rounds','01-sparring',s+'.answer.md'),'RATING: 8/10\nRound one.\n'); node('check-answer.js',[path.join(so,'rounds','01-sparring',s+'.answer.md'),'--run',so]); });
 write(path.join(proj,'q2.md'),'Does the close ask for the vote?\n');
 node('packet.js',['--run',so,'--round','02-battle','--seat','seat-2','--question','q2.md']);
 write(path.join(so,'rounds','02-battle','seat-2.answer.md'),'Not in so many words.\n');
 node('check-answer.js',[path.join(so,'rounds','02-battle','seat-2.answer.md'),'--run',so]);
+// A stray answer file from a seat the round was not put to (no packet built for it): never scored.
+write(path.join(so,'rounds','02-battle','seat-3.answer.md'),'RATING: 9/10\nWho?\n');
 var soShort=node('render-record.js',['--run',so,'--short']).stdout;
 var soRec=fs.readFileSync(path.join(so,'record.md'),'utf8');
 var soRows={}; soRec.split('\n').forEach(function(l){var m=/^\| Test Model \(Anthropic\), (seat-\d) \| (.*) \|$/.exec(l); if(m)soRows[m[1]]=m[2].split(' | ');});
@@ -202,6 +204,37 @@ check(/Put to seat-2 only; not asked: seat-1, seat-3\./.test(soR2),'seat-only ro
 check(/#### Test Model \(Anthropic\), seat-1\n\n\*Not asked this round\.\*/.test(soR2)&&/\*Question to this seat:\* Does the close ask for the vote\?/.test(soR2)&&soR2.indexOf('Not in so many words.')>=0,'seat-only round: the answers section should mark the unasked seats and hold the asked seat\'s question and answer');
 check(/\| 02-battle \| seat-2 \| rounds\/02-battle\/seat-2\.packet\.md \| draft\.md \| seat \(no rating\) \| — \| — \| 500 \|/.test(soRec),'seat-only round: What was sent row wrong');
 check(soShort.indexOf('not asked')>=0&&soShort.indexOf('missing')<0,'seat-only round: --short should show not asked, not missing');
+check(JSON.stringify(soRows['seat-3']).indexOf('9/10')<0&&soShort.indexOf('9/10')<0,'seat-only round: a stray answer from a seat not asked must never be scored, got '+JSON.stringify(soRows['seat-3']));
+check(/#### Test Model \(Anthropic\), seat-3\n\n\*Not asked this round; this file has no packet behind it, so nothing in it is scored\.\*\n\nRATING: 9\/10\nWho\?/.test(soR2),'seat-only round: a stray answer is shown under the not-asked line, never as a read');
+
+// A second-pass packet alone (Astra round 11 on 2477f02): seat-2 has a crew packet in round 03 and no first-pass
+// packet; its stray first answer is not asked, never scored, and never its latest rating.
+var cr=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','crewonly','--model','Test Model']).stdout.trim(),2,'Test Model');
+node('packet.js',['--run',cr,'--round','01-battle','--seat','seat-1']);
+write(path.join(cr,'rounds','01-battle','seat-1.answer.md'),'The opening.\n');
+node('packet.js',['--run',cr,'--round','01-battle','--seat','seat-2','--crew']);
+write(path.join(cr,'rounds','01-battle','seat-2.answer.md'),'RATING: 9/10\nOther seat.\n');
+var crLog=fs.readFileSync(path.join(cr,'log.jsonl'),'utf8');
+var crShort=node('render-record.js',['--run',cr,'--short']).stdout;
+var crRec=fs.readFileSync(path.join(cr,'record.md'),'utf8');
+var crRows={}; crRec.split('\n').forEach(function(l){var m=/^\| Test Model \(Anthropic\), (seat-\d) \| (.*) \|$/.exec(l); if(m)crRows[m[1]]=m[2];});
+check(/"pass":"crew"/.test(crLog)&&/^not asked \| —$/.test(crRows['seat-2']||'')&&crShort.indexOf('9/10')<0,'crew packet alone: a first answer no first-pass packet asked for is not asked; got '+JSON.stringify(crRows)+(/"pass":"crew"/.test(crLog)?'':' (no crew packet was built)'));
+var crBoard=(node('render-board.js',['--run',cr]),fs.readFileSync(path.join(cr,'board.html'),'utf8'));
+check(crBoard.indexOf('9/10')<0,'crew packet alone: the board never scores the stray first answer');
+
+// A final round put to seat-1's S/N read alone (the cross-read of a5f2e16): a stray S/N file from seat-2, never asked,
+// and a stray red-flag file from seat-1, asked for S/N only, are never scored.
+var fo=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','finalonly','--model','Test Model']).stdout.trim(),2,'Test Model');
+node('packet.js',['--run',fo,'--round','01-final','--seat','seat-1','--final','sn']);
+write(path.join(fo,'rounds','01-final','seat-1.sn.answer.md'),'S/N RATIO: 40%\nSignal: the ask.\n');
+write(path.join(fo,'rounds','01-final','seat-2.sn.answer.md'),'S/N RATIO: 95%\nStray.\n');
+write(path.join(fo,'rounds','01-final','seat-1.redflag.answer.md'),'RED FLAGS FOUND: 3\nStray too.\n');
+var foShort=node('render-record.js',['--run',fo,'--short']).stdout;
+var foRec=fs.readFileSync(path.join(fo,'record.md'),'utf8');
+var foRows={}; foRec.split('\n').forEach(function(l){var m=/^\| Test Model \(Anthropic\), (seat-\d) \| (.*) \|$/.exec(l); if(m)foRows[m[1]]=m[2];});
+check(/^S\/N 40% · red flags not asked/.test(foRows['seat-1']||'')&&/^S\/N not asked · red flags not asked/.test(foRows['seat-2']||''),'final round: a read no packet asked for reads not asked, file or no file; got '+JSON.stringify(foRows));
+check(foShort.indexOf('95')<0&&foShort.indexOf('3 red flags')<0&&JSON.stringify(foRows).indexOf('95')<0,'final round: a stray final read is never scored');
+check(/\*Not asked this round; this file has no packet behind it, so nothing in it is scored\.\*\n\nS\/N RATIO: 95%/.test(foRec)&&/\*Not asked this round; this file has no packet behind it, so nothing in it is scored\.\*\n\nRED FLAGS FOUND: 3/.test(foRec),'final round: a stray final read is shown under the not-asked line');
 
 // The log.
 var log=fs.readFileSync(path.join(run,'log.jsonl'),'utf8').trim().split('\n').map(function(l){return JSON.parse(l);});
@@ -240,31 +273,6 @@ node('render-record.js',['--run',dh]);
 var dhRec=fs.readFileSync(path.join(dh,'record.md'),'utf8');
 check(dhRec.indexOf('draft.md (sha256 '+dhNow.slice(0,12)+'…, changed since it was stored, which was '+dhWas.slice(0,12)+'…; ')>=0,'draft hash: the record prints the file\'s hash and says it changed; got '+(dhRec.split('\n').filter(function(l){return l.indexOf('**Drafts:**')===0;})[0]||''));
 fs.rmSync(proj,{recursive:true,force:true});
-// The quoted sentence in a table cell keeps the table whole (CodeQL on 9ac334b: the pipe was escaped and the backslash was not).
-// A sentence ending in a backslash, or holding one before a pipe, must leave the row its own cells: a backslash is escaped
-// before the pipe, so no "\" in the sentence can turn the escape of the next pipe into a plain backslash.
-(function(){
-  var bp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-record-bs-'));
-  function nb(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:bp,encoding:'utf8'}); }
-  fs.writeFileSync(path.join(bp,'draft.md'),'Dear board, buy the company.\n');
-  var brun=nb('new-run.js',['--draft','draft.md','--name','backslash','--model','Test Model']).stdout.trim();
-  var LINE='File it under C:\\|board and the vote holds\\';
-  ['seat-1','seat-2'].forEach(function(s){ nb('packet.js',['--run',brun,'--round','01-sparring','--seat',s]); });
-  write(path.join(brun,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands in the first line.\n');
-  write(path.join(brun,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\n'+LINE+'\n');
-  ['seat-1','seat-2'].forEach(function(s){ nb('check-answer.js',[path.join(brun,'rounds','01-sparring',s+'.answer.md'),'--run',brun]); });
-  ['seat-1','seat-2'].forEach(function(s){ nb('packet.js',['--run',brun,'--round','02-battle','--seat',s,'--rerate']); });
-  write(path.join(brun,'rounds','02-battle','seat-1.answer.md'),sect('RATING: 6/10\nseat-2 wrote "'+LINE+'" and that moved me.\n'));
-  write(path.join(brun,'rounds','02-battle','seat-2.answer.md'),sect('RATING: 4/10\nStand.\n'));
-  ['seat-1','seat-2'].forEach(function(s){ nb('check-answer.js',[path.join(brun,'rounds','02-battle',s+'.answer.md'),'--run',brun]); nb('check-flip.js',['--run',brun,'--round','02-battle','--seat',s]); });
-  nb('render-record.js',['--run',brun]);
-  var row=fs.readFileSync(path.join(brun,'record.md'),'utf8').split('\n').filter(function(l){ return /^\| Test Model \(Anthropic\), seat-1 \|/.test(l); })[0]||'';
-  // Split as GitHub's table does: a pipe is a cell border unless an odd run of backslashes stands before it.
-  var cells=[], cur='', bs=0; for(var i=0;i<row.length;i++){ var ch=row[i]; if(ch==='|'&&bs%2===0){ cells.push(cur); cur=''; } else cur+=ch; bs=ch==='\\'?bs+1:0; } cells.push(cur);
-  cells=cells.slice(1,-1).map(function(c){ return c.trim(); });
-  check(cells.length===4,'record: a quoted sentence with a backslash before a pipe must keep the row at 4 cells (seat, 01, 02, latest); got '+cells.length+': '+row);
-  check(/valid \(quoted seat-2 from “File it under C:\\\\\\\|board and the vote holds\\\\”\)$/.test(cells[2]||''),'record: the quoted sentence should keep its backslashes and its pipe, escaped; got '+cells[2]);
-})();
 
 // The draft a round read is held by its hash (the sweep after the cross-read of 71841b4): packet.built logs the
 // draft's sha256, so a draft edited by hand after a round read it says so on that round's draft line and on the
@@ -274,7 +282,7 @@ fs.rmSync(proj,{recursive:true,force:true});
   function nd(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:dp,encoding:'utf8'}); }
   fs.writeFileSync(path.join(dp,'draft.md'),'Dear board, buy the company.\n');
   var drun=nd('new-run.js',['--draft','draft.md','--name','draft-bytes','--model','Test Model']).stdout.trim();
-  ['seat-1','seat-2'].forEach(function(s){ nd('packet.js',['--run',drun,'--round','01-sparring','--seat',s]); });
+  ['seat-1','seat-2'].forEach(function(s){ nd('packet.js',['--rate','--run',drun,'--round','01-sparring','--seat',s]); });
   write(path.join(drun,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
   write(path.join(drun,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nThe board will ask for numbers.\n');
   ['seat-1','seat-2'].forEach(function(s){ ['sn','redflag'].forEach(function(m){ nd('packet.js',['--run',drun,'--round','02-final','--seat',s,'--final',m]); }); write(path.join(drun,'rounds','02-final',s+'.sn.answer.md'),'S/N RATIO: 70%\nThe vote line carries it.\n'); write(path.join(drun,'rounds','02-final',s+'.redflag.answer.md'),'NO RED FLAGS\nNothing to distrust.\n'); });

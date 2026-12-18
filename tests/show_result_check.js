@@ -134,7 +134,7 @@ fs.writeFileSync(path.join(proj,'draft.md'),'Dear board, buy the company. The as
 fs.writeFileSync(path.join(proj,'brief.md'),'CEO. Get a yes.\n');
 function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
 var run=node('new-run.js',['--draft','draft.md','--brief','brief.md','--name','show','--model','Test Model']).stdout.trim();
-node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-1']);
 fs.writeFileSync(path.join(run,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands in the first line.\n');
 node('check-answer.js',[path.join(run,'rounds','01-sparring','seat-1.answer.md'),'--run',run]);
 var shortForm=node('render-record.js',['--run',run,'--short']).stdout;
@@ -326,10 +326,11 @@ check(renderWait===60000&&boardWait===15000,'show-result.js: the render window i
 // Node process starts on any other call; behind the filter, and with no sed, the judge as it was.
 var RESULT_JUDGE='if node --version >/dev/null 2>&1; then node "${CLAUDE_PLUGIN_ROOT}/hooks/show-result.js"; fi';
 function behind(re){ return 'if command -v sed >/dev/null 2>&1; then LC_ALL=C sed -n -E \'/'+re+'/=;/'+re+'/p\' | if read -r first; then '+RESULT_JUDGE+'; fi; else '+RESULT_JUDGE+'; fi'; }
-// The names in the filter after a shell command are the scripts the hook acts on, read from the hook's own patterns.
+// The names in the filter after a shell command are the scripts the hook acts on, read from the hook's own patterns,
+// each dot escaped so it matches a dot alone.
 var hookSrc=fs.readFileSync(hook,'utf8'), acted=['SHORT_RE','OPENER_RE','SPEAK_RE'].map(function(n){ return ((new RegExp('\\b'+n+'=/([a-z-]+)\\\\\\.js')).exec(hookSrc)||[])[1]; });
 check(acted.join(',')==='render-record,open-board,speak','the test\'s own ground: the three scripts the hook acts on, read from its patterns, got '+JSON.stringify(acted));
-var RESULT_CMD=behind(acted.map(function(n){ return n+'.js'; }).join('|')), START_CMD=behind('cw:seat|\\\\u00');
+var RESULT_CMD=behind(acted.map(function(n){ return n+'\\.js'; }).join('|')), START_CMD=behind('"cw:seat"');
 check(postEntries.length===2&&postEntries[0].matcher==='Bash'&&postEntries[0].hooks.length===1&&postEntries[0].hooks[0].type==='command'&&postEntries[0].hooks[0].command===RESULT_CMD&&typeof postEntries[0].hooks[0].timeout==='number'&&postEntries[0].hooks[0].timeout*1000>=renderWait+boardWait&&postEntries[0].hooks[0].timeout<=90,'hooks.json: the first PostToolUse entry is on Bash, runs show-result.js when node is there, and its timeout covers the render window and the board: '+JSON.stringify(postEntries[0]));
 // THE MEASURED MODEL (issue 255): the second entry, on the tool that starts an agent by its two names, the same script, a short timeout.
 check(postEntries.length===2&&postEntries[1].matcher==='Agent|Task'&&postEntries[1].hooks.length===1&&postEntries[1].hooks[0].type==='command'&&postEntries[1].hooks[0].command===START_CMD&&typeof postEntries[1].hooks[0].timeout==='number'&&postEntries[1].hooks[0].timeout<=10,'hooks.json: the second PostToolUse entry is on Agent|Task, runs show-result.js when node is there, with a short timeout: '+JSON.stringify(postEntries[1]));
@@ -366,7 +367,7 @@ var runM=node('new-run.js',['--draft','draft.md','--brief','brief.md','--name','
 var seatsFileM=path.join(runM,'seats.json'), sjM=JSON.parse(fs.readFileSync(seatsFileM,'utf8'));
 sjM.seats.push({id:'seat-3',model:'outside-test',company:'Example',provider:'test-fixture',source:'test fixture: an outside seat as the add-on would register it'});
 fs.writeFileSync(seatsFileM,JSON.stringify(sjM,null,2)+'\n');
-['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',runM,'--round','01-sparring','--seat',s]); });
+['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--rate','--run',runM,'--round','01-sparring','--seat',s]); });
 function packetM(round,seat,kind){ return path.join(runM,'rounds',round,seat+(kind?'.'+kind:'')+'.packet.md'); }
 function answerM(round,seat,kind){ return path.join(runM,'rounds',round,seat+(kind?'.'+kind:'')+'.answer.md'); }
 ['seat-1','seat-2','seat-3'].forEach(function(s){ fs.writeFileSync(answerM('01-sparring',s),'RATING: 8/10\nThe ask lands in the first line.\n'); });
@@ -623,6 +624,27 @@ if(haveFifo&&fifo(pickerFile)){
   check(rF.status===0&&Date.now()-tF<8000&&isOn({json:jF}),'the switch, a pipe in the file\'s place: the hook must not wait on it and must read on; exit '+rF.status+' after '+(Date.now()-tF)+' ms');
   fs.rmSync(pickerFile,{force:true});
 }
+// After a champion call (the installed run of cw 0.9.44, release candidate item 1b): the champion skill runs
+// open-board.js alone after shipped and closes with the text Next line, never the picker; the hook handed it the
+// round's context ("print one line naming the round just run, then open the Next picker") though no round ran. An
+// opener call alone on a run whose newest round or champion line is a champion line gets the champion's context, the
+// picker on or off; a later round's opener gets the round's context again.
+(function(){
+  var chRun=node('new-run.js',['--draft','draft.md','--name','champion-ctx','--model','Test Model']).stdout.trim();
+  fs.writeFileSync(path.join(proj,'ship-ctx.md'),'email to the board\n');
+  node('champion.js',['--run',chRun,'--kind','shipped','--file',path.join(proj,'ship-ctx.md')]);
+  node('render-board.js',['--run',chRun]);
+  var chO='node '+scripts+'/open-board.js --run '+chRun, chLine='Board: '+path.join(chRun,'board.html')+' (the opener failed: x; open it yourself: open '+path.join(chRun,'board.html')+')\n';
+  [['picker off',function(){ node('picker.js',['--run',chRun,'--off']); }],['picker on',function(){ node('picker.js',['--on']); }]].forEach(function(c){
+    c[1]();
+    var r=call(post(chO,chLine),okOpener), ctx=ctxOf(r);
+    check(/on the person's screen already/.test(ctx)&&/text Next line/.test(ctx)&&/champion\.js --run <folder> --next/.test(ctx)&&!/open the Next picker/.test(ctx)&&!/naming the round just run/.test(ctx),'after champion shipped ('+c[0]+'): the opener alone must hand the champion\'s context (the text Next line, no picker, no round line); got '+JSON.stringify(ctx.slice(-260)));
+  });
+  node('packet.js',['--rate','--run',chRun,'--round','01-sparring','--seat','seat-1']);
+  var later=call(post(chO,chLine),okOpener);
+  check(isOn(later),'after champion shipped, then a round: the opener alone hands the round\'s context again; got '+JSON.stringify(ctxOf(later).slice(-160)));
+})();
+
 // The way back: picker.js --on removes the file and the context is the default again.
 node('picker.js',['--run',run,'--off']);
 check(isOff(call(post(S,freshShort()+'\n'))),'the switch: off again before the way back');

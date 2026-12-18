@@ -103,6 +103,33 @@ var evalLine=seven.filter(function(l){ return l.indexOf('eval cases')>=0; })[0]|
 var evalNames=[], er=/`([a-z0-9-]+)`/g;
 while((m=er.exec(evalLine)))evalNames.push(m[1]);
 compare('evals',evalNames,evals);
+// Item 18d (Astra's report on 10d4ea3): the validator lists eight skills, cw:combat-writing among them, while the READMEs
+// and the map said the plugin runs skills as "the seven commands". Each place that counts the skills names the eighth.
+['plugins/combat-writing/README.md','README.md','docs/plugin-map.md'].forEach(function(rel){
+  var t=fs.readFileSync(path.join(root,rel),'utf8');
+  if(/the seven commands are skills\)/.test(t)||!/eight skills \([^)]*`combat-writing`/.test(t))fail('item 18d: '+rel+' must count eight skills and name the eighth, combat-writing');
+});
+if(!fs.existsSync(path.join(plugin,'skills','combat-writing','SKILL.md')))fail('item 18d: the eighth skill is gone; this check reads it');
+// Item 18c (Astra's report on 10d4ea3): the evals README said every case is capped at 40 turns while date-after-cutoff
+// allows 60. Every case whose max_turns is not the README's stated cap is named beside its own number.
+var evReadme=fs.readFileSync(path.join(evalsDir,'README.md'),'utf8'), capM=/capped at (\d+) turns/.exec(evReadme), cap=capM?parseInt(capM[1],10):null;
+evals.forEach(function(e){
+  var pm=/^max_turns:\s*(\d+)/m.exec(fs.readFileSync(path.join(evalsDir,e,'prompt.md'),'utf8')), t=pm?parseInt(pm[1],10):null;
+  if(t!==null&&t!==cap&&!new RegExp('`'+e+'`[^.|]*\\b'+t+' turns|'+t+' turns[^.|]*`'+e+'`').test(evReadme))fail('item 18c: evals/'+e+' allows '+t+' turns and the evals README says '+cap+' without naming it');
+});
+// Item 18b (Astra's report on 10d4ea3): a second count of the eval cases, "six cases", sat beside the list of eight.
+// A number written next to the word cases anywhere in the map must be the count of the folders.
+var NUMS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+(map.match(/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) eval cases\b|`evals\/`, (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) cases\b/gi)||[]).forEach(function(hit){
+  var w=hit.replace(/^`evals\/`, /,'').split(' ')[0].toLowerCase(), n=NUMS[w]!==undefined?NUMS[w]:parseInt(w,10);
+  if(n!==evals.length)fail('item 18b: the map says "'+hit+'" and plugins/combat-writing/evals/ holds '+evals.length);
+});
+
+// The cloud audit of 7eaa8d8 (L5): two rows still told the old method, a sparring read that rates first and a check of
+// the number against the words. Feedback is the default, and no check reads a rating against what the words say.
+var sparRow=(/^\| `\/cw:sparring` \|[^\n]*/m.exec(map)||[''])[0], ratingRow=(/^\| `tests\/rating_contract_check\.js` \|[^\n]*/m.exec(map)||[''])[0];
+if(!sparRow||/answers with `RATING: X\/10` first/.test(sparRow)||!/with `rate`/.test(sparRow))fail('L5: the /cw:sparring row must say feedback by default and the rating line only with `rate`');
+if(!ratingRow||/number against the words/.test(ratingRow))fail('L5: the rating_contract_check row must not say the number is held against the words');
 
 if(fails.length){ fails.forEach(function(f){ console.log('FAIL '+f); }); process.exit(1); }
 console.log('map_check: pass ('+skills.length+' commands, '+hookFiles.length+' hooks, '+tools.length+' tools, '+fields.length+' key fields, '+scripts.length+' scripts, '+(tests.length+screenTests.length)+' checks, '+evals.length+' evals)');
