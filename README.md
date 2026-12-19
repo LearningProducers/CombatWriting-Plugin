@@ -37,7 +37,7 @@ Combat Writing is a 19-step method in four stages, a web app at [combatwriting.l
 
 ## Status
 
-The version is in [plugin.json](plugins/combat-writing/.claude-plugin/plugin.json). Every part's record: [PLAN.md](PLAN.md), earlier parts in [PLAN_ARCHIVE.md](PLAN_ARCHIVE.md) and [PLAN_ARCHIVE_2.md](PLAN_ARCHIVE_2.md). The directory checklist is [docs/directory-checklist.md](docs/directory-checklist.md).
+The version is in [plugin.json](plugins/combat-writing/.claude-plugin/plugin.json). Every part's record: [PLAN.md](PLAN.md), earlier in [PLAN_ARCHIVE.md](PLAN_ARCHIVE.md), [PLAN_ARCHIVE_2.md](PLAN_ARCHIVE_2.md) and [PLAN_ARCHIVE_3.md](PLAN_ARCHIVE_3.md). The directory checklist is [docs/directory-checklist.md](docs/directory-checklist.md).
 
 ## What the plugin does, sends and fetches
 

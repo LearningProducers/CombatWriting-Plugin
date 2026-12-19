@@ -15,7 +15,11 @@
 //     draft on the same line. Fast on a long line of spaces. A path is a word with a known extension or an opening
 //     only a path has (./ ../ ~/ / \ or a drive), so `24/7` and `N/A` are words; a path may be followed by a keyword.
 //   - lib.rateAsText: `rate` opens the line and the words after it make it text. KL-rate-line: a draft whose first line
-//     is option words alone (`Rate`, `Cold Rate`) reads as the ask, and docs/known-limits.md names it while it does.
+//     is option words alone (`Rate`, `Cold Rate`) reads as the ask, and docs/known-limits.md names it while it does;
+//     it names too, while code reads them so, `rate` after a path or with a comma as text with no note, and the note
+//     under a draft whose own first word is "Rate"; and each shape it names stands in the YES or NO list, so a change
+//     of the code fails here. Option words, one path and a keyword ask; `rate:`, `rate!` and `rate?` are silent.
+//   - The sparring skill's examples of the person's own words asking for a rating never open with `rate`.
 //   - Every keyword in the sparring skill's PASTE RULE paragraph, parsed from the paragraph, reads true after `rate`,
 //     so a keyword added to the rule cannot become a silent no-rating; the parser is run on a planted keyword first.
 //   - A seeded probe of 20,000 inputs built from a grammar (mode words with or without `rate`, a tail of a known kind,
@@ -54,17 +58,30 @@ var NO=['','Our response rate doubled this year.','Hi Dana,\nOur response rate d
   'brief: rate every claim.','cold\nrate','rate: 10/10','rate this 10/10','Rate cuts are coming, Dana.','debate rate cuts now',
   'rate Hi Dana, I run a bakery.','seat-2: rate it','sparring:\nrate this draft','rated','rates','berate','Rate update: Q3 numbers','rate Hi Dana: I run a bakery.','Rate note - read this','rate qwen-test',
   'Rate 24/7','Rate N/A','rate letter.docx','rate my letter.md','rate letter','rate ...','rate /','rate "my letter.md"','rate letter.md and more'];
+// The shapes KL-rate-line names, held both ways, so a change of the code fails here and never leaves the page false in
+// silence (the Fable read of 5484454, LOW 4): asked, the first lines of option words that rate; silent, `rate` after a
+// path or with a mark on it.
+var KL_ASKED=['Rate card.md','Rate Brief - Q3','Rate /hour','rate card.md brief: x'], KL_SILENT=['letter.md rate','cold letter.md rate','rate,','rate.','rate:','rate!','rate?'];
+YES=YES.concat(KL_ASKED); NO=NO.concat(KL_SILENT);
 YES.forEach(function(t){ check(asks(t)===true,'rateAsked must read a rating in '+JSON.stringify(t)); });
 NO.forEach(function(t){ check(asks(t)===false,'rateAsked must read no rating in '+JSON.stringify(t)); });
 var t0=Date.now(); asks('rate '+new Array(200001).join(' ')+'x'); asks('rate'+new Array(100001).join(' a')+':');
 check(Date.now()-t0<1000,'rateAsked must be fast on a long line (took '+(Date.now()-t0)+' ms)');
 var asText=typeof lib.rateAsText==='function'?lib.rateAsText:function(){ return null; };
 ['rate Hi Dana, I run a bakery.','cold rate Hi Dana','rate it','rate please','Rate 24/7','rate opus: you first','Rate cuts are coming, Dana.'].forEach(function(t){ check(asText(t)===true,'rateAsText must say `rate` was read as text in '+JSON.stringify(t)); });
-['','rate','rate\nHi Dana,','Hi Dana, our rate doubled.','rate question: x','cold','Rated well.','rate letter.md'].forEach(function(t){ check(asText(t)===false,'rateAsText must say nothing of '+JSON.stringify(t)); });
+['','rate','rate\nHi Dana,','Hi Dana, our rate doubled.','rate question: x','cold','Rated well.','rate letter.md'].concat(KL_SILENT).forEach(function(t){ check(asText(t)===false,'rateAsText must say nothing of '+JSON.stringify(t)); });
 check(typeof lib.RATE_AS_TEXT_LINE==='string'&&/line of its own/.test(lib.RATE_AS_TEXT_LINE)&&/No rating asked/.test(lib.RATE_AS_TEXT_LINE),'lib.RATE_AS_TEXT_LINE says no rating was asked and to put `rate` on its own line');
 // KL-rate-line: while a first line of option words alone reads as the ask, the known-limits page names it.
 var kl=read(path.join(root,'docs','known-limits.md'));
 if(asks('Rate\n\nOur rate doubled.')===true)check(/^Id: KL-rate-line$/m.test(kl),'docs/known-limits.md must name KL-rate-line while a first line `Rate` reads as the ask');
+// KL-rate-line also names the two silent shapes while code reads them so: `rate` after a path, or with a comma or a
+// stop on it, asks nothing and prints no note; and the note under a draft whose own first word is "Rate".
+var klRate=kl.indexOf('Id: KL-rate-line')<0?'':kl.slice(kl.indexOf('Id: KL-rate-line')).split('\n### ')[0];
+if(asks('Rate card.md\n\nOur rate doubled.')===true&&asks('Rate Brief - Q3\n\nx')===true)check(/option words, then nothing, a keyword or one path/.test(klRate)&&/`Rate card\.md`/.test(klRate)&&/`Rate Brief - Q3`/.test(klRate),'docs/known-limits.md: KL-rate-line must name every shape code rates, option words, then nothing, a keyword or one path (`Rate Brief - Q3`, `Rate card.md`)');
+if(asks('letter.md rate')===false&&asText('letter.md rate')===false)check(/`letter\.md rate`/.test(klRate)&&/`rate,`/.test(klRate),'docs/known-limits.md: KL-rate-line must say `rate` after a path (`letter.md rate`) or with a comma (`rate,`) is text and no line says so');
+if(asks('rate card.md brief: x')===true)check(/`rate card\.md brief: x`/.test(klRate),'docs/known-limits.md: KL-rate-line must name option words, one path, then a keyword (`rate card.md brief: x`) as asked');
+if(asks('rate:')===false&&asText('rate:')===false)check(/`rate:`/.test(klRate)&&/`rate!`/.test(klRate)&&/`rate\?`/.test(klRate),'docs/known-limits.md: KL-rate-line must name `rate:`, `rate!` and `rate?` as silent, like `rate,`');
+if(asText('Rate limits are tight this quarter, Dana.')===true)check(/own first word is "Rate"/.test(klRate),'docs/known-limits.md: KL-rate-line must say the note shows under a draft whose own first word is "Rate"');
 
 // 1b. THE PASTE RULE's keywords, read from the sparring skill, each true after `rate`.
 function pasteKeywords(paragraph){
@@ -166,6 +183,11 @@ check(/Add `rate` \(on its own line when the draft follows\)/.test(help)&&/`rate
 check(/`rate` on its own line asks for ratings/.test(read(path.join(root,'plugins','combat-writing','README.md'))),'the plugin README: `rate` on its own line');
 check(/on its own line when the draft follows/.test(row),'docs/plugin-map.md: the `rate` row says on its own line');
 check(/`rate` goes on its own line when a draft follows/.test(spar)&&/Never pass `--rate` for that word/.test(spar),'skills/sparring: `rate` on its own line, and no --rate for a `rate` read as text');
+// The person's own words the skill gives as examples of an ask never open with `rate`: that shape is text by the rule
+// above, so an example opening with it would give the host two rules for one input.
+var ownWords=(/in their own words \(([^)]*)\)/.exec(spar)||[])[1];
+check(typeof ownWords==='string'&&/"/.test(ownWords),'skills/sparring: the seat\'s contract gives the person\'s own words as quoted examples');
+(ownWords||'').split(',').forEach(function(q){ var w=q.trim().replace(/^"|"$/g,''); if(w)check(!/^rate\b/i.test(w),'skills/sparring: the own-words example "'+w+'" opens with `rate`, which the rule above reads as text'); });
 
 if(failures.length){ failures.forEach(function(f){ console.log('FAIL '+f); }); console.log('rate_word_check: '+failures.length+' failed, '+passes+' passed'); process.exit(1); }
 console.log('rate_word_check: all passed, '+passes+' checks');
