@@ -225,7 +225,7 @@ check(crBoard.indexOf('9/10')<0,'crew packet alone: the board never scores the s
 // A final round put to seat-1's S/N read alone (the cross-read of a5f2e16): a stray S/N file from seat-2, never asked,
 // and a stray red-flag file from seat-1, asked for S/N only, are never scored.
 // The run's name carries "95", so the board's path in the short form always holds the digits the check below must not
-// read as a score (the run id's time made it fail from 19:50 to 19:59 UTC until the check looked for the score itself).
+// read as a score (the run id's time made it fail from 09:50 to 09:59 and 19:50 to 19:59 UTC until the check looked for the score itself).
 var fo=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','finalonly-1995','--model','Test Model']).stdout.trim(),2,'Test Model');
 node('packet.js',['--run',fo,'--round','01-final','--seat','seat-1','--final','sn']);
 write(path.join(fo,'rounds','01-final','seat-1.sn.answer.md'),'S/N RATIO: 40%\nSignal: the ask.\n');

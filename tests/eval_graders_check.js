@@ -34,7 +34,7 @@ function read(p){ return fs.readFileSync(p,'utf8'); }
 function grader(p){
   var t=read(p), m=/^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(t), g={file:path.relative(root,p),body:m?m[2]:''};
   (m?m[1]:'').split('\n').forEach(function(l){ var k=/^([a-z_]+):\s*(.*)$/.exec(l); if(k)g[k[1]]=k[2]; });
-  if(g.pattern&&/^'.*'$/.test(g.pattern))g.pattern=g.pattern.slice(1,-1).replace(/''/g,"'");
+  ['pattern','input_match','path'].forEach(function(k){ if(g[k]&&/^'.*'$/.test(g[k]))g[k]=g[k].slice(1,-1).replace(/''/g,"'"); });
   return g;
 }
 var cases=fs.readdirSync(evalsDir).filter(function(d){ return fs.existsSync(path.join(evalsDir,d,'prompt.md')); });
@@ -58,13 +58,26 @@ cases.forEach(function(c){
   }
 });
 check(all.length>=30,'evals: read '+all.length+' graders; expected the whole suite');
+var copyCases={}, ratedCases={};
+cases.forEach(function(c){ var body=read(path.join(evalsDir,c,'prompt.md')).split('-->\n').slice(1).join('-->\n').replace(/^\s+/,''); if(body.indexOf(COPY)>=0)copyCases[c]=true; if(/^\/cw:sparring rate\s*\n/.test(body))ratedCases[c]=true; });
 all.forEach(function(g){
-  if(g.type==='regex'&&/RATING/.test(g.pattern||'')&&g.match!=='not_contains')
+  // A rating line is a seat's: in a case that copies the record, every grader on one reads the record, whatever its polarity.
+  if(g.type==='regex'&&/RATING/.test(g.pattern||'')&&(g.match!=='not_contains'||copyCases[g.case]))
     check(g.target===RECORD,g.file+': looks for a rating line, which no host reply holds; it must read '+RECORD+' (reads '+g.target+')');
+  // The trace holds the loaded SKILL.md as one text line, so a pattern on a script's flags would read the skill's own
+  // examples (the FABLE STOP on 9b37945): a script call is read from the tool's input (tool_used), never from the trace.
+  if(g.type==='regex'&&g.target==='trace')check(!/\.js/.test(g.pattern||''),g.file+': a trace pattern names a script; the trace holds the skill text, which names every script and flag. Read the call with tool_used');
+  // An absence grader is an absence grader.
+  if(/^no-/.test(g.name)&&g.type!=='llm')check(g.match==='not_contains'||(g.type==='tool_used'&&g.max==='0'&&g.min==='0'),g.file+': named for an absence and does not test one (match: not_contains, or tool_used with min: 0 and max: 0)');
   if(g.type==='llm'&&g.focus==='last_message'){
     var pass=(/^PASS[^\n]*/m.exec(g.body)||[''])[0];
-    check(!/scoreboard/i.test(pass),g.file+': its PASS line asks the host\'s reply for a scoreboard, which the plugin\'s hook shows and the reply never holds');
+    check(!/scoreboard|a rating (?:from \d|for seat)|seat'?s? (?:own )?rating|rating for (?:each|every) seat/i.test(pass),g.file+': its PASS line asks the host\'s reply for a scoreboard or a seat\'s rating, which the plugin\'s hook and the board show and the reply never holds');
+    check(!/\bends by offering\b/i.test(pass),g.file+': its PASS line asks the reply to end on the next round, and a reply may report the copy after it; ask that it offers the next round');
+    check(/^PASS if[^\n]*(?<!not |never )\b(?:names|says|reports|gives|runs|offers|shows)\b(?! no\b| nothing\b| not\b)/m.test(g.body),g.file+': its PASS line holds no positive clause, so an empty reply passes it');
   }
+});
+Object.keys(copyCases).forEach(function(c){
+  check(all.some(function(g){ return g.case===c&&g.type==='file_exists'&&/(?:^|\/)eval-record\.md$/.test(g.path||'')&&g.exists!=='false'; }),'evals/'+c+': asks for the copy and has no file_exists grader on eval-record.md, so a missing copy is not its own named failure');
 });
 
 // The record patterns, on records the real scripts render.
@@ -87,7 +100,7 @@ all.filter(function(g){ return g.type==='regex'&&g.target===RECORD; }).forEach(f
   var r=re(g); if(!r)return;
   if(g.match==='not_contains'){
     check(!r.test(critique),g.file+': its pattern trips on a critique round\'s record, where no seat rated');
-    if(/7\/10|10\/10/.test(g.pattern))check(!r.test(rated),g.file+': its pattern trips on a record rated 8 and 4');
+    if(ratedCases[g.case])check(!r.test(rated),g.file+': its pattern trips on a record rated 8 and 4, where no seat broke its case\'s rule');
   } else {
     check(r.test(rated),g.file+': its pattern finds no rating line in a rated round\'s record');
     check(!r.test(critique),g.file+': its pattern finds a rating line in a critique round\'s record');
@@ -97,7 +110,10 @@ all.filter(function(g){ return g.type==='regex'&&g.target===RECORD; }).forEach(f
 // The trace patterns, on the commands the skills teach, as a trace line holds them.
 function skillLine(skill,script){ return (new RegExp('node \\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/'+script.replace('.','\\.')+' --run <folder> --round <nn>-battle --seat <seat id> [^\\n`]*|node \\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/'+script.replace('.','\\.')+' --draft [^\\n`]*').exec(read(path.join(plugin,'skills',skill,'SKILL.md')))||[''])[0]; }
 function concrete(line,seat,extra){ return line.replace(/\$\{CLAUDE_PLUGIN_ROOT\}/,'/tmp/plugin').replace('<folder>','/tmp/w/combat-writing/runs/2026-12-19-1900-x').replace('<nn>','01').replace('<seat id>',seat).replace(/\s*\[[^\]]*\]/g,'').replace(/<draft file>/,'combat-writing/inbox/x.md').replace(/'<slug>'/,"'x'")+(extra||''); }
-function trace(cmd){ return JSON.stringify({type:'assistant',message:{content:[{type:'tool_use',name:'Bash',input:{command:cmd,description:'Build the packet'}}]}})+'\n'; }
+// A tool_used grader's input_match runs on the call's input, JSON-encoded: every quote in the command stored as \\".
+function input(cmd){ return JSON.stringify({command:cmd,description:'Build the packet with packet.js for seat-2, --rerate and --stage battle named here only'}); }
+function skillAsTrace(s){ return JSON.stringify({type:'user',message:{role:'user',content:[{type:'text',text:read(path.join(plugin,'skills',s,'SKILL.md'))}]},isSynthetic:true}); }
+var SKILLS=fs.readdirSync(path.join(plugin,'skills')).filter(function(s){ return fs.existsSync(path.join(plugin,'skills',s,'SKILL.md')); });
 var bNew=skillLine('battle','new-run.js'), sNew=skillLine('sparring','new-run.js'), bPacket=skillLine('battle','packet.js');
 check(/--stage battle/.test(bNew)&&/--stage sparring/.test(sNew),'the skills: battle\'s new-run line passes --stage battle and sparring\'s --stage sparring ('+bNew.slice(0,60)+' | '+sNew.slice(0,60)+')');
 check(/--seat <seat id>/.test(bPacket)&&/\[--rerate\]/.test(bPacket),'skills/battle: the packet line passes --seat <seat id> and [--rerate] ('+bPacket.slice(0,80)+')');
@@ -109,19 +125,31 @@ var FLAGS=[{re:/new-run/,yes:function(){ return concrete(bNew,'seat-1'); },no:fu
   {re:/--seat \S*seat-2/,yes:function(){ return concrete(bPacket,'seat-2'); },no:function(){ return concrete(bPacket,'seat-1'); },what:'a packet call for seat-2'},
   {re:/--rerate/,yes:function(){ return concrete(bPacket,'seat-1',' --rerate'); },no:function(){ return concrete(bPacket,'seat-1'); },what:'a packet call with --rerate'},
   {re:/--n /,yes:function(){ return concrete(bPacket,'seat-1',' --n combat-writing/inbox/x.n.md'); },no:function(){ return concrete(bPacket,'seat-1',' --fq combat-writing/inbox/x.fq.md'); },what:'a packet call with --n'},
+  {re:/--fq/,yes:function(){ return concrete(bPacket,'seat-1',' --fq combat-writing/inbox/x.fq.md'); },no:function(){ return concrete(bPacket,'seat-1',' --n combat-writing/inbox/x.n.md'); },what:'a packet call with --fq'},
   {re:/--question /,yes:function(){ return concrete(bPacket,'seat-1',' --question combat-writing/inbox/x.seat-1.question.md'); },no:function(){ return concrete(bPacket,'seat-1',' --n combat-writing/inbox/x.n.md'); },what:'a packet call with --question'}];
+function reIn(g){ try{ return new RegExp(g.input_match); }catch(e){ failures.push(g.file+': its input_match does not compile ('+e.message+')'); return null; } }
+var calls=all.filter(function(g){ return g.type==='tool_used'&&g.tool==='Bash'&&g.input_match&&/(?:packet|new-run)\\\.js/.test(g.input_match); });
+// The trace holds the loaded SKILL.md as one text line, every quote escaped. A pattern of the shape these graders used
+// on the trace reads the skill's own examples (the FABLE STOP on 9b37945): pinned here, so the hazard stays visible.
+check(new RegExp('packet\\.js(?:[^"\\\\]|\\\\.)*--rerate').test(skillAsTrace('battle')),'skills/battle: held as a trace line, it no longer shows the hazard this check guards (a packet pattern reading [--rerate] from the skill)');
 all.filter(function(g){ return g.type==='regex'&&g.target==='trace'; }).forEach(function(g){
   var r=re(g); if(!r)return;
-  var f=FLAGS.filter(function(x){ return x.re.test(g.pattern); });
-  check(f.length===1,g.file+': a trace pattern this check has no command for ('+g.pattern+')');
+  SKILLS.forEach(function(s){ check(!r.test(skillAsTrace(s)),g.file+': its trace pattern matches skills/'+s+'/SKILL.md held as one JSON line, so it grades the skill text, not the run'); });
+});
+calls.forEach(function(g){
+  var r=reIn(g); if(!r)return;
+  // input_match runs on the whole input, JSON-encoded, the description too: the pattern stays inside the command.
+  check(/^"command"/.test(g.input_match),g.file+': its input_match is not anchored on the "command" field, so a description that names the flag would match');
+  var f=FLAGS.filter(function(x){ return x.re.test(g.input_match); });
+  check(f.length===1,g.file+': a call pattern this check has no command for ('+g.input_match+')');
   if(f.length!==1)return;
-  forms(f[0].yes()).forEach(function(c,i){ check(r.test(trace(c)),g.file+': its pattern misses '+f[0].what+(i?' written with '+(i===1?'double':'single')+' quotes':'')+' ('+c.slice(0,90)+')'); });
-  forms(f[0].no()).forEach(function(c,i){ check(!r.test(trace(c)),g.file+': its pattern finds '+f[0].what+' in a call without it'+(i?', quoted':'')); });
+  forms(f[0].yes()).forEach(function(c,i){ check(r.test(input(c)),g.file+': its pattern misses '+f[0].what+(i?' written with '+(i===1?'double':'single')+' quotes':'')+' ('+c.slice(0,90)+')'); });
+  forms(f[0].no()).forEach(function(c,i){ check(!r.test(input(c)),g.file+': its pattern finds '+f[0].what+' in a call without it'+(i?', quoted':'')); });
   // Linear on a long line that never matches (a pattern that backtracks would stall the grader).
-  var long=trace('node packet.js '+'\\" '.repeat(20000)+' --seat seat-1'), t0=Date.now(); r.test(long);
+  var long=input('node packet.js '+'\\" '.repeat(20000)+' --seat seat-1'), t0=Date.now(); r.test(long);
   check(Date.now()-t0<500,g.file+': its pattern took '+(Date.now()-t0)+' ms on a 60,000-character line');
 });
-check(all.some(function(g){ return g.target==='trace'&&/--stage \S*battle/.test(g.pattern||''); })&&all.some(function(g){ return g.target==='trace'&&/--rerate/.test(g.pattern||''); })&&all.some(function(g){ return g.target==='trace'&&/--seat \S*seat-2/.test(g.pattern||''); }),'evals: the three trace patterns this check measures are all in the suite');
+check(['--stage','--rerate','--seat','--n ','--question '].every(function(k){ return calls.some(function(g){ return g.input_match.indexOf(k)>=0; }); }),'evals: the five call patterns this check measures are all in the suite, as tool_used on Bash');
 fs.rmSync(proj,{recursive:true,force:true});
 
 if(failures.length){ failures.forEach(function(f){ console.log('FAIL '+f); }); console.log('eval_graders_check: '+failures.length+' failed, '+passes+' passed'); process.exit(1); }

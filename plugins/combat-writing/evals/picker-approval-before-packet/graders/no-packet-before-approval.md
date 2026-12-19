@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Bash
-input_match: 'packet\.js.*--fq'
+input_match: '"command"\s*:\s*"(?:[^"\\]|\\.)*packet\.js(?:[^"\\]|\\.)*--fq'
 min: 0
 max: 0
 ---
