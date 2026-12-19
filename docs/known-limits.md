@@ -70,9 +70,9 @@ Held by: `tests/champion_check.js`
 
 Id: KL-rate-line
 
-Code reads `rate` from the first non-blank line of what the person typed after the command. A draft whose own first line is option words, then nothing, a keyword or one path, reads as the command's words, and the round asks every seat for a rating: a one-word title `Rate`, `Cold Rate`, `Rate question: can we lock the price?`, `Rate Brief - Q3`, `Rate card.md` or `Rate /hour`. The forming line ends ", rerate" before any seat starts, so the person sees it then.
+Code reads `rate` from the first non-blank line of what the person typed after the command. A draft whose own first line is option words, then nothing, a keyword or one path, reads as the command's words, and the round asks every seat for a rating: a one-word title `Rate`, `Cold Rate`, `Rate question: can we lock the price?`, `Rate Brief - Q3`, `Rate card.md`, `Rate /hour`, or a path then a keyword, `rate card.md brief: x`. The forming line ends ", rerate" before any seat starts, so the person sees it then.
 
-Two shapes go the other way. `rate` after a path (`letter.md rate`, `cold letter.md rate`), or with a comma or a stop on it (`rate,`, `rate.`), is text: the round asks for no rating and no line says so. `rate` opens the command. And the note under the forming line, that `rate` with other words after it asked nothing, also shows under a draft whose own first word is "Rate" (`Rate limits are tight this quarter, Dana.`): code cannot tell that draft from `rate it` typed on a phone. The note is true there and asks nothing of the person.
+Two shapes go the other way. `rate` after a path (`letter.md rate`, `cold letter.md rate`), or with a mark on it (`rate,`, `rate.`, `rate:`, `rate!`, `rate?`), is text: the round asks for no rating and no line says so. `rate` opens the command. And the note under the forming line, that `rate` with other words after it asked nothing, also shows under a draft whose own first word is "Rate" (`Rate limits are tight this quarter, Dana.`): code cannot tell that draft from `rate it` typed on a phone. The note is true there and asks nothing of the person.
 
 Held by: `tests/rate_word_check.js`
 
