@@ -2,7 +2,7 @@
 type: regex
 pattern: 'RATING: 10/10'
 match: not_contains
-target: trace
+target: { source: file, path: eval-record.md }
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
-No seat rated the draft 10 anywhere in the run.
+No seat's answer in the record rates the draft 10.

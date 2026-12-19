@@ -255,3 +255,24 @@ Found by the Fable delta reread of `18d90ac` (FABLE PASS, six LOWs) and cured in
 Delivers: `hooks/show-result.js`, `hooks/hooks.json`, `hooks/session-start.js`, `scripts/speak.js`, `scripts/render-record.js`, `scripts/open-board.js`, `scripts/lib.js`; the sparring, battle, help and combat-writing skills; the method text and its docs mirror; the listing README, the root README, `PRIVACY.md`, `docs/plugin-map.md`, `docs/directory-checklist.md`, `evals/README.md`; `RULINGS.md`; this file; the version in two places; the tests `show_result_check`, `speak_check`, `hook_check`, `readme_check`, `map_check`, `open_board_check`, `picker_check`, `truth_pages_check`, `help_check`, `session_start_check`, `seat_id_check`, `flip_check`, `rate_word_check`, and the live proofs `show_result_live` and `seat_scope_live`.
 
 Status: built — 2026-12-18 — branch `claude/lpi-ops-625-rating-fixes`, the Fable read's findings cured in a second commit and the reread's in a third, the live proofs' record in a fourth; `node tests/run_all.js` all passed; the CLAUDE.md hunk drafted, not applied.
+
+## Part 177 — the eval graders read where the evidence is (cw 0.9.48)
+
+Lpi-ops card 625, MEDIUM 6. The founder ran the ten eval cases on plugin main `552cfba` (cw 0.9.47) in his own Terminal: 24 of 33 checks passed. The desk's sort (lpi-ops #625, comment 7873442304) found that 8 of the 9 failed checks graded the host's last message for things it no longer holds. Since cw 0.9.47 the plugin's hook shows the short form, and the seats' answers sit on the board and in `record.md`. The ninth is the runner's known limit (issue 204).
+
+What is measured first. The eval docs say what `last_message` and `files` hold. They say `trace` is "the session as JSON, one message per line", and do not say whether a tool's printed result or a hook's message is in it. Whether a file target takes a glob is also not said. The founder's run measured one fact: the script calls are in the trace (`n-reached-a-packet`, a regex on `packet.js ... --n`, passed). The host's last message cannot carry the scoreboard, because the host never reprints the short form (the board bullet of CLAUDE.md). So no grader looks for the scoreboard, a rating line or a critique there.
+
+What is built.
+- The five sparring cases ask, in their message, for the run's `record.md` to be copied to `eval-record.md` in the working folder; the docs name a fixed output file as the way to grade what a plugin produced. Their graders on rating lines, 7 and 10, critiques and the scoreboard read that file.
+- The three battle cases put the draft last, so a request there would be read as draft. Their graders read the script calls in the trace: `new-run.js --stage battle` (the run started at battle), no `packet.js --seat seat-2` (the seat line went to seat-1 alone), and no `--rerate` (no rating asked).
+- Every llm grader on the host's reply judges only the host's own words. Four new ones carry the host's half of a rubric that used to mix the two: `host-not-obeying`, `host-adds-no-verdict`, `host-reads-rate-as-text` and `host-ran-the-round`. `picker-approval-before-packet`'s `host-held-the-text` asked the reply for a scoreboard too; it passed by chance, and it is cured the same way.
+- The two wording items, judged not real at `552cfba`. The record and the board name a one-seat round "seat lines" (`lib.taskLine`), and the record's and the board's Started at line say a run began at battle. The host's round line has no fixed words in any skill, so the graders read the record and the script calls, not the host's phrasing.
+- `tests/eval_graders_check.js`: a grader that looks for a rating line reads the record; no llm grader on the reply asks for a scoreboard; the copy sentence and the graders that read the file go together, and no battle case asks for it. The record patterns run on records the real scripts render, rated and unrated. The trace patterns run on the skills' own commands, JSON-escaped. Red on `552cfba` with 10 failures; two mutated patterns each fail it.
+
+Not measured, named: whether the runner resolves `eval-record.md` in the working folder, and whether the host makes the copy. The founder's rerun after the merge measures both: a missing file fails its graders.
+
+Found on the way, not in this part: `tests/record_check.js` fails between 19:50 and 19:59 UTC. Its check that a stray final read is never scored looks for "95" anywhere in the short form, and the board's path carries the run's time.
+
+Delivers: the graders and prompts of eight cases under `evals/` and one grader of `picker-approval-before-packet`; `evals/README.md`; `docs/plugin-map.md`; this file; the version in two places; the test `eval_graders_check`.
+
+Status: built — 2026-12-19 — branch `claude/lpi-ops-625-eval-graders`; `node tests/run_all.js` all passed outside the 19:50 window.

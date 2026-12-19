@@ -267,6 +267,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/crew_state_check.js` | the Seats line when the crew is short, with the next command |
 | `tests/draft_facts_check.js` | the draft's counts, measured by code |
 | `tests/draft_parts_check.js` | the labeled draft: greeting, opening sentence, body, closer |
+| `tests/eval_graders_check.js` | every eval grader reads where its evidence is: a rating line or a seat's critique in the record the case asks the host to copy, a battle round's shape in the script calls in the trace, the host's reply for the host's own words alone; the patterns run on records the real scripts render and on the commands the skills teach |
 | `tests/fallback_check.js` | a fresh reader's start that fell to another model: the log line, the seat record, the Models line naming when and why, the hook allowing the new start |
 | `tests/flip_check.js` | a changed rating is two numbers, the earlier beside the new, and nothing judges the change; no rating unless the person asks |
 | `tests/font_check.js` | the four fonts read as WOFF2 with the built-in Brotli: NOTICE holds each font's copyright line exactly and names its file; no name record but the copyright holds a Reserved Font Name the font declares; the serif, a subset of Source Serif 4 renamed Board Serif, differs from the file it was cut from in its name table alone; the board's family for each file is the font's own |
