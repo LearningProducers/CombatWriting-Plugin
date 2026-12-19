@@ -11,7 +11,9 @@
 //     the tool names server.js registers; the key-field rows equal the add-on's userConfig fields.
 //   - section 6: the script rows equal the files in plugins/combat-writing/scripts/.
 //   - section 7: the check rows equal the files in tests/ and screen/tests/; the eval names equal
-//     the case folders under plugins/combat-writing/evals/.
+//     the case folders under plugins/combat-writing/evals/; every count of cases the evals README
+//     writes ("Ten cases", "the ten cases together"), as a word or in digits, equals the number of
+//     those folders (card 625, LOW 11: it said nine where it held ten).
 //   - the map carries the CC header, as every file under docs/ does (license_check.js holds the rule;
 //     this check reads the first line so a map without it fails here by name too).
 //
@@ -103,6 +105,13 @@ var evalLine=seven.filter(function(l){ return l.indexOf('eval cases')>=0; })[0]|
 var evalNames=[], er=/`([a-z0-9-]+)`/g;
 while((m=er.exec(evalLine)))evalNames.push(m[1]);
 compare('evals',evalNames,evals);
+(function(){
+  var WORDS=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+  var text=fs.readFileSync(path.join(evalsDir,'README.md'),'utf8'), counts=[], cr=/\b([A-Za-z]+|\d+) cases\b/g, c;
+  while((c=cr.exec(text))){ var w=c[1].toLowerCase(), n=/^\d+$/.test(w)?Number(w):WORDS.indexOf(w); if(n>=0||/^\d+$/.test(w))counts.push([c[0],n]); }
+  if(!counts.length)fail('evals/README.md: names no count of its cases ("Ten cases"), so the count cannot be held to the folders');
+  counts.forEach(function(x){ if(x[1]!==evals.length)fail('evals/README.md: "'+x[0]+'" counts '+x[1]+' cases, and the folder holds '+evals.length); });
+})();
 // Item 18d (Astra's report on 10d4ea3): the validator lists eight skills, cw:combat-writing among them, while the READMEs
 // and the map said the plugin runs skills as "the seven commands". Each place that counts the skills names the eighth.
 ['plugins/combat-writing/README.md','README.md','docs/plugin-map.md'].forEach(function(rel){

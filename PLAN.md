@@ -225,3 +225,29 @@ The code review of `5484454` (no HIGH, no MEDIUM) named six LOWs, all cured on t
 Delivers: `PLAN_ARCHIVE_3.md`, new; this file; `RULINGS.md`; `docs/known-limits.md`; `docs/plugin-map.md`; the sparring, battle and combat-writing skills and the version in two places; `README.md`; `docs/directory-checklist.md`; the tests `plan_check`, `rate_word_check`, `readme_check`, `approval_check`, `flip_check`; on his line, `CLAUDE.md` and `tests/rulings_check.js`.
 
 Status: delivered — 2026-12-18 — draft pull request 292 on main; P1 to P5 and the code review's six LOWs built, both CLAUDE.md hunks on the owner's typed line; `node tests/run_all.js` 71 passed, 0 failed.
+
+## Part 176 — the rating cure (cw 0.9.47)
+
+Lpi-ops card 625. The founder's final rating of plugin main `a119373` named its findings, and the desk ordered this part to cure them at no cost: HIGH 1, MEDIUM 3, 4, 5 and 7, LOW 8, 10 and 11, the checklist page's overclaims, and LOW A and LOW B carried from pull request 292. Not in this part: the rewrite of the hook commands (HIGH 2, which waits on the portal's Validate) and the eval run (MEDIUM 6). Every cure ships with a check in `tests/run_all.js` that fails if the finding comes back, measured red on `a119373` and green at the head.
+
+What is built.
+- HIGH 1. `hooks/show-result.js` no longer opens the board or renders the voices outside the sandbox. It shows the opener's and the speech script's lines as printed, and starts one script, `render-record.js`, to show the short form again when a command hid it. `hooks.json`'s timeout on the shell entry falls from 80 to 20 seconds. The loss, named: in a sandboxed session the board does not open by itself and the Mac voices are not recorded; the board's path prints, and the board reads aloud with the browser's voices. Walls: `hook_check` fails a hook file that names an opener or the speech script; `readme_check` fails "outside the sandbox" on the root README, the listing README and the checklist page.
+- MEDIUM 3. Voices are off until the project turns them on: `speak.js --on` writes `"on": true` in `combat-writing/voices.json`, `--set` does too, `--off` removes it. Off, a round logs `voices.skipped` and prints nothing. The loss, named: a Mac user no longer hears the readers in the Mac's own voices unless they turn voices on. Wall: `speak_check` holds a fresh project off.
+- MEDIUM 4. The terminal sentence in the listing README, the method text, its docs mirror and the help names the short form and the opener's line, and no longer closes on "and nothing else". The map page's Shows row lists the short form's lines. Wall: `readme_check` prints a real first result and fails any paragraph the Shows row does not name.
+- MEDIUM 5. The cost line names its measured round: the date, the Claude Code version, the command, the dollar figure, the host included. Wall: `readme_check`.
+- MEDIUM 7. The listing README says what Claude Code does on Windows with no Git Bash, documented and not measured here.
+- LOW 8. The seat proof's header, the map page and the checklist say it needs `cw` installed: the seat it starts is the installed plugin's agent.
+- LOW 10. Both READMEs name the speech script's removal of an earlier version's `cw-speak-` file.
+- LOW 11. The evals README says ten. Wall: `map_check` holds every count of cases there to the folder.
+- The checklist page. The row that could block is named under the holds; a Policy section reads clauses 1.C, 1.D, 1.E, 2.A, 2.B, 2.F, 2.G, 3.A to 3.E and 4.B; the security row drops the sandbox act; the published checklist and submit page were read again against the rows, and one sentence added.
+- Clause 4.B. The Policy names text-to-speech among the uses it does not support without written leave. Whether the plugin's read-aloud falls under it is put to the founder under "Items that need a ruling" on the checklist page, with three answers.
+- LOW A. `flip_check` refuses "verdict-line" as well as "verdict line". LOW B. `rate_word_check` holds the N2 entry's shapes to KL_ASKED and KL_SILENT. Each is shown by a planted defect the old test passed and the new one fails.
+- RULINGS.md records the two decisions at its end.
+
+`CLAUDE.md` is the owner's, by a wall. Four of its bullets now say what the code no longer does: the board bullet, the hooks bullet, THE VOICE FLOOR and the layout. The hunk is drafted in scratch, run through the suite on a copy of the tree, and goes to him whole.
+
+The live proofs' record goes stale with the hook files: `tests/proved_check.js` is red until the founder runs `node tests/live_all.js` from a plain terminal on this branch and a build session writes its line.
+
+Delivers: `hooks/show-result.js`, `hooks/hooks.json`, `scripts/speak.js`, `scripts/open-board.js`, `scripts/lib.js`; the sparring, battle, help and combat-writing skills; the method text and its docs mirror; the listing README, the root README, `PRIVACY.md`, `docs/plugin-map.md`, `docs/directory-checklist.md`, `evals/README.md`; `RULINGS.md`; this file; the version in two places; the tests `show_result_check`, `speak_check`, `hook_check`, `readme_check`, `map_check`, `open_board_check`, `picker_check`, `truth_pages_check`, `seat_id_check`, `flip_check`, `rate_word_check`, and the live proofs `show_result_live` and `seat_scope_live`.
+
+Status: built — 2026-12-18 — branch `claude/lpi-ops-625-rating-fixes`; `node tests/run_all.js` all passed but `proved_check`, which waits on the live proofs; the CLAUDE.md hunk drafted, not applied.

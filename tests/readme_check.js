@@ -55,6 +55,18 @@
 //     READMEs point at stands. The counter is proved on invented text first.
 //   - The listing README's section on what it runs, sends and fetches says each provider's own
 //     terms apply to every packet it receives, "your draft and brief included".
+//   - THE SANDBOX (card 625, HIGH 1): the root README, the listing README and the checklist page
+//     say of no act of the plugin that it runs "outside the sandbox": the hook opens nothing and
+//     renders no voice, and tests/hook_check.js holds the code to that.
+//   - THE TERMINAL SENTENCE (card 625, MEDIUM 4): the listing README's sentence on what the
+//     terminal shows after a round names the short form and points at the map page, and never
+//     closes on "and nothing else". The map page's Shows row is held to the short form's real
+//     lines: a fixture run's first result, printed by the real render-record.js --short, is split
+//     into its paragraphs, each paragraph is matched to the phrase that names it, and a paragraph
+//     no phrase names, or a phrase the row does not hold, fails.
+//   - THE COST LINE (card 625, MEDIUM 5): the listing README's cost paragraph names its measured
+//     round: "Measured" with a date, the Claude Code version, the command, a dollar figure, and
+//     that the figure holds the host session as well as the readers.
 //
 // Run from the repo root:   node tests/readme_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -289,6 +301,50 @@ Object.keys(files).forEach(function(rel){
   check(/`claude plugin list`/.test(sec)&&/`say`/.test(sec)&&/file opener/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must name the programs it starts besides Node: `claude plugin list`, on a Mac `say`, and the system\'s file opener');
   // The filter every tool hook runs on each call it is handed, before any Node: `sed`, named on the page the directory reads.
   check(/filters it through `sed`/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say each tool hook filters its call through `sed`');
+})();
+
+// THE SANDBOX (card 625, HIGH 1): no page the directory or a reader of the repository reads first says the plugin acts
+// outside the sandbox.
+['README.md','plugins/combat-writing/README.md','docs/directory-checklist.md'].forEach(function(f){
+  var t=read(f), hit=/[^.\n]{0,80}\boutside (?:the |its |Claude Code's |that )?sandbox[^.\n]{0,40}|[^.\n]{0,80}\bruns? them outside it\b/i.exec(t);
+  check(!hit,f+': says the plugin acts outside the sandbox, which it no longer does: '+JSON.stringify(hit&&hit[0]));
+});
+
+// THE TERMINAL SENTENCE (card 625, MEDIUM 4): the README points at the map page for the short form's lines, and the map page's
+// Shows row names every paragraph a real first result prints.
+(function(){
+  var cp=require('child_process'), os=require('os');
+  var sent=(/[^.]*\bthe terminal shows\b[^.]*\./.exec(prose)||[''])[0];
+  check(/short form/.test(sent)&&/map page/.test(sent)&&/opener's line/.test(sent)&&!/and nothing else/.test(sent),'plugins/combat-writing/README.md: the sentence on what the terminal shows after a round must name the short form, point at the map page for its lines, name the opener\'s line and not close on "and nothing else"; it reads '+JSON.stringify(sent));
+  var map=read('docs/plugin-map.md'), shows=(/^\| Shows \| ([^\n]*)\|$/m.exec(map)||['',''])[1];
+  var S=path.join(root,'plugins','combat-writing','scripts'), proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-readme-sf-'));
+  try{
+    var run1=function(a){ return cp.spawnSync(process.execPath,a,{cwd:proj,encoding:'utf8'}); };
+    fs.mkdirSync(path.join(proj,'.git'));
+    fs.writeFileSync(path.join(proj,'draft.md'),'Dear board, buy the company. See https://example.com/x for the numbers.\n');
+    fs.writeFileSync(path.join(proj,'brief.md'),'CEO. Get a yes.\n');
+    var run=run1([path.join(S,'new-run.js'),'--draft','draft.md','--brief','brief.md','--name','sf','--session-model','Test Session Model','--model-2','Test Model B']).stdout.trim();
+    ['seat-1','seat-2'].forEach(function(seat){
+      run1([path.join(S,'packet.js'),'--rate','--run',run,'--round','01-sparring','--seat',seat]);
+      var a=path.join(run,'rounds','01-sparring',seat+'.answer.md'); fs.writeFileSync(a,'RATING: 6/10\nThe ask lands late.\n');
+      run1([path.join(S,'check-answer.js'),a,'--run',run]);
+    });
+    var out=run1([path.join(S,'render-record.js'),'--run',run,'--short']).stdout;
+    var NAMES=[['**Crew:**','crew line'],['**Seats:**','Seats line'],['**Models:**','Models line'],['**Log:**','Log line'],['Wrote combat-writing/.gitignore','ignore file'],['This brief is now the project','kept brief'],['Every number is one seat','legend'],['The model seat-2 reads on','rank'],['The draft holds an address','link'],['|','scoreboard'],['Brief:','brief line'],['Board:','board\'s path'],['Seat key:','seat key']];
+    var paras=out.split(/\n\s*\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+    check(paras.length>=10,'the terminal sentence\'s fixture: render-record.js --short printed '+paras.length+' paragraphs, too few to prove anything: '+JSON.stringify(out.slice(0,300)));
+    paras.forEach(function(para){
+      var n=NAMES.filter(function(x){ return para.indexOf(x[0])===0; })[0];
+      check(!!n,'docs/plugin-map.md: the short form prints a paragraph no phrase of this test names, so the Shows row cannot be said to list it: '+JSON.stringify(para.slice(0,120)));
+      if(n)check(shows.indexOf(n[1])>=0,'docs/plugin-map.md: the Shows row of the result hook must name the '+n[1]+', which the short form prints ('+JSON.stringify(para.slice(0,80))+')');
+    });
+  }finally{ fs.rmSync(proj,{recursive:true,force:true}); }
+})();
+
+// THE COST LINE (card 625, MEDIUM 5): a measured round, named, host included.
+(function(){
+  var cost=(/^\*\*Cost\.\*\*[^\n]*$/m.exec(p)||[''])[0];
+  check(/Measured \d{4}-\d\d-\d\d on Claude Code \d+\.\d+\.\d+/.test(cost)&&/`\/cw:[a-z]+[^`]*`/.test(cost)&&/\$\d+\.\d\d/.test(cost)&&/\bhost\b/.test(cost),'plugins/combat-writing/README.md: the cost paragraph must name its measured round: "Measured" with the date and the Claude Code version, the command, a dollar figure, and the host session in the figure; it reads '+JSON.stringify(cost));
 })();
 
 failures.forEach(function(f){console.log('FAIL '+f);});

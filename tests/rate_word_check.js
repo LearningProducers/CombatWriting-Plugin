@@ -63,6 +63,11 @@ var NO=['','Our response rate doubled this year.','Hi Dana,\nOur response rate d
 // path or with a mark on it.
 var KL_ASKED=['Rate card.md','Rate Brief - Q3','Rate /hour','rate card.md brief: x'], KL_SILENT=['letter.md rate','cold letter.md rate','rate,','rate.','rate:','rate!','rate?'];
 YES=YES.concat(KL_ASKED); NO=NO.concat(KL_SILENT);
+// The record of the ruling (RULINGS.md, "A first line of option words is the ask") names the same shapes: the ones it says
+// code rates are KL_ASKED, and the ones it says go the other way, `rate` with a mark on it, are in KL_SILENT.
+var n2=(/^- A first line of option words is the ask[^\n]*$/m.exec(read(path.join(root,'RULINGS.md')))||[''])[0], n2Ticks=function(s){ return (s.match(/`[^`]+`/g)||[]).map(function(t){ return t.slice(1,-1); }); };
+var n2Rates=n2Ticks((n2.split('names every shape code rates')[1]||'').split('with the two shapes')[0]), n2Other=n2Ticks((n2.split('with the two shapes that go the other way')[1]||'').split('the note shows')[0]).filter(function(t){ return t!=='rate'; });
+check(!!n2&&JSON.stringify(n2Rates.slice().sort())===JSON.stringify(KL_ASKED.slice().sort())&&n2Other.length>0&&n2Other.every(function(t){ return KL_SILENT.indexOf(t)>=0; }),'RULINGS.md, "A first line of option words is the ask": the shapes it names must be the ones this test holds, those code rates equal to KL_ASKED and those that go the other way in KL_SILENT; it names '+JSON.stringify([n2Rates,n2Other]));
 YES.forEach(function(t){ check(asks(t)===true,'rateAsked must read a rating in '+JSON.stringify(t)); });
 NO.forEach(function(t){ check(asks(t)===false,'rateAsked must read no rating in '+JSON.stringify(t)); });
 var t0=Date.now(); asks('rate '+new Array(200001).join(' ')+'x'); asks('rate'+new Array(100001).join(' a')+':');

@@ -11,6 +11,12 @@
 // no switch: no --say flag and no variable.
 //
 // What it pins:
+//   - OFF UNTIL TURNED ON: with no project voices.json, and with one that holds a seat's voice and no
+//     `on`, a render call exits 0, prints nothing, never starts the engine, writes no voices.json and
+//     no file, and logs voices.skipped naming the command that turns voices on; --on writes
+//     "on": true into the project's voices.json and logs voices.switched; --off removes the key and
+//     keeps the seats' voices; --set on a project with voices off keeps the voice, turns them on and
+//     says so.
 //   - The voice list is read from the command; only Premium or Enhanced voices count; Premium ranks
 //     above Enhanced, then the founder's order (Ava, Nathan, Allison), then the name; the page's
 //     language first (en).
@@ -33,11 +39,11 @@
 //   - A silenced shell (Part 81.1, issue 123): a command that exits 0 and writes an MPEG-4 container
 //     with no sound (ftyp and moov, duration 0, no mdat, the sandbox's output measured 2026-10-28)
 //     is not a render: the files are removed, voices.json lists the seats as silenced with no
-//     files, the log gets voices.silenced, and one stdout line names the seats owed, the round and
-//     the run folder in full (Part 81.2: the hook reads the run from that line, never from the
-//     shape of the host's command).
+//     files, the log gets voices.silenced, and one stdout line names the seats with no recording,
+//     the round and the run folder in full and says the board reads them with the browser (the
+//     result hook shows that line as printed and renders nothing).
 //   - A container with sound: counted, its length in seconds carried in voices.json and on the log
-//     line; `--by hook` rides on the log line.
+//     line, which says by host; `--by` is no flag the script reads.
 //   - Every quality voice per seat (Part 82, issue 129): after the seat's own voice, the other voices
 //     of the ranked pool as <seat>.<voice slug>.m4a, four a seat at most (a fifth never rendered),
 //     voices.json's `renders` naming each voice's file, seconds, bytes and format, <seat>.m4a still
@@ -116,6 +122,36 @@ write(path.join(rd,'seat-1.crew.answer.md'),'I agree with `maker/model-a` on the
 write(path.join(rd,'seat-2.answer.md'),'RATING: 6/10\nNot send-ready: the opener is a compliment.\n');
 // seat-3 has no answer this round
 
+// 0. OFF UNTIL TURNED ON. The fake engine marks every call it gets, so a call while voices are off is caught.
+var offMark=path.join(tmp,'off-ran');
+var offFake=path.join(tmp,'fakesay-off.sh');
+write(offFake,'#!/bin/bash\necho "$@" >> "'+offMark+'"\nexec "'+fake+'" "$@"\n'); fs.chmodSync(offFake,0o755);
+var prefsFile=path.join(proj,'combat-writing','voices.json');
+function offLeg(name){
+  var skippedBefore=logOf(run).filter(function(e){return e.event==='voices.skipped';}).length;
+  var r=speak(['--run',run,'--round','01-battle'],null,offFake);
+  var sk=logOf(run).filter(function(e){return e.event==='voices.skipped';});
+  check(r.status===0&&r.stdout===''&&r.stderr===''&&!fs.existsSync(offMark)&&!fs.existsSync(path.join(rd,'voices.json'))&&fs.readdirSync(rd).filter(function(f){return /\.m4a$/.test(f);}).length===0,'off ('+name+'): exit 0, silent, no engine started, no voices.json and no file: '+J([r.status,r.stdout,r.stderr,fs.existsSync(offMark)]));
+  check(sk.length===skippedBefore+1&&sk[sk.length-1].reason==='voices are off for this project; speak.js --run <folder> --on turns them on'&&sk[sk.length-1].round==='01-battle','off ('+name+'): one voices.skipped line naming the command that turns voices on: '+J(sk.slice(-1)));
+}
+offLeg('no project voices.json');
+write(prefsFile,JSON.stringify({'seat-2':'Zoe (Premium)'},null,2)+'\n');
+offLeg('a seat\'s voice kept and no on');
+var ron=speak(['--run',run,'--on'],null,offFake);
+check(ron.status===0&&/^Voices on for this project from the next round/.test(ron.stdout)&&J(JSON.parse(read(prefsFile)))===J({'seat-2':'Zoe (Premium)',on:true})&&!fs.existsSync(offMark),'--on: writes "on": true beside the kept voice, says so and starts no engine: '+J([ron.status,ron.stdout,ron.stderr,read(prefsFile)]));
+check(logOf(run).some(function(e){return e.event==='voices.switched'&&e.on===true;}),'--on: logs voices.switched on');
+var roff=speak(['--run',run,'--off'],null,offFake);
+check(roff.status===0&&/^Voices off for this project/.test(roff.stdout)&&J(JSON.parse(read(prefsFile)))===J({'seat-2':'Zoe (Premium)'}),'--off: removes the key and keeps the seats\' voices: '+J([roff.stdout,read(prefsFile)]));
+offLeg('after --off');
+var rboth=speak(['--run',run,'--on','--off'],null,offFake);
+check(rboth.status===2&&/--on or --off, not both/.test(rboth.stderr),'--on and --off together: refused: '+J([rboth.status,rboth.stderr]));
+var rsetOn=speak(['--run',run,'--set','seat-2','Zoe'],null,offFake);
+check(rsetOn.status===0&&rsetOn.stdout==='Voice kept: seat-2 reads in Zoe (Premium) from the next round (combat-writing/voices.json); voices are on for this project now (--off turns them off).\n'&&JSON.parse(read(prefsFile)).on===true,'--set on a project with voices off: keeps the voice and turns voices on, and says so: '+J([rsetOn.stdout,read(prefsFile)]));
+fs.rmSync(offMark,{force:true});
+write(prefsFile,JSON.stringify({on:true},null,2)+'\n');
+// The skipped lines the legs above wrote: the counts below are of the lines after them.
+var K=logOf(run).filter(function(e){return e.event==='voices.skipped';}).length;
+
 // 1. The plain render
 // NO TEXT FILE (issue 261). The text a seat's voice reads was written to a file in the system's
 // temporary folder and removed at the script's end, so a render stopped early left it there. It
@@ -182,7 +218,7 @@ var rl=speak(['--list'],null,fake);
 check(rl.status===0&&rl.stdout==='Voices the board would use, best first: Ava (Premium) · Zoe (Premium) · Nathan (Enhanced) · Allison (Enhanced)\n','--list: the installed quality voices, best first: '+J(rl.stdout));
 var rs=speak(['--run',run,'--set','seat-1','Allison'],null,fake);
 check(rs.status===0&&/^Voice kept: seat-1 reads in Allison \(Enhanced\) from the next round \(combat-writing\/voices\.json\)\.\n$/.test(rs.stdout),'--set: keeps the voice by its base name and says so: '+J([rs.status,rs.stdout,rs.stderr]));
-check(J(JSON.parse(read(path.join(proj,'combat-writing','voices.json'))))===J({'seat-1':'Allison (Enhanced)'}),'--set: writes the project file');
+check(J(JSON.parse(read(path.join(proj,'combat-writing','voices.json'))))===J({on:true,'seat-1':'Allison (Enhanced)'}),'--set: writes the project file, voices still on: '+read(path.join(proj,'combat-writing','voices.json')));
 check(logOf(run).some(function(e){return e.event==='voices.set'&&e.seat==='seat-1'&&e.voice==='Allison (Enhanced)';}),'--set: logs voices.set in the run');
 var rbad=speak(['--run',run,'--set','seat-1','Daniel'],null,fake);
 check(rbad.status===2&&/"Daniel" is not an installed Premium or Enhanced voice\. Installed: Ava \(Premium\), Zoe \(Premium\), Nathan \(Enhanced\), Allison \(Enhanced\)/.test(rbad.stderr),'--set: refuses a stock voice and names the installed ones: '+J(rbad.stderr));
@@ -216,12 +252,12 @@ write(path.join(rd,'seat-2.answer.md'),shortAnswer);
 // 4. No quality voice installed
 var r4=speak(['--run',run,'--round','01-battle'],{FAKE_SAY_NONE:'1'},fake);
 var sk=logOf(run).filter(function(e){return e.event==='voices.skipped';});
-check(r4.status===0&&r4.stdout===''&&sk.length===1&&/no voice named Premium or Enhanced is installed/.test(sk[0].reason)&&sk[0].installed===2,'no quality voice: skipped with the reason and the count, silent: '+J([r4.status,sk]));
+check(r4.status===0&&r4.stdout===''&&sk.length===K+1&&/no voice named Premium or Enhanced is installed/.test(sk[K].reason)&&sk[K].installed===2,'no quality voice: skipped with the reason and the count, silent: '+J([r4.status,sk]));
 
 // 5. A command that cannot start
 var r5=speak(['--run',run,'--round','01-battle'],null,null);
 var sk5=logOf(run).filter(function(e){return e.event==='voices.skipped';});
-check(r5.status===0&&sk5.length===2&&/could not start/.test(sk5[1].reason),'a command that cannot start: skipped, exit 0: '+J([r5.status,sk5[1]]));
+check(r5.status===0&&sk5.length===K+2&&/could not start/.test(sk5[K+1].reason),'a command that cannot start: skipped, exit 0: '+J([r5.status,sk5[K+1]]));
 
 // 6. Off macOS: the platform named, and the `say` on the PATH never run
 var ranMark=path.join(tmp,'recorder-ran');
@@ -229,15 +265,15 @@ var recorder=path.join(tmp,'recorder.sh');
 write(recorder,'#!/bin/bash\necho "$@" >> "'+ranMark+'"\nexec "'+fake+'" "$@"\n'); fs.chmodSync(recorder,0o755);
 var r6=speak(['--run',run,'--round','01-battle'],{FAKE_PLATFORM:'linux'},recorder);
 var sk6=logOf(run).filter(function(e){return e.event==='voices.skipped';});
-check(r6.status===0&&sk6.length===3&&/not macOS/.test(sk6[2].reason)&&!fs.existsSync(ranMark),'off macOS: skipped naming the platform, exit 0, no command run: '+J([r6.status,r6.stderr,sk6[2],fs.existsSync(ranMark)]));
+check(r6.status===0&&sk6.length===K+3&&/not macOS/.test(sk6[K+2].reason)&&!fs.existsSync(ranMark),'off macOS: skipped naming the platform, exit 0, no command run: '+J([r6.status,r6.stderr,sk6[K+2],fs.existsSync(ranMark)]));
 
 // 6b. THE TESTS' SWITCHES ARE GONE (issue 239). --say and CW_SAY each named a command the script
 // ran as the speech engine, on any platform, so whoever could set a variable where the script runs
-// chose a program it started; the result hook starts this script outside the sandbox. Neither is
+// chose a program it started. Neither is
 // read now: off a Mac nothing runs, and on a Mac the engine is the `say` the PATH holds.
 var r6b=speak(['--run',run,'--round','01-battle','--say',recorder],{FAKE_PLATFORM:'linux',CW_SAY:recorder},null);
 var sk6b=logOf(run).filter(function(e){return e.event==='voices.skipped';});
-check(r6b.status===0&&!fs.existsSync(ranMark)&&sk6b.length===4&&/not macOS/.test(sk6b[3].reason),'the switches: a command named by --say and by CW_SAY must never run off a Mac: '+J([r6b.status,fs.existsSync(ranMark),sk6b[3]]));
+check(r6b.status===0&&!fs.existsSync(ranMark)&&sk6b.length===K+4&&/not macOS/.test(sk6b[K+3].reason),'the switches: a command named by --say and by CW_SAY must never run off a Mac: '+J([r6b.status,fs.existsSync(ranMark),sk6b[K+3]]));
 var r6c=speak(['--run',run,'--round','01-battle','--say',recorder],{CW_SAY:recorder},fake);
 check(r6c.status===0&&!fs.existsSync(ranMark)&&/^VOICE: /.test(read(path.join(rd,'seat-2.m4a'))),'the switches: on a Mac the engine is the `say` on the PATH, never the command --say or CW_SAY names: '+J([r6c.status,fs.existsSync(ranMark)]));
 var speakCode=read(path.join(scripts,'speak.js')).replace(/\/\/[^\n]*/g,'');
@@ -255,7 +291,7 @@ fs.readdirSync(rd).filter(function(f){return /\.m4a$/.test(f);}).forEach(functio
 var renderedBefore9=logOf(run).filter(function(e){return e.event==='voices.rendered';}).length;
 var r9=speak(['--run',run,'--round','01-battle'],{FAKE_M4A_SECONDS:'0'},fakeM4a);
 var vj9=JSON.parse(read(path.join(rd,'voices.json')));
-check(r9.status===0&&r9.stdout==='Voices: the speech engine wrote no sound in this shell (a sandbox); seat-1, seat-2, seat-3 owed for round 01-battle of '+run+'.\n'&&r9.stderr==='','silenced: one stdout line naming the seats owed, the round and the run folder: '+J([r9.status,r9.stdout,r9.stderr]));
+check(r9.status===0&&r9.stdout==='Voices: the speech engine wrote no sound in this shell (a sandbox); no recording for seat-1, seat-2, seat-3 in round 01-battle of '+run+'; the board reads those seats with the browser.\n'&&r9.stderr==='','silenced: one stdout line naming the seats with no recording, the round and the run folder: '+J([r9.status,r9.stdout,r9.stderr]));
 check(J(vj9.files)==='{}'&&J(vj9.silenced)===J(['seat-1','seat-2','seat-3'])&&J(vj9.failed)==='{}'&&vj9.assigned['seat-1']==='Allison (Enhanced)','silenced: voices.json lists the seats as silenced with no files, the assignment kept: '+J(vj9));
 check(!fs.existsSync(path.join(rd,'seat-1.m4a'))&&!fs.existsSync(path.join(rd,'seat-2.m4a'))&&!fs.existsSync(path.join(rd,'seat-3.m4a')),'silenced: the silent files are removed');
 check(J(vj9.renders)==='{}'&&fs.readdirSync(rd).filter(function(f){return /\.m4a$/.test(f);}).length===0,'silenced: no extra voice is tried for a seat whose own voice was silenced, no file left: '+J(fs.readdirSync(rd).filter(function(f){return /\.m4a$/.test(f);})));
@@ -263,13 +299,13 @@ var ls9=logOf(run).filter(function(e){return e.event==='voices.silenced';});
 check(ls9.length===1&&ls9[0].round==='01-battle'&&J(ls9[0].seats)===J(['seat-1','seat-2','seat-3'])&&ls9[0].by==='host'&&typeof ls9[0].ms==='number','silenced: the log line voices.silenced with the seats and by host: '+J(ls9));
 check(logOf(run).filter(function(e){return e.event==='voices.rendered';}).length===renderedBefore9,'silenced: no voices.rendered line for a round nothing rendered');
 
-// 9. A container with sound, rendered by the hook
+// 9. A container with sound (a --by flag is no flag: the line still says by host)
 var r10=speak(['--run',run,'--round','01-battle','--by','hook'],{FAKE_M4A_SECONDS:'38.25'},fakeM4a);
 var vj10=JSON.parse(read(path.join(rd,'voices.json')));
 check(r10.status===0&&r10.stdout===''&&r10.stderr===''&&J(vj10.files)===J({'seat-1':'seat-1.m4a','seat-2':'seat-2.m4a','seat-3':'seat-3.m4a'})&&J(vj10.silenced)==='[]','with sound: every seat has a file, silent and quiet: '+J([r10.status,r10.stdout,r10.stderr,vj10.files,vj10.silenced]));
 check(vj10.seconds['seat-1']===38.3&&vj10.seconds['seat-3']===38.3,'with sound: the length in seconds read from the container, one decimal: '+J(vj10.seconds));
 var lr10=logOf(run).filter(function(e){return e.event==='voices.rendered';}).pop();
-check(lr10.by==='hook'&&lr10.seconds['seat-2']===38.3&&lr10.files['seat-2']==='seat-2.m4a','with sound: the log line carries by hook and the seconds: '+J(lr10));
+check(lr10.by==='host'&&lr10.seconds['seat-2']===38.3&&lr10.files['seat-2']==='seat-2.m4a','with sound: the log line carries by host and the seconds: '+J(lr10));
 check(Object.keys(vj10.renders['seat-1']).length===4&&vj10.renders['seat-1']['Zoe (Premium)'].seconds===38.3&&fs.existsSync(path.join(rd,'seat-1.zoe-premium.m4a')),'with sound: the extra voices are rendered with their seconds: '+J(vj10.renders['seat-1']));
 
 fs.rmSync(tmp,{recursive:true,force:true});

@@ -36,6 +36,11 @@
 //     no URL, never installs, reads no argument, and reads two environment variables:
 //     CLAUDE_PLUGIN_DATA (its data folder) and HOME (the cache fallback); no switch of the
 //     tests' (issue 239).
+//   - THE SANDBOX (card 625, HIGH 1): no file under hooks/ starts a browser opener or the speech
+//     script. Read with its comments taken out, no hook script names `open`, `xdg-open` or `cmd`
+//     as a quoted program, `/c start`, `speak.js` or `render-board.js`, and no command in
+//     hooks.json names any of them. The hook shows the opener's and the speech script's lines as
+//     printed; what a sandboxed shell could not open or record stays unopened and unrecorded.
 //
 // Run from the repo root:   node tests/hook_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -108,6 +113,17 @@ if(out){
   check(out.hookSpecificOutput&&out.hookSpecificOutput.hookEventName==='SessionStart'&&out.hookSpecificOutput.additionalContext===LINE,'session-start.js: hookSpecificOutput must carry the ready line as additionalContext for SessionStart');
   check(Object.keys(out).sort().join(',')==='hookSpecificOutput'&&Object.keys(out.hookSpecificOutput).sort().join(',')==='additionalContext,hookEventName','session-start.js: unexpected fields '+Object.keys(out).join(',')+' / '+Object.keys(out.hookSpecificOutput||{}).join(','));
 }
+
+// THE SANDBOX (card 625, HIGH 1): no hook starts an opener or the speech script.
+files.filter(function(f){ return /\.js$/.test(f); }).forEach(function(f){
+  var src=read(dir+'/'+f).replace(/\/\*[\s\S]*?\*\//g,'').replace(/(^|[^:'"\\])\/\/[^\n]*/g,'$1');
+  var hit=/(['"])(?:open|xdg-open|cmd(?:\.exe)?)\1|\/c start\b|speak\.js|render-board\.js/.exec(src);
+  check(!hit,dir+'/'+f+': starts, or names to start, an opener or the speech script ('+JSON.stringify(hit&&hit[0])+'); the hook acts for no sandbox');
+});
+(function(){
+  var cmds=[]; var h=JSON.parse(read(dir+'/hooks.json')).hooks; Object.keys(h).forEach(function(e){ h[e].forEach(function(g){ (g.hooks||[]).forEach(function(x){ cmds.push(String(x.command||'')); }); }); });
+  check(cmds.length>0&&cmds.every(function(c){ return !/\b(?:xdg-open|open|start)\s|\bcmd\s*\/c|speak\.js|render-board\.js/.test(c); }),'hooks.json: a command names an opener or the speech script: '+JSON.stringify(cmds.filter(function(c){ return /\b(?:xdg-open|open|start)\s|\bcmd\s*\/c|speak\.js|render-board\.js/.test(c); })));
+})();
 
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'hook_check: '+failures.length+' failure(s), ':'hook_check: all passed, ')+passes+' checks');

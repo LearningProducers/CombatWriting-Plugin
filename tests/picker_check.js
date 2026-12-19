@@ -251,9 +251,13 @@ check(map.indexOf('`'+BACK+'`')>=0&&/"I will type commands for this project" pri
 // the method's departure 15 and its docs/ mirror, the help's record section, the listing README
 // and CLAUDE.md's board bullet each carry the text Next line for a project with the picker off.
 var method=read(path.join(plugin,'method','combat-writing.md')), mirror=read(path.join(root,'docs','combat-writing.md'));
-[['the method',method],['the method\'s docs/ mirror',mirror],['the help',help],['the plugin README',readme],['CLAUDE.md',claude],['RULINGS.md',rulings]].forEach(function(p){
+// The four plugin pages no longer close that sentence on "and nothing else": the short form holds
+// more lines than the sentence named, and the opener's line follows it (tests/readme_check.js holds
+// the sentence to the short form's real lines). CLAUDE.md and RULINGS.md keep their words.
+[['the method',method],['the method\'s docs/ mirror',mirror],['the help',help],['the plugin README',readme],['CLAUDE.md',claude],['RULINGS.md',rulings]].forEach(function(p,i){
   check(!/the picker, and nothing else/.test(p[1]),p[0]+': "the picker, and nothing else" must carry the switch: the text Next line where the picker is off');
-  check(/the picker \((?:the text Next line|the one line of text)[^)]*picker (?:is )?off[^)]*\), and nothing else/.test(p[1]),p[0]+': the sentence on what the terminal shows must name the text Next line for a project with the picker off');
+  check((i<4?/the picker \((?:the text Next line|the one line of text)[^)]*picker (?:is )?off[^)]*\)/:/the picker \((?:the text Next line|the one line of text)[^)]*picker (?:is )?off[^)]*\), and nothing else/).test(p[1]),p[0]+': the sentence on what the terminal shows must name the text Next line for a project with the picker off');
+  if(i<4)check(!/picker (?:is )?off[^)]*\), and nothing else/.test(p[1]),p[0]+': the sentence on what the terminal shows must not close on "and nothing else": the short form holds more lines, and the opener\'s line follows it');
 });
 // The three skills: no sentence says the reply after a round is the picker without the switch
 // beside it (the rules skill's seat-key bullet, its round-fires-as-chosen bullet, which reaches
