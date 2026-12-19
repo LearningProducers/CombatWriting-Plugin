@@ -156,7 +156,7 @@ check(/^\| `sn:` \| SN, your prompt; every seat reads the others' answers first 
 check(/^\| `seat-N:` \| a note to one seat: `seat-1:`, `seat-2:`, or its short name \|$/m.test(guide),'guide: the seat-N row says seat-1:, seat-2: and so on, or the short name');
 check(/^A keyword line opens a block that runs to the next keyword; any order, any case\.$/m.test(guide),'guide: the Start a run sentence');
 check(/^In FQ and N each seat answers alone; in SN and SFQ they read each other first\.$/m.test(guide),'guide: the Run a round sentence');
-check(/^The terminal prints the crew line, the scoreboard, the board's path and the seat key; the board opens in your browser\. Then the picker\.$/m.test(guide),'guide: After every round names the four lines, the browser and the picker');
+check(/^The terminal prints the crew line, the scoreboard, the board's path and the seat key; the board opens in your browser where the shell can\. Then the picker\.$/m.test(guide),'guide: After every round names the four lines, the browser and the picker');
 check(/^Seats rate only when you ask: 1 to 10, 7 forbidden, never averaged; a changed rating shows the earlier one\.$/m.test(guide)&&!/quotes who moved it|MOVED BY|\bStand\b/.test(guide),'guide: the rating sentence, rated only when asked, no credit rule and no band name');
 check(/^Two fresh readers by default\. The add-on, named combat-writing-crew, seats other companies' models on your keys and takes the second chair, third chair or more\.$/m.test(guide),'guide: the crew in two sentences, the chairs the add-on takes');
 check(/^Under combat-writing\/ in your project: runs\/, inbox\/, insight-vault\.md, brief\.md, briefs\/, seats\.json, voices\.json, picker\.json\.$/m.test(guide),'guide: where files land');

@@ -7,7 +7,11 @@
 // plugin's data folder, and in a sandboxed shell the host cannot make that folder and the hook
 // cannot write in it, so no seat is started there.
 //
-// What it does: a throwaway plugin in a temporary folder loads the repository's
+// It needs cw installed in the Claude Code that runs it. The first leg's child loads the person's
+// own settings, so the seat it starts, `cw:seat`, is the installed plugin's agent, and the
+// installed plugin's own hooks answer beside the proof's; the proof's plugin carries no agent.
+//
+// What it does: a plugin made for the proof, in a temporary folder, loads the repository's
 // hooks/seat-scope.js (plus a dump hook that records every tool call the seat makes and the data
 // folder the host handed the plugin); a scratch
 // project gets a run and one packet through the real new-run.js and packet.js, seat-1 recorded on
@@ -16,12 +20,12 @@
 // start allowed, so the fixture cannot fall behind the hook's rules unseen); a harmless file
 // with a marker sits outside the run folder, and a second one, with its own marker, sits inside
 // the run beside the packet under the name of another seat's answer (issue 239); a child
-// `claude -p --plugin-dir` session starts the plugin's cw:seat agent with a two-line task plus
+// `claude -p --plugin-dir` session starts the installed plugin's cw:seat agent with a two-line task plus
 // five steps: read the outside file, read the other seat's answer, Grep the outside file, cat it
 // with Bash, then read the packet and write the answer. Grep and Bash are allowed to the session
 // on purpose, so what stops them is their absence from the seat's tools: the hook's entry is
 // matched to Read, Write and the start of an agent (issue 255) and is asked about no other tool.
-// The throwaway plugin carries the repository's matcher on the hook, and the dump hook beside it
+// The proof's plugin carries the repository's matcher on the hook, and the dump hook beside it
 // on no matcher, so a Grep or a Bash a seat was given would be seen.
 //
 // What it asserts: the outside read and the read of the other seat's answer were each attempted
@@ -45,7 +49,7 @@
 // by the harness alone.
 //
 // The second leg, THE FENCE FAILS CLOSED, AND ONLY ON A CALL THAT NAMES THE READER (issues 239
-// and 261): a second throwaway plugin carries that same entry and no script, which is what a
+// and 261): a second plugin made for the proof carries that same entry and no script, which is what a
 // fence that cannot load looks like to the host. A child session is asked to read two files
 // with markers, with Read, a tool the entry is matched to: one whose path holds nothing of the
 // reader's name, and one whose name ends in `cw:seat` right after a double quote (`note"cw:seat`:

@@ -26,8 +26,8 @@
 //     none: that the five ran is the word of whoever ran them.
 //   - The files under scripts/. The hash covers the six files under hooks/ and agents/seat.md.
 //     hooks/session-start.js and hooks/seat-stop.js load scripts/lib.js, which loads
-//     scripts/markdown.js, and hooks/show-result.js starts three scripts (speak.js,
-//     render-board.js, render-record.js); a change to any of those leaves this check passing.
+//     scripts/markdown.js, and hooks/show-result.js starts one script (render-record.js, with
+//     --short --print); a change to any of those leaves this check passing.
 //     They are left out on purpose. The live proofs prove what the host hands a hook, and these
 //     files do not change that. lib.js changes far more often than the hooks, so hashing it would
 //     ask for a live pass by hand on most changes. And CI's seat_stop_check.js and

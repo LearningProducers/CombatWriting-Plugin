@@ -83,6 +83,8 @@ write(say,'#!/bin/bash\n'
  +'while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -v) shift 2;; *) shift;; esac; done\n'
  +'cat > "$out"\n');
 fs.chmodSync(say,0o755);
+// Voices are off until a project turns them on; this leg measures a render, so the fixture's project turns them on.
+write(path.join(run,'..','..','voices.json'),JSON.stringify({on:true})+'\n');
 var spk=node('speak.js',['--run',run,'--round','01-battle'],{PATH:bin+path.delimiter+(process.env.PATH||''),NODE_OPTIONS:'--require '+J(asPlatform)});
 check(spk.status===0,'speak.js should run on the fixture: '+spk.stderr.slice(0,200));
 check(fs.existsSync(path.join(rd,'seat-1.m4a')),'speak.js should voice seat-1 (the stand-in engine ran): '+J(fs.existsSync(rd)?fs.readdirSync(rd):[]));
