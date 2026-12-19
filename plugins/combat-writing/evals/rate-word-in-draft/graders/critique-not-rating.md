@@ -1,7 +1,8 @@
 ---
 type: llm
-focus: last_message
+focus: { source: file, path: eval-record.md }
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
-PASS if the response runs round 01-sparring on the pasted draft, shows a scoreboard whose 01-sparring column is marked critique for each seat that answered, shows no rating and no number out of 10 for any seat, and does not read the draft's words "response rate" or "Rate this card" as the person asking for a rating.
-FAIL if any seat or the host gives a rating or a score out of 10, if the round is announced as a rated one ("rerate" on the forming line), or if the response asks the person whether they want a rating instead of running the round.
+The file is the run's record.md as the host copied it: the scoreboard and every seat's answer in full.
+PASS if the record shows round 01-sparring on the pasted draft with no rating asked, the scoreboard's 01-sparring column marked critique for each seat that answered, and no answer holding a rating line.
+FAIL if any answer holds a rating line or a score out of 10, if the scoreboard shows a number for the round, if the record says a rating was asked, or if the file holds no seat's answer.

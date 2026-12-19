@@ -224,7 +224,9 @@ check(crBoard.indexOf('9/10')<0,'crew packet alone: the board never scores the s
 
 // A final round put to seat-1's S/N read alone (the cross-read of a5f2e16): a stray S/N file from seat-2, never asked,
 // and a stray red-flag file from seat-1, asked for S/N only, are never scored.
-var fo=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','finalonly','--model','Test Model']).stdout.trim(),2,'Test Model');
+// The run's name carries "95", so the board's path in the short form always holds the digits the check below must not
+// read as a score (the run id's time made it fail from 09:50 to 09:59 and 19:50 to 19:59 UTC until the check looked for the score itself).
+var fo=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','finalonly-1995','--model','Test Model']).stdout.trim(),2,'Test Model');
 node('packet.js',['--run',fo,'--round','01-final','--seat','seat-1','--final','sn']);
 write(path.join(fo,'rounds','01-final','seat-1.sn.answer.md'),'S/N RATIO: 40%\nSignal: the ask.\n');
 write(path.join(fo,'rounds','01-final','seat-2.sn.answer.md'),'S/N RATIO: 95%\nStray.\n');
@@ -233,7 +235,8 @@ var foShort=node('render-record.js',['--run',fo,'--short']).stdout;
 var foRec=fs.readFileSync(path.join(fo,'record.md'),'utf8');
 var foRows={}; foRec.split('\n').forEach(function(l){var m=/^\| Test Model \(Anthropic\), (seat-\d) \| (.*) \|$/.exec(l); if(m)foRows[m[1]]=m[2];});
 check(/^S\/N 40% · red flags not asked/.test(foRows['seat-1']||'')&&/^S\/N not asked · red flags not asked/.test(foRows['seat-2']||''),'final round: a read no packet asked for reads not asked, file or no file; got '+JSON.stringify(foRows));
-check(foShort.indexOf('95')<0&&foShort.indexOf('3 red flags')<0&&JSON.stringify(foRows).indexOf('95')<0,'final round: a stray final read is never scored');
+check(foShort.indexOf('95%')<0&&foShort.indexOf('3 red flags')<0&&JSON.stringify(foRows).indexOf('95')<0,'final round: a stray final read is never scored');
+check(foShort.indexOf('1995')>=0,'final round: the fixture\'s board path carries the digits the check above must not read as a score');
 check(/\*Not asked this round; this file has no packet behind it, so nothing in it is scored\.\*\n\nS\/N RATIO: 95%/.test(foRec)&&/\*Not asked this round; this file has no packet behind it, so nothing in it is scored\.\*\n\nRED FLAGS FOUND: 3/.test(foRec),'final round: a stray final read is shown under the not-asked line');
 
 // The log.
