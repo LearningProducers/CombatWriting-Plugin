@@ -9,6 +9,7 @@
 //   node speak.js --run <run folder> --round <nn-kind>            render the round's answers
 //   node speak.js --run <run folder> --on                          turn voices on for the project
 //   node speak.js --run <run folder> --off                         turn them off again
+//   node speak.js --root <project> --on | --off                    the same before the project's first run
 //   node speak.js --run <run folder> --set <seat id> "<Voice Name>"  keep a voice for a seat, next rounds on
 //   node speak.js --list                                           the installed voices the rule would use
 //   [--root <dir>]       the project root for voices.json (default: derived from the run folder)
@@ -178,10 +179,6 @@ if(args.list){
   process.exit(0);
 }
 
-if(!args.run||args.run===true)lib.die('--run is required');
-var runDir=path.resolve(args.run);
-if(!fs.existsSync(path.join(runDir,'seats.json')))lib.die('not a run folder: '+runDir);
-
 // OFF UNTIL TURNED ON: the project's switch, the key `on` in its voices.json beside the seats' voices.
 function voicesOn(runDir){ return readPrefs(runDir).on===true; }
 function writePrefs(runDir,prefs){
@@ -191,15 +188,24 @@ function writePrefs(runDir,prefs){
   return pp;
 }
 var ON_CMD='speak.js --run <folder> --on';
+// The switch takes a run folder, or before the project's first run the project alone (--root): the
+// switch is the project's, and with no run there is no log to write the line to.
 if(args.on===true||args.off===true){
   if(args.on===true&&args.off===true)lib.die('usage: --on or --off, not both');
-  var sw=readPrefs(runDir);
+  var swRun=null;
+  if(args.run&&args.run!==true){ swRun=path.resolve(args.run); if(!fs.existsSync(path.join(swRun,'seats.json')))lib.die('not a run folder: '+swRun); }
+  else if(!(args.root&&args.root!==true))lib.die('--run <run folder> or --root <project> is required');
+  var sw=readPrefs(swRun);
   if(args.on===true)sw.on=true; else delete sw.on;
-  var swPath=writePrefs(runDir,sw);
-  lib.appendLog(runDir,{event:'voices.switched',on:args.on===true,file:path.relative(path.dirname(path.dirname(swPath)),swPath)});
+  var swPath=writePrefs(swRun,sw);
+  if(swRun)lib.appendLog(swRun,{event:'voices.switched',on:args.on===true,file:path.relative(path.dirname(path.dirname(swPath)),swPath)});
   process.stdout.write(args.on===true?'Voices on for this project from the next round: on a Mac with a premium or enhanced voice the board plays recordings the Mac renders (combat-writing/'+VOICES_FILE+'; --off turns them off).\n':'Voices off for this project: no recording is rendered, and the board reads aloud with the browser (combat-writing/'+VOICES_FILE+'; --on turns them on).\n');
   process.exit(0);
 }
+
+if(!args.run||args.run===true)lib.die('--run is required');
+var runDir=path.resolve(args.run);
+if(!fs.existsSync(path.join(runDir,'seats.json')))lib.die('not a run folder: '+runDir);
 
 if(args.set){
   var seatId=String(args.set);
@@ -223,6 +229,18 @@ var round=String(args.round);
 var roundDir=path.join(runDir,'rounds',round);
 if(!fs.existsSync(roundDir))lib.die('no such round: '+round);
 var t0=Date.now();
+// What an earlier version left in the system's temporary folder when its render was stopped: a
+// plain file of this script's own old name, STALE_MS old or more, is removed; nothing else there
+// is touched, and a failure here never stops a render. It runs before the switch is read, so it
+// runs with voices off too: it starts no engine and writes nothing.
+var STALE_NAME=/^cw-speak-\d+-seat-\d+\.txt$/, STALE_MS=15*60*1000;
+try{
+  var tmpDir=os.tmpdir(), cut=Date.now()-STALE_MS;
+  fs.readdirSync(tmpDir).forEach(function(n){
+    if(!STALE_NAME.test(n))return;
+    try{ var f=path.join(tmpDir,n), st=fs.lstatSync(f); if(st.isFile()&&st.mtimeMs<=cut)fs.unlinkSync(f); }catch(err){}
+  });
+}catch(err){}
 if(!voicesOn(runDir)){ lib.appendLog(runDir,{event:'voices.skipped',round:round,reason:'voices are off for this project; '+ON_CMD+' turns them on'}); process.exit(0); }
 var e=engineHere();
 if(!e.ok){ lib.appendLog(runDir,{event:'voices.skipped',round:round,reason:e.reason}); process.exit(0); }
@@ -267,17 +285,6 @@ function renderOne(voice,outPath,text){
   try{ fs.unlinkSync(outPath); }catch(err){}
   return {ok:false,silenced:ran,reason:ran?'no sound':whyNot(r)};
 }
-// What an earlier version left in the system's temporary folder when its render was stopped: a
-// plain file of this script's own old name, STALE_MS old or more, is removed; nothing else there
-// is touched, and a failure here never stops a render.
-var STALE_NAME=/^cw-speak-\d+-seat-\d+\.txt$/, STALE_MS=15*60*1000;
-try{
-  var tmpDir=os.tmpdir(), cut=Date.now()-STALE_MS;
-  fs.readdirSync(tmpDir).forEach(function(n){
-    if(!STALE_NAME.test(n))return;
-    try{ var f=path.join(tmpDir,n), st=fs.lstatSync(f); if(st.isFile()&&st.mtimeMs<=cut)fs.unlinkSync(f); }catch(err){}
-  });
-}catch(err){}
 // The text each seat's voice reads, held in memory and handed to the engine on its standard input.
 var tmps={};
 answered.forEach(function(s){

@@ -9,7 +9,9 @@
 // so a host that narrates instead of printing changes nothing the person sees. When the command
 // ran `open-board.js`, the hook shows the opener's line as printed; where the shell could not open
 // the board (Claude Code's sandbox has no Launch Services, measured 2026-10-24), that line already
-// carries the board's path and the command that opens it by hand. When the command ran `speak.js`
+// carries the board's path, and for an opener that started and failed the command that opens it by
+// hand. Only a line in one of open-board.js's three forms that names a run's own board.html counts
+// as the opener's line (THE OPENER'S LINE, below). When the command ran `speak.js`
 // and its line says the speech engine wrote no sound in that shell (Part 81.1, issue 123, measured
 // 2026-10-28: inside the sandbox `say -o` writes a container with no sound), the hook shows that
 // line as printed. One command may carry several of the scripts.
@@ -18,6 +20,18 @@
 // it opened the board with the system opener, and ran speak.js again, outside the sandbox, where
 // the sandboxed shell could not. Now the board is a local file whose path is on the screen, and
 // the voices the sandbox silenced are not rendered: the board reads those seats with the browser.
+// The one script it starts, render-record.js, runs with --short --print: it prints the short form
+// and writes nothing, no record.md and no log line, so the hook writes nothing in a run the
+// sandboxed shell could not write, whatever made the short form missing.
+//
+// THE OPENER'S LINE. A command's output can carry any line, so a line that starts "Board:" is the
+// opener's line only when it is one of the three forms open-board.js prints and the path in it is
+// a run's own board.html: the board.html of the open-board.js segment's literal --run path, a real
+// run folder, when the command names one so; else, when the run was named by a shell variable,
+// the board.html of a real run folder, the path absolute. Any other "Board:" line is passed over,
+// and the latest line that counts is shown. The reason and the command in the line are shown as
+// printed, as the short form is: the hook cannot tell the script's own print from a line the
+// command echoed in the same form.
 //
 // Measured before this hook (2026-10-26, three rounds on cw 0.8.1 to 0.8.5): the host folded
 // the scripts' output into collapsed shell lines and narrated, and a hook that refused the Next
@@ -49,7 +63,8 @@
 //     from the command's literal path: the host is handed the context only when the command
 //     names a real run folder that way. Every message for the person is as it was.
 //   - The board's path for a silenced opener: the open-board.js segment's own literal --run path,
-//     a real run folder, and board.html a plain file there. No path is ever taken from output.
+//     a real run folder, and board.html a plain file there. A path in the output is shown only
+//     inside the opener's line, and only when it names a real run's own board (THE OPENER'S LINE).
 //   - The measured model. The line is written only to the log of a real run folder, the run
 //     being the folder the task's `Packet:` line places the seat's packet in.
 //   Named and not cured: the checks are made before the act, and a folder changed between the
@@ -139,7 +154,7 @@
 // board.html is; from the project the run sits in, combat-writing/picker.json (THE SWITCH);
 // it opens no file outside the run and its project but the plugin's own scripts; it writes one log
 // line to the run per start of a seat it measured, and nothing else; it spawns the plugin's own
-// render-record.js and nothing else, and opens nothing; it reads no environment variable. The
+// render-record.js, with --short --print so it writes nothing, and nothing else, and opens nothing; it reads no environment variable. The
 // version in PROVED_ON is the Claude Code version the hook's input shape and the message's display
 // were measured on; the checklist row records the live pass.
 
@@ -236,9 +251,34 @@ function shortFormOf(text){
   }
   return start>=0&&end>=start?lines.slice(start,end+1).join('\n'):null;
 }
-function openerLineOf(text){
-  var lines=text.split('\n').map(function(l){return l.replace(/\r$/,'');}), found=null;
-  lines.forEach(function(l){ if(OPENER_LINE.test(l))found=l; });
+// Whether the output carries a line that starts the way the opener's line does, whatever it names.
+function anyOpenerLine(text){ return text.split('\n').some(function(l){ return OPENER_LINE.test(l.replace(/\r$/,'')); }); }
+// THE OPENER'S LINE: the board path a line in one of open-board.js's three forms names, or null.
+// Plain string reads, no pattern that can backtrack.
+function openerPathOf(l){
+  var OPENED='Board opened in your browser: ', HEAD='Board: ';
+  if(l.indexOf(OPENED)===0)return l.slice(OPENED.length);
+  if(l.indexOf(HEAD)!==0)return null;
+  var rest=l.slice(HEAD.length), NO=' (no browser opener here: ', NO_END='; open it in any browser)', FAIL=' (the opener failed: ', FAIL_MID='; open it yourself: ';
+  var i=rest.indexOf(NO);
+  if(i>0&&rest.slice(-NO_END.length)===NO_END)return rest.slice(0,i);
+  i=rest.indexOf(FAIL);
+  if(i>0&&rest.indexOf(FAIL_MID,i)>0&&rest.slice(-1)===')'){
+    var p=rest.slice(0,i), tail=rest.slice(0,-1);
+    // The command open-board.js prints ends with the board's path, quoted when it holds whitespace.
+    if(tail.slice(-p.length)===p||tail.slice(-(p.length+2))==='"'+p+'"')return p;
+  }
+  return null;
+}
+// The latest line of the output that is the opener's line on the board `board` names; with no
+// board (the run named by a shell variable), on a real run's own board.html at an absolute path.
+function openerLineOf(text,board){
+  var found=null;
+  text.split('\n').forEach(function(raw){
+    var l=raw.replace(/\r$/,''), p=openerPathOf(l);
+    if(!p)return;
+    if(board?p===board:(path.isAbsolute(p)&&path.basename(p)==='board.html'&&path.resolve(p)===p&&isRun(path.dirname(p))&&ownBoard(path.dirname(p))===p))found=l;
+  });
   return found;
 }
 // The --run value in the command's segment that ran the script named by re, placed under the working folder when relative.
@@ -370,29 +410,32 @@ process.stdin.on('end',function(){
   var context=runDir?(!wantShort&&!wantSpeak&&championLast(runDir)?CONTEXT_CHAMPION:pickerOff(runDir)?CONTEXT_OFF:CONTEXT):null;
   var parts=[];
   var shortForm=wantShort?shortFormOf(text):null;
-  var openerLine=wantOpener?openerLineOf(text):null;
+  // THE OPENER'S LINE: on the open-board.js segment's own run when the command names it by a literal path.
+  var openRun=wantOpener?runDirOf(command,OPENER_RE,cwd):null, openBoard=openRun&&isRun(openRun)?ownBoard(openRun):null;
+  var openerLine=wantOpener&&!(openRun&&!openBoard)?openerLineOf(text,openBoard):null;
   var silencedLine=wantSpeak?SILENCED.exec(text):null;
   // THE SILENCED COMMAND (Part 116, issue 179; measured 2026-11-06 on the first round run on cw
   // 0.9.0): the host sent the scripts' output to /dev/null, so no short form and no opener line
   // reached this hook. When a script ran and its line is missing, the run folder is read from the
   // command's literal --run path: the short form is rendered again and the board's path is shown.
   // A shell variable for the run names the miss on the screen.
-  var starved=(wantShort&&!shortForm)||(wantOpener&&!openerLine);
+  var starved=(wantShort&&!shortForm)||(wantOpener&&!anyOpenerLine(text));
   var runMiss=starved&&!runDir?(named?STARVED_NOT_A_RUN+named:STARVED_UNKNOWN):null;
   if(starved&&runDir&&wantShort&&!shortForm){
-    var rr=cp.spawnSync(process.execPath,[path.join(scripts,'render-record.js'),'--run',runDir,'--short'],{encoding:'utf8',timeout:RECORD_WAIT_MS});
+    var rr=cp.spawnSync(process.execPath,[path.join(scripts,'render-record.js'),'--run',runDir,'--short','--print'],{encoding:'utf8',timeout:RECORD_WAIT_MS});
     shortForm=shortFormOf(String(rr.stdout||''));
   }
   if(shortForm)parts.push(shortForm);
   if(silencedLine)parts.push(silencedLine[0]);
   if(runMiss)parts.push(runMiss);
-  // The board: the opener's line as printed. The hook opens nothing: where the shell could not open
-  // the board, the line carries its path and the command that opens it by hand. When the command hid
-  // the line, the run's own board.html is named by its path, the run being the open-board.js
-  // segment's own literal --run path and a real run folder, unless the short form already names it.
+  // The board: the opener's line as printed (THE OPENER'S LINE). The hook opens nothing: where the
+  // shell could not open the board, the line carries its path. When the output holds no opener's
+  // line on the run's own board, the run's own board.html is named by its path, the run being the
+  // open-board.js segment's own literal --run path and a real run folder, unless the short form
+  // already names it.
   if(openerLine)parts.push(openerLine);
   else if(wantOpener){
-    var openRun=runDirOf(command,OPENER_RE,cwd), board=openRun&&isRun(openRun)?ownBoard(openRun):null, line=board?'Board: '+board:null;
+    var line=openBoard?'Board: '+openBoard:null;
     if(line&&parts.join('\n').split('\n').indexOf(line)<0)parts.push(line);
   }
   if(!parts.length)return silent();

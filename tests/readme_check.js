@@ -57,7 +57,13 @@
 //     terms apply to every packet it receives, "your draft and brief included".
 //   - THE SANDBOX (card 625, HIGH 1): the root README, the listing README and the checklist page
 //     say of no act of the plugin that it runs "outside the sandbox": the hook opens nothing and
-//     renders no voice, and tests/hook_check.js holds the code to that.
+//     renders no voice, and tests/hook_check.js holds the code to that. Every page the plugin
+//     ships or the repository shows (every skill, the method text and its mirror, PRIVACY.md, the
+//     map page, both READMEs, the checklist) says of no act that the plugin opens, renders or
+//     records it outside the sandbox, or itself where the sandboxed shell could not; a page may
+//     still say the hooks run outside it, which is true. On the same pages, a sentence that says the
+//     board opens in the browser after every round says "where the shell can", and one that says the
+//     opener's line carries the command to open the board by hand says it is the failed opener's.
 //   - THE TERMINAL SENTENCE (card 625, MEDIUM 4): the listing README's sentence on what the
 //     terminal shows after a round names the short form and points at the map page, and never
 //     closes on "and nothing else". The map page's Shows row is held to the short form's real
@@ -309,6 +315,30 @@ Object.keys(files).forEach(function(rel){
   var t=read(f), hit=/[^.\n]{0,80}\boutside (?:the |its |Claude Code's |that )?sandbox[^.\n]{0,40}|[^.\n]{0,80}\bruns? them outside it\b/i.exec(t);
   check(!hit,f+': says the plugin acts outside the sandbox, which it no longer does: '+JSON.stringify(hit&&hit[0]));
 });
+// The same wall over every page the plugin ships and the repository shows, held to an act: a verb of opening,
+// rendering, recording or running, then "outside the sandbox", or "itself" where the sandboxed shell could not.
+var ACT_OUTSIDE=/\b(?:open(?:s|ed|ing)?|render(?:s|ed|ing)?|record(?:s|ed|ing)?|re-?runs?|ran|starts?)\b[^.;\n]{0,60}\boutside (?:the |its |Claude Code's |that )?sandbox|\b(?:open(?:s|ed|ing)?|render(?:s|ed|ing)?|record(?:s|ed|ing)?)\b[^.;\n]{0,40}\bitself\b[^.;\n]{0,20}\b(?:when|where) the sandboxed shell could not/i;
+(function(){
+  var skills=fs.readdirSync(path.join(root,'plugins','combat-writing','skills')).map(function(d){ return 'plugins/combat-writing/skills/'+d+'/SKILL.md'; }).filter(function(f){ return fs.existsSync(path.join(root,f)); });
+  check(skills.length>=8,'THE SANDBOX: the skills folder must hold the eight skills this wall reads, found '+skills.length);
+  skills.concat(['plugins/combat-writing/method/combat-writing.md','docs/combat-writing.md','PRIVACY.md','docs/plugin-map.md','README.md','plugins/combat-writing/README.md','docs/directory-checklist.md']).forEach(function(f){
+    var hit=ACT_OUTSIDE.exec(read(f));
+    check(!hit,f+': says the plugin opens, renders or records something outside the sandbox, which it no longer does: '+JSON.stringify(hit&&hit[0]));
+  });
+  // The wall is proved on invented sentences first: it bites on an act, and passes a fact about where the hooks run.
+  ['when the shell\'s opener fails, the hook opens the board outside the sandbox and says so','opening the board itself when the sandboxed shell could not','the hook renders them outside its sandbox'].forEach(function(t){ check(ACT_OUTSIDE.test(t),'THE SANDBOX: the wall must bite on '+JSON.stringify(t)); });
+  ['They run with the session\'s full access, outside the sandbox the host\'s shell runs in','where the sandboxed shell could not open the board, that line carries its path, and the hook opens nothing'].forEach(function(t){ check(!ACT_OUTSIDE.test(t),'THE SANDBOX: the wall must pass '+JSON.stringify(t)); });
+  var t0=Date.now(); ACT_OUTSIDE.test('open'+new Array(200001).join(' ')+'x'); check(Date.now()-t0<1000,'THE SANDBOX: the wall must not stall on a long run of spaces');
+  // THE BOARD WHERE THE SHELL CAN (card 625, the Fable read's LOW 2 and LOW 3): a sentence that says the board opens in the
+  // browser after a round says "where the shell can", since a sandboxed shell opens nothing and the hook opens nothing for it;
+  // and a sentence that says the opener's line carries the command to open the board by hand says it is the failed opener's.
+  skills.concat(['plugins/combat-writing/method/combat-writing.md','docs/combat-writing.md','PRIVACY.md','docs/plugin-map.md','README.md','plugins/combat-writing/README.md','docs/directory-checklist.md','plugins/combat-writing/hooks/show-result.js']).forEach(function(f){
+    read(f).split(/(?<=[.;])\s+/).forEach(function(sent){
+      if(/\bopens? (?:one page )?in (?:your|the person's) browser\b[^.]{0,60}\bafter every\b/i.test(sent)&&!/where the shell can/.test(sent))check(false,f+': says the board opens in the browser after every round with no "where the shell can": '+JSON.stringify(sent.slice(0,200)));
+      if(/command that opens it by hand/.test(sent)&&!/fail/.test(sent))check(false,f+': says the opener\'s line carries the command to open the board by hand without saying it is the failed opener\'s: '+JSON.stringify(sent.slice(0,200)));
+    });
+  });
+})();
 
 // THE TERMINAL SENTENCE (card 625, MEDIUM 4): the README points at the map page for the short form's lines, and the map page's
 // Shows row names every paragraph a real first result prints.

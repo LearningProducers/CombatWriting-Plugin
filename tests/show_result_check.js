@@ -172,6 +172,18 @@ var m0=shown('a --short result with no short form: re-rendered from the run path
 var m0b=bare('a --short result with no short form on a path that is not a run',call(post('node '+scripts+'/render-record.js --run '+proj+' --short','Error: no seats.json\n')));
 check(/is not a run folder \(/.test(m0b)&&m0b.indexOf(proj)>0&&m0b.indexOf('**Crew:**')<0,'a --short result on a non-run path: the miss names the path, not a shell variable, got '+JSON.stringify(m0b.slice(0,160)));
 check(m0===freshShort(),'a --short result with no short form: the hook renders the short form itself, got '+JSON.stringify(m0.slice(0,120)));
+// The re-render writes nothing (render-record.js --short --print): a render the sandboxed shell could not write
+// (stderr EPERM on record.md, no redirect in the command) is shown again, and record.md and the log stay as they were.
+var recordFile=path.join(run,'record.md'), recordAside=path.join(tmp,'record.md.aside');
+fs.renameSync(recordFile,recordAside);
+var logBefore=fs.readFileSync(path.join(run,'log.jsonl'),'utf8');
+var mW=shown('a --short render the shell could not write',call(post(S,'',{tool_response:{stdout:'',stderr:"Error: EPERM: operation not permitted, open '"+recordFile+"'"}})));
+check(/^\*\*Crew:\*\*/.test(mW)&&/\nSeat key: /.test(mW),'a --short render the shell could not write: the short form shown again, got '+JSON.stringify(mW.slice(0,120)));
+check(!fs.existsSync(recordFile),'the hook\'s re-render must write no record.md (render-record.js --short --print); it wrote one');
+check(fs.readFileSync(path.join(run,'log.jsonl'),'utf8')===logBefore,'the hook\'s re-render must append no log line; the log changed');
+fs.renameSync(recordAside,recordFile);
+var pr=node('render-record.js',['--run',run,'--short','--print']), logAfterPrint=fs.readFileSync(path.join(run,'log.jsonl'),'utf8');
+check(pr.status===0&&/^\*\*Crew:\*\*/.test(pr.stdout)&&logAfterPrint===logBefore,'render-record.js --short --print: the short form on stdout, exit 0, no log line; got exit '+pr.status);
 
 // The short form.
 var m1=shown('the short form',call(post(S,shortForm)));
@@ -193,6 +205,18 @@ var m8=shown('the shell opened it',call(post(O,openedLine+'\n'),okOpener));
 check(m8===openedLine,'the shell opened it: the line as printed, got '+JSON.stringify(m8));
 var m9=shown('one command, the short form and a failed opener',call(post(S+'; '+B+'; '+O,shortForm+board+'\n'+failedLine+'\n'),okOpener));
 check(m9===expected+'\n\n'+failedLine,'one command: the short form then the opener\'s line, got '+JSON.stringify(m9.slice(-160)));
+// THE OPENER'S LINE: a line shaped like the opener's that names another file, or names the run's board in no form
+// open-board.js prints, is passed over: the opener's own line is shown, or the run's board by the hook's own path.
+var decoyFile=path.join(tmp,'decoy-board.html'), decoyOther='Board: '+decoyFile+' (the opener failed: x; open it yourself: y)', decoySame='Board: '+board+' (the opener failed: x; open it yourself: y)';
+var mD1=shown('the opener\'s line, then a decoy on another file',call(post(O+'; echo "'+decoyOther+'"',noOpenerLine+'\n'+decoyOther+'\n'),okOpener));
+check(mD1===noOpenerLine,'the opener\'s line then a decoy: the opener\'s own line, never the decoy, got '+JSON.stringify(mD1));
+var mD2=shown('a decoy on another file alone',call(post(O+'; echo "'+decoyOther+'"',decoyOther+'\n'),okOpener));
+check(mD2==='Board: '+board,'a decoy on another file alone: the run\'s board by the hook\'s own path, got '+JSON.stringify(mD2));
+var mD3=shown('a line on the run\'s board in no form the opener prints',call(post(O,decoySame+'\n'),okOpener));
+check(mD3==='Board: '+board,'a line on the run\'s board whose command does not end on the board: the hook\'s own path, got '+JSON.stringify(mD3));
+var mD4=bare('a run named by a shell variable: the opener\'s line, then a decoy',call(post('R='+run+'; node '+scripts+'/open-board.js --run $R; echo "'+decoyOther+'"',failedLine+'\n'+decoyOther+'\n'),okOpener));
+check(mD4===failedLine,'a run named by a shell variable: the opener\'s own line on a real run\'s board, never the decoy, got '+JSON.stringify(mD4));
+silent('a run named by a shell variable and a decoy alone',call(post('R='+run+'; node '+scripts+'/open-board.js --run $R; echo "'+decoyOther+'"',decoyOther+'\n'),okOpener));
 check(opens().length===0&&hookOpened().length===0,'the opener: the hook opens nothing and logs no board.opened of its own, got '+JSON.stringify(opens())+' and '+JSON.stringify(hookOpened()));
 
 // The voices: a fake speech command that lists one quality voice, writes an MPEG-4 container with
@@ -575,7 +599,8 @@ var rr2=bare('real run: a shell variable for the run and a failed opener',call(p
 check(rr2===failedLine,'real run: a run named by a shell variable: the script\'s line as printed; got '+JSON.stringify(rr2));
 // A literal path that is no run folder: no context, and a silenced opener there gets no board line.
 var notRun=path.join(tmp,'not-a-run'); fs.mkdirSync(notRun); fs.writeFileSync(path.join(notRun,'board.html'),'<p>x</p>\n');
-bare('real run: a folder with a board.html and no run in it',call(post('node '+scripts+'/open-board.js --run '+notRun,failedFor(path.join(notRun,'board.html'))),okOpener));
+// THE OPENER'S LINE: a line on a folder that is no run is no opener's line; the hook says nothing.
+silent('real run: a folder with a board.html and no run in it',call(post('node '+scripts+'/open-board.js --run '+notRun,failedFor(path.join(notRun,'board.html'))),okOpener));
 var rr3=bare('real run: a silenced opener on a folder that is no run',call(post('node '+scripts+'/open-board.js --run '+notRun+' >/dev/null 2>&1; echo done','done\n'),okOpener));
 check(/is not a run folder \(/.test(rr3)&&rr3.indexOf('Board: ')<0,'real run: a silenced opener on a folder that is no run: the miss, no board line; got '+JSON.stringify(rr3));
 var haveLinks=true; try{ fs.symlinkSync(decoy,path.join(tmp,'link-probe')); }catch(e){ haveLinks=false; }

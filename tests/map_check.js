@@ -14,6 +14,9 @@
 //     the case folders under plugins/combat-writing/evals/; every count of cases the evals README
 //     writes ("Ten cases", "the ten cases together"), as a word or in digits, equals the number of
 //     those folders (card 625, LOW 11: it said nine where it held ten).
+//   - the checklist's count of the files under hooks/ the live proofs' hash covers equals the hooks/
+//     files in PROVED_FILES of tests/live_all.js (card 625, the Fable read's LOW 6: it said five where
+//     the list held six).
 //   - the map carries the CC header, as every file under docs/ does (license_check.js holds the rule;
 //     this check reads the first line so a map without it fails here by name too).
 //
@@ -140,5 +143,14 @@ var sparRow=(/^\| `\/cw:sparring` \|[^\n]*/m.exec(map)||[''])[0], ratingRow=(/^\
 if(!sparRow||/answers with `RATING: X\/10` first/.test(sparRow)||!/with `rate`/.test(sparRow))fail('L5: the /cw:sparring row must say feedback by default and the rating line only with `rate`');
 if(!ratingRow||/number against the words/.test(ratingRow))fail('L5: the rating_contract_check row must not say the number is held against the words');
 
+// The checklist's count of the files under hooks/ the live proofs' hash covers equals the list in tests/live_all.js (card 625, the Fable read's LOW 6).
+(function(){
+  var WORDS=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+  var listed=(/var PROVED_FILES=\[([^\]]*)\]/.exec(fs.readFileSync(path.join(root,'tests','live_all.js'),'utf8'))||['',''])[1].match(/'hooks\/[^']+'/g)||[];
+  var m=/The hash covers the (\w+) files under `hooks\/`/.exec(fs.readFileSync(path.join(root,'docs','directory-checklist.md'),'utf8'));
+  var said=m?(WORDS.indexOf(m[1].toLowerCase())>=0?WORDS.indexOf(m[1].toLowerCase()):Number(m[1])):null;
+  if(!listed.length)fail('tests/live_all.js: no file under hooks/ found in PROVED_FILES');
+  else if(said!==listed.length)fail('docs/directory-checklist.md: "The hash covers the '+(m?m[1]:'?')+' files under `hooks/`", and tests/live_all.js hashes '+listed.length);
+})();
 if(fails.length){ fails.forEach(function(f){ console.log('FAIL '+f); }); process.exit(1); }
 console.log('map_check: pass ('+skills.length+' commands, '+hookFiles.length+' hooks, '+tools.length+' tools, '+fields.length+' key fields, '+scripts.length+' scripts, '+(tests.length+screenTests.length)+' checks, '+evals.length+' evals)');

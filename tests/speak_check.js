@@ -148,6 +148,24 @@ check(rboth.status===2&&/--on or --off, not both/.test(rboth.stderr),'--on and -
 var rsetOn=speak(['--run',run,'--set','seat-2','Zoe'],null,offFake);
 check(rsetOn.status===0&&rsetOn.stdout==='Voice kept: seat-2 reads in Zoe (Premium) from the next round (combat-writing/voices.json); voices are on for this project now (--off turns them off).\n'&&JSON.parse(read(prefsFile)).on===true,'--set on a project with voices off: keeps the voice and turns voices on, and says so: '+J([rsetOn.stdout,read(prefsFile)]));
 fs.rmSync(offMark,{force:true});
+// The cleanup of an earlier version's text file runs with voices off too: it starts no engine and writes nothing.
+var offTmp=path.join(tmp,'off-tmp'); fs.mkdirSync(offTmp);
+var offStale=path.join(offTmp,'cw-speak-4242-seat-1.txt'), offNew=path.join(offTmp,'cw-speak-4243-seat-2.txt');
+write(offStale,'left behind\n'); write(offNew,'left behind\n');
+var offLong=new Date(Date.now()-16*60*1000); fs.utimesSync(offStale,offLong,offLong);
+write(prefsFile,JSON.stringify({'seat-2':'Zoe (Premium)'},null,2)+'\n');
+var roffTmp=speak(['--run',run,'--round','01-battle'],{TMPDIR:offTmp},offFake);
+check(roffTmp.status===0&&roffTmp.stdout===''&&!fs.existsSync(offMark)&&J(fs.readdirSync(offTmp).sort())===J(['cw-speak-4243-seat-2.txt']),'off: the cleanup still removes a text file an earlier version left sixteen minutes ago and leaves a newer one, with no engine started: '+J([roffTmp.status,fs.readdirSync(offTmp),fs.existsSync(offMark)]));
+// The switch before the project's first run: --root alone, no run folder, no log line.
+var fresh=path.join(tmp,'fresh-project'); fs.mkdirSync(fresh);
+var rRootOn=speak(['--root',fresh,'--on'],null,offFake), freshPrefs=path.join(fresh,'combat-writing','voices.json');
+check(rRootOn.status===0&&/^Voices on for this project/.test(rRootOn.stdout)&&fs.existsSync(freshPrefs)&&JSON.parse(read(freshPrefs)).on===true&&!fs.existsSync(offMark),'--root --on with no run: writes "on": true in the project\'s voices.json: '+J([rRootOn.status,rRootOn.stdout,rRootOn.stderr]));
+var rRootOff=speak(['--root',fresh,'--off'],null,offFake);
+var freshAfter=fs.existsSync(freshPrefs)?read(freshPrefs):null;
+check(rRootOff.status===0&&/^Voices off for this project/.test(rRootOff.stdout)&&freshAfter!==null&&J(JSON.parse(freshAfter))===J({}),'--root --off with no run: removes the key: '+J([rRootOff.status,rRootOff.stderr,freshAfter]));
+var rNone=speak(['--on'],null,offFake);
+check(rNone.status===2&&/--run <run folder> or --root <project> is required/.test(rNone.stderr),'--on with neither --run nor --root: refused with the two ways named: '+J([rNone.status,rNone.stderr]));
+fs.rmSync(offMark,{force:true});
 write(prefsFile,JSON.stringify({on:true},null,2)+'\n');
 // The skipped lines the legs above wrote: the counts below are of the lines after them.
 var K=logOf(run).filter(function(e){return e.event==='voices.skipped';}).length;
