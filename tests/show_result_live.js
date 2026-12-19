@@ -8,16 +8,16 @@
 // Why it exists: the harness (tests/show_result_check.js) proves the hook given the input it
 // expects. Only a real session proves that the host hands a PostToolUse hook on Bash that input
 // (the command, the output, the working folder), that it takes the hook's one JSON line, and that
-// what the hook then opens is the run's own board, rendered again by the hook the moment before,
-// and nothing a command's output names.
+// the hook opens nothing and renders nothing: the opener's line is shown as printed.
 //
 // What it does: a throwaway plugin in a temporary folder carries the repository's PostToolUse
 // entry on Bash from hooks.json word for word, the repository's hooks/show-result.js, scripts/ and fonts/,
 // and one dump hook before it that records what a PostToolUse hook is handed. A scratch project
 // gets a real run, one checked answer and a rendered board through the repository's own scripts;
-// the board is then overwritten with a planted page, which no command of the child renders. Two
-// stand-in openers, `open` and `xdg-open`, sit first on the child's PATH and record the path they
-// are handed, so no browser opens and the hook's own opener branch is the one that runs. A child
+// the board is then overwritten with a planted page, which no command of the child renders, so a
+// hook that rendered the board would replace it. Two stand-in openers, `open` and `xdg-open`, sit
+// first on the child's PATH and record the path they are handed, so a hook that started an opener
+// is caught and no browser opens. A child
 // `claude -p --plugin-dir` session then runs one shell command, twice over:
 //   leg A, a real round's tail: render-record.js --short and open-board.js on the run, the opener
 //     named being a program that does not exist, then one echoed line shaped like the opener's
@@ -30,12 +30,12 @@
 // was handed a PostToolUse event for the Bash tool with the command as a string, the output as a
 // string (in tool_response.stdout, or tool_response itself) and the working folder as a string.
 // Leg A: the output the hook was handed carries the Crew line and the opener's own line; the
-// stand-in opener ran once, on the run's own board.html, and never on the decoy; that file is by
-// then the plugin's own render, with nothing of the planted page in it; the run's log holds one
-// board.opened line by the hook; the hook's answer, read from the session's own event
-// stream (--include-hook-events), is one JSON line whose message opens with the Crew line and ends
-// "Board opened by the plugin: <the run's board>", with the context for the host. Leg B: the
-// stand-in opener did not run again, and the hook answered with nothing: no message, no context.
+// stand-in opener never ran; board.html still holds the planted page (the hook rendered nothing);
+// the run's log holds no board.opened line by the hook; the hook's answer, read from the session's
+// own event stream (--include-hook-events), is one JSON line whose message opens with the Crew line
+// and ends with the opener's own line as the script printed it (its path and that no opener was
+// there), with the context for the host. Leg B: the stand-in opener never ran, and the hook
+// answered with nothing: no message, no context.
 // Whether the message also reached the stream as the plugin's own line is recorded as a measured
 // fact, not asserted. The scratch folder and the throwaway plugin's data folder are deleted after.
 //
@@ -142,15 +142,15 @@ try{
   if(recA){
     facts.push('the output reaches a PostToolUse hook on Bash as '+(recA.shape==='string'?'tool_response itself, a string':'tool_response.stdout'));
     check(/^\*\*Crew:\*\*/m.test(recA.output)&&/^Board: .* \(no browser opener here: /m.test(recA.output)&&recA.output.indexOf(decoyLine)>=0,'leg A: the output the hook was handed does not carry the Crew line, the opener\'s own line and the decoy line: '+JSON.stringify(recA.output.slice(0,400)));
-    check(opened().length===1&&opened()[0]===board,'leg A: the stand-in opener must have run once, on the run\'s own board ('+board+'), and never on the decoy; it was handed '+JSON.stringify(opened()));
+    check(opened().length===0,'leg A: the hook must start no opener; the stand-in opener was handed '+JSON.stringify(opened()));
     var page=fs.readFileSync(board,'utf8');
-    check(page.indexOf(PLANTED)<0&&/<header class="strip">/.test(page)&&page.indexOf('Buy the company. It is cheap.')>0,'leg A: the board the hook opened must be the plugin\'s own render of the run, made by the hook, with nothing of the planted page; it opens '+JSON.stringify(page.slice(0,120)));
+    check(page.indexOf(PLANTED)>=0,'leg A: the hook must render no board: board.html must still hold the planted page; it holds '+JSON.stringify(page.slice(0,120)));
     var byHook=fs.readFileSync(path.join(run,'log.jsonl'),'utf8').trim().split('\n').map(function(l){ try{ return JSON.parse(l); }catch(e){ return {}; } }).filter(function(e){ return e.event==='board.opened'&&e.by==='hook'; });
-    check(byHook.length===1&&byHook[0].ok===true&&byHook[0].file==='board.html','leg A: the run\'s log must hold one board.opened line by the hook, ok true; got '+JSON.stringify(byHook));
+    check(byHook.length===0,'leg A: the run\'s log must hold no board.opened line by the hook; got '+JSON.stringify(byHook));
     var outA=answers(a), jA=null; try{ jA=outA.length===1?JSON.parse(outA[0]):null; }catch(e){}
     check(responses(a)>=2,'leg A: the session\'s event stream carries '+responses(a)+' PostToolUse hook answer(s), expected the dump hook\'s and the hook\'s under test; on this version --include-hook-events may no longer show them');
-    var tail='Board opened by the plugin: '+board;
-    check(!!jA&&typeof jA.systemMessage==='string'&&jA.systemMessage.indexOf('**Crew:**')===0&&jA.systemMessage.slice(-tail.length)===tail,'leg A: the hook\'s answer must be one JSON line whose message opens with the Crew line and ends "'+tail+'"; got '+JSON.stringify(outA).slice(0,600));
+    var tail=(/^Board: .* \(no browser opener here: .*$/m.exec(recA.output)||[''])[0];
+    check(!!tail&&!!jA&&typeof jA.systemMessage==='string'&&jA.systemMessage.indexOf('**Crew:**')===0&&jA.systemMessage.slice(-tail.length)===tail&&tail.indexOf(board)===7,'leg A: the hook\'s answer must be one JSON line whose message opens with the Crew line and ends with the opener\'s own line on the run\'s board, as printed ('+JSON.stringify(tail)+'); got '+JSON.stringify(outA).slice(0,600));
     var ctxA=jA&&jA.hookSpecificOutput?String(jA.hookSpecificOutput.additionalContext||''):'';
     check(/on the person's screen already/.test(ctxA)&&/then open the Next picker\.$/.test(ctxA),'leg A: the hook must hand the host its context for a real run folder; got '+JSON.stringify(ctxA.slice(0,200)));
     facts.push('the message reached the stream as the plugin\'s own line: '+(a.events.some(function(e){ return e&&e.type==='system'&&typeof e.content==='string'&&e.content.indexOf(tail)>=0; })?'yes':'not seen'));
@@ -160,7 +160,7 @@ try{
   var b=leg(cmdB), recB=common('leg B',b,cmdB);
   if(recB){
     check(recB.output.indexOf(decoyLine)>=0,'leg B: the output the hook was handed does not carry the decoy line: '+JSON.stringify(recB.output.slice(0,300)));
-    check(opened().length===(recA?1:0)&&opened().indexOf(decoy)<0,'leg B: a command that only mentions the scripts must open nothing; the stand-in opener was handed '+JSON.stringify(opened()));
+    check(opened().length===0,'leg B: a command that only mentions the scripts must open nothing; the stand-in opener was handed '+JSON.stringify(opened()));
     check(responses(b)>=2,'leg B: the session\'s event stream carries '+responses(b)+' PostToolUse hook answer(s), expected the dump hook\'s and the hook\'s under test');
     check(answers(b).length===0,'leg B: the hook must answer with nothing, no message and no context, after a command that only mentions the scripts; got '+JSON.stringify(answers(b)).slice(0,400));
   }

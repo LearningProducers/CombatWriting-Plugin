@@ -825,9 +825,7 @@ var BOARD_FILE='board.html';
 // space or a tab, and cmd does not split inside quotes, so those three are held back only in a
 // path with neither. open-board.js hands cmd no such board: it could start something else, open a
 // part of itself or open nothing. The board is still written and its path printed, to open in any
-// browser. The result hook
-// loads no module of the plugin's and carries the same two lines; tests/open_board_check.js holds
-// them equal.
+// browser. The result hook starts no opener and keeps no copy of either.
 var WIN_UNSAFE=/[&|<>^%"\r\n]|^[^ \t]*[,;=][^ \t]*$/;
 var WIN_REFUSED='its path holds a character the Windows opener reads as its own (& | < > ^ % or a double quote, or , ; = in a path with no space)';
 

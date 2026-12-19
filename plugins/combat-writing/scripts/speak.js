@@ -7,11 +7,20 @@
 // Ava on that Mac and `afplay` played it.
 //
 //   node speak.js --run <run folder> --round <nn-kind>            render the round's answers
+//   node speak.js --run <run folder> --on                          turn voices on for the project
+//   node speak.js --run <run folder> --off                         turn them off again
+//   node speak.js --root <project> --on | --off                    the same before the project's first run
 //   node speak.js --run <run folder> --set <seat id> "<Voice Name>"  keep a voice for a seat, next rounds on
 //   node speak.js --list                                           the installed voices the rule would use
 //   [--root <dir>]       the project root for voices.json (default: derived from the run folder)
 //
-// WHAT IT DOES. On macOS, asks the engine for its voice list
+// OFF UNTIL TURNED ON. Voices are off in a project until its combat-writing/voices.json holds
+// "on": true, written by --on (and by --set, since a voice kept for a seat is a voice asked for)
+// and removed by --off. Off, a render call logs voices.skipped with the reason and the command
+// that turns them on, prints nothing, starts no speech engine and writes no file; the board reads
+// aloud with the browser's own voices, as it does off macOS.
+//
+// WHAT IT DOES. With voices on, on macOS, asks the engine for its voice list
 // (`say -v ?`), keeps the voices named Premium or Enhanced (the quality floor, Part 76), ranks them
 // Premium above Enhanced, then by a fixed order (Ava, Nathan, Allison, then the rest), then by
 // name, and gives seat k the k-th distinct one, seat-1 included, wrapping; a voice kept for a seat
@@ -53,14 +62,10 @@
 // A rendered file now counts only when its container holds sound (soundIn: a non-empty `mdat`
 // and a movie duration above zero; a file that is no MPEG-4 container, a test's fake, is taken as
 // given). Silent files are removed, the seats are listed as `silenced` in voices.json, the log
-// gets voices.silenced, and one line goes to stdout naming the seats owed, the round and the run
-// folder in full, which hooks/show-result.js reads and answers by running this same script outside
-// the sandbox with `--by hook`; `by` rides on the log lines. voices.json carries `seconds` per
-// file, read from the container, so the board's record and the hook's line can say how long each
-// recording is. The run folder rides on the line since Part 81.2 (measured 2026-10-31: the host
-// ran this script with `--run $R`, the hook read the run from the command text, took `$R` for a
-// path and reported "not a run folder" for a folder that existed), so the hook never depends on
-// the shape of the host's command.
+// gets voices.silenced, and one line goes to stdout naming the seats with no recording, the round
+// and the run folder in full; hooks/show-result.js shows that line as printed and renders nothing
+// (the board reads those seats with the browser). voices.json carries `seconds` per file, read
+// from the container, so the board's record can say how long each recording is.
 //
 // WHAT IT NEVER DOES. No network, no key, nothing outside the run folder and the project's
 // voices.json; `child_process` runs the speech engine and nothing else (the one allowed exception
@@ -151,7 +156,7 @@ function soundIn(file){
   }
   return {ok:mdat>0&&seconds>0,seconds:Math.round(seconds*10)/10};
 }
-var SILENCED_LINE='Voices: the speech engine wrote no sound in this shell (a sandbox); ';
+var SILENCED_LINE='Voices: the speech engine wrote no sound in this shell (a sandbox); no recording for ';
 // Part 82: every quality voice per seat, up to this many files a seat (the seat's own voice first).
 var MAX_VOICES_PER_SEAT=4;
 function slugOf(name){ return String(name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
@@ -174,6 +179,30 @@ if(args.list){
   process.exit(0);
 }
 
+// OFF UNTIL TURNED ON: the project's switch, the key `on` in its voices.json beside the seats' voices.
+function voicesOn(runDir){ return readPrefs(runDir).on===true; }
+function writePrefs(runDir,prefs){
+  var pp=prefsPath(runDir); if(!pp)lib.die('the run is not under <project>/combat-writing/runs/, so there is no project voices.json to write; pass --root <project>');
+  fs.mkdirSync(path.dirname(pp),{recursive:true});
+  fs.writeFileSync(pp,JSON.stringify(prefs,null,2)+'\n');
+  return pp;
+}
+var ON_CMD='speak.js --run <folder> --on';
+// The switch takes a run folder, or before the project's first run the project alone (--root): the
+// switch is the project's, and with no run there is no log to write the line to.
+if(args.on===true||args.off===true){
+  if(args.on===true&&args.off===true)lib.die('usage: --on or --off, not both');
+  var swRun=null;
+  if(args.run&&args.run!==true){ swRun=path.resolve(args.run); if(!fs.existsSync(path.join(swRun,'seats.json')))lib.die('not a run folder: '+swRun); }
+  else if(!(args.root&&args.root!==true))lib.die('--run <run folder> or --root <project> is required');
+  var sw=readPrefs(swRun);
+  if(args.on===true)sw.on=true; else delete sw.on;
+  var swPath=writePrefs(swRun,sw);
+  if(swRun)lib.appendLog(swRun,{event:'voices.switched',on:args.on===true,file:path.relative(path.dirname(path.dirname(swPath)),swPath)});
+  process.stdout.write(args.on===true?'Voices on for this project from the next round: on a Mac with a premium or enhanced voice the board plays recordings the Mac renders (combat-writing/'+VOICES_FILE+'; --off turns them off).\n':'Voices off for this project: no recording is rendered, and the board reads aloud with the browser (combat-writing/'+VOICES_FILE+'; --on turns them on).\n');
+  process.exit(0);
+}
+
 if(!args.run||args.run===true)lib.die('--run is required');
 var runDir=path.resolve(args.run);
 if(!fs.existsSync(path.join(runDir,'seats.json')))lib.die('not a run folder: '+runDir);
@@ -188,12 +217,10 @@ if(args.set){
   var q1=qualityVoices(iv1.voices);
   var match=q1.filter(function(n){return n.toLowerCase()===voice.toLowerCase()||n.toLowerCase().indexOf(voice.toLowerCase()+' (')===0;})[0];
   if(!match)lib.die('"'+voice+'" is not an installed Premium or Enhanced voice. Installed: '+(q1.join(', ')||'none'));
-  var pp=prefsPath(runDir); if(!pp)lib.die('the run is not under <project>/combat-writing/runs/, so there is no project voices.json to write; pass --root <project>');
-  var prefs=readPrefs(runDir); prefs[seatId]=match;
-  fs.mkdirSync(path.dirname(pp),{recursive:true});
-  fs.writeFileSync(pp,JSON.stringify(prefs,null,2)+'\n');
-  lib.appendLog(runDir,{event:'voices.set',seat:seatId,voice:match,file:path.relative(path.dirname(path.dirname(pp)),pp)});
-  process.stdout.write('Voice kept: '+seatId+' reads in '+match+' from the next round (combat-writing/'+VOICES_FILE+').\n');
+  var prefs=readPrefs(runDir), wasOn=prefs.on===true; prefs[seatId]=match; prefs.on=true;
+  var pp=writePrefs(runDir,prefs);
+  lib.appendLog(runDir,{event:'voices.set',seat:seatId,voice:match,on:true,file:path.relative(path.dirname(path.dirname(pp)),pp)});
+  process.stdout.write('Voice kept: '+seatId+' reads in '+match+' from the next round (combat-writing/'+VOICES_FILE+')'+(wasOn?'':'; voices are on for this project now (--off turns them off)')+'.\n');
   process.exit(0);
 }
 
@@ -202,6 +229,19 @@ var round=String(args.round);
 var roundDir=path.join(runDir,'rounds',round);
 if(!fs.existsSync(roundDir))lib.die('no such round: '+round);
 var t0=Date.now();
+// What an earlier version left in the system's temporary folder when its render was stopped: a
+// plain file of this script's own old name, STALE_MS old or more, is removed; nothing else there
+// is touched, and a failure here never stops a render. It runs before the switch is read, so it
+// runs with voices off too: it starts no engine and writes nothing.
+var STALE_NAME=/^cw-speak-\d+-seat-\d+\.txt$/, STALE_MS=15*60*1000;
+try{
+  var tmpDir=os.tmpdir(), cut=Date.now()-STALE_MS;
+  fs.readdirSync(tmpDir).forEach(function(n){
+    if(!STALE_NAME.test(n))return;
+    try{ var f=path.join(tmpDir,n), st=fs.lstatSync(f); if(st.isFile()&&st.mtimeMs<=cut)fs.unlinkSync(f); }catch(err){}
+  });
+}catch(err){}
+if(!voicesOn(runDir)){ lib.appendLog(runDir,{event:'voices.skipped',round:round,reason:'voices are off for this project; '+ON_CMD+' turns them on'}); process.exit(0); }
 var e=engineHere();
 if(!e.ok){ lib.appendLog(runDir,{event:'voices.skipped',round:round,reason:e.reason}); process.exit(0); }
 var inst=installedVoices();
@@ -211,7 +251,7 @@ if(!ranked.length){ lib.appendLog(runDir,{event:'voices.skipped',round:round,rea
 var seats=lib.readSeats(runDir).seats;
 var answered=seats.filter(function(s){return fs.existsSync(path.join(roundDir,s.id+'.answer.md'));});
 var assigned=assign(seats,ranked,readPrefs(runDir));
-var by=args.by&&args.by!==true?String(args.by):'host';
+var by='host';
 var aac=aacHere(), aacRefused=null;
 var files={}, seconds={}, bytes={}, failed={}, silenced=[], renders={}, rendersFailed={}, spoken={};
 var engine='macOS say';
@@ -245,17 +285,6 @@ function renderOne(voice,outPath,text){
   try{ fs.unlinkSync(outPath); }catch(err){}
   return {ok:false,silenced:ran,reason:ran?'no sound':whyNot(r)};
 }
-// What an earlier version left in the system's temporary folder when its render was stopped: a
-// plain file of this script's own old name, STALE_MS old or more, is removed; nothing else there
-// is touched, and a failure here never stops a render.
-var STALE_NAME=/^cw-speak-\d+-seat-\d+\.txt$/, STALE_MS=15*60*1000;
-try{
-  var tmpDir=os.tmpdir(), cut=Date.now()-STALE_MS;
-  fs.readdirSync(tmpDir).forEach(function(n){
-    if(!STALE_NAME.test(n))return;
-    try{ var f=path.join(tmpDir,n), st=fs.lstatSync(f); if(st.isFile()&&st.mtimeMs<=cut)fs.unlinkSync(f); }catch(err){}
-  });
-}catch(err){}
 // The text each seat's voice reads, held in memory and handed to the engine on its standard input.
 var tmps={};
 answered.forEach(function(s){
@@ -294,7 +323,7 @@ for(var k=0;k<MAX_VOICES_PER_SEAT-1;k++){
 var record=writeRecord();
 if(silenced.length){
   lib.appendLog(runDir,{event:'voices.silenced',round:round,engine:record.engine,seats:silenced,files:files,by:by,ms:Date.now()-t0});
-  process.stdout.write(SILENCED_LINE+silenced.join(', ')+' owed for round '+round+' of '+runDir+'.\n');
+  process.stdout.write(SILENCED_LINE+silenced.join(', ')+' in round '+round+' of '+runDir+'; the board reads '+(silenced.length===1?'that seat':'those seats')+' with the browser.\n');
 }
 if(Object.keys(files).length||Object.keys(failed).length)lib.appendLog(runDir,{event:'voices.rendered',round:round,engine:record.engine,format:record.format,aac_refused:aacRefused,assigned:assigned,files:files,seconds:seconds,bytes:bytes,renders:renders,renders_failed:rendersFailed,failed:failed,silenced:silenced,by:by,ms:Date.now()-t0});
 Object.keys(failed).forEach(function(id){ process.stderr.write('voice file for '+id+' not rendered: '+failed[id]+'; the board reads that seat with the browser\n'); });

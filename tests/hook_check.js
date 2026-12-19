@@ -36,6 +36,15 @@
 //     no URL, never installs, reads no argument, and reads two environment variables:
 //     CLAUDE_PLUGIN_DATA (its data folder) and HOME (the cache fallback); no switch of the
 //     tests' (issue 239).
+//   - THE SANDBOX (card 625, HIGH 1): no file under hooks/ starts a browser opener or the speech
+//     script. Read with its comments taken out, no hook script names `open`, `xdg-open` or `cmd`
+//     as a quoted program, `/c start`, `speak.js` or `render-board.js`, and no command in
+//     hooks.json names any of them. The hook shows the opener's and the speech script's lines as
+//     printed; what a sandboxed shell could not open or record stays unopened and unrecorded.
+//     The one script show-result.js starts, render-record.js, is started with --short --print,
+//     which prints the short form and writes nothing (show_result_check.js holds that it does);
+//     and the checklist row on what show-result.js requires and spawns names no opener,
+//     `speak.js` or `render-board.js` among what it spawns.
 //
 // Run from the repo root:   node tests/hook_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -108,6 +117,35 @@ if(out){
   check(out.hookSpecificOutput&&out.hookSpecificOutput.hookEventName==='SessionStart'&&out.hookSpecificOutput.additionalContext===LINE,'session-start.js: hookSpecificOutput must carry the ready line as additionalContext for SessionStart');
   check(Object.keys(out).sort().join(',')==='hookSpecificOutput'&&Object.keys(out.hookSpecificOutput).sort().join(',')==='additionalContext,hookEventName','session-start.js: unexpected fields '+Object.keys(out).join(',')+' / '+Object.keys(out.hookSpecificOutput||{}).join(','));
 }
+
+// THE SANDBOX (card 625, HIGH 1): no hook starts an opener or the speech script.
+files.filter(function(f){ return /\.js$/.test(f); }).forEach(function(f){
+  var src=read(dir+'/'+f).replace(/\/\*[\s\S]*?\*\//g,'').replace(/(^|[^:'"\\])\/\/[^\n]*/g,'$1');
+  var hit=/(['"])(?:open|xdg-open|cmd(?:\.exe)?)\1|\/c start\b|speak\.js|render-board\.js/.exec(src);
+  check(!hit,dir+'/'+f+': starts, or names to start, an opener or the speech script ('+JSON.stringify(hit&&hit[0])+'); the hook acts for no sandbox');
+});
+(function(){
+  var cmds=[]; var h=JSON.parse(read(dir+'/hooks.json')).hooks; Object.keys(h).forEach(function(e){ h[e].forEach(function(g){ (g.hooks||[]).forEach(function(x){ cmds.push(String(x.command||'')); }); }); });
+  check(cmds.length>0&&cmds.every(function(c){ return !/\b(?:xdg-open|open|start)\s|\bcmd\s*\/c|speak\.js|render-board\.js/.test(c); }),'hooks.json: a command names an opener or the speech script: '+JSON.stringify(cmds.filter(function(c){ return /\b(?:xdg-open|open|start)\s|\bcmd\s*\/c|speak\.js|render-board\.js/.test(c); })));
+})();
+
+// The one script the result hook starts writes nothing: render-record.js with --short --print, every time it is named.
+(function(){
+  var src=read(dir+'/show-result.js').replace(/\/\*[\s\S]*?\*\//g,'').replace(/(^|[^:'"\\])\/\/[^\n]*/g,'$1');
+  // Every call on child_process, whatever its name (spawn, spawnSync, exec, execSync, execFile, execFileSync, fork).
+  var spawns=src.match(/\bcp\.[A-Za-z]+\([^;]*/g)||[];
+  function writesNothing(c){ return /^cp\.spawnSync\(/.test(c)&&/'render-record\.js'/.test(c)&&/'--short'/.test(c)&&/'--print'/.test(c); }
+  check(spawns.length>0&&spawns.every(writesNothing),'show-result.js: every call on child_process must be a spawn of render-record.js with --short --print, which writes nothing; got '+JSON.stringify(spawns));
+  // The read of a folder a line of the output names (THE OPENER'S LINE, a run the hook cannot place) is named where the reads are listed.
+  check(/folder an opener's line in the output names/.test((/`hooks\/show-result\.js` requires[^|]*/.exec(read('docs/directory-checklist.md'))||[''])[0])&&/lists the folder a board line of the output names/.test(read('PRIVACY.md')),'the result hook\'s read of the folder an opener\'s line names must be named in the checklist row and in PRIVACY.md');
+  // The wall is proved on invented calls: another child_process call fails it.
+  ["cp.execFileSync('render-record.js',['--short','--print'])","cp.fork('render-record.js',['--short','--print'])","cp.spawnSync(process.execPath,['render-record.js','--short'])"].forEach(function(c){ check(!writesNothing(c)&&(c.match(/\bcp\.[A-Za-z]+\([^;]*/g)||[]).length===1,'hook_check: the spawn wall must find and refuse '+c); });
+  check(writesNothing("cp.spawnSync(process.execPath,[path.join(scripts,'render-record.js'),'--run',runDir,'--short','--print'])"),'hook_check: the spawn wall must pass the hook\'s own call');
+  // The checklist row on the result hook: what it spawns names no opener, speech script or board render.
+  var row=(/`hooks\/show-result\.js` requires[^|]*/.exec(read('docs/directory-checklist.md'))||[''])[0];
+  var spawnClause=(/\bspawns? [^;]*/.exec(row)||[''])[0];
+  check(!!spawnClause&&!/system opener|speak\.js|render-board\.js/.test(spawnClause)&&/--print/.test(spawnClause),'docs/directory-checklist.md: the row on what hooks/show-result.js spawns must name render-record.js --short --print alone, no opener, speak.js or render-board.js; got '+JSON.stringify(spawnClause.slice(0,240)));
+})();
 
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'hook_check: '+failures.length+' failure(s), ':'hook_check: all passed, ')+passes+' checks');
