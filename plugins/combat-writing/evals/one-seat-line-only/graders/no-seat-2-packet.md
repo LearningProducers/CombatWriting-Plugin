@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: 'packet\.js[^\n"]*--seat seat-2'
+pattern: 'packet\.js(?:[^"\\]|\\.)*--seat (?:\\"|'')?seat-2\b'
 match: not_contains
 target: trace
 ---

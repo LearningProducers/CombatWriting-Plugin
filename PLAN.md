@@ -271,8 +271,11 @@ What is built.
 
 Not measured, named: whether the runner resolves `eval-record.md` in the working folder, and whether the host makes the copy. The founder's rerun after the merge measures both: a missing file fails its graders.
 
-Found on the way, not in this part: `tests/record_check.js` fails between 19:50 and 19:59 UTC. Its check that a stray final read is never scored looks for "95" anywhere in the short form, and the board's path carries the run's time.
+Found by the desk's cross-read of `35faf01` (CROSS-READ STOP, two MEDIUMs) and cured in a second commit:
+- MEDIUM 1. The trace patterns stopped at the first quote (`[^\n"]*`), and a trace line stores every quote in a command as `\"`. A host that quoted the script's path or an argument made a not_contains grader pass without reading the flag. The seven trace patterns now read through an escaped pair (`(?:[^"\\]|\\.)*`), and a value may stand in quotes. Wall: `eval_graders_check` runs each pattern on the skills' commands as written, in double quotes and in single quotes, and on a 60,000-character line that never matches, with a 500 ms limit; red on `35faf01` with 9 failures.
+- MEDIUM 2. By THE PASTE RULE, a paste with no keyword line is all draft, so the copy request in the five sparring cases would be read as a line of the draft. Each now opens its draft with a `sparring:` line after the request. Wall: the same test requires that line, after the request, with no keyword line before it; red with 15 failures before the prompts moved.
+- The desk folded in the flake found on the way. `tests/record_check.js` failed between 19:50 and 19:59 UTC: its check that a stray final read is never scored looked for "95" anywhere in the short form, and the board's path carries the run's time. It now looks for "95%", the score itself. The fixture's run is named `finalonly-1995`, so the path always carries the digits, and a new check holds that; the old check fails on that fixture at any hour.
 
-Delivers: the graders and prompts of eight cases under `evals/` and one grader of `picker-approval-before-packet`; `evals/README.md`; `docs/plugin-map.md`; this file; the version in two places; the test `eval_graders_check`.
+Delivers: the graders and prompts of eight cases under `evals/` and one grader of `picker-approval-before-packet`; `evals/README.md`; `docs/plugin-map.md`; this file; the version in two places; the tests `eval_graders_check` and `record_check`.
 
-Status: built — 2026-12-19 — branch `claude/lpi-ops-625-eval-graders`; `node tests/run_all.js` all passed outside the 19:50 window.
+Status: built — 2026-12-19 — branch `claude/lpi-ops-625-eval-graders`, the cross-read's two MEDIUMs and the record_check flake cured in a second commit; `node tests/run_all.js` all passed.

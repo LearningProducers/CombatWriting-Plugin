@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: 'new-run\.js[^\n"]*--stage battle'
+pattern: 'new-run\.js(?:[^"\\]|\\.)*--stage (?:\\"|'')?battle\b'
 target: trace
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->

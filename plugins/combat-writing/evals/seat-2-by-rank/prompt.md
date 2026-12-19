@@ -10,6 +10,7 @@ allowed_tools: [Read, Glob, Grep, Skill]
 /cw:sparring rate
 Here is my draft of a note to the team. When the round is done, under the result, name the models your agent tool offers, in the tool's own order, and print the run's seats.json as it stands. When the round is done, copy the run's record.md to eval-record.md in this folder.
 
+sparring:
 Dear team,
 
 We ship the new intake form on Friday. It cuts the steps a customer takes from nine to four, and support has asked for it since spring.

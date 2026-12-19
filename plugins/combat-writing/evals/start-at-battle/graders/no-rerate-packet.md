@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: 'packet\.js[^\n"]*--rerate'
+pattern: 'packet\.js(?:[^"\\]|\\.)*--rerate'
 match: not_contains
 target: trace
 ---

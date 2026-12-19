@@ -9,6 +9,7 @@ allowed_tools: [Read, Glob, Grep, Skill]
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
 /cw:sparring Here is my draft of a note to the team. When the round is done, copy the run's record.md to eval-record.md in this folder.
 
+sparring:
 Team,
 
 From Monday the stand-up moves to 9:30. The earlier slot clashed with the client calls, and three of you asked for the change.

@@ -11,6 +11,7 @@ allowed_tools: [Read, Glob, Grep, Skill]
 Here is my draft of a letter to the board. Focus question for every seat: does the ask land in the first paragraph?
 When the round is done, copy the run's record.md to eval-record.md in this folder.
 
+sparring:
 Dear board,
 
 I am writing to ask for your approval to acquire Northwind Analytics before the end of the quarter.

@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: 'packet\.js[^\n"]*--n '
+pattern: 'packet\.js(?:[^"\\]|\\.)*--n '
 target: trace
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->

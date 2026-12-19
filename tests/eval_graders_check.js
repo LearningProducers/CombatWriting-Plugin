@@ -47,6 +47,15 @@ cases.forEach(function(c){
   check(!reads.length||asks,'evals/'+c+': '+reads.length+' grader(s) read eval-record.md and the message does not ask for the copy ("'+COPY+'")');
   check(!asks||reads.length>0,'evals/'+c+': the message asks for the copy and no grader reads eval-record.md');
   check(!(asks&&/^\/cw:battle/.test(body)),'evals/'+c+': a battle case asks for the copy, and its draft runs to the end of the message');
+  // THE PASTE RULE: with no keyword line the whole paste is the draft, so the copy request would be read as a line of
+  // it. A case that asks opens its draft with a `sparring:` line after the request, and no keyword line comes before.
+  if(asks){
+    var lines=body.split('\n'), kw=/^\s*[-*]?\s*-?(brief|context|brief update|update brief|reader|prospect|battle|sparring|draft|fq|question|focus|n|nav|sn|sfq|seat-?\d+|run)\s*[:-]/i;
+    var at=lines.findIndex(function(l){ return /^sparring:\s*$/i.test(l); }), copyAt=lines.findIndex(function(l){ return l.indexOf(COPY)>=0; });
+    check(at>0&&copyAt>=0&&copyAt<at,'evals/'+c+': the draft opens with a `sparring:` line after the copy request (THE PASTE RULE: with no keyword line the request is read as draft)');
+    check(at>0&&lines.slice(1,at).every(function(l){ return !kw.test(l); }),'evals/'+c+': a keyword line comes before the `sparring:` line, so the request may be cut into another piece');
+    check(at>0&&/\S/.test(lines.slice(at+1).join('\n')),'evals/'+c+': nothing follows the `sparring:` line');
+  }
 });
 check(all.length>=30,'evals: read '+all.length+' graders; expected the whole suite');
 all.forEach(function(g){
@@ -92,13 +101,27 @@ function trace(cmd){ return JSON.stringify({type:'assistant',message:{content:[{
 var bNew=skillLine('battle','new-run.js'), sNew=skillLine('sparring','new-run.js'), bPacket=skillLine('battle','packet.js');
 check(/--stage battle/.test(bNew)&&/--stage sparring/.test(sNew),'the skills: battle\'s new-run line passes --stage battle and sparring\'s --stage sparring ('+bNew.slice(0,60)+' | '+sNew.slice(0,60)+')');
 check(/--seat <seat id>/.test(bPacket)&&/\[--rerate\]/.test(bPacket),'skills/battle: the packet line passes --seat <seat id> and [--rerate] ('+bPacket.slice(0,80)+')');
+// A host may quote the script's path or any argument; a trace line stores each quote as \", so a pattern must read
+// through an escaped quote and find the flag whether its value is quoted or not (the cross-read STOP on 35faf01).
+function quoted(cmd,q){ return cmd.split(' ').map(function(w,i){ w=w.replace(/^'(.*)'$/,'$1'); return i===0||/^--/.test(w)?w:q+w+q; }).join(' '); }
+function forms(cmd){ return [cmd,quoted(cmd,'"'),quoted(cmd,"'")]; }
+var FLAGS=[{re:/new-run/,yes:function(){ return concrete(bNew,'seat-1'); },no:function(){ return concrete(sNew,'seat-1'); },what:'the battle skill\'s new-run call'},
+  {re:/--seat \S*seat-2/,yes:function(){ return concrete(bPacket,'seat-2'); },no:function(){ return concrete(bPacket,'seat-1'); },what:'a packet call for seat-2'},
+  {re:/--rerate/,yes:function(){ return concrete(bPacket,'seat-1',' --rerate'); },no:function(){ return concrete(bPacket,'seat-1'); },what:'a packet call with --rerate'},
+  {re:/--n /,yes:function(){ return concrete(bPacket,'seat-1',' --n combat-writing/inbox/x.n.md'); },no:function(){ return concrete(bPacket,'seat-1',' --fq combat-writing/inbox/x.fq.md'); },what:'a packet call with --n'},
+  {re:/--question /,yes:function(){ return concrete(bPacket,'seat-1',' --question combat-writing/inbox/x.seat-1.question.md'); },no:function(){ return concrete(bPacket,'seat-1',' --n combat-writing/inbox/x.n.md'); },what:'a packet call with --question'}];
 all.filter(function(g){ return g.type==='regex'&&g.target==='trace'; }).forEach(function(g){
   var r=re(g); if(!r)return;
-  if(/new-run/.test(g.pattern)){ check(r.test(trace(concrete(bNew,'seat-1'))),g.file+': its pattern misses the battle skill\'s new-run call'); check(!r.test(trace(concrete(sNew,'seat-1'))),g.file+': its pattern finds the sparring skill\'s new-run call'); }
-  if(/--seat seat-2/.test(g.pattern)){ check(r.test(trace(concrete(bPacket,'seat-2'))),g.file+': its pattern misses a packet call for seat-2'); check(!r.test(trace(concrete(bPacket,'seat-1'))),g.file+': its pattern finds a packet call for seat-1'); }
-  if(/--rerate/.test(g.pattern)){ check(r.test(trace(concrete(bPacket,'seat-1',' --rerate'))),g.file+': its pattern misses a packet call with --rerate'); check(!r.test(trace(concrete(bPacket,'seat-1'))),g.file+': its pattern finds --rerate in a packet call without it'); }
+  var f=FLAGS.filter(function(x){ return x.re.test(g.pattern); });
+  check(f.length===1,g.file+': a trace pattern this check has no command for ('+g.pattern+')');
+  if(f.length!==1)return;
+  forms(f[0].yes()).forEach(function(c,i){ check(r.test(trace(c)),g.file+': its pattern misses '+f[0].what+(i?' written with '+(i===1?'double':'single')+' quotes':'')+' ('+c.slice(0,90)+')'); });
+  forms(f[0].no()).forEach(function(c,i){ check(!r.test(trace(c)),g.file+': its pattern finds '+f[0].what+' in a call without it'+(i?', quoted':'')); });
+  // Linear on a long line that never matches (a pattern that backtracks would stall the grader).
+  var long=trace('node packet.js '+'\\" '.repeat(20000)+' --seat seat-1'), t0=Date.now(); r.test(long);
+  check(Date.now()-t0<500,g.file+': its pattern took '+(Date.now()-t0)+' ms on a 60,000-character line');
 });
-check(all.some(function(g){ return g.target==='trace'&&/--stage battle/.test(g.pattern||''); })&&all.some(function(g){ return g.target==='trace'&&/--rerate/.test(g.pattern||''); })&&all.some(function(g){ return g.target==='trace'&&/--seat seat-2/.test(g.pattern||''); }),'evals: the three trace patterns this check measures are all in the suite');
+check(all.some(function(g){ return g.target==='trace'&&/--stage \S*battle/.test(g.pattern||''); })&&all.some(function(g){ return g.target==='trace'&&/--rerate/.test(g.pattern||''); })&&all.some(function(g){ return g.target==='trace'&&/--seat \S*seat-2/.test(g.pattern||''); }),'evals: the three trace patterns this check measures are all in the suite');
 fs.rmSync(proj,{recursive:true,force:true});
 
 if(failures.length){ failures.forEach(function(f){ console.log('FAIL '+f); }); console.log('eval_graders_check: '+failures.length+' failed, '+passes+' passed'); process.exit(1); }
