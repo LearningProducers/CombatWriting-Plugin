@@ -15,6 +15,7 @@
 //     MOVED BY line or none changes nothing.
 //   - A rating with no earlier one is shown alone; an answer in a round that asked for no rating is a critique, and a
 //     RATING line it holds anyway is no error and no number.
+//   - No skill and no line of CLAUDE.md says "verdict line": no packet asks for one.
 //   - The packet tells the seat its latest number and to say why in its own words if the new one differs
 //     (lib.CHANGED_RATING_LINE); the build logs the number it stated (own_rating_was), which the record reads.
 //
@@ -106,6 +107,12 @@ check(u.kind==='critique'&&u.rating===null,'a RATING line where none was asked i
 var agentText=read(path.join(root,'plugins','combat-writing','agents','seat.md'));
 check(/Rate only when it asks/.test(agentText)&&/Feedback is the default\./.test(agentText)&&/If the packet names your latest earlier rating and your new number differs, say why in your own words\./.test(agentText),'seat.md: rate only when asked, feedback the default, a changed number explained in the seat\'s own words');
 check(!/MOVED BY|\bStand\b|invalid flip|verdict line|The number and the verdict must agree/.test(agentText),'seat.md: no credit line, no Stand, no verdict line, no agreement rule');
+// No packet asks for a verdict line, so the host's skills and the wall say none does (the Fable read of 5484454, LOW 2):
+// the phrase outlived the instruction in CLAUDE.md and two skills.
+var skillsDir=path.join(root,'plugins','combat-writing','skills');
+[['CLAUDE.md',read(path.join(root,'CLAUDE.md'))]].concat(fs.readdirSync(skillsDir).map(function(d){ return ['skills/'+d+'/SKILL.md',read(path.join(skillsDir,d,'SKILL.md'))]; })).forEach(function(f){
+  check(!/verdict line/i.test(f[1]),f[0]+': says "verdict line", which no packet asks for');
+});
 // A rated cold reread (cloud Astra on 5591958): the packet stays blind, and the record, the board and the state still
 // show the seat's latest earlier rating from the run beside the new one. Rounds: 01 rated 6, 02 feedback, 03 cold rated.
 var cr=node('new-run.js',['--readers','1','--draft','draft.md','--name','coldre','--model','Test Model']).stdout.trim();

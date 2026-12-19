@@ -24,6 +24,8 @@
 //   5. No part's heading stands in two of the four files.
 //   6. The root README names the four files, and CLAUDE.md's standing rule and layout name
 //      the third archive and say PLAN.md holds Part 171 onward.
+//   7. The plugin map's row for this test says where each part is read: Parts 141 to 170 in the
+//      third archive and Part 171 onward in the plan.
 //
 //   node tests/plan_check.js        (from the repository root; exit 0 pass, 1 fail)
 
@@ -79,6 +81,9 @@ check(/\[PLAN\.md\]\(PLAN\.md\)/.test(readme)&&/\[PLAN_ARCHIVE\.md\]\(PLAN_ARCHI
 
 var law=read('CLAUDE.md')||'';
 check(/PLAN_ARCHIVE_3\.md/.test(law)&&/PLAN\.md holds Part 171 onward/.test(law)&&!/Part 91 onward|Part 141 onward/.test(law),'CLAUDE.md: must name PLAN_ARCHIVE_3.md, say PLAN.md holds Part 171 onward, and say neither Part 91 onward nor Part 141 onward');
+
+var mapRow=(/^\| `tests\/plan_check\.js` \|[^\n]*/m.exec(read('docs/plugin-map.md')||'')||[''])[0];
+check(/Parts 141 to 170 in the third/.test(mapRow)&&/Part 171 onward in the plan/.test(mapRow)&&!/Part 141 onward/.test(mapRow),'docs/plugin-map.md: the plan_check row must say Parts 141 to 170 in the third archive and Part 171 onward in the plan');
 
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log(failures.length?'plan_check: '+failures.length+' of '+(passes+failures.length)+' checks failed':'plan_check: all passed, '+passes+' checks');

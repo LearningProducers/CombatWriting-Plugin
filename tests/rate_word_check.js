@@ -17,7 +17,8 @@
 //   - lib.rateAsText: `rate` opens the line and the words after it make it text. KL-rate-line: a draft whose first line
 //     is option words alone (`Rate`, `Cold Rate`) reads as the ask, and docs/known-limits.md names it while it does;
 //     it names too, while code reads them so, `rate` after a path or with a comma as text with no note, and the note
-//     under a draft whose own first word is "Rate".
+//     under a draft whose own first word is "Rate"; and each shape it names stands in the YES or NO list, so a change
+//     of the code fails here. Option words, one path and a keyword ask; `rate:`, `rate!` and `rate?` are silent.
 //   - The sparring skill's examples of the person's own words asking for a rating never open with `rate`.
 //   - Every keyword in the sparring skill's PASTE RULE paragraph, parsed from the paragraph, reads true after `rate`,
 //     so a keyword added to the rule cannot become a silent no-rating; the parser is run on a planted keyword first.
@@ -57,13 +58,18 @@ var NO=['','Our response rate doubled this year.','Hi Dana,\nOur response rate d
   'brief: rate every claim.','cold\nrate','rate: 10/10','rate this 10/10','Rate cuts are coming, Dana.','debate rate cuts now',
   'rate Hi Dana, I run a bakery.','seat-2: rate it','sparring:\nrate this draft','rated','rates','berate','Rate update: Q3 numbers','rate Hi Dana: I run a bakery.','Rate note - read this','rate qwen-test',
   'Rate 24/7','Rate N/A','rate letter.docx','rate my letter.md','rate letter','rate ...','rate /','rate "my letter.md"','rate letter.md and more'];
+// The shapes KL-rate-line names, held both ways, so a change of the code fails here and never leaves the page false in
+// silence (the Fable read of 5484454, LOW 4): asked, the first lines of option words that rate; silent, `rate` after a
+// path or with a mark on it.
+var KL_ASKED=['Rate card.md','Rate Brief - Q3','Rate /hour','rate card.md brief: x'], KL_SILENT=['letter.md rate','cold letter.md rate','rate,','rate.','rate:','rate!','rate?'];
+YES=YES.concat(KL_ASKED); NO=NO.concat(KL_SILENT);
 YES.forEach(function(t){ check(asks(t)===true,'rateAsked must read a rating in '+JSON.stringify(t)); });
 NO.forEach(function(t){ check(asks(t)===false,'rateAsked must read no rating in '+JSON.stringify(t)); });
 var t0=Date.now(); asks('rate '+new Array(200001).join(' ')+'x'); asks('rate'+new Array(100001).join(' a')+':');
 check(Date.now()-t0<1000,'rateAsked must be fast on a long line (took '+(Date.now()-t0)+' ms)');
 var asText=typeof lib.rateAsText==='function'?lib.rateAsText:function(){ return null; };
 ['rate Hi Dana, I run a bakery.','cold rate Hi Dana','rate it','rate please','Rate 24/7','rate opus: you first','Rate cuts are coming, Dana.'].forEach(function(t){ check(asText(t)===true,'rateAsText must say `rate` was read as text in '+JSON.stringify(t)); });
-['','rate','rate\nHi Dana,','Hi Dana, our rate doubled.','rate question: x','cold','Rated well.','rate letter.md'].forEach(function(t){ check(asText(t)===false,'rateAsText must say nothing of '+JSON.stringify(t)); });
+['','rate','rate\nHi Dana,','Hi Dana, our rate doubled.','rate question: x','cold','Rated well.','rate letter.md'].concat(KL_SILENT).forEach(function(t){ check(asText(t)===false,'rateAsText must say nothing of '+JSON.stringify(t)); });
 check(typeof lib.RATE_AS_TEXT_LINE==='string'&&/line of its own/.test(lib.RATE_AS_TEXT_LINE)&&/No rating asked/.test(lib.RATE_AS_TEXT_LINE),'lib.RATE_AS_TEXT_LINE says no rating was asked and to put `rate` on its own line');
 // KL-rate-line: while a first line of option words alone reads as the ask, the known-limits page names it.
 var kl=read(path.join(root,'docs','known-limits.md'));
@@ -73,6 +79,8 @@ if(asks('Rate\n\nOur rate doubled.')===true)check(/^Id: KL-rate-line$/m.test(kl)
 var klRate=kl.indexOf('Id: KL-rate-line')<0?'':kl.slice(kl.indexOf('Id: KL-rate-line')).split('\n### ')[0];
 if(asks('Rate card.md\n\nOur rate doubled.')===true&&asks('Rate Brief - Q3\n\nx')===true)check(/option words, then nothing, a keyword or one path/.test(klRate)&&/`Rate card\.md`/.test(klRate)&&/`Rate Brief - Q3`/.test(klRate),'docs/known-limits.md: KL-rate-line must name every shape code rates, option words, then nothing, a keyword or one path (`Rate Brief - Q3`, `Rate card.md`)');
 if(asks('letter.md rate')===false&&asText('letter.md rate')===false)check(/`letter\.md rate`/.test(klRate)&&/`rate,`/.test(klRate),'docs/known-limits.md: KL-rate-line must say `rate` after a path (`letter.md rate`) or with a comma (`rate,`) is text and no line says so');
+if(asks('rate card.md brief: x')===true)check(/`rate card\.md brief: x`/.test(klRate),'docs/known-limits.md: KL-rate-line must name option words, one path, then a keyword (`rate card.md brief: x`) as asked');
+if(asks('rate:')===false&&asText('rate:')===false)check(/`rate:`/.test(klRate)&&/`rate!`/.test(klRate)&&/`rate\?`/.test(klRate),'docs/known-limits.md: KL-rate-line must name `rate:`, `rate!` and `rate?` as silent, like `rate,`');
 if(asText('Rate limits are tight this quarter, Dana.')===true)check(/own first word is "Rate"/.test(klRate),'docs/known-limits.md: KL-rate-line must say the note shows under a draft whose own first word is "Rate"');
 
 // 1b. THE PASTE RULE's keywords, read from the sparring skill, each true after `rate`.
