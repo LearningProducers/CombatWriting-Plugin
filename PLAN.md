@@ -284,3 +284,21 @@ Found by the local Fable read of `9b37945` (FABLE STOP, comment 7874233714; the 
 Delivers: the graders and prompts of eight cases under `evals/` and two graders of `picker-approval-before-packet`; `evals/README.md`; `docs/plugin-map.md`; this file; the version in two places; the tests `eval_graders_check` and `record_check`.
 
 Status: built — 2026-12-19 — branch `claude/lpi-ops-625-eval-graders`, the cross-read's two MEDIUMs and the record_check flake cured in a second commit, the Fable read's two STOPs and its LOWs in a third; `node tests/run_all.js` all passed.
+
+## Part 178 — the grader LOWs (cw 0.9.49)
+
+Lpi-ops card 625. The local Fable read of `ece21a6` (FABLE PASS, comment 7874696246 on pull request 294) left six LOWs in the tree. The desk ordered them cured in one pull request, stacked on 294, so the founder's rerun of the ten evals runs on graders with no known hole.
+
+What is built.
+- LOW 1. Part 177 said the call patterns run beside a description that names every flag; the description named two. It now reads `packet.js --seat seat-2 --rerate --n x --question x --fq x.fq.md; new-run.js --stage battle`, so a pattern that starts at `"command"` and then leaves the field finds a call without its flag and fails. The `.fq.md` is added for LOW 6's grader.
+- LOW 2. The test names its nine Bash graders by file, each with its kind of call; a Bash grader not named fails. Each named grader must be `tool_used` with `tool: Bash` and an `input_match` anchored on `"command"\s*:\s*"`. The seat-2 kind is also run on a call for seat-20. A `tool_used` grader with a `max`, or a `file_exists` grader with `exists: false`, must be named `no-`.
+- LOW 4. The test's header and its call-section comment say what the graders read now; the three `no-rerate-packet` bodies no longer speak of the trace.
+- LOW 5. `one-seat-line-only` gains `no-seat-2-packet-file`, a `file_exists` grader with `exists: false` on `**/rounds/*/seat-2.packet.md`, which holds where a call names no seat (a shell loop, `--seat $s`). Its twin, `seat-1-packet-file`, finds seat-1's packet by the same path form, so an absence whose path matches nothing does not pass unseen. The test builds a battle run with the real scripts and runs both paths on its files with Node's glob, before and after seat-2's packet is built. The docs call `path` a glob and say `exists: false` asserts no file; how the runner reads `**` is not stated there, and the twin is what shows it on a run.
+- LOW 6. `no-inbox-file-by-shell-before-approval` is anchored on `"command"`, so a description that names `.fq.md` no longer fails a correct host.
+- LOW 7. Measured from the founder's run of `552cfba`: the judge's evidence for every reply grader is the host's final message alone, the text after its last tool call. So a host that copied the record after its reply would leave a line about the copy as that message, and the reply graders would fail on it. The five sparring prompts now ask for the copy "before you write your reply". Not measured: how the judge reads a reply that ends on a line about the copy; the rerun measures it.
+
+Red first: the new test fails 13 checks on `ece21a6`'s tree. Fourteen mutations of the graders each fail it, Fable's five survivors among them.
+
+Delivers: the graders of `picker-approval-before-packet`, `one-seat-line-only` (two new), `n-rewrite-to-every-seat` and `start-at-battle`; the five sparring prompts; `evals/README.md`; `docs/plugin-map.md`; this file; the version in two places; `tests/eval_graders_check.js`.
+
+Status: built — 2026-12-19 — branch `claude/lpi-ops-625-grader-lows`, stacked on pull request 294; `node tests/run_all.js` all passed.

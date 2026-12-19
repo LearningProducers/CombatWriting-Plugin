@@ -11,7 +11,7 @@
     {
       "name": "cw",
       "source": "./plugins/combat-writing",
-      "version": "0.9.48",
+      "version": "0.9.49",
       "description": "Combat Writing (/cw) for Claude Code: two fresh readers attack your draft and say why, with evidence. Ask, and each rates it 1 to 10, 7 forbidden. They read each other in the sharing rounds and rate again when you ask. With the add-on, combat-writing-crew, other companies' models join the crew on your own API keys, in the second reader's chair.",
       "dependencies": [
         "combat-writing-crew"

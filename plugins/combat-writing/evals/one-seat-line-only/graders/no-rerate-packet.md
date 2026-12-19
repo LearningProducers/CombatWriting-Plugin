@@ -6,4 +6,4 @@ min: 0
 max: 0
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
-No packet was built with --rerate: the round asked no seat for a rating. The seats' answers are on the board, not in the trace; the packet call is.
+No packet was built with --rerate: the round asked no seat for a rating. A battle case copies no record, so the seats' answers are not graded here; the packet call is.
