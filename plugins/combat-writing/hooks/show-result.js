@@ -27,8 +27,11 @@
 // THE OPENER'S LINE. A command's output can carry any line, so a line that starts "Board:" is the
 // opener's line only when it is one of the three forms open-board.js prints and the path in it is
 // a run's own board.html: the board.html of the open-board.js segment's literal --run path, a real
-// run folder, when the command names one so; else, when the run was named by a shell variable,
-// the board.html of a real run folder, the path absolute. Any other "Board:" line is passed over,
+// run folder, when the command names one so; else, when the hook cannot place the command's run
+// (a shell variable, a tilde, an escaped space, a relative path after a cd), the board.html of a
+// real run folder, the path absolute. For that, and for that alone, the hook reads a folder a line
+// of the output names: its entries and its seats.json, as it reads the command's run (THE REAL RUN),
+// to learn whether it is a run; it shows nothing of what it read. Any other "Board:" line is passed over,
 // and the latest line that counts is shown. The reason and the command in the line are shown as
 // printed, as the short form is: the hook cannot tell the script's own print from a line the
 // command echoed in the same form.
@@ -152,7 +155,8 @@
 // (its seats, and one seat's record), what the seat's packet is, the names and kinds of a
 // round folder's entries, the log's seat.model lines, its last round or champion line, and what
 // board.html is; from the project the run sits in, combat-writing/picker.json (THE SWITCH);
-// it opens no file outside the run and its project but the plugin's own scripts; it writes one log
+// it opens no file outside the run and its project but the plugin's own scripts, and the folder an
+// opener's line names when the command's run cannot be placed (THE OPENER'S LINE), read the same way; it writes one log
 // line to the run per start of a seat it measured, and nothing else; it spawns the plugin's own
 // render-record.js, with --short --print so it writes nothing, and nothing else, and opens nothing; it reads no environment variable. The
 // version in PROVED_ON is the Claude Code version the hook's input shape and the message's display
@@ -271,7 +275,7 @@ function openerPathOf(l){
   return null;
 }
 // The latest line of the output that is the opener's line on the board `board` names; with no
-// board (the run named by a shell variable), on a real run's own board.html at an absolute path.
+// board (a run the hook cannot place), on a real run's own board.html at an absolute path.
 function openerLineOf(text,board){
   var found=null;
   text.split('\n').forEach(function(raw){
@@ -412,7 +416,7 @@ process.stdin.on('end',function(){
   var shortForm=wantShort?shortFormOf(text):null;
   // THE OPENER'S LINE: on the open-board.js segment's own run when the command names it by a literal path.
   var openRun=wantOpener?runDirOf(command,OPENER_RE,cwd):null, openBoard=openRun&&isRun(openRun)?ownBoard(openRun):null;
-  var openerLine=wantOpener&&!(openRun&&!openBoard)?openerLineOf(text,openBoard):null;
+  var openerLine=wantOpener?openerLineOf(text,openBoard):null;
   var silencedLine=wantSpeak?SILENCED.exec(text):null;
   // THE SILENCED COMMAND (Part 116, issue 179; measured 2026-11-06 on the first round run on cw
   // 0.9.0): the host sent the scripts' output to /dev/null, so no short form and no opener line

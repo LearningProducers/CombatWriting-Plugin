@@ -132,8 +132,15 @@ files.filter(function(f){ return /\.js$/.test(f); }).forEach(function(f){
 // The one script the result hook starts writes nothing: render-record.js with --short --print, every time it is named.
 (function(){
   var src=read(dir+'/show-result.js').replace(/\/\*[\s\S]*?\*\//g,'').replace(/(^|[^:'"\\])\/\/[^\n]*/g,'$1');
-  var spawns=src.match(/cp\.spawn(?:Sync)?\([^;]*/g)||[];
-  check(spawns.length>0&&spawns.every(function(c){ return /'render-record\.js'/.test(c)&&/'--short'/.test(c)&&/'--print'/.test(c); }),'show-result.js: every spawn must be render-record.js with --short --print, which writes nothing; got '+JSON.stringify(spawns));
+  // Every call on child_process, whatever its name (spawn, spawnSync, exec, execSync, execFile, execFileSync, fork).
+  var spawns=src.match(/\bcp\.[A-Za-z]+\([^;]*/g)||[];
+  function writesNothing(c){ return /^cp\.spawnSync\(/.test(c)&&/'render-record\.js'/.test(c)&&/'--short'/.test(c)&&/'--print'/.test(c); }
+  check(spawns.length>0&&spawns.every(writesNothing),'show-result.js: every call on child_process must be a spawn of render-record.js with --short --print, which writes nothing; got '+JSON.stringify(spawns));
+  // The read of a folder a line of the output names (THE OPENER'S LINE, a run the hook cannot place) is named where the reads are listed.
+  check(/folder an opener's line in the output names/.test((/`hooks\/show-result\.js` requires[^|]*/.exec(read('docs/directory-checklist.md'))||[''])[0])&&/lists the folder a board line of the output names/.test(read('PRIVACY.md')),'the result hook\'s read of the folder an opener\'s line names must be named in the checklist row and in PRIVACY.md');
+  // The wall is proved on invented calls: another child_process call fails it.
+  ["cp.execFileSync('render-record.js',['--short','--print'])","cp.fork('render-record.js',['--short','--print'])","cp.spawnSync(process.execPath,['render-record.js','--short'])"].forEach(function(c){ check(!writesNothing(c)&&(c.match(/\bcp\.[A-Za-z]+\([^;]*/g)||[]).length===1,'hook_check: the spawn wall must find and refuse '+c); });
+  check(writesNothing("cp.spawnSync(process.execPath,[path.join(scripts,'render-record.js'),'--run',runDir,'--short','--print'])"),'hook_check: the spawn wall must pass the hook\'s own call');
   // The checklist row on the result hook: what it spawns names no opener, speech script or board render.
   var row=(/`hooks\/show-result\.js` requires[^|]*/.exec(read('docs/directory-checklist.md'))||[''])[0];
   var spawnClause=(/\bspawns? [^;]*/.exec(row)||[''])[0];

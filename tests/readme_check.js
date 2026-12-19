@@ -63,7 +63,9 @@
 //     records it outside the sandbox, or itself where the sandboxed shell could not; a page may
 //     still say the hooks run outside it, which is true. On the same pages, a sentence that says the
 //     board opens in the browser after every round says "where the shell can", and one that says the
-//     opener's line carries the command to open the board by hand says it is the failed opener's.
+//     opener's line carries the command to open the board by hand says it is the failed opener's; a
+//     sentence that says the board opens after `shipped` says "where the shell can"; and no page says
+//     the hook re-runs a command (it starts render-record.js --short --print alone).
 //   - THE TERMINAL SENTENCE (card 625, MEDIUM 4): the listing README's sentence on what the
 //     terminal shows after a round names the short form and points at the map page, and never
 //     closes on "and nothing else". The map page's Shows row is held to the short form's real
@@ -335,6 +337,8 @@ var ACT_OUTSIDE=/\b(?:open(?:s|ed|ing)?|render(?:s|ed|ing)?|record(?:s|ed|ing)?|
   skills.concat(['plugins/combat-writing/method/combat-writing.md','docs/combat-writing.md','PRIVACY.md','docs/plugin-map.md','README.md','plugins/combat-writing/README.md','docs/directory-checklist.md','plugins/combat-writing/hooks/show-result.js']).forEach(function(f){
     read(f).split(/(?<=[.;])\s+/).forEach(function(sent){
       if(/\bopens? (?:one page )?in (?:your|the person's) browser\b[^.]{0,60}\bafter every\b/i.test(sent)&&!/where the shell can/.test(sent))check(false,f+': says the board opens in the browser after every round with no "where the shell can": '+JSON.stringify(sent.slice(0,200)));
+      if(/\bAfter `shipped` the board opens\b/.test(sent)&&!/where the shell can/.test(sent))check(false,f+': says the board opens after `shipped` with no "where the shell can": '+JSON.stringify(sent.slice(0,200)));
+      if(/re-?run by the hook|the hook re-?runs/i.test(sent))check(false,f+': says the hook re-runs a command; it starts render-record.js --short --print alone: '+JSON.stringify(sent.slice(0,200)));
       if(/command that opens it by hand/.test(sent)&&!/fail/.test(sent))check(false,f+': says the opener\'s line carries the command to open the board by hand without saying it is the failed opener\'s: '+JSON.stringify(sent.slice(0,200)));
     });
   });
