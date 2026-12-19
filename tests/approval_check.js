@@ -28,7 +28,8 @@
 //   - One eval case, picker-approval-before-packet, with its row in the evals README, the row
 //     naming issue 204 (today's runner cannot pass the case).
 //   - CLAUDE.md states the step with the question's exact words, no rerate question, the Other
-//     row, and eight eval cases; RULINGS.md, the record behind it since issue 224, names the
+//     row, and the eval cases with no count (the count's home is the folder, which map_check reads;
+//     the layout counted eight while the folder held ten); RULINGS.md, the record behind it since issue 224, names the
 //     step with its issue and this check, and neither file states the rerate question.
 //   - Battle's Debate option runs `debate rate`, as its label says, and the help says debate rates
 //     again only with `rate`, in sparring's words (the Fable read of 34597fd, finding 5).
@@ -146,13 +147,13 @@ var evalRow=(/^\| `picker-approval-before-packet` \|[^\n]*/m.exec(read(path.join
 check(!!evalRow,'evals/README.md: needs the row for picker-approval-before-packet');
 check(/issue 204/.test(evalRow),'evals/README.md: the row for picker-approval-before-packet must name issue 204, the runner that cannot pass it');
 
-// 8. CLAUDE.md states the same rule as the tree: the step, no rerate question, eight cases.
+// 8. CLAUDE.md states the same rule as the tree: the step, no rerate question, the cases uncounted.
 var claude=read(path.join(root,'CLAUDE.md')), rulings=read(path.join(root,'RULINGS.md'));
 // Issue 226: the question's words left the wall (this check holds them in the skills); RULINGS.md carries them, and the wall's bullet names this check.
 check(rulings.indexOf('"'+QUESTION+'"')>=0&&/THE APPROVAL STEP \(issue 202/.test(rulings)&&/pinned equal by `tests\/approval_check\.js`/.test(rulings)&&new RegExp('^- The Next picker:[^\\n]* Held by: [^\\n]*tests/approval_check\\.js','m').test(claude),'RULINGS.md must carry the question\'s exact words and name THE APPROVAL STEP with its issue and this check, and CLAUDE.md\'s Next picker bullet must name this check');
 [['CLAUDE.md',claude],['RULINGS.md',rulings]].forEach(function(f){ check(!/yes\/no for rerate where a rating is possible/.test(f[1])&&!/a rerate reply that is not yes or no is no and the round still fires/.test(f[1]),f[0]+': still states the rerate question'); });
 check(/text typed into the dialog's own Other row is Change it/.test(rulings),'RULINGS.md (issue 226): must say text typed into the Other row is Change it');
-check(/eight claude plugin eval cases/.test(claude)&&!/seven claude plugin eval cases/.test(claude)&&!/seven claude plugin eval cases/.test(rulings),'CLAUDE.md: the layout must count eight eval cases, and neither it nor RULINGS.md seven');
+check(/claude plugin eval cases/.test(claude)&&!/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) claude plugin eval cases/i.test(claude)&&!/seven claude plugin eval cases/.test(rulings),'CLAUDE.md: the layout must name the eval cases with no count (the folder holds the count), and RULINGS.md must not count seven');
 
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'approval_check: '+failures.length+' failure(s), ':'approval_check: all passed, ')+passes+' checks');
