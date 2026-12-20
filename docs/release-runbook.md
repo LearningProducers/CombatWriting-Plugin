@@ -9,7 +9,7 @@ The pass item by item against the directory's checklist is `docs/directory-check
 
 ## 1. Candidate identity
 
-Write these into the evidence folder's README before any other step. Every later step runs on this one commit; a new commit restarts the runbook at section 2.
+Write these into the evidence folder's README before any other step. Every later step runs on this one commit; a new commit restarts the runbook at section 1.
 
 | What | Command, from the repository root | Ran |
 |---|---|---|
@@ -31,7 +31,7 @@ All on the candidate's commit. A failure stops the runbook: fix on the branch, t
 | The directory profile, both plugin folders and the marketplace | inside `run_all.js`: `claude plugin validate --strict --profile directory plugins/combat-writing`, the same for `plugins/combat-writing-crew`, and `claude plugin validate --strict .` | three `ok   validate ...` lines | ran |
 | CI on the pull request | `gh pr checks <number>` | `checks`, `screen` and `pr-body` pass | ran on `main`'s tip |
 | Code scanning | `gh pr checks <number>` | the `Analyze` checks pass and `CodeQL` reports no new alert | ran on `main`'s tip |
-| The live proofs record, the release run | `node tests/proved_check.js --release` (or `node tests/run_all.js --release`, which hands it the flag) | exit 0 and a last line ending `the release run`: `tests/live-proofs.json` matches the files the hooks load as they stand. This run is the one place a stale record fails: CI runs the check with no flag, where a stale record prints a `NOTE` line and passes. The flag is read from pull request 297 on | ran on pull request 297's head, `a958c5a`: `proved_check: all passed, 43 checks, the release run` |
+| The live proofs record | Before pull request 297 merges: `node tests/proved_check.js`, with no flag. From 297 on: `node tests/proved_check.js --release`, or `node tests/run_all.js --release`, which hands it the flag | Before 297: exit 0 and a last line `proved_check: all passed, <n> checks`. The record matches the six files under `hooks/` and `agents/seat.md`; the files under `scripts/` the hooks load are outside it, as the check's own header says. A stale record fails this run and every CI run. From 297 on: exit 0 and a last line ending `, the release run`. The record also covers the three files under `scripts/` the hooks load. This run is the one place a stale record fails: CI runs the check with no flag, where a stale record prints a `NOTE` line and passes | ran on this page's head: `proved_check: all passed, 23 checks`; and on pull request 297's head `a958c5a` with the flag, where its last line named the release run after 43 checks, all passing |
 | The live proofs, when the release run above fails, or Claude Code was updated | `node tests/live_all.js`, in a plain terminal, never a sandboxed shell | five proofs pass and one line `LIVE-PROOFS {...}`; that line goes into `tests/live-proofs.json` and the version constants move to it in one commit (the file's header says how) | NOT MEASURED: it needs a running Claude Code outside a sandbox and spends a few model calls |
 | The evals (optional) | the command in `plugins/combat-writing/evals/README.md`, under "Running" | each case graded pass | NOT MEASURED: it needs a shell sandbox and spends up to the cost ceiling that command names |
 
@@ -46,9 +46,9 @@ On a machine or an account where neither plugin was ever installed, in a new, em
 | Add the marketplace | `claude plugin marketplace add LearningProducers/CombatWriting-Plugin` | `claude plugin marketplace list` names `learning-producers` | NOT MEASURED: it changes the account's settings |
 | Install | `claude plugin install cw@learning-producers`, or in a session `/plugin install cw --marketplace LearningProducers/CombatWriting-Plugin` (the root README's line) | `claude plugin list` names `cw` at the version of section 1, and the add-on beside it | NOT MEASURED, the same reason |
 | The candidate before it merges | in a clone at the candidate's commit, load the two folders into a session: `claude --plugin-dir <clone>/plugins/combat-writing --plugin-dir <clone>/plugins/combat-writing-crew` (`claude --help` names the flag, given once per folder) | `/cw:help` prints the card | NOT MEASURED here; it is how the candidate's own installed run loaded the plugins. The marketplace install above is run again after the merge, on `main` |
-| First session | start `claude` in the project, then `/cw:help` | the help card; no error line from a hook | NOT MEASURED |
-| No Node on the PATH | covered by the live proof `tests/no_node_live.js` (section 2) | the session's own work goes through | NOT MEASURED here |
-| Removal | `claude plugin uninstall cw`, then `claude plugin uninstall combat-writing-crew`, then `claude plugin marketplace remove learning-producers` | `claude plugin list` names neither; the project's `combat-writing/` folder stays, as `PRIVACY.md` says (neither plugin deletes a run) | NOT MEASURED |
+| First session | start `claude` in the project, then `/cw:help` | the help card; no error line from a hook | NOT MEASURED: it needs the install above |
+| No Node on the PATH | covered by the live proof `tests/no_node_live.js` (section 2) | the session's own work goes through | NOT MEASURED here: the live proofs need a plain terminal |
+| Removal | `claude plugin uninstall cw`, then `claude plugin uninstall combat-writing-crew`, then `claude plugin marketplace remove learning-producers` | `claude plugin list` names neither; the project's `combat-writing/` folder stays, as `PRIVACY.md` says (neither plugin deletes a run) | NOT MEASURED: it changes the account's settings |
 
 Before submission, the release owner also loads the plugin on each surface its users will use and tests its output there (`docs/directory-checklist.md`, "Submit page"). That row reads "not done here" until a person does it.
 
@@ -60,7 +60,7 @@ The independent reviewer runs a whole piece through the installed candidate, wit
 |---|---|---|
 | 1 | `/cw:help` | the card |
 | 2 | `/cw:strategy` with the draft and the brief | the run folder, `draft.md`, `brief.md` |
-| 3 | `/cw:sparring rate` | every seat rates, the rating line first, never 7; without `rate` no seat rates |
+| 3 | `/cw:sparring rate` (asking for a rating in your own words does the same) | every seat rates, the rating line first, never 7; asked in no way, no seat rates |
 | 4 | `/cw:battle fq: <a question>` | the same question to every seat |
 | 5 | `/cw:battle n: <guidance asking for a rewrite of one part>, rerate` | a rewrite, and a rating again: a seat whose number changed says why in its own words, and the board shows the earlier number beside the new one |
 | 6 | `/cw:battle sn: <a prompt>` | each seat reads the others; the second pass |
@@ -73,7 +73,7 @@ The independent reviewer runs a whole piece through the installed candidate, wit
 | 13 | `/cw:briefs` | the briefs list |
 | 14 | `/cw:runs` | the runs list, newest first |
 | 15 | a new piece pasted straight into `/cw:battle sn: <a prompt>`, with `brief <name>: <rules>` | a run that starts at battle, a named brief |
-| 16 | a seat whose model the host's agent tool does not offer, or whose start is refused | the seat falls to another model; the run's log holds a `seat.fallback` line, and the board and the record name the model that answered |
+| 16 | the step the host takes when its agent tool refuses a seat's start, run by hand, since a refusal cannot be caused from this page: `node <plugin>/scripts/seat-fallback.js --run <run> --seat seat-1 --to "<a model the host's agent tool offers, not the one seat-1 runs on>" --reason "a rehearsal of a refused start" --round <the last round>`, then `/cw:battle fq: <a question>`. Seat-1 is a fresh reader wherever the host has an agent tool; seat-2 is an outside seat when the add-on holds a key, and the script refuses an outside seat, and a fallback to the model a seat already starts on, each with its reason | the script's one line names the fallback; the run's log holds a `seat.fallback` line; the next result's Models line names the fallback, its time and its reason. Whether the host calls the script on a real refusal is the host's, and this stage does not show it |
 | 17 | close the session, open a new one, `/cw:runs <a word of the first run's id>`, then the line it prints, `/cw:battle run: <word> <your round>` | reopening a run |
 
 A pass: every stage ends without an error, every seat answers every round it was sent, each round's board opens or the result line says why it did not, and nothing is left running (`ps` names no `claude` or `node` process of the rehearsal after the last stage). **Ran:** NOT MEASURED by this page's build session; the candidate's own installed run is the model for the stages.
@@ -84,10 +84,10 @@ For each rated round of section 4, the reviewer writes down before reading the b
 
 | What should hold | Where to read it |
 |---|---|
-| Each seat's rating, and OK or FAIL for its answer | `node <plugin>/scripts/check-answer.js <run>/rounds/<nn-kind>/<seat>.answer.md --run <run>`: one line, `<seat> <name> finished round <nn-kind>: OK`, or FAIL with the reasons; then a JSON line |
+| Each seat's rating, and OK or FAIL for its answer | `node <plugin>/scripts/check-answer.js <run>/rounds/<nn-kind>/<seat>.answer.md --run <run>`: one line that begins `<seat> <name> finished round <nn-kind>: OK`, the rating and the word count after it, or FAIL with the reasons; then a JSON line |
 | A changed rating, and a held one | the seat's cell in the round, on the board, in the record and in the state (`node <plugin>/scripts/render-state.js --run <run>`, the cell's `kind` and `from`): `was N` beside the new number when it changed, `held` when it is the same, the number alone when the seat had none before. No code judges the change |
 | A seat whose rating changed says why | the seat's answer, `<run>/rounds/<nn-kind>/<seat>.answer.md`, in its own words; its packet, `<run>/rounds/<nn-kind>/<seat>.packet.md`, told it its latest number and to say why if the new one differs. The reviewer reads the reason; nothing marks it valid or INVALID |
-| The board, the record and the state agree | `<run>/board.html`, `<run>/record.md`, and `node <plugin>/scripts/render-state.js --run <run>`: the same rating, the same earlier number or `held`, the same seat and model for each seat in each round |
+| The board, the record and the state agree | `<run>/board.html`, `<run>/record.md`, and `node <plugin>/scripts/render-state.js --run <run>`: on all three, the same rating and the same earlier number or `held` for each seat in each round. The model each fresh reader started on, round by round, is in the log's `seat.model` lines, under "Models measured" in the record and under the Run details tab on the board; compare the two with the log. The state names each seat's model as it stands (`seats`) and the Models line (`models_line`), not a model for each round |
 | The log is the source of truth | `<run>/log.jsonl`: one `answer.checked` line per check, one `packet.built` line per packet; the board, the record and the state are rendered from it |
 
 **A changed rating.** This release carries no credit: no `MOVED BY` line, no credit check and no verdict of valid or INVALID on a changed rating (`RULINGS.md`, "The credit is cut from this release"; known limit `KL-reason` in `docs/known-limits.md`). A seat whose rating changed says why in its own words, and the record, the board and the state show the earlier number beside the new one, or `held`.
@@ -110,7 +110,7 @@ The reviewer compares what the rehearsal did with what the pages say, line by li
 | Every program the plugin started: the session's transcript | the listing README, "What it runs, sends and fetches"; `docs/plugin-map.md`, "What runs where" |
 | Every outside call: only the one link given to `shipped`, opened once by the host | the listing README, `PRIVACY.md`, and `network.hosts` (empty) in `plugins/combat-writing/.claude-plugin/plugin.json` |
 | What the log holds: `<run>/log.jsonl` | `PRIVACY.md`, the paragraph on the record and the log |
-| Retention: nothing is deleted by either plugin | `PRIVACY.md`; the data-handling answers drafted in `docs/directory-checklist.md`, "Submit page" |
+| Retention, as `PRIVACY.md` gives it: neither plugin deletes a run or an inbox file; a voice recording is removed only when its render failed or it holds no sound; the reader-scope hook's records in the plugin's data folder are removed 30 days after a session last started or placed a reader (`plugins/combat-writing/hooks/seat-scope.js`); a speech file an earlier version left in the system's temporary folder is removed once it is fifteen minutes old | `PRIVACY.md`, "The plugin (cw): what it stores, and where"; the data-handling answers drafted in `docs/directory-checklist.md`, "Submit page" |
 | The listing: the description and the README | `plugins/combat-writing/.claude-plugin/plugin.json` and `plugins/combat-writing/README.md`; `tests/second_copy_check.js` holds the README's card to the help skill's |
 
 **Ran:** the pages and the manifest were read; the comparison with a rehearsal's files is NOT MEASURED until section 4 runs.
@@ -136,7 +136,7 @@ The release owner's steps, in the portal at claude.ai/directory/manage. Nothing 
 | The previous known-good version | the newest `cw--v<version>` tag before the candidate that has a GitHub Release: `gh release list` |
 | A defect found after the merge | a pull request that reverts the change on a new branch, with the version raised again (the bump rule in `CLAUDE.md` only moves a version up), through the same checks; the person runs `claude plugin update cw` and restarts |
 | A defect found after the listing is live | the same pull request; how the directory takes a new commit of a live listing is NOT MEASURED, so the release owner reads the portal before promising a date to anyone |
-| Existing runs | a run keeps its own `log.jsonl`; each round is rendered again by the version installed. What a newer version shows for an older run is in the candidate's KNOWN LIMITS in `PLAN.md` |
+| Existing runs | a run keeps its own `log.jsonl`; each round is rendered again by the version installed. A changed rating in an older run shows as this version shows any: the earlier number beside the new one, with no credit and no verdict on it (`RULINGS.md`, "The credit is cut from this release"; `docs/known-limits.md`, `KL-reason`) |
 | A person reports a problem | the support address and the issues page in `SUPPORT.md`; a security concern by mail, never as a public issue |
 | A security incident | stop the next release; write what was reached and by what; fix on a branch through sections 2 to 6; tell the people affected through the support address |
 
@@ -148,6 +148,8 @@ One folder per candidate, `tests/release-runs/cw-<version>/`, in the candidate's
 - one file per stage of section 4, the typed command and the host's last message;
 - the records of the rehearsal's runs, `record.md`, with every person, company and address invented;
 - section 2's outputs and section 5's comparison, one line per case;
-- the limits that stay, each with its reach, pointed at in `PLAN.md`'s KNOWN LIMITS and not copied here.
+- the limits that stay, each with its reach, pointed at by its Id in `docs/known-limits.md` and not copied here.
+
+What happens after the merge (section 7's record, the portal's state) goes into the same folder through a new pull request, with the version unchanged, since the folder is outside the plugin.
 
 Before the folder is committed, the reviewer takes out every host session id and every path of their own machine: the last such folder left the tree for holding both (commit `7eaa8d8`). A screenshot is kept only where text cannot show the thing (the board's layout). A record that holds a real person's name, a real address or a key is not committed: invent the data again and rerun the stage.
