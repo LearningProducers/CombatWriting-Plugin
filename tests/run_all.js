@@ -21,8 +21,9 @@
 // changes nothing. `--release`, the run before a release, hands --release to
 // tests/proved_check.js alone, so a record of the live proofs older than the hook files fails it;
 // without the flag, as CI runs, that is a NOTE line and no failure (card 625), shown under the
-// check's ok line. Any argument but these five (and the value after --profile) is refused before
-// a test runs, so a misspelt flag is never read as a plain run. One line per test, the failures'
+// check's ok line. Any argument but these five is refused before a test runs, and so is any value
+// after a --profile but directory, each --profile read, so a misspelt flag is never read as a
+// plain run. One line per test, the failures'
 // own lines under theirs, a passing test's NOTE lines under its own, and a last line with the
 // counts, measured by running.
 // Not a *_check.js, so CI's loop does not run it.
@@ -33,11 +34,13 @@ var args=process.argv.slice(2);
 var KNOWN=['--no-screen','--no-validate','--no-profile','--profile','--release'];
 for(var ai=0;ai<args.length;ai++){
   if(KNOWN.indexOf(args[ai])<0){ console.log('FAIL run_all takes --no-screen, --no-validate, --no-profile, --profile directory and --release; it was given '+JSON.stringify(args[ai])+', and no test ran'); process.exit(1); }
-  if(args[ai]==='--profile')ai++;
+  if(args[ai]==='--profile'){
+    if(args[ai+1]!=='directory'){ console.log('FAIL --profile takes one value, directory (got '+(args[ai+1]===undefined?'none':args[ai+1])+'), and no test ran'); process.exit(1); }
+    ai++;
+  }
 }
 var noScreen=args.indexOf('--no-screen')>=0, noValidate=args.indexOf('--no-validate')>=0;
 var profileAt=args.indexOf('--profile'), noProfile=args.indexOf('--no-profile')>=0;
-if(profileAt>=0&&args[profileAt+1]!=='directory'){ console.log('FAIL --profile takes one value, directory (got '+(args[profileAt+1]===undefined?'none':args[profileAt+1])+')'); process.exit(1); }
 if(profileAt>=0&&noProfile){ console.log('FAIL --profile directory and --no-profile were both given'); process.exit(1); }
 var profile=noProfile?null:'directory', release=args.indexOf('--release')>=0;
 var passed=0, failed=0, skipped=[];
