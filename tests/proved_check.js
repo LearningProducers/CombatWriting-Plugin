@@ -21,13 +21,22 @@
 //     as a plain run. The cost of covering scripts/: lib.js changes far more often than the
 //     hooks, so most releases will ask for one live pass by hand before the --release run is
 //     green.
-//   - CI's checks job runs every check with no argument, so the release leg stays out of it.
+//   - CI's checks job runs every check with no argument, so the release leg stays out of it:
+//     every line of .github/workflows/checks.yml that starts a check with node "$f" holds
+//     nothing else, no line names proved_check, and none holds --release.
+//   - The flag reaches the verdict. On a copy of the tree with a record of 64 zeros, this check
+//     run as a program fails with --release and passes with a NOTE line without it, and
+//     tests/run_all.js does the same with and without --release, the NOTE line shown and a
+//     misspelt flag refused; with a record of the copy's own hash, --release passes, whatever
+//     the real record holds. (The copy's own run skips this leg: CW_PROVED_COPY is set on it.)
 //   - The hash covers every file the hooks load at run time (card 625, DONE WHEN 11). The set is
 //     measured, never listed by hand: from each file hooks/hooks.json runs, every relative
 //     require('<literal>') and every path.join(<folder>,'<name>.js') that names a file of the
-//     plugin, followed through each file found. A file in that set missing from PROVED_FILES
-//     fails, and so does a file in PROVED_FILES the set no longer holds, agents/seat.md alone
-//     excepted (the host loads it to start a reader; no hook does).
+//     plugin, the literal in single or double quotes, followed through each file found; a line
+//     that is a comment, a // line or a /* */ block opening a line, is read as no code. A file
+//     in that set missing from PROVED_FILES fails, and so does a file in PROVED_FILES the set no
+//     longer holds, agents/seat.md alone excepted (the host loads it to start a reader; no hook
+//     does).
 //   - The version constants name the record's version: PROVED_ON and START_READ_ON in
 //     hooks/seat-scope.js, PROVED_ON and STARTED_READ_ON in hooks/show-result.js, PROVED_ON in
 //     tests/session_start_live.js.
@@ -41,7 +50,9 @@
 //     none: that the five ran is the word of whoever ran them.
 //   - A file a hook reaches by a path the graph cannot read: a require or a script named
 //     through a variable, a computed name, or a program outside the plugin. The graph reads
-//     literals alone; a hook that loads a file another way leaves it out of the set.
+//     literals alone; a hook that loads a file another way leaves it out of the set. A comment
+//     after code on the same line is read as code, so a require named there joins the set and
+//     fails the check, loudly, until the list or the comment changes.
 //   - That a release was preceded by a --release run. CI's tag job still makes a GitHub Release
 //     on every merge that moves a version; the release this run is for is the one taken to the
 //     directory, and running it is a step of that release.
@@ -81,9 +92,10 @@ function hookLoaded(read){
     if(seen[rel])return; seen[rel]=true; order.push(rel);
     if(!/\.js$/.test(rel))return;
     var src=read(rel); if(src===null)return;
-    var dir=path.posix.dirname(rel), m, req=/require\(\s*'(\.{1,2}\/[^']+)'\s*\)/g, run=/path\.join\(\s*[A-Za-z_$][\w$]*\s*,\s*'([A-Za-z0-9_-]+\.js)'\s*\)/g;
-    while((m=req.exec(src)))visit(path.posix.normalize(path.posix.join(dir,m[1])));
-    while((m=run.exec(src)))['scripts/','hooks/'].forEach(function(f){ if(read(f+m[1])!==null)visit(f+m[1]); });
+    src=src.replace(/^[ \t]*\/\*[\s\S]*?\*\//gm,'').replace(/^[ \t]*\/\/.*$/gm,'');
+    var dir=path.posix.dirname(rel), m, req=/require\(\s*(['"])(\.{1,2}\/(?:(?!\1)[^\n])+)\1\s*\)/g, run=/path\.join\(\s*[A-Za-z_$][\w$]*\s*,\s*(['"])([A-Za-z0-9_-]+\.js)\1\s*\)/g;
+    while((m=req.exec(src)))visit(path.posix.normalize(path.posix.join(dir,m[2])));
+    while((m=run.exec(src)))['scripts/','hooks/'].forEach(function(f){ if(read(f+m[2])!==null)visit(f+m[2]); });
   }
   var hj=read('hooks/hooks.json')||'', start=/\$\{CLAUDE_PLUGIN_ROOT\}\/([A-Za-z0-9_.\/-]+?\.(?:json|js))(?![A-Za-z0-9])/g, s;
   visit('hooks/hooks.json');
@@ -103,6 +115,11 @@ function withText(rel,add){ return function(r){ return r===rel?plainRead(r)+add:
 check(hookLoaded(withText('hooks/seat-stop.js',"\nrequire('../scripts/packet.js');")).indexOf('scripts/packet.js')>=0,'the load graph: a require of ../scripts/packet.js added to hooks/seat-stop.js must reach scripts/packet.js');
 check(hookLoaded(withText('scripts/markdown.js',"\nrequire('./announce.js');")).indexOf('scripts/announce.js')>=0,'the load graph: a require added to scripts/markdown.js, two steps from a hook, must reach the file it names');
 check(hookLoaded(withText('hooks/show-result.js',"\ncp.spawnSync(process.execPath,[path.join(scripts,'render-board.js')]);")).indexOf('scripts/render-board.js')>=0,'the load graph: a script started by path.join(scripts,\'render-board.js\') in hooks/show-result.js must reach scripts/render-board.js');
+// Double quotes are literals too; a comment is no code.
+check(hookLoaded(withText('hooks/session-start.js','\nvar meta=require("../scripts/packet.js");')).indexOf('scripts/packet.js')>=0,'the load graph: a require in double quotes, require("../scripts/packet.js") added to hooks/session-start.js, must reach scripts/packet.js');
+check(hookLoaded(withText('hooks/show-result.js','\ncp.spawnSync(process.execPath,\n  [path.join(scripts,"render-state.js"),\'--run\',runDir]);')).indexOf('scripts/render-state.js')>=0,'the load graph: a script started by path.join(scripts,"render-state.js") in double quotes in hooks/show-result.js must reach scripts/render-state.js');
+check(hookLoaded(withText('hooks/session-start.js',"\n// require('../scripts/budget.js');\n  // cp.spawnSync(process.execPath,[path.join(scripts,'render-state.js')]);")).every(function(r){ return r!=='scripts/budget.js'&&r!=='scripts/render-state.js'; }),'the load graph: a require or a started script on a // comment line must not join the set');
+check(hookLoaded(withText('hooks/session-start.js',"\n/* the old road:\n   require('../scripts/budget.js');\n*/")).indexOf('scripts/budget.js')<0,'the load graph: a require inside a /* */ block opening a line must not join the set');
 
 // The hash's own rule, tried on text of the test's own.
 function reader(change){ return function(rel){ var t=fs.readFileSync(path.join(plugin,rel),'utf8'); return change?change(rel,t):t; }; }
@@ -126,7 +143,37 @@ function stale(recordHash,filesHash,release){
 }
 check(stale('a'.repeat(64),'b'.repeat(64),true).fail===true&&stale('a'.repeat(64),'b'.repeat(64),false).fail===false&&!!stale('a'.repeat(64),'b'.repeat(64),false).note&&stale('a'.repeat(64),'a'.repeat(64),true).fail===false&&stale('a'.repeat(64),'a'.repeat(64),false).note===null,'the release leg: two hashes that differ must fail a --release run and only print a NOTE on a plain run; two that agree must do neither');
 var workflow=fs.readFileSync(path.join(root,'.github','workflows','checks.yml'),'utf8');
-check(/^\s+node "\$f" \|\| rc=1$/m.test(workflow)&&!/--release/.test(workflow),'.github/workflows/checks.yml: CI must run every check as node "$f" with no argument and never with --release, so the stale record fails a release run and not every merge');
+// Every start of a check: a node line naming $f holds `node "$f" || rc=1` and nothing else; no line names
+// proved_check, so it runs through the loop alone; no line holds --release.
+function workflowStrays(text){ return text.split('\n').filter(function(l){ return /proved_check|--release/.test(l)||(/\bnode\b.*\$\{?f\b/.test(l)&&!/^\s+node "\$f" \|\| rc=1$/.test(l)); }); }
+check(/^\s+for f in tests\/\*_check\.js; do$/m.test(workflow)&&/^\s+node "\$f" \|\| rc=1$/m.test(workflow)&&workflowStrays(workflow).length===0,'.github/workflows/checks.yml: CI must run every check as node "$f" with no argument, name proved_check nowhere and never hold --release, so the stale record fails a release run and not every merge; these lines stray: '+JSON.stringify(workflowStrays(workflow)));
+check(['          mode=release\n          node tests/proved_check.js --"$mode" || rc=1','            node "$f" --"$mode" || rc=1','            node $f --release || rc=1'].every(function(add){ return workflowStrays(workflow+'\n'+add+'\n').length>0; }),'the workflow guard: a run of proved_check by name, an argument after node "$f", or --release must each be named');
+
+// THE FLAG REACHES THE VERDICT: the check and the runner run as programs on a copy of the tree whose record is stale.
+if(!process.env.CW_PROVED_COPY){
+  var os=require('os'), cp=require('child_process'), tmp=fs.mkdtempSync(path.join(os.tmpdir(),'proved-'));
+  try{
+    var copy=function(rel){ fs.cpSync(path.join(root,rel),path.join(tmp,rel),{recursive:true}); };
+    ['tests/proved_check.js','tests/live_all.js','tests/run_all.js','docs/known-limits.md','README.md','.github/workflows/checks.yml','plugins/combat-writing/hooks','plugins/combat-writing/agents','plugins/combat-writing/scripts'].forEach(copy);
+    onDisk.forEach(function(n){ copy('tests/'+n+'.js'); });
+    var realRecord=fs.readFileSync(path.join(__dirname,'live-proofs.json'),'utf8');
+    var staleRecord=realRecord.replace(/"hooks":"[0-9a-f]{64}"/,'"hooks":"'+'0'.repeat(64)+'"');
+    var env=Object.assign({},process.env,{CW_PROVED_COPY:'1'});
+    var go=function(script,a){ var r=cp.spawnSync(process.execPath,[path.join(tmp,'tests',script)].concat(a),{cwd:tmp,encoding:'utf8',env:env,timeout:120000}); return {code:r.status,out:(r.stdout||'')+(r.stderr||'')}; };
+    fs.writeFileSync(path.join(tmp,'tests','live-proofs.json'),staleRecord);
+    var r1=go('proved_check.js',['--release']), r2=go('proved_check.js',[]);
+    check(staleRecord!==realRecord&&r1.code===1&&/^FAIL the hook files changed since the live proofs/m.test(r1.out),'the release run: proved_check.js --release on a stale record must exit 1 naming the stale record; it exited '+r1.code+'\n'+r1.out);
+    check(r2.code===0&&/^NOTE the hook files changed since the live proofs/m.test(r2.out),'the plain run: proved_check.js with no flag on a stale record must exit 0 with a NOTE line; it exited '+r2.code+'\n'+r2.out);
+    var r3=go('run_all.js',['--release','--no-screen','--no-validate']), r4=go('run_all.js',['--no-screen','--no-validate']), r5=go('run_all.js',['--relese','--no-screen','--no-validate']);
+    check(r3.code===1&&/^FAIL tests\/proved_check\.js/m.test(r3.out),'the release run: run_all.js --release on a stale record must hand the flag on and exit 1; it exited '+r3.code+'\n'+r3.out);
+    check(r4.code===0&&/^ok   tests\/proved_check\.js/m.test(r4.out)&&/^\s+NOTE the hook files changed since the live proofs/m.test(r4.out),'the plain run: run_all.js with no flag on a stale record must exit 0 and show the NOTE line under the check; it exited '+r4.code+'\n'+r4.out);
+    check(r5.code===1&&/--relese/.test(r5.out)&&!/^ok   /m.test(r5.out),'run_all.js: a misspelt --relese must be refused before any test runs; it exited '+r5.code+'\n'+r5.out);
+    // A fresh record, the hash of the copy's own files, whatever the real record holds: the release run passes it.
+    fs.writeFileSync(path.join(tmp,'tests','live-proofs.json'),realRecord.replace(/"hooks":"[0-9a-f]{64}"/,'"hooks":"'+now+'"'));
+    var r6=go('proved_check.js',['--release']);
+    check(r6.code===0&&!/^NOTE /m.test(r6.out),'the release run: proved_check.js --release on a record of the files as they stand must pass with no NOTE; it exited '+r6.code+'\n'+r6.out);
+  } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
+}
 
 // The record.
 var recordFile=path.join(__dirname,'live-proofs.json'), record=null, raw=null;

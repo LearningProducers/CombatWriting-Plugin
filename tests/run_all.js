@@ -20,13 +20,21 @@
 // it out, for a CLI that does not know the flag; `--profile directory` is still read and
 // changes nothing. `--release`, the run before a release, hands --release to
 // tests/proved_check.js alone, so a record of the live proofs older than the hook files fails it;
-// without the flag, as CI runs, that is a NOTE line and no failure (card 625). One line per test, the
-// failures' own lines under theirs, and a last line with the counts, measured by running.
+// without the flag, as CI runs, that is a NOTE line and no failure (card 625), shown under the
+// check's ok line. Any argument but these five (and the value after --profile) is refused before
+// a test runs, so a misspelt flag is never read as a plain run. One line per test, the failures'
+// own lines under theirs, a passing test's NOTE lines under its own, and a last line with the
+// counts, measured by running.
 // Not a *_check.js, so CI's loop does not run it.
 
 var fs=require('fs'), path=require('path'), cp=require('child_process');
 var root=path.resolve(__dirname,'..');
 var args=process.argv.slice(2);
+var KNOWN=['--no-screen','--no-validate','--no-profile','--profile','--release'];
+for(var ai=0;ai<args.length;ai++){
+  if(KNOWN.indexOf(args[ai])<0){ console.log('FAIL run_all takes --no-screen, --no-validate, --no-profile, --profile directory and --release; it was given '+JSON.stringify(args[ai])+', and no test ran'); process.exit(1); }
+  if(args[ai]==='--profile')ai++;
+}
 var noScreen=args.indexOf('--no-screen')>=0, noValidate=args.indexOf('--no-validate')>=0;
 var profileAt=args.indexOf('--profile'), noProfile=args.indexOf('--no-profile')>=0;
 if(profileAt>=0&&args[profileAt+1]!=='directory'){ console.log('FAIL --profile takes one value, directory (got '+(args[profileAt+1]===undefined?'none':args[profileAt+1])+')'); process.exit(1); }
@@ -38,7 +46,7 @@ function run(cmd,cmdArgs,cwd){ return cp.spawnSync(cmd,cmdArgs,{cwd:cwd,encoding
 function onPath(cmd){ var r=run(process.platform==='win32'?'where':'which',[cmd],root); return r.status===0; }
 function report(name,r,also){
   if(r.error){ failed+=1; console.log('FAIL '+name+' (could not start: '+r.error.message+')'); return; }
-  if(r.status===0){ passed+=1; console.log('ok   '+name); return; }
+  if(r.status===0){ passed+=1; console.log('ok   '+name); (r.stdout||'').split('\n').filter(function(l){ return /^NOTE /.test(l); }).forEach(function(l){ console.log('     '+l); }); return; }
   failed+=1; console.log('FAIL '+name+' (exit '+r.status+')');
   (r.stdout+'\n'+r.stderr).split('\n').filter(function(l){return /FAIL|fail|rror/.test(l)||(also&&also.test(l));}).slice(0,12).forEach(function(l){ console.log('     '+l); });
 }
