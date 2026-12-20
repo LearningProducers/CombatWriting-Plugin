@@ -60,9 +60,9 @@ The independent reviewer runs a whole piece through the installed candidate, wit
 |---|---|---|
 | 1 | `/cw:help` | the card |
 | 2 | `/cw:strategy` with the draft and the brief | the run folder, `draft.md`, `brief.md` |
-| 3 | `/cw:sparring` | every seat rates, the rating line first, never 7 |
+| 3 | `/cw:sparring rate` | every seat rates, the rating line first, never 7; without `rate` no seat rates |
 | 4 | `/cw:battle fq: <a question>` | the same question to every seat |
-| 5 | `/cw:battle n: <guidance asking for a rewrite of one part>, rerate` | a rewrite, and a rating again: a seat that changes its number writes a `MOVED BY` line |
+| 5 | `/cw:battle n: <guidance asking for a rewrite of one part>, rerate` | a rewrite, and a rating again: a seat whose number changed says why in its own words, and the board shows the earlier number beside the new one |
 | 6 | `/cw:battle sn: <a prompt>` | each seat reads the others; the second pass |
 | 7 | `/cw:battle draft: <a revised draft>` then `sfq: <a question>`, `seat-2: <a note>`, `rerate` | a second draft, one seat's note, a rating against the new draft |
 | 8 | `/cw:battle final` | the S/N read and the red-flag read |
@@ -85,22 +85,20 @@ For each rated round of section 4, the reviewer writes down before reading the b
 | What should hold | Where to read it |
 |---|---|
 | Each seat's rating, and OK or FAIL for its answer | `node <plugin>/scripts/check-answer.js <run>/rounds/<nn-kind>/<seat>.answer.md --run <run>`: one line, `<seat> <name> finished round <nn-kind>: OK`, or FAIL with the reasons; then a JSON line |
-| A changed rating, its credit and its passage | `node <plugin>/scripts/check-flip.js --run <run> --round <nn-kind> --seat <seat>`: one line: `FIRST rating <n>/10, ...`, `STAND at <n>/10`, `HELD at <n>/10 without saying Stand`, `FLIP <from> to <to>, valid: quoted <seat>...`, `FLIP <from> to <to>, INVALID: <reason>` or `FAILED READ: <reason>; ...`; then a JSON line |
-| The quoted words are in the passage named, word for word, and the sentence shown is the one that holds them | the `MOVED BY [<ref>]` line in the seat's answer, the passage under the same `[<ref>]` in the seat's packet, `<run>/rounds/<nn-kind>/<seat>.packet.md`, and the source sentence the flip line's JSON and the record print |
-| The board, the record and the state agree | `<run>/board.html`, `<run>/record.md`, and `node <plugin>/scripts/render-state.js --run <run>`: the same rating, the same flip verdict, the same credited seat and model for each seat in each round |
-| The log is the source of truth | `<run>/log.jsonl`: one `answer.checked` line per check, one `flip.checked` line per flip, one `packet.built` line per packet; the board, the record and the state are rendered from it |
+| A changed rating, and a held one | the seat's cell in the round, on the board, in the record and in the state (`node <plugin>/scripts/render-state.js --run <run>`, the cell's `kind` and `from`): `was N` beside the new number when it changed, `held` when it is the same, the number alone when the seat had none before. No code judges the change |
+| A seat whose rating changed says why | the seat's answer, `<run>/rounds/<nn-kind>/<seat>.answer.md`, in its own words; its packet, `<run>/rounds/<nn-kind>/<seat>.packet.md`, told it its latest number and to say why if the new one differs. The reviewer reads the reason; nothing marks it valid or INVALID |
+| The board, the record and the state agree | `<run>/board.html`, `<run>/record.md`, and `node <plugin>/scripts/render-state.js --run <run>`: the same rating, the same earlier number or `held`, the same seat and model for each seat in each round |
+| The log is the source of truth | `<run>/log.jsonl`: one `answer.checked` line per check, one `packet.built` line per packet; the board, the record and the state are rendered from it |
 
-**The one form of a credit.** A changed rating is credited on one line, `MOVED BY [2A]: "the words"`, in the one form the header of `plugins/combat-writing/scripts/credit.js` writes out rule by rule (the credit reader the release candidate adds; on an older version the form is the header of `check-flip.js`). The reviewer reads the credits of section 4 against that header, never against memory.
+**A changed rating.** This release carries no credit: no `MOVED BY` line, no credit check and no verdict of valid or INVALID on a changed rating (`RULINGS.md`, "The credit is cut from this release"; known limit `KL-reason` in `docs/known-limits.md`). A seat whose rating changed says why in its own words, and the record, the board and the state show the earlier number beside the new one, or `held`.
 
-Cases the rehearsal includes on purpose, each with the answer written by hand into the seat's answer file before the check runs:
+Cases the rehearsal includes on purpose, each with the answer written by hand into the seat's answer file before `check-answer.js` runs:
 
-- a quotation inside the credited words that holds a verdict ("ready to send"), with bold, a dash or a measurement mark around it: the read passes and the change counts;
-- the seat's own verdict after the closing quote mark: the read fails;
-- a measurement (`5'` against `5"`), a range (`$10–$20`), an identifier (`user_id` against `userid`): a credit that changes a unit, a sign or a character is INVALID, and the sentence shown is the one that holds the words;
-- a credit inside a code fence, and a credit naming a passage the packet did not carry: INVALID.
-- a credit outside the one form on a changed rating (round brackets, single quotes, words after the closing mark): the first check fails with the line to write; a retry in the form is a valid change; a second miss is accepted with a note and the change reads INVALID, `holds MOVED BY outside the one form of a credit`, with that reason on the board. A held or a first rating is never sent back for its lines.
+- a rated answer whose number changed, with a `MOVED BY` line or with none: the cell reads `was N` either way, and nothing is judged;
+- a rated answer with the same number as the seat's last: the cell reads `held`;
+- a `RATING:` line in an answer to a round that asked for no rating: no error and no number; the cell reads `critique`.
 
-<plugin> stands for the installed plugin's folder, which `claude plugin list --json` names, or `plugins/combat-writing` in a clone. **Ran:** NOT MEASURED by this page's build session; the regression tests `tests/flip_check.js`, `tests/rating_contract_check.js`, `tests/record_check.js`, `tests/board_check.js` and `tests/state_check.js` hold these cases on every pull request, and from the release candidate on `tests/credit_check.js` holds the one form and the send-back.
+<plugin> stands for the installed plugin's folder, which `claude plugin list --json` names, or `plugins/combat-writing` in a clone. **Ran:** the three cases on an invented run built with the scripts of a clone, by this page's build session (the commands above, `check-answer.js` and `render-state.js`); the installed rehearsal of section 4 is NOT MEASURED. The regression tests `tests/flip_check.js`, `tests/rating_contract_check.js`, `tests/record_check.js`, `tests/board_check.js` and `tests/state_check.js` hold these cases on every pull request.
 
 ## 6. Privacy and listing
 
@@ -152,4 +150,4 @@ One folder per candidate, `tests/release-runs/cw-<version>/`, in the candidate's
 - section 2's outputs and section 5's comparison, one line per case;
 - the limits that stay, each with its reach, pointed at in `PLAN.md`'s KNOWN LIMITS and not copied here.
 
-A screenshot is kept only where text cannot show the thing (the board's layout). A record that holds a real person's name, a real address or a key is not committed: invent the data again and rerun the stage.
+Before the folder is committed, the reviewer takes out every host session id and every path of their own machine: the folder of cw 0.9.45 left the tree for holding both (commit `7eaa8d8`). A screenshot is kept only where text cannot show the thing (the board's layout). A record that holds a real person's name, a real address or a key is not committed: invent the data again and rerun the stage.
