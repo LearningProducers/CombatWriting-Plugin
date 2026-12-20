@@ -35,7 +35,7 @@
 //     reader's verdict alone (bare or in a block quote), a nine-word quote, an unattributed quote, a sentence end
 //     between, the rating contract described in prose and an unattributed block pass. A
 //     publish line with no card, card 0, other words on it, another repository or inside a
-//     comment (one cut in two around another included) does not count. A 60,000-character line is read in under a second.
+//     comment (one cut in two around another included) or inside a fenced block does not count. A 60,000-character line is read in under a second.
 //   - Every child process started here is stopped after CHILD_MS, so a script that waits
 //     for input fails the test and never hangs it.
 // Run from the repo root:   node tests/pr_body_check.js
@@ -154,7 +154,13 @@ expectWall('he typed, the quote after another quote', at(filled, 'He typed "go" 
 expectWall('his words over a block quote', at(filled, 'His words, at the review:\n\n> ' + TEN), 'carries a quoted block');
 expectWall('his words over a fence', at(filled, 'The founder wrote:\n```\n' + TEN + '\n```'), 'carries a quoted block');
 expectWall('his words inside an HTML comment', at(filled, '<!-- the founder\'s words: ' + DQ + TEN + DQ + ' -->'), 'carries a quote');
+expectWall('his first name said', at(filled, 'Israel said ' + DQ + TEN + DQ + ' at the review.'), 'carries a quote');
+expectWall('his full name wrote', at(filled, 'Israel Hernandez wrote, in the card, ' + DQ + TEN + DQ + '.'), 'carries a quote');
+expectWall('his first name\'s words', at(filled, 'Israel\u2019s line: ' + DQ + TEN + DQ), 'carries a quote');
+expectWall('the founder\'s line', at(filled, 'The founder\'s line on the board: ' + DQ + TEN + DQ), 'carries a quote');
+expectWall('his first name over a block quote', at(filled, 'Israel, at the review:\n\n> ' + TEN), 'carries a quoted block');
 expectWall('a rating line', at(filled, 'RATING: 6/10\nThe close asks for nothing.'), 'is a rating line');
+expectWall('a rating line in another case', at(filled, 'Rating: 8/10\nThe close asks for nothing.'), 'is a rating line');
 expectWall('a rating line in a block quote', at(filled, '> RATING: 9/10\n> The close asks for nothing.'), 'is a rating line');
 expectWall('a rating line in a fence, after a backtick', at(filled, '```\n`RATING: 8 / 10`\n```'), 'is a rating line');
 expectWall('a rating line on the second line of a block quote', at(filled, '> The read, as it came:\n> RATING: 5/10'), 'is a rating line');
@@ -173,7 +179,7 @@ expectPass('a block quote not under his words', at(filled, 'The skill reads:\n\n
 // The publish line counts only whole, with a card number, outside a comment.
 (function () {
   var body = at(filled, 'The founder\'s words: ' + DQ + TEN + DQ + '.');
-  ['Publish: lpi-ops #0', 'Publish: lpi-ops #', 'Publish lpi-ops #1201', 'Publish: lpi-ops #1201 and more', 'Publish: other #1201', '<!-- Publish: lpi-ops #1201 -->', '<!--\nPublish: lpi-ops #1201\n-->', '<!-<!-- -->-\nPublish: lpi-ops #1201\n-->']
+  ['Publish: lpi-ops #0', 'Publish: lpi-ops #', 'Publish lpi-ops #1201', 'Publish: lpi-ops #1201 and more', 'Publish: other #1201', '<!-- Publish: lpi-ops #1201 -->', '<!--\nPublish: lpi-ops #1201\n-->', '<!-<!-- -->-\nPublish: lpi-ops #1201\n-->', '```\nPublish: lpi-ops #1201\n```', '~~~~\nPublish: lpi-ops #1201\n~~~~']
     .forEach(function (l) { var r = run(body.replace(footer, l + '\n\n' + footer)); check(r.code === 1 && /publish wall/.test(r.out), 'the publish line "' + l + '" must not count\n' + r.out); });
   var mod2 = require(SCRIPT);
   check(typeof mod2.publishProblems === 'function' && mod2.K === 10, 'the script exports publishProblems and K = 10, the run the crew\'s wall counts');

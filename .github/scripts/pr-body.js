@@ -36,14 +36,16 @@
 // knows his words is the crew's own, on the machine that posts; it reads what he typed and
 // what outside readers answered, and none of that is ever in this repository. This half
 // reads the body alone, by shape, and refuses three shapes unless the body carries, outside
-// any HTML comment, a line of its own `Publish: lpi-ops #<N>` naming the card his word was
+// any HTML comment and any fenced block, a line of its own `Publish: lpi-ops #<N>` naming the card his word was
 // given for (the crew's wall checks that word for that card when the body is posted):
-//   - a quote of K (10) words or more attributed to him: "the founder", "the owner", "his
-//     words" or "he said|wrote|typed|asked|ruled", then, in the same sentence on the same
+//   - a quote of K (10) words or more attributed to him: "the founder", "the owner", his
+//     first name as the credit line in NOTICE gives it (so his full name and the possessive
+//     forms too), "his words" or "he said|wrote|typed|asked|ruled", in any case,
+//     then, in the same sentence on the same
 //     line, a span in double quotes (straight or curly) of K words or more; or the same
 //     attribution ending its line with a colon, and under it a block quote or a fenced
 //     block of K words or more;
-//   - a rating line, `RATING: <n>/10`, opening a line past any quote or list marks and a
+//   - a rating line, `RATING: <n>/10` in any case, opening a line past any quote or list marks and a
 //     backtick: the first line of a reader's answer under the method;
 //   - a block quote or a fenced block whose first line is a reader's head,
 //     `<NAME> READ|PASS|STOP <commit>`, and which holds more lines: a pasted answer. A head
@@ -74,9 +76,9 @@ function wantsUsage(argv, terminal) {
 
 var K = 10;
 var PUBLISH_LINE = /^[ \t]*Publish:[ \t]*lpi-ops[ \t]*#[1-9][0-9]{0,5}[ \t]*$/m;
-var ATTRIBUTION = /\b(?:the (?:founder|owner)|his (?:own )?words|he (?:said|wrote|typed|asked|ruled))\b/gi;
+var ATTRIBUTION = /\b(?:the (?:founder|owner)|Israel|his (?:own )?words|he (?:said|wrote|typed|asked|ruled))(?![\p{L}\p{N}])/giu;
 var MARKS = /^[ \t]*(?:(?:>|[-*+]|[0-9]+[.)])[ \t]*)*`?/;
-var RATING_LINE = /^RATING:[ \t]*[0-9]+[ \t]*\/[ \t]*10(?![0-9])/;
+var RATING_LINE = /^RATING:[ \t]*[0-9]+[ \t]*\/[ \t]*10(?![0-9])/i;
 var HEAD = /^([A-Z][A-Z0-9-]*(?: [A-Z][A-Z0-9-]*)?) (?:READ|PASS|STOP) [0-9a-f]{7,40}(?![0-9A-Za-z])/;
 var CREW_HEADS = ['CROSS-READ', 'FABLE'];
 
@@ -120,10 +122,21 @@ function outsideComments(s) {
   return s;
 }
 
+// The text outside fenced code blocks: a publish line shown inside a fence is an example, never the line.
+function outsideFences(s) {
+  var lines = s.split('\n'), keep = [];
+  for (var i = 0; i < lines.length; i++) {
+    var f = /^[ \t]*(`{3,}|~{3,})/.exec(lines[i]);
+    if (!f) { keep.push(lines[i]); continue; }
+    for (i++; i < lines.length && lines[i].trim().indexOf(f[1]) !== 0; i++) {}
+  }
+  return keep.join('\n');
+}
+
 // The publish wall's problems with a body: an empty array when it passes.
 function publishProblems(body) {
   var raw = String(body || '').replace(/\r/g, '');
-  if (PUBLISH_LINE.test(outsideComments(raw))) return [];
+  if (PUBLISH_LINE.test(outsideFences(outsideComments(raw)))) return [];
   var lines = raw.split('\n'), out = [], fenceEnd = -1;
   var tail = ' Such words go out only on the owner\'s word: add the line "Publish: lpi-ops #<N>" for the card he gave it for, or take the words out.';
   for (var i = 0; i < lines.length; i++) {
