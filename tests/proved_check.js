@@ -18,7 +18,9 @@
 //     request and every push to main, the same change prints one NOTE line and fails nothing:
 //     the live proofs are run once before each release, never after every merge (card 625,
 //     the pick of 2026-12-20). Any other argument fails, so a misspelt --release is never read
-//     as a plain run.
+//     as a plain run. The cost of covering scripts/: lib.js changes far more often than the
+//     hooks, so most releases will ask for one live pass by hand before the --release run is
+//     green.
 //   - CI's checks job runs every check with no argument, so the release leg stays out of it.
 //   - The hash covers every file the hooks load at run time (card 625, DONE WHEN 11). The set is
 //     measured, never listed by hand: from each file hooks/hooks.json runs, every relative
@@ -40,8 +42,6 @@
 //   - A file a hook reaches by a path the graph cannot read: a require or a script named
 //     through a variable, a computed name, or a program outside the plugin. The graph reads
 //     literals alone; a hook that loads a file another way leaves it out of the set.
-//     The cost of covering scripts/: lib.js changes far more often than the hooks, so most
-//     changes to the plugin now ask for a live pass by hand before this check is green.
 //   - That a release was preceded by a --release run. CI's tag job still makes a GitHub Release
 //     on every merge that moves a version; the release this run is for is the one taken to the
 //     directory, and running it is a step of that release.
