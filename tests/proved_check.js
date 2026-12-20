@@ -11,8 +11,15 @@
 //   - tests/live-proofs.json is there and whole: the Claude Code version, the hash of the hook
 //     files the pass ran on, the five proofs by name, the date.
 //   - The hash in the record is the hash of the hook files as they stand (hooksHash in
-//     tests/live_all.js: hooks.json, no-node.json, the four hook scripts and agents/seat.md).
+//     tests/live_all.js: hooks.json, no-node.json, the four hook scripts, agents/seat.md, and
+//     scripts/lib.js, scripts/markdown.js and scripts/render-record.js, which the hooks load).
 //     A hook file changed since the recorded pass fails this check, with the command to run.
+//   - The hash covers every file the hooks load at run time (card 625, DONE WHEN 11). The set is
+//     measured, never listed by hand: from each file hooks/hooks.json runs, every relative
+//     require('<literal>') and every path.join(<folder>,'<name>.js') that names a file of the
+//     plugin, followed through each file found. A file in that set missing from PROVED_FILES
+//     fails, and so does a file in PROVED_FILES the set no longer holds, agents/seat.md alone
+//     excepted (the host loads it to start a reader; no hook does).
 //   - The version constants name the record's version: PROVED_ON and START_READ_ON in
 //     hooks/seat-scope.js, PROVED_ON and STARTED_READ_ON in hooks/show-result.js, PROVED_ON in
 //     tests/session_start_live.js.
@@ -21,17 +28,14 @@
 //   - Every *_live.js file of this folder is one of the five the runner runs, and the reverse.
 //
 // What it does not pin, said so that its pass is read for what it is:
-//   - That the five ran. The record's hash is one anyone can compute from the seven files with no
+//   - That the five ran. The record's hash is one anyone can compute from the ten files with no
 //     proof run, so this check cannot tell a line written after a pass from one written with
 //     none: that the five ran is the word of whoever ran them.
-//   - The files under scripts/. The hash covers the six files under hooks/ and agents/seat.md.
-//     hooks/session-start.js and hooks/seat-stop.js load scripts/lib.js, which loads
-//     scripts/markdown.js, and hooks/show-result.js starts one script (render-record.js, with
-//     --short --print); a change to any of those leaves this check passing.
-//     They are left out on purpose. The live proofs prove what the host hands a hook, and these
-//     files do not change that. lib.js changes far more often than the hooks, so hashing it would
-//     ask for a live pass by hand on most changes. And CI's seat_stop_check.js and
-//     session_start_check.js run both hooks on the real lib.js.
+//   - A file a hook reaches by a path the graph cannot read: a require or a script named
+//     through a variable, a computed name, or a program outside the plugin. The graph reads
+//     literals alone; a hook that loads a file another way leaves it out of the set.
+//     The cost of covering scripts/: lib.js changes far more often than the hooks, so most
+//     changes to the plugin now ask for a live pass by hand before this check is green.
 //   - The Claude Code on the machine. The record is compared to the files, never to a host: a
 //     Claude Code newer than the record's version leaves this check passing.
 //
@@ -58,6 +62,37 @@ if(!stopProved){
   check(/no live proof/i.test(stopRow),'KL-stop: no live proof runs the stop hook, and the README\'s SubagentStop row must say so');
 }
 
+// THE HOOKS' LOAD GRAPH (card 625, DONE WHEN 11). `read(rel)` gives a plugin file's text, or null when it
+// is not there; the test hands its own to try the rule on changed text.
+function hookLoaded(read){
+  var seen={}, order=[];
+  function visit(rel){
+    if(seen[rel])return; seen[rel]=true; order.push(rel);
+    if(!/\.js$/.test(rel))return;
+    var src=read(rel); if(src===null)return;
+    var dir=path.posix.dirname(rel), m, req=/require\(\s*'(\.{1,2}\/[^']+)'\s*\)/g, run=/path\.join\(\s*[A-Za-z_$][\w$]*\s*,\s*'([A-Za-z0-9_-]+\.js)'\s*\)/g;
+    while((m=req.exec(src)))visit(path.posix.normalize(path.posix.join(dir,m[1])));
+    while((m=run.exec(src)))['scripts/','hooks/'].forEach(function(f){ if(read(f+m[1])!==null)visit(f+m[1]); });
+  }
+  var hj=read('hooks/hooks.json')||'', start=/\$\{CLAUDE_PLUGIN_ROOT\}\/([A-Za-z0-9_.\/-]+?\.(?:json|js))(?![A-Za-z0-9])/g, s;
+  visit('hooks/hooks.json');
+  while((s=start.exec(hj)))visit(s[1]);
+  return order.sort();
+}
+function plainRead(rel){ try{ return fs.readFileSync(path.join(plugin,rel),'utf8'); }catch(e){ return null; } }
+var loaded=hookLoaded(plainRead);
+loaded.forEach(function(rel){ check(live.PROVED_FILES.indexOf(rel)>=0,'hooksHash: '+rel+' is loaded by the hooks at run time (measured from hooks/hooks.json by the require graph) and is missing from PROVED_FILES in tests/live_all.js; a change to it would leave this check passing'); });
+function notLoaded(list,set){ return list.filter(function(rel){ return rel!=='agents/seat.md'&&set.indexOf(rel)<0; }); }
+notLoaded(live.PROVED_FILES,loaded).forEach(function(rel){ check(false,'hooksHash: '+rel+' is in PROVED_FILES and no hook loads it any more; take it out, or name why it stays'); });
+check(notLoaded(live.PROVED_FILES.concat(['scripts/packet.js']),loaded).join(',')==='scripts/packet.js','the load graph: a file in PROVED_FILES that no hook loads, scripts/packet.js added to the list, must be named, and agents/seat.md never');
+// The graph's own rule, tried on text of the test's own: it must reach the files the hooks load today by both roads,
+// and a require or a started script added to a hook must reach a new file.
+check(['hooks/seat-scope.js','scripts/lib.js','scripts/markdown.js','scripts/render-record.js'].every(function(r){ return loaded.indexOf(r)>=0; }),'the load graph: from hooks/hooks.json it must reach hooks/seat-scope.js (required by the hooks), scripts/lib.js and scripts/markdown.js (required) and scripts/render-record.js (started); it reached '+loaded.join(', '));
+function withText(rel,add){ return function(r){ return r===rel?plainRead(r)+add:plainRead(r); }; }
+check(hookLoaded(withText('hooks/seat-stop.js',"\nrequire('../scripts/packet.js');")).indexOf('scripts/packet.js')>=0,'the load graph: a require of ../scripts/packet.js added to hooks/seat-stop.js must reach scripts/packet.js');
+check(hookLoaded(withText('scripts/markdown.js',"\nrequire('./announce.js');")).indexOf('scripts/announce.js')>=0,'the load graph: a require added to scripts/markdown.js, two steps from a hook, must reach the file it names');
+check(hookLoaded(withText('hooks/show-result.js',"\ncp.spawnSync(process.execPath,[path.join(scripts,'render-board.js')]);")).indexOf('scripts/render-board.js')>=0,'the load graph: a script started by path.join(scripts,\'render-board.js\') in hooks/show-result.js must reach scripts/render-board.js');
+
 // The hash's own rule, tried on text of the test's own.
 function reader(change){ return function(rel){ var t=fs.readFileSync(path.join(plugin,rel),'utf8'); return change?change(rel,t):t; }; }
 var now=live.hooksHash();
@@ -69,7 +104,7 @@ live.PROVED_FILES.forEach(function(file){
 check(now!==live.hooksHash(reader(function(rel,t){ return rel==='hooks/seat-scope.js'?t.replace("var SEAT_TYPE='cw:seat';","var SEAT_TYPE='cw:seat' ;"):t; })),'hooksHash: a change on a line that holds no version constant must change the hash');
 var a=live.PROVED_FILES[2], b=live.PROVED_FILES[4];
 check(now!==live.hooksHash(reader(function(rel,t){ return rel===a?fs.readFileSync(path.join(plugin,b),'utf8'):rel===b?fs.readFileSync(path.join(plugin,a),'utf8'):t; })),'hooksHash: two files\' text swapped must change the hash');
-check(live.PROVED_FILES.join(',')==='hooks/hooks.json,hooks/no-node.json,hooks/seat-scope.js,hooks/seat-stop.js,hooks/session-start.js,hooks/show-result.js,agents/seat.md'&&fs.readdirSync(path.join(plugin,'hooks')).sort().join(',')==='hooks.json,no-node.json,seat-scope.js,seat-stop.js,session-start.js,show-result.js','hooksHash: the files hashed are every file of the hooks folder and the agent file; the folder holds '+fs.readdirSync(path.join(plugin,'hooks')).sort().join(','));
+check(live.PROVED_FILES.slice(0,7).join(',')==='hooks/hooks.json,hooks/no-node.json,hooks/seat-scope.js,hooks/seat-stop.js,hooks/session-start.js,hooks/show-result.js,agents/seat.md'&&fs.readdirSync(path.join(plugin,'hooks')).sort().join(',')==='hooks.json,no-node.json,seat-scope.js,seat-stop.js,session-start.js,show-result.js','hooksHash: the files hashed are every file of the hooks folder and the agent file; the folder holds '+fs.readdirSync(path.join(plugin,'hooks')).sort().join(','));
 
 // The record.
 var recordFile=path.join(__dirname,'live-proofs.json'), record=null, raw=null;

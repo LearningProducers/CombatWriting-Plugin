@@ -284,3 +284,19 @@ Found by the local Fable read of `9b37945` (FABLE STOP, comment 7874233714; the 
 Delivers: the graders and prompts of eight cases under `evals/` and two graders of `picker-approval-before-packet`; `evals/README.md`; `docs/plugin-map.md`; this file; the version in two places; the tests `eval_graders_check` and `record_check`.
 
 Status: built — 2026-12-19 — branch `claude/lpi-ops-625-eval-graders`, the cross-read's two MEDIUMs and the record_check flake cured in a second commit, the Fable read's two STOPs and its LOWs in a third; `node tests/run_all.js` all passed.
+
+## Part 178 — the proof hash covers every file the hooks load (no version)
+
+Lpi-ops card 625, DONE WHEN 11. The hash that says the live proofs are out of date (`PROVED_FILES` in `tests/live_all.js`) covered the hooks folder and `agents/seat.md`, and left out the files under `scripts/` the hooks load at run time; a change there could break a hook and leave `proved_check` green (the named limit on pull request 290, issuecomment-7842481646). The desk `lpi-ops-0f` ordered it covered on 2026-12-20, the set measured by the require graph and not by hand. Pull requests 295 and 296 also write a Part 178; the ones that merge later take the next numbers.
+
+What is measured. From each file `hooks/hooks.json` runs, every relative `require` literal and every `path.join(<folder>,'<name>.js')` that names a plugin file, followed through each file found: the six files under `hooks/`, `scripts/lib.js` (required by `session-start.js` and `seat-stop.js`), `scripts/markdown.js` (required by `lib.js`) and `scripts/render-record.js` (started by `show-result.js`). Three were missing.
+
+What is built.
+- `PROVED_FILES` gains the three, after the seven it held, so the hash covers ten files.
+- `tests/proved_check.js` measures the set the same way on every run. A file in it missing from `PROVED_FILES` fails, naming the file, and so does a file in the list no hook loads, `agents/seat.md` excepted (the host loads it, no hook does). Legs on the graph's own rule: it reaches the four files the hooks load past `hooks.json` by both roads; a require added to a hook, a require two steps away, and a started script each reach the new file; a stale file added to the list is named. Red first: 3 failures on main's list. Eight mutations each fail the test.
+- The record, `tests/live-proofs.json`, gets the hash over the ten files; its version, proofs and date stand. The 2.1.353 pass ran against the hooks of `f30caf5` (commit `cf8e6bc`). Measured: `lib.js`, `markdown.js` and `render-record.js` are the same blobs at `f30caf5` and on main, and the ten-file hash of `f30caf5`'s tree equals this tree's. So the pass on record ran on these ten files, and no new pass is owed for this change.
+- `docs/directory-checklist.md`, the map page and `tests/truth_pages_check.js` say the hash covers the three, and no longer that a change under `scripts/` leaves the check green.
+
+The cost, named. In the 30 days to 2026-12-20, 9 of main's 41 merges touched the seven files; 24 touched the ten, most of them through `lib.js`. Each such change now turns `proved_check` red until the five live proofs pass again by hand in a plain terminal. Named limit: the graph reads literal paths; a file a hook loads through a variable or a computed name stays outside the set.
+
+Delivers: `tests/live_all.js`, `tests/proved_check.js`, `tests/live-proofs.json`, `tests/truth_pages_check.js`, `docs/directory-checklist.md`, `docs/plugin-map.md`, this Part. Status: open as a draft pull request from `claude/lpi-ops-625-hook-load-hash`.
