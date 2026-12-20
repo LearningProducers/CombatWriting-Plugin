@@ -13,7 +13,13 @@
 //   - The hash in the record is the hash of the hook files as they stand (hooksHash in
 //     tests/live_all.js: hooks.json, no-node.json, the four hook scripts, agents/seat.md, and
 //     scripts/lib.js, scripts/markdown.js and scripts/render-record.js, which the hooks load).
-//     A hook file changed since the recorded pass fails this check, with the command to run.
+//     Run with --release, before a release, a hook file changed since the recorded pass fails
+//     this check, with the command to run. Run with no argument, as CI runs it on every pull
+//     request and every push to main, the same change prints one NOTE line and fails nothing:
+//     the live proofs are run once before each release, never after every merge (card 625,
+//     the pick of 2026-12-20). Any other argument fails, so a misspelt --release is never read
+//     as a plain run.
+//   - CI's checks job runs every check with no argument, so the release leg stays out of it.
 //   - The hash covers every file the hooks load at run time (card 625, DONE WHEN 11). The set is
 //     measured, never listed by hand: from each file hooks/hooks.json runs, every relative
 //     require('<literal>') and every path.join(<folder>,'<name>.js') that names a file of the
@@ -36,17 +42,22 @@
 //     literals alone; a hook that loads a file another way leaves it out of the set.
 //     The cost of covering scripts/: lib.js changes far more often than the hooks, so most
 //     changes to the plugin now ask for a live pass by hand before this check is green.
+//   - That a release was preceded by a --release run. CI's tag job still makes a GitHub Release
+//     on every merge that moves a version; the release this run is for is the one taken to the
+//     directory, and running it is a step of that release.
 //   - The Claude Code on the machine. The record is compared to the files, never to a host: a
 //     Claude Code newer than the record's version leaves this check passing.
 //
-// Run from the repo root:   node tests/proved_check.js
+// Run from the repo root:   node tests/proved_check.js [--release]
 // Exit 0 on pass; exit 1 on any failure.
 
 var fs=require('fs'), path=require('path');
 var root=path.join(__dirname,'..'), plugin=path.join(root,'plugins','combat-writing');
 var live=require('./live_all.js');
-var failures=[], passes=0;
+var failures=[], passes=0, notes=[];
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
+var args=process.argv.slice(2), RELEASE=args.length===1&&args[0]==='--release';
+check(args.length===0||RELEASE,'proved_check takes one argument, --release, or none; it was given '+JSON.stringify(args));
 var RUN='run `node tests/live_all.js` from a plain terminal and hand its LIVE-PROOFS line to a build session, which writes it to tests/live-proofs.json and moves the version constants to it';
 
 // The runner and the folder agree on which files are live proofs.
@@ -106,6 +117,17 @@ var a=live.PROVED_FILES[2], b=live.PROVED_FILES[4];
 check(now!==live.hooksHash(reader(function(rel,t){ return rel===a?fs.readFileSync(path.join(plugin,b),'utf8'):rel===b?fs.readFileSync(path.join(plugin,a),'utf8'):t; })),'hooksHash: two files\' text swapped must change the hash');
 check(live.PROVED_FILES.slice(0,7).join(',')==='hooks/hooks.json,hooks/no-node.json,hooks/seat-scope.js,hooks/seat-stop.js,hooks/session-start.js,hooks/show-result.js,agents/seat.md'&&fs.readdirSync(path.join(plugin,'hooks')).sort().join(',')==='hooks.json,no-node.json,seat-scope.js,seat-stop.js,session-start.js,show-result.js','hooksHash: the files hashed are every file of the hooks folder and the agent file; the folder holds '+fs.readdirSync(path.join(plugin,'hooks')).sort().join(','));
 
+// THE RELEASE LEG (card 625, the pick of 2026-12-20): a stale record fails a --release run and is a NOTE on any
+// other. `stale` is the verdict on two hashes; the test tries it on values of its own.
+function stale(recordHash,filesHash,release){
+  if(recordHash===filesHash)return {fail:false,note:null};
+  var line='the hook files changed since the live proofs last passed: the record holds '+String(recordHash).slice(0,12)+', the files hash to '+String(filesHash).slice(0,12);
+  return release?{fail:true,note:line}:{fail:false,note:line+'; this fails a release run (node tests/proved_check.js --release) until a new pass is recorded'};
+}
+check(stale('a'.repeat(64),'b'.repeat(64),true).fail===true&&stale('a'.repeat(64),'b'.repeat(64),false).fail===false&&!!stale('a'.repeat(64),'b'.repeat(64),false).note&&stale('a'.repeat(64),'a'.repeat(64),true).fail===false&&stale('a'.repeat(64),'a'.repeat(64),false).note===null,'the release leg: two hashes that differ must fail a --release run and only print a NOTE on a plain run; two that agree must do neither');
+var workflow=fs.readFileSync(path.join(root,'.github','workflows','checks.yml'),'utf8');
+check(/^\s+node "\$f" \|\| rc=1$/m.test(workflow)&&!/--release/.test(workflow),'.github/workflows/checks.yml: CI must run every check as node "$f" with no argument and never with --release, so the stale record fails a release run and not every merge');
+
 // The record.
 var recordFile=path.join(__dirname,'live-proofs.json'), record=null, raw=null;
 try{ raw=fs.readFileSync(recordFile,'utf8'); record=JSON.parse(raw); }catch(e){}
@@ -114,7 +136,9 @@ if(raw!==null){
   var whole=!!record&&typeof record==='object'&&!Array.isArray(record)&&Object.keys(record).sort().join(',')==='at,claude,hooks,proofs'&&/^\d+\.\d+\.\d+$/.test(String(record.claude))&&/^[0-9a-f]{64}$/.test(String(record.hooks))&&Array.isArray(record.proofs)&&record.proofs.join(',')===live.PROOFS.join(',')&&/^\d{4}-\d\d-\d\d$/.test(String(record.at));
   check(whole,'tests/live-proofs.json must be the one line tests/live_all.js prints: the Claude Code version, the hash of the hook files, the five proofs by name and the date; it holds '+String(raw).slice(0,300));
   if(whole){
-    check(record.hooks===now,'the hook files changed since the live proofs last passed (on Claude Code '+record.claude+', '+record.at+'): the record holds '+record.hooks.slice(0,12)+', the files hash to '+now.slice(0,12)+'; '+RUN);
+    var v=stale(record.hooks,now,RELEASE);
+    if(v.fail)check(false,v.note+' (on Claude Code '+record.claude+', '+record.at+'); '+RUN);
+    else{ passes++; if(v.note)notes.push(v.note+' (last pass on Claude Code '+record.claude+', '+record.at+')'); }
     [['plugins/combat-writing/hooks/seat-scope.js','PROVED_ON'],['plugins/combat-writing/hooks/seat-scope.js','START_READ_ON'],['plugins/combat-writing/hooks/show-result.js','PROVED_ON'],['plugins/combat-writing/hooks/show-result.js','STARTED_READ_ON'],['tests/session_start_live.js','PROVED_ON']].forEach(function(c){
       var v=((new RegExp("^var "+c[1]+"='([^']*)';$",'m')).exec(fs.readFileSync(path.join(root,c[0]),'utf8'))||[])[1];
       check(v===record.claude,c[0]+': '+c[1]+' is '+JSON.stringify(v)+'; the live proofs last passed on Claude Code '+record.claude+', and the constant names that version');
@@ -123,5 +147,6 @@ if(raw!==null){
 }
 
 failures.forEach(function(f){console.log('FAIL '+f);});
-console.log((failures.length?'proved_check: '+failures.length+' failure(s), ':'proved_check: all passed, ')+passes+' checks');
+notes.forEach(function(n){console.log('NOTE '+n);});
+console.log((failures.length?'proved_check: '+failures.length+' failure(s), ':'proved_check: all passed, ')+passes+' checks'+(RELEASE?', the release run':''));
 process.exit(failures.length?1:0);

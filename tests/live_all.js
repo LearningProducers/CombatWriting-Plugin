@@ -7,9 +7,10 @@
 // Why it exists: the plugin's hooks are proved against a real session by five files of this
 // folder (no_node_live, seat_scope_live, session_start_live, show_result_live, start_model_live),
 // and nothing held that they were run before a release was cut: the hooks named the Claude Code
-// version they were proved on, and no check compared it. Now tests/proved_check.js, which CI
-// runs, fails a pull request whose hook files differ from the ones the last recorded pass ran
-// on. This file makes the pass and prints its record.
+// version they were proved on, and no check compared it. Now tests/proved_check.js --release,
+// the run before a release, fails when the hook files differ from the ones the last recorded
+// pass ran on; CI runs it with no flag, where the difference is a NOTE line (card 625). This
+// file makes the pass and prints its record.
 //
 // What it does: runs the five proofs one after another, each as its own process, and prints the
 // last line of each. When all five exit 0 on one Claude Code version it prints one line,

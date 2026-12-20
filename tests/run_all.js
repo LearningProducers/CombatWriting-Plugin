@@ -7,7 +7,7 @@
 // nothing local ran the screen's tests beside the plugin's. Decided by the founder, 2026-11-02: the
 // session does what an elite developer would do, and measures that it did.
 //
-//   node tests/run_all.js [--no-screen] [--no-validate] [--no-profile]
+//   node tests/run_all.js [--no-screen] [--no-validate] [--no-profile] [--release]
 //
 // Run from the repository root. Exit 0 when every test passed, 1 on any failure, and 1 when the
 // screen's tests could not run (uv not on the PATH) unless --no-screen says the skip is meant:
@@ -18,7 +18,9 @@
 // can run before a submission), as the workflow's do; the root is validated without it,
 // because the profile takes a plugin folder and refuses a marketplace. `--no-profile` leaves
 // it out, for a CLI that does not know the flag; `--profile directory` is still read and
-// changes nothing. One line per test, the
+// changes nothing. `--release`, the run before a release, hands --release to
+// tests/proved_check.js alone, so a record of the live proofs older than the hook files fails it;
+// without the flag, as CI runs, that is a NOTE line and no failure (card 625). One line per test, the
 // failures' own lines under theirs, and a last line with the counts, measured by running.
 // Not a *_check.js, so CI's loop does not run it.
 
@@ -29,7 +31,7 @@ var noScreen=args.indexOf('--no-screen')>=0, noValidate=args.indexOf('--no-valid
 var profileAt=args.indexOf('--profile'), noProfile=args.indexOf('--no-profile')>=0;
 if(profileAt>=0&&args[profileAt+1]!=='directory'){ console.log('FAIL --profile takes one value, directory (got '+(args[profileAt+1]===undefined?'none':args[profileAt+1])+')'); process.exit(1); }
 if(profileAt>=0&&noProfile){ console.log('FAIL --profile directory and --no-profile were both given'); process.exit(1); }
-var profile=noProfile?null:'directory';
+var profile=noProfile?null:'directory', release=args.indexOf('--release')>=0;
 var passed=0, failed=0, skipped=[];
 
 function run(cmd,cmdArgs,cwd){ return cp.spawnSync(cmd,cmdArgs,{cwd:cwd,encoding:'utf8',env:process.env}); }
@@ -43,7 +45,7 @@ function report(name,r,also){
 
 // The plugin's tests: every tests/*_check.js, in name order.
 fs.readdirSync(path.join(root,'tests')).filter(function(f){return /_check\.js$/.test(f);}).sort().forEach(function(f){
-  report('tests/'+f,run(process.execPath,[path.join(root,'tests',f)],root));
+  report('tests/'+f,run(process.execPath,[path.join(root,'tests',f)].concat(release&&f==='proved_check.js'?['--release']:[]),root));
 });
 
 // The screen's tests: screen/tests/*_check.py on the committed lock, as CI's screen job runs them.
