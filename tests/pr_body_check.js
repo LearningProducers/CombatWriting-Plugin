@@ -35,7 +35,7 @@
 //     reader's verdict alone (bare or in a block quote), a nine-word quote, an unattributed quote, a sentence end
 //     between, the rating contract described in prose and an unattributed block pass. A
 //     publish line with no card, card 0, other words on it, another repository or inside a
-//     comment does not count. A 60,000-character line is read in under a second.
+//     comment (one cut in two around another included) does not count. A 60,000-character line is read in under a second.
 //   - Every child process started here is stopped after CHILD_MS, so a script that waits
 //     for input fails the test and never hangs it.
 // Run from the repo root:   node tests/pr_body_check.js
@@ -173,7 +173,7 @@ expectPass('a block quote not under his words', at(filled, 'The skill reads:\n\n
 // The publish line counts only whole, with a card number, outside a comment.
 (function () {
   var body = at(filled, 'The founder\'s words: ' + DQ + TEN + DQ + '.');
-  ['Publish: lpi-ops #0', 'Publish: lpi-ops #', 'Publish lpi-ops #1201', 'Publish: lpi-ops #1201 and more', 'Publish: other #1201', '<!-- Publish: lpi-ops #1201 -->', '<!--\nPublish: lpi-ops #1201\n-->']
+  ['Publish: lpi-ops #0', 'Publish: lpi-ops #', 'Publish lpi-ops #1201', 'Publish: lpi-ops #1201 and more', 'Publish: other #1201', '<!-- Publish: lpi-ops #1201 -->', '<!--\nPublish: lpi-ops #1201\n-->', '<!-<!-- -->-\nPublish: lpi-ops #1201\n-->']
     .forEach(function (l) { var r = run(body.replace(footer, l + '\n\n' + footer)); check(r.code === 1 && /publish wall/.test(r.out), 'the publish line "' + l + '" must not count\n' + r.out); });
   var mod2 = require(SCRIPT);
   check(typeof mod2.publishProblems === 'function' && mod2.K === 10, 'the script exports publishProblems and K = 10, the run the crew\'s wall counts');

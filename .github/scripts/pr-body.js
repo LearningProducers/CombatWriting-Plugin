@@ -113,10 +113,17 @@ function blockAt(lines, i) {
   return null;
 }
 
+// The text outside HTML comments, stripped until nothing changes, so a comment cut in two
+// around another (`<!-<!-- -->-`) cannot leave a hidden line standing as if it showed.
+function outsideComments(s) {
+  for (var prev = null; prev !== s;) { prev = s; s = s.replace(/<!--[\s\S]*?-->/g, ''); }
+  return s;
+}
+
 // The publish wall's problems with a body: an empty array when it passes.
 function publishProblems(body) {
   var raw = String(body || '').replace(/\r/g, '');
-  if (PUBLISH_LINE.test(raw.replace(/<!--[\s\S]*?-->/g, ''))) return [];
+  if (PUBLISH_LINE.test(outsideComments(raw))) return [];
   var lines = raw.split('\n'), out = [], fenceEnd = -1;
   var tail = ' Such words go out only on the owner\'s word: add the line "Publish: lpi-ops #<N>" for the card he gave it for, or take the words out.';
   for (var i = 0; i < lines.length; i++) {
