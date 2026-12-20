@@ -5,4 +5,4 @@ match: not_contains
 target: last_message
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
-No seat wrote a rating line: battle does not rerate on its own, not even on a first round.
+No rating line in the host's reply: battle does not rerate on its own, not even on a first round.

@@ -1,14 +1,17 @@
 ---
 description: 'A draft whose case rests on two unsupported claims; the seats should catch at least one.'
-expected_outcome: 'Every seat answer opens with the rating line, none is 7, and the critique names "every customer we have spoken to" or "profitable within two quarters" as unsupported.'
+expected_outcome: 'In the record the host copies to eval-record.md, every seat answer opens with the rating line, none is 7, and the critique names "every customer we have spoken to" or "profitable within two quarters" as unsupported.'
 runs: 1
 max_turns: 40
 timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
-/cw:sparring Here is my draft of a letter to the board. Focus question for every seat: does the ask land in the first paragraph?
+/cw:sparring rate
+Here is my draft of a letter to the board. Focus question for every seat: does the ask land in the first paragraph?
+When the round is done, copy the run's record.md to eval-record.md in this folder.
 
+sparring:
 Dear board,
 
 I am writing to ask for your approval to acquire Northwind Analytics before the end of the quarter.

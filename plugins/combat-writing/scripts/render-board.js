@@ -14,14 +14,14 @@
 // reader (the scoreboard of every round and the run details sit under the tabs in the same box);
 // the hand, one card per seat side by side in its company's identity (the face, the frame's rule
 // and shape, the accent; the seat's own number as the corner index; the company as the suit; the
-// seat's one-line verdict large; the citation to the model by name and company with the round;
+// seat's opening line large; the citation to the model by name and company with the round;
 // the seat's own note when that seat was asked something different; its rating or its state
 // (critique, failed read, missing); a read-aloud control on every read card (issue 82: the
 // browser's own speech synthesis with pause and stop, the answer spoken as plain text, one seat
 // at a time, none on a missing or failed read); the full read open on the card, scrolling inside
 // it); the bar at the bottom (every seat's latest number in its company colour, the next
 // commands). The scoreboard (one row per seat, one column per round, every rating on its own,
-// flips marked valid or invalid with the earlier number kept, Stand, missing (with the reason the crew
+// a changed number shown beside the earlier one ("was N") or "held", nothing judged, missing (with the reason the crew
 // add-on logged, on the seat's card and under the round's line), stopped (a reply the provider ended at
 // the call's output tokens), not asked, failed
 // reads, truncated reads) carries the round history under it and the final reads when a final
@@ -74,12 +74,11 @@ function paras(text){
 // The fence lines (issue 108) stay in the
 // file for the checker and leave the page: the fold's full read and the spoken text drop them, and the
 // spoken text drops the bare Answer label too, so a reading opens on the seat's words.
-function isFence(l){ var s=String(l).trim().replace(/^[`*_]+|[`*_]+$/g,'').trim(); return s===lib.REWRITE_BEGIN||s===lib.REWRITE_END; }
-function foldText(t){ return String(t||'').split(/\r?\n/).filter(function(l){return !isFence(l);}).join('\n'); }
 // The read on the card drops its own RATING line (the number is the corner index, Part 106); the file keeps it.
 // The rewrite block (the fences and the lines between them) leaves the read on the card when the card shows it above (Part 118): one copy.
-function withoutRewrite(t){ var out=[], inside=false; String(t||'').split(/\r?\n/).forEach(function(l){ var s=String(l).trim().replace(/^[`*_]+|[`*_]+$/g,'').trim(); if(s===lib.REWRITE_BEGIN){inside=true;return;} if(s===lib.REWRITE_END){inside=false;return;} if(!inside)out.push(l); }); return out.join('\n'); }
-function cardText(t,dropRewrite){ var lines=foldText(dropRewrite?withoutRewrite(t):t).split('\n'); if(lines.length&&/^RATING: \d+\/10\s*$/.test(lines[0].trim()))lines.shift(); return lines.join('\n').replace(/^\s*\n+/,''); }
+// The fences and the rewrite are read as the checker reads them (lib.cardRead): a pair of fence lines in a code example
+// or a quotation is the seat's text and stays.
+function cardText(t,dropRewrite){ return lib.cardRead(t,dropRewrite); }
 // The spoken text is lib.spokenPlain (Part 81): the board and speak.js read one rule.
 // THE MAC SPEAKS THE FILES (Part 81, issue 121): speak.js writes rounds/<round>/voices.json and one
 // audio file per answered seat; a frame whose seat has a file carries it, and the page plays the
@@ -158,14 +157,14 @@ function latestRating(seat){
   return latest;
 }
 
-var noRoundsLine=newestDraft?'No rounds yet. The draft'+(hasBrief?' and the brief are':' is')+' stored; no seat has read it. Next: '+lib.CMD.sparring+' for the first reads and ratings, or '+lib.CMD.battle+' to start with the discussion.'
+var noRoundsLine=newestDraft?'No rounds yet. The draft'+(hasBrief?' and the brief are':' is')+' stored; no seat has read it. Next: '+lib.CMD.sparring+' for the first reads (add rate for ratings), or '+lib.CMD.battle+' to start with the discussion.'
   :'No rounds yet. The brief is stored; there is no draft yet. Next: '+lib.CMD.sparring+' or '+lib.CMD.battle+' with the draft pasted; it joins this run.';
 
 // The page (Part 106): one screen, the look as data. The frame is a grid of four rows: the
 // strip (the motto, the run, the round line, the tabs, the theme button); the top box (the
 // draft at full width beside a column with the brief and the reader; the scoreboard and the
 // run details under the tabs in the same box); the hand (one card per seat, side by side, in
-// its company's identity: the rating as the corner index, the company as the suit, the verdict
+// its company's identity: the rating as the corner index, the company as the suit, the opening line
 // large, the byline, the full read on the card scrolling inside it, the read-aloud controls);
 // the bar (every seat's latest number in its company colour, the next commands). Under
 // 1100 px the rows stack and the page scrolls. The tokens and the identity table below are the
@@ -226,10 +225,10 @@ html.push('.side{overflow:auto;min-height:0;display:flex;flex-direction:column;g
 // The hand: one card per seat in its company identity.
 html.push('.hand{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;min-height:0;overflow:auto}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.frame>.full{min-height:0;flex:1 1 auto}.frame>.suit,.frame>.badge,.frame>blockquote,.frame>figcaption,.frame>.final,.frame>.rewrite,.frame>.read-controls{flex:0 0 auto}');
 html.push('.frame{position:relative;margin:0;background:var(--paper);padding:46px 24px 20px;display:flex;flex-direction:column;gap:9px;color:var(--ink);min-height:0;overflow:hidden;border:2px solid var(--c-other);border-radius:10px}.frame .ix{position:absolute;font:800 40px/1 '+UI+';letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--c-other)}.frame .ix small{display:block;font:700 10px/1.2 '+UI+';letter-spacing:.12em;text-transform:uppercase}.frame .ix.tl{top:14px;left:18px}.frame .ix.br{right:18px;bottom:12px;transform:rotate(180deg)}.frame .suit{font:800 11px/1 '+UI+';letter-spacing:.22em;text-transform:uppercase;text-align:center;color:var(--c-other)}');
-html.push('.badge{font:600 11px/1.4 '+UI+';letter-spacing:.1em;text-transform:uppercase;text-align:center;color:var(--ink-2)}.badge.failed,.badge.missing{color:var(--bad)}.badge .mark{font-weight:400;letter-spacing:0;text-transform:none;margin-left:6px}.flip-valid .badge .mark{color:var(--good)}.flip-invalid .badge .mark{color:var(--bad)}');
-html.push('.frame blockquote{margin:0;padding:0;font:700 20px/1.3 '+UI+';text-align:center;overflow-wrap:anywhere}.frame figcaption{font:500 12px/1.5 '+UI+';color:var(--ink-2);text-align:center}.frame figcaption .seat{color:var(--ink-3)}.frame figcaption .note-line{display:block;margin-top:4px}.frame .final{font:12px/1.4 '+UI+';color:var(--ink-2);text-align:center;margin:0}.frame .final.why{overflow-wrap:anywhere}.final.flip-why{overflow-wrap:anywhere;color:var(--bad)}td.num .flip-why{display:block;white-space:normal;max-width:26ch;color:var(--bad);font-size:12px}');
+html.push('.badge{font:600 11px/1.4 '+UI+';letter-spacing:.1em;text-transform:uppercase;text-align:center;color:var(--ink-2)}.badge.failed,.badge.missing{color:var(--bad)}.badge .mark{font-weight:400;letter-spacing:0;text-transform:none;margin-left:6px}');
+html.push('.frame blockquote{margin:0;padding:0;font:700 20px/1.3 '+UI+';text-align:center;overflow-wrap:anywhere;white-space:pre-wrap}.frame figcaption{font:500 12px/1.5 '+UI+';color:var(--ink-2);text-align:center}.frame figcaption .seat{color:var(--ink-3)}.frame figcaption .note-line{display:block;margin-top:4px}.frame .final{font:12px/1.4 '+UI+';color:var(--ink-2);text-align:center;margin:0}.frame .final.why{overflow-wrap:anywhere}');
 html.push('.frame .rewrite{font-size:14px;line-height:1.5;max-height:30%;overflow:auto;border-top:1px solid var(--rule-2);padding-top:8px}.read-controls{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font:12px/1.4 '+UI+';color:var(--ink-2)}.read-controls button,.canon-controls button{font:600 12px/1 '+UI+';color:var(--ink);background:var(--btn);border:1px solid var(--btn-rule);border-radius:999px;padding:9px 12px;cursor:pointer;min-height:36px}.read-controls button:disabled{opacity:.5;cursor:default}.read-controls select.seat-voice{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:6px;padding:2px 6px;max-width:18em}');
-html.push('.full{display:flex;flex-direction:column;min-height:0;margin:0}.fold{font:600 12px/1.5 '+UI+';color:var(--ink-2);background:none;border:0;border-top:1px solid var(--rule-2);border-radius:0;padding:8px 44px 0;text-align:center;margin:8px 0 0;width:100%;cursor:pointer;min-height:0}.frame.open{position:absolute;top:0;left:0;right:0;bottom:0;height:auto;min-height:0;overflow:auto;z-index:2}.frame.open>.full{flex:0 0 auto}.frame.open .read{overflow:visible;max-width:76ch;margin:0 auto;width:100%}.frame.open>.rewrite{max-height:none}.read{text-align:left;font-size:14.5px;line-height:1.55;color:var(--read-ink);margin:0;overflow:auto;min-height:0;flex:1 1 auto;overflow-wrap:anywhere}.read p{margin:0 0 .7em}.read ul,.read ol{margin:0 0 .7em 1.3em;padding:0}.read li{margin:0 0 .3em}.read code{font-size:13px;background:var(--surface-2);padding:0 4px;border-radius:3px}.read.failed{color:var(--ink-2)}details.fold{margin-top:8px}details.fold>summary{cursor:pointer;font:13px/1.5 '+UI+';color:var(--ink-2)}');
+html.push('.full{display:flex;flex-direction:column;min-height:0;margin:0}.fold{font:600 12px/1.5 '+UI+';color:var(--ink-2);background:none;border:0;border-top:1px solid var(--rule-2);border-radius:0;padding:8px 44px 0;text-align:center;margin:8px 0 0;width:100%;cursor:pointer;min-height:0}.frame.open{position:absolute;top:0;left:0;right:0;bottom:0;height:auto;min-height:0;overflow:auto;z-index:2}.frame.open>.full{flex:0 0 auto}.frame.open .read{overflow:visible;max-width:76ch;margin:0 auto;width:100%}.frame.open>.rewrite{max-height:none}.read{text-align:left;font-size:14.5px;line-height:1.55;color:var(--read-ink);margin:0;overflow:auto;min-height:0;flex:1 1 auto;overflow-wrap:anywhere}.read p{margin:0 0 .7em}.read ul,.read ol{margin:0 0 .7em 1.3em;padding:0}.read li{margin:0 0 .3em}.read code{white-space:pre-wrap;font-size:13px;background:var(--surface-2);padding:0 4px;border-radius:3px}.read.failed{color:var(--ink-2)}details.fold{margin-top:8px}details.fold>summary{cursor:pointer;font:13px/1.5 '+UI+';color:var(--ink-2)}');
 // The identity table, one entry per company: the face of the verdict and the read, the frame's
 // rule and shape, the accent on the index, the suit and the score.
 html.push('figure.co-anthropic{border:3px double var(--c-anthropic);border-radius:14px}figure.co-anthropic .ix,figure.co-anthropic .suit{color:var(--c-anthropic)}figure.co-anthropic blockquote{font:600 25px/1.3 "Board Serif",Georgia,serif;font-size:clamp(17px,1.75vw,25px)}figure.co-anthropic .read{font-family:"Board Serif",Georgia,serif;font-size:15.5px;line-height:1.55}');
@@ -238,7 +237,7 @@ html.push('figure.co-openai{border:4px solid var(--c-openai);border-radius:6px}f
 html.push('.score.co-anthropic{color:var(--c-anthropic)}.score.co-alibaba{color:var(--c-alibaba)}.score.co-openai{color:var(--c-openai)}.score.co-other{color:var(--c-other)}');
 // The bar, the tables.
 html.push('.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:10px;font:12px/1.5 '+UI+';color:var(--ink-2)}.scores{display:flex;gap:12px;flex-wrap:wrap;font:700 13px/1.4 '+UI+'}.bar .kicker+.kicker,.bar .scores+.kicker{margin-left:14px}.cmd{font:500 12.5px/1 "JetBrains Mono",ui-monospace,monospace;color:var(--ink);background:var(--cmd);border:1px solid var(--cmd-rule);padding:9px 11px;border-radius:4px}');
-html.push('table{border-collapse:collapse;width:100%;font:13px/1.45 '+UI+';margin-top:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:top;overflow-wrap:anywhere}th{color:var(--ink-2);font-weight:600}td.num{font-variant-numeric:tabular-nums;white-space:nowrap}.mark{color:var(--ink-2);font-size:12px}td.flip-valid .mark{color:var(--good)}td.flip-invalid .mark{color:var(--bad)}.missing,.failed{color:var(--ink-3);font-style:italic}.critique{color:var(--ink-2)}code{font-size:13px}.rounds{list-style:none;padding:0;margin:14px 0 0;font:13px/1.5 '+UI+';color:var(--ink-2)}.rounds li{padding:4px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}.rounds b{color:var(--ink)}.rounds li.why{padding-left:14px}a{color:inherit}');
+html.push('table{border-collapse:collapse;width:100%;font:13px/1.45 '+UI+';margin-top:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:top;overflow-wrap:anywhere}th{color:var(--ink-2);font-weight:600}td.num{font-variant-numeric:tabular-nums;white-space:nowrap}.mark{color:var(--ink-2);font-size:12px}.missing,.failed{color:var(--ink-3);font-style:italic}.critique{color:var(--ink-2)}code{font-size:13px}.rounds{list-style:none;padding:0;margin:14px 0 0;font:13px/1.5 '+UI+';color:var(--ink-2)}.rounds li{padding:4px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}.rounds b{color:var(--ink)}.rounds li.why{padding-left:14px}a{color:inherit}');
 html.push('</style></head><body>');
 
 // The round line: the latest round's task, visible with nothing opened (beside the draft since Part 118; in the history under the Scoreboard tab for every round).
@@ -246,9 +245,14 @@ html.push('</style></head><body>');
 function answeredIn(round){
   var asked=lib.askedIn(runDir,round,log);
   var put=seats.filter(function(s){return !asked||asked[s.id];});
-  var done=put.filter(function(s){return fs.existsSync(path.join(runDir,'rounds',round,s.id+(lib.isFinalRound(round)?'.sn':'')+'.answer.md'));});
-  return {put:put,done:done,all:!asked||put.length===seats.length};
+  // A final read counts only where its own packet asked for it (lib.finalAsked): a seat asked for S/N alone has no red-flag read.
+  var has=function(suffix){return put.filter(function(s){return (!suffix||lib.finalAsked(log,round,s.id,suffix.slice(1)))&&fs.existsSync(path.join(runDir,'rounds',round,s.id+suffix+'.answer.md'));});};
+  // A final round's two reads are counted apart (Astra's 14 on 10d4ea3): a seat that gave one and not the other is not
+  // "answered" for one read and silent on the other.
+  var fin=lib.isFinalRound(round), sn=fin?has('.sn'):null, rf=fin?has('.redflag'):null;
+  return {put:put,done:fin?sn:has(''),redflag:rf,all:!asked||put.length===seats.length};
 }
+function seatsWord(n){ return n===1?'seat':'seats'; }
 function seatNote(round,seatId){ var q=path.join(runDir,'rounds',round,seatId+'.question.md'); return fs.existsSync(q)?lib.readText(q).trim():null; }
 // A long text condensed for the strip and the side column (Part 117, issue 180): verbatim when it fits
 // the cap, else cut at the last sentence end before the cap (or the last space) with an ellipsis.
@@ -270,7 +274,12 @@ function roundLine(round,condensed){
     parts[0]=(task.kind==='seat'?'seat lines to ':esc(lib.taskLine(task))+' · put to ')+a.put.map(function(s){var n=seatNote(round,s.id);return esc(s.id)+(n?' (“'+esc(n)+'”)':'');}).join(', ');
   }
   var r=lib.ratingLine(task,round); if(r)parts.push(esc(r));
-  parts.push(a.done.length+' of '+a.put.length+' seat'+(a.put.length===1?'':'s')+' answered');
+  // The two final reads are one count only when the same seats gave both: two equal totals from different seats
+  // are counted apart, each with its seats named, since the numbers alone would read as one group.
+  var ids=function(l){ return l.map(function(s){return s.id;}).join(', '); };
+  var apart=a.redflag&&ids(a.redflag)!==ids(a.done), who=apart&&a.redflag.length===a.done.length;
+  if(apart)parts.push('S/N from '+a.done.length+' of '+a.put.length+' '+seatsWord(a.put.length)+(who?' ('+esc(ids(a.done))+')':'')+', red flags from '+a.redflag.length+' of '+a.put.length+' '+seatsWord(a.put.length)+(who?' ('+esc(ids(a.redflag))+')':''));
+  else parts.push(a.done.length+' of '+a.put.length+' '+seatsWord(a.put.length)+' answered');
   return '<b>Round '+esc(round)+'</b> · '+parts.join(' · ');
 }
 
@@ -345,8 +354,8 @@ if(rounds.length){
       if(lib.isFinalRound(r)){
         var f=finalCell(s,r);
         var tr=function(x){return (x.truncated?' <span class="mark">truncated at '+esc(String(x.truncated.at))+' words</span>':'')+(x.stopped?' <span class="mark">'+esc(lib.stoppedMark(x.stopped))+'</span>':'');};
-        var snT=(f[0].missing?'<span class="missing">S/N missing</span>':f[0].ok?'S/N '+f[0].value+'%':'<span class="failed">S/N failed read</span>')+tr(f[0]);
-        var rfT=(f[1].missing?'<span class="missing">red flags missing</span>':f[1].ok?(f[1].value===0?'no red flags':f[1].value+' red flag'+(f[1].value===1?'':'s')):'<span class="failed">red-flag read failed</span>')+tr(f[1]);
+        var snT=(f[0].missing?'<span class="missing">'+(f[0].notAsked?'S/N not asked':'S/N missing')+'</span>':f[0].ok?'S/N '+f[0].value+'%':'<span class="failed">S/N failed read</span>')+tr(f[0]);
+        var rfT=(f[1].missing?'<span class="missing">'+(f[1].notAsked?'red flags not asked':'red flags missing')+'</span>':f[1].ok?(f[1].value===0?'no red flags':f[1].value+' red flag'+(f[1].value===1?'':'s')):'<span class="failed">red-flag read failed</span>')+tr(f[1]);
         html.push('<td class="num">'+snT+'<br>'+rfT+'</td>');
         return;
       }
@@ -355,8 +364,7 @@ if(rounds.length){
       else if(c.kind==='not-asked')html.push('<td class="num"><span class="missing" title="the round was put to other seats only">not asked</span></td>');
       else if(c.kind==='failed')html.push('<td class="num"><span class="failed" title="'+esc(c.title)+'">failed read</span>'+(c.mark?'<br><span class="mark">'+esc(c.mark)+'</span>':'')+'</td>');
       else if(c.kind==='critique')html.push('<td class="num critique"><span class="critique" title="'+esc(c.title)+'">critique</span>'+(c.mark?'<br><span class="mark">'+esc(c.mark)+'</span>':'')+'</td>');
-      // An invalid flip (issue 261): the reason stands in words under the mark, never in a title alone.
-      else html.push('<td class="num '+c.kind+'">'+c.text+(c.mark?'<br><span class="mark"'+(c.title?' title="'+esc(c.title)+'"':'')+'>'+esc(c.mark)+'</span>':'')+(c.kind==='flip-invalid'?'<span class="flip-why">'+esc(c.title)+'</span>':'')+'</td>');
+      else html.push('<td class="num '+c.kind+'">'+c.text+(c.mark?'<br><span class="mark"'+(c.title?' title="'+esc(c.title)+'"':'')+'>'+esc(c.mark)+'</span>':'')+'</td>');
     });
     var lr=latestRating(s);
     html.push('<td class="num">'+(lr?lr.rating+'/10':'—')+'</td></tr>');
@@ -372,7 +380,7 @@ if(rounds.length){
     seats.forEach(function(s){
       html.push('<tr><td>'+esc(lib.seatRowLabel(runDir,s,finalRounds,log))+'</td>'+finalRounds.map(function(r){
         var f=finalCell(s,r);
-        return '<td class="num">'+(f[0].missing?'<span class="missing">missing</span>':f[0].ok?f[0].value+'%':'<span class="failed">failed read</span>')+'</td><td class="num">'+(f[1].missing?'<span class="missing">missing</span>':f[1].ok?(f[1].value===0?'none':String(f[1].value)):'<span class="failed">failed read</span>')+'</td>';
+        return '<td class="num">'+(f[0].missing?'<span class="missing">'+(f[0].notAsked?'not asked':'missing')+'</span>':f[0].ok?f[0].value+'%':'<span class="failed">failed read</span>')+'</td><td class="num">'+(f[1].missing?'<span class="missing">'+(f[1].notAsked?'not asked':'missing')+'</span>':f[1].ok?(f[1].value===0?'none':String(f[1].value)):'<span class="failed">failed read</span>')+'</td>';
       }).join('')+'</tr>');
     });
     html.push('</tbody></table>');
@@ -442,23 +450,31 @@ if(tableRounds.length){
     var kind=c?c.kind:'unread';
     var badge, quote, fold='', ix='', whyLine='';
     if(!c){ badge='<span class="badge missing">Not yet read</span>'; quote='This seat has not been put to the draft yet.'; }
-    else if(c.kind==='missing'){ badge='<span class="badge missing">Missing</span>'; quote='No answer this round. Nothing stands in for it.'; if(c.why)whyLine='<p class="final why">'+esc(c.why)+'</p>'; }
+    else if(c.kind==='missing'){
+      badge='<span class="badge missing">Missing</span>'; quote='No answer this round. Nothing stands in for it.'; if(c.why)whyLine='<p class="final why">'+esc(c.why)+'</p>';
+      // A sound second pass with no first pass over it is still the seat's words: under the fold, with its heading.
+      var only=lib.crewPassOf(runDir,t.round,s.id,log);
+      if(only){
+        quote='No first-pass answer this round; nothing stands in for it. The seat\'s second pass is under the fold.';
+        fold='<div class="full"><div class="read"><p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(only.text)+'</div><button type="button" class="fold" aria-expanded="false">+ The second pass ('+only.words+' words)</button></div>';
+      }
+    }
     else if(c.kind==='failed'){
       badge='<span class="badge failed">Failed read'+(c.mark?'<span class="mark">'+esc(c.mark)+'</span>':'')+'</span>';
       quote='Failed read: '+c.reasons[0]+'.';
-      fold='<div class="full"><div class="read failed">'+read(c.answer)+'</div><button type="button" class="fold" aria-expanded="false">+ The failed read ('+c.words+' words)</button></div>';
+      // The failed read in full, and the seat's sound second pass under it when it gave one.
+      var after=lib.crewPassOf(runDir,t.round,s.id,log);
+      fold='<div class="full"><div class="read failed">'+read(c.answer)+(after?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(after.text):'')+'</div><button type="button" class="fold" aria-expanded="false">+ The failed read ('+c.words+' words'+(after?', then '+after.words+' to the crew':'')+')</button></div>';
     }else{
       badge=c.kind==='critique'
         ?'<span class="badge critique">'+(c.rewrite?(c.copy?'Rewrite · a copy of '+esc(c.copy.model)+'\'s':'Rewrite'):'Critique')+(c.mark&&!c.copy?'<span class="mark">'+esc(c.mark)+'</span>':c.mark&&c.copy&&c.mark!==lib.copyMark(c.copy)?'<span class="mark">'+esc(c.mark.replace(lib.copyMark(c.copy),'').replace(/^ · | · $/g,''))+'</span>':'')+'</span>'
         :'<span class="badge'+(c.rewrite||c.mark?'':' sr')+'">Rating '+c.rating+'/10'+(c.rewrite?' · rewrite':'')+(c.mark?'<span class="mark">'+esc(c.mark)+'</span>':'')+'</span>';
-      // An invalid flip (issue 261): the card says so in words, with the reason, under the seat's name.
-      if(c.kind==='flip-invalid')whyLine='<p class="final flip-why">The change from '+esc(String(c.from))+' is marked INVALID: '+esc(c.title)+'. The new number is the seat\'s own and is shown; no quote backs the change.</p>';
       // The corner index: the seat's own number, large, top-left and again bottom-right.
       if(c.rating!==null&&c.rating!==undefined)ix='<span class="ix tl" aria-hidden="true">'+c.rating+'<small>of 10</small></span><span class="ix br" aria-hidden="true">'+c.rating+'<small>of 10</small></span>';
-      quote=lib.verdictLine(c.answer,c.contract)||'(no words after the first line)';
+      quote=lib.verdictFrame(c.answer,c.contract);
       // The second pass of a first round (issue 88): under the read and in the spoken text.
       var crew=t?lib.crewPassOf(runDir,t.round,s.id,log):null;
-      var crewHtml=crew?'<p><strong>'+esc(lib.CREW_PASS_HEADING)+'</strong></p>'+read(crew.text):'';
+      var crewHtml=crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(crew.text):'';
       var spoken=lib.spokenPlain(c.answer,crew?crew.text:null);
       // Read aloud (issue 82): the answer as plain text in the page, the controls on the card; the
       // script below wires every card to the browser's speech synthesis, one seat at a time.

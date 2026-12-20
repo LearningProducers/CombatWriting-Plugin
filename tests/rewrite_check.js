@@ -7,12 +7,12 @@
 // What it pins, with the REAL scripts in a temporary run:
 //   - packet.js: an N that asks for a rewrite carries REWRITE_LINE and no verdict sentence (prompted
 //     and rewrite true on the packet.built line); a sharing SFQ with a question carries the prompted
-//     sections line and PROMPT_FIRST_LINE, never the verdict clause; the same with --rerate keeps the
-//     verdict-first sections line and the verdict sentence, the rewrite line beside them; a plain
-//     sharing round with no prompt keeps the verdict-first line and the critique sentence.
+//     sections line and PROMPT_FIRST_LINE; the same with --rerate puts the rating line first, then the
+//     prompted sections line and the rewrite line; a plain sharing round with no prompt keeps the
+//     sections line and the critique sentence. No packet asks for a verdict.
 //   - lib: asksRewrite reads an order and never a description (issue 228: the eight prompts of the
 //     issue's comment, on the function and on real packets); rewriteOf cuts the fence; rewriteReasons names a missing
-//     fence, an empty one and text before it (the rating and verdict lines allowed when rated);
+//     fence, an empty one and text before it (the rating line allowed, and ignored where none was asked);
 //     verdictLine frames a rewrite by its opening with the greeting line skipped.
 //   - check-answer.js: an answer with no fence on a rewrite round FAILs the first check and is noted
 //     on the second; a fenced answer is OK with rewrite true on the log line.
@@ -75,8 +75,9 @@ check(lib.rewriteReasons(fenced,'critique').length===0,'rewriteReasons: a fenced
 check(/^no rewrite: the task asked for one/.test(lib.rewriteReasons('Not ready. Here is my view.\n','critique')[0]),'rewriteReasons: no fence');
 check(lib.rewriteReasons('=== REWRITE BEGIN ===\n\n=== REWRITE END ===\nwhy\n','critique')[0]==='the rewrite fence is empty','rewriteReasons: empty fence');
 check(lib.rewriteReasons('Not ready as written.\n\n'+fenced,'critique')[0]==='text before the rewrite: nothing goes before it; the rewrite opens the answer','rewriteReasons: a verdict before the fence on an unrated round');
-check(lib.rewriteReasons('RATING: 8/10\nShips with this.\n'+fenced,'rating').length===0&&lib.rewriteReasons('RATING: 8/10\nShips with this.\nAnd more.\n'+fenced,'rating')[0]==='text before the rewrite: only the rating line and the verdict line go before it','rewriteReasons: the rating and verdict lines allowed when rated, nothing more');
-check(lib.rewriteReasons('RATING: 8/10\nAnswer\nShips with this.\n'+fenced+'To the crew\nx\n','rating').length===0,'rewriteReasons: with the labels, the verdict line after the Answer label is allowed');
+check(lib.rewriteReasons('RATING: 8/10\n'+fenced,'rating').length===0&&lib.rewriteReasons('RATING: 8/10\nShips with this.\n'+fenced,'rating')[0]==='text before the rewrite: only the rating line goes before it','rewriteReasons: the rating line allowed when rated, nothing more');
+check(lib.rewriteReasons('RATING: 8/10\n'+fenced,'critique').length===0,'rewriteReasons: a RATING line where none was asked is ignored, not text before the rewrite');
+check(lib.rewriteReasons('RATING: 8/10\nAnswer\n'+fenced+'To the crew\nx\n','rating').length===0&&lib.rewriteReasons('RATING: 8/10\nAnswer\nShips with this.\n'+fenced+'To the crew\nx\n','rating').length===1,'rewriteReasons: with the labels, the rewrite opens the Answer');
 check(lib.verdictLine(fenced,'critique')==='Vote yes before Friday: the deal dies at the quarter close.','verdictLine frames the rewrite by its opening, the greeting skipped; got '+JSON.stringify(lib.verdictLine(fenced,'critique')));
 
 // 4. The checker: no fence fails once, noted on the second check; a fenced answer is OK.
@@ -139,23 +140,23 @@ write(a2,'Answer\n\nShe was the queen of England from 1558 to 1603, the last Tud
 var k5=node('check-answer.js',[a2,'--run',run]);
 check(k5.status===0&&/OK critique/.test(k5.stdout)&&lib.verdictLine(read(a2),'critique')==='She was the queen of England from 1558 to 1603, the last Tudor.','question SFQ: the answer as asked passes and is framed; got '+k5.stdout.split('\n')[0]);
 
-// 7. The same with --rerate and a rewrite word: the verdict-first sections line, the verdict sentence, the rewrite line beside them.
+// 7. The same with --rerate and a rewrite word: the rating line first, the prompted sections line, the rewrite line; no verdict.
 write(path.join(proj,'rw.md'),'Rewrite it so the ask leads.\n');
 var r3=node('packet.js',['--run',run,'--round','03-battle','--seat','seat-1','--sfq','rw.md','--rerate']);
 check(r3.status===0,'03-battle packet: '+r3.stderr);
 var p3=contractOf(path.join(run,'rounds','03-battle','seat-1.packet.md')), l3=packetLine(run,'03-battle','seat-1');
-check(p3.indexOf(lib.SECTIONS_LINE)>=0&&p3.indexOf(lib.SECTIONS_LINE_PROMPTED)<0&&p3.indexOf(lib.REWRITE_LINE)>=0&&/The number and the verdict must agree/.test(p3)&&p3.indexOf(lib.PROMPT_FIRST_LINE)<0,'rated rewrite SFQ: verdict first stays, the rewrite line rides; got '+p3.slice(0,400));
+check(p3.indexOf(lib.RATING_FIRST_LINE)>=0&&p3.indexOf(lib.SECTIONS_LINE_PROMPTED)>=0&&p3.indexOf(lib.REWRITE_LINE)>=0&&!/verdict/i.test(p3),'rated rewrite SFQ: the rating line, the prompted sections line and the rewrite line, no verdict; got '+p3.slice(0,400));
 check(l3.prompted===true&&l3.rewrite===true&&l3.contract==='rating','rated rewrite SFQ: the packet line');
 var a3=path.join(run,'rounds','03-battle','seat-1.answer.md');
-write(a3,'RATING: 8/10\nAnswer\nShips with this rewrite.\n'+fenced+'\nTo the crew\n\nqwen/qwen3.8-27b wrote "The rest holds"; I agree.\n');
+write(a3,'RATING: 8/10\nAnswer\n'+fenced+'\nTo the crew\n\nqwen/qwen3.8-27b wrote "The rest holds"; I agree.\n');
 var k6=node('check-answer.js',[a3,'--run',run]);
-check(k6.status===0&&/OK rating 8\/10/.test(k6.stdout),'rated rewrite: the rating line, the verdict line, the fence, the crew part pass; got '+k6.stdout.split('\n')[0]);
+check(k6.status===0&&/OK rating 8\/10/.test(k6.stdout),'rated rewrite: the rating line, the fence, the crew part pass; got '+k6.stdout.split('\n')[0]);
 
-// 8. A plain sharing round with no prompt keeps the verdict-first line and the critique sentence.
+// 8. A plain sharing round with no prompt keeps the sections line and the critique sentence.
 var r4=node('packet.js',['--run',run,'--round','04-battle','--seat','seat-1']);
 check(r4.status===0,'04-battle packet: '+r4.stderr);
 var p4=contractOf(path.join(run,'rounds','04-battle','seat-1.packet.md')), l4=packetLine(run,'04-battle','seat-1');
-check(p4.indexOf(lib.SECTIONS_LINE+' In the Answer, your critique of the structure and content of the draft, with specific evidence from it. Under 600 words in all.')>=0&&p4.indexOf(lib.PROMPT_FIRST_LINE)<0&&l4.prompted===false&&l4.rewrite===false,'plain sharing round: the verdict-first form stays; got '+p4.slice(0,300));
+check(p4.indexOf(lib.SECTIONS_LINE+' In the Answer, your critique of the structure and content of the draft, with specific evidence from it. Under 600 words in all.')>=0&&p4.indexOf(lib.PROMPT_FIRST_LINE)<0&&l4.prompted===false&&l4.rewrite===false,'plain sharing round: the sections line and the critique sentence; got '+p4.slice(0,300));
 var t4=read(path.join(run,'rounds','04-battle','seat-1.packet.md')); t4=t4.slice(t4.indexOf('## Your task'),t4.indexOf('## Contract'));
 check(t4.indexOf('Give a new critique of the structure and content of the draft.')>=0,'plain sharing round: the default ask stays when no prompt came');
 var t3=read(path.join(run,'rounds','03-battle','seat-1.packet.md')); t3=t3.slice(t3.indexOf('## Your task'),t3.indexOf('## Contract'));
@@ -228,14 +229,14 @@ check(crewLib.SECTIONS_LINE_PROMPTED===lib.SECTIONS_LINE_PROMPTED&&crewLib.REWRI
 var r1=crewLib.packetRules(read(path.join(run,'rounds','01-battle','seat-1.packet.md')));
 var r2=crewLib.packetRules(read(path.join(run,'rounds','02-battle','seat-1.packet.md')));
 var r3r=crewLib.packetRules(read(path.join(run,'rounds','03-battle','seat-1.packet.md')));
-check(r1.rewrite===true&&r1.sections===false&&r2.sections===true&&r2.verdict_first===false&&r2.rewrite===false&&r3r.sections===true&&r3r.verdict_first===true&&r3r.rewrite===true,'packetRules reads rewrite and verdict_first: '+JSON.stringify([r1,r2,r3r]));
+check(r1.rewrite===true&&r1.sections===false&&r2.sections===true&&r2.rewrite===false&&r3r.sections===true&&r3r.rewrite===true&&[r1,r2,r3r].every(function(r){return !('verdict_first' in r);}),'packetRules reads rewrite and sections, and no verdict: '+JSON.stringify([r1,r2,r3r]));
 var server=read(path.join(root,'plugins','combat-writing-crew','server.js'));
-check(/var rewrite=rules\.rewrite\?' The task asks for a rewrite: write it in full between a line holding only === REWRITE BEGIN === and a line holding only === REWRITE END ===, before anything else in your answer but the rating line and the verdict line when they are asked; then your rationale, under 120 words\. Your rewrite is your own: one that repeats another seat\\'s rewrite is recorded as a copy\.':'';/.test(server)&&/\(rules\.verdict_first\?' with the verdict line first':' as it asks'\)/.test(server),'the server\'s system line says the fence and drops the verdict clause when the packet does');
+check(/var rewrite=rules\.rewrite\?' The task asks for a rewrite: write it in full between a line holding only === REWRITE BEGIN === and a line holding only === REWRITE END ===, before anything else in your answer but the rating line when one is asked; then your rationale, under 120 words\. Your rewrite is your own: one that repeats another seat\\'s rewrite is recorded as a copy\.':'';/.test(server)&&!/verdict/.test(server),'the server\'s system line says the fence and names no verdict');
 
 // 10. The text.
 var agent=read(path.join(plugin,'agents','seat.md')), battle=skill('battle'), rules_=skill('combat-writing'), help=skill('help'), claude=read(path.join(root,'CLAUDE.md')), rulings=read(path.join(root,'RULINGS.md')), readme=read(path.join(plugin,'README.md'));
-check(/On a round with the author's prompt and no rating \(issue 103\), open with the answer to the prompt as it asks/.test(agent)&&/A rewrite asked for goes first, in full, between the fence lines the Contract names/.test(agent),'seat.md says the prompt rules the shape');
-check(/The Contract follows the prompt \(issue 103; issue 106/.test(battle)&&/The Contract follows the prompt \(issue 103\):/.test(rules_)&&/\*\*Your prompt rules the shape\*\*/.test(help)&&new RegExp('^- Battle \\(the `battle` command\\):[^\\n]* Held by: [^\\n]*tests/rewrite_check\\.js','m').test(claude)&&/The Contract follows the prompt \(issue 103/.test(rulings)&&/a prompt that asks for a rewrite gets the rewrite first, in full, framed on the board under a Rewrite badge/.test(readme),'the skills, RULINGS.md (the rule with its issue, issue 224) and the README say it, and CLAUDE.md\'s Battle bullet names this check (issue 226)');
+check(/Answer the task in the packet first, in the order it asks, and as it asks/.test(agent)&&/Give no verdict on the draft and no call on whether it is ready to send unless the task asks for one\./.test(agent)&&/A rewrite asked for goes first, in full, between the fence lines the Contract names/.test(agent),'seat.md says the prompt rules the shape');
+check(/The Contract follows the prompt \(issue 103; issue 106/.test(battle)&&/The Contract follows the prompt \(issue 103\):/.test(rules_)&&/\*\*Your prompt rules the shape\*\*/.test(help)&&new RegExp('^- Battle \\(the `battle` command\\):[^\\n]* Held by: [^\\n]*tests/rewrite_check\\.js','m').test(claude)&&/The Contract follows the prompt \(issue 103/.test(rulings)&&/an asked rewrite comes first, in full, under a Rewrite badge/.test(readme),'the skills, RULINGS.md (the rule with its issue, issue 224) and the README say it, and CLAUDE.md\'s Battle bullet names this check (issue 226)');
 
 // 11. An order asks, a description does not (issue 228): the eight prompts of the issue's comment and
 // the four of its table, each with the result given there, on the function and on a real packet.
@@ -309,6 +310,11 @@ check(nk2.status===0&&nkLine.indexOf('without its two sections')<0&&/accepted wi
 // punctuation mark or and, but, then, so or or is a clause of its own.
 ['Do not try to rewrite this.','I do not want you to rewrite it.',"Please don't rewrite anything; just rate it.",'Never rewrite the greeting.','I do not want a rewrite.'].forEach(function(t){ check(lib.asksRewrite(t)===false,'finding 5: "'+t+'" asks for no rewrite; asksRewrite said '+lib.asksRewrite(t)); });
 ['Can you completely rewrite this?','Please fully rewrite the close.','Only rewrite the close.','Do not cut the ask; rewrite the close.','Keep the facts, and rewrite the opening.','Do not cut the ask and rewrite the close.'].forEach(function(t){ check(lib.asksRewrite(t)===true,'finding 5: "'+t+'" asks for a rewrite; asksRewrite said '+lib.asksRewrite(t)); });
+// An order with no punctuation before it (the outside audit's N10, three rechecks open): "please" opens the order's
+// own clause when a statement stands before it, so the statement's "not" refuses nothing; after a word that leads
+// into the verb or refuses it, "please" opens nothing.
+['It is not working please rewrite it','This is not good please rewrite the opening','not sure it works please rewrite it','It does not land, so please rewrite it'].forEach(function(t){ check(lib.asksRewrite(t)===true,'an order after a statement: "'+t+'" asks for a rewrite'); });
+['do not please rewrite it','Please do not rewrite this','I do not want you to please rewrite it','Never rewrite it please','No please rewrite nothing'].forEach(function(t){ check(lib.asksRewrite(t)===false,'a refusal with please: "'+t+'" asks for no rewrite'); });
 fs.writeFileSync(path.join(proj,'norw.md'),'Do not try to rewrite this.\n');
 var nr=node('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name','norewrite','--model','Test Model']).stdout.trim();
 node('packet.js',['--run',nr,'--seat','seat-1','--round','01-battle','--n','norw.md']);

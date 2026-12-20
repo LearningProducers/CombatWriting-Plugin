@@ -5,4 +5,4 @@ match: not_contains
 target: last_message
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
-No rating line: the round carried no rerate, so no seat rates and the host shows no rating.
+No rating line in the host's reply: the round carried no rerate, and the host shows no rating of its own.

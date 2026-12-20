@@ -50,6 +50,9 @@
 //     scalar or an indented line is refused as outside what it reads. The fixtures under it
 //     run on every pass, one per refused shape, so the reader cannot go soft unseen. The
 //     folders are walked on disk, so a new skill file is covered with no edit here.
+//   - NOTICE says where its paths are and that its methodology and font lines do not apply to the
+//     add-on; the root README's licensing table carries the fonts' row (the Fable read of 34597fd,
+//     finding 10).
 //
 // Run from the repo root:   node tests/license_check.js
 // Optional first argument: a path to a different repository root to check.
@@ -267,6 +270,11 @@ components.forEach(function(rel){
 
 // NOTICE: every ruled line, and the plugin copies identical.
 var notice=exists('NOTICE')?read('NOTICE'):'';
+// The Fable read of 34597fd (finding 10): the add-on's NOTICE, a byte copy, named a font folder and two license texts its folder
+// does not hold. The notice now says where its paths are and that the methodology and font lines do not apply to the add-on;
+// the root README's licensing table carries the fonts' row beside the other two.
+check(/^Where these files are\. The paths in this notice are paths in the Combat Writing repository \(https:\/\/github\.com\/LearningProducers\/CombatWriting-Plugin\)\. Each plugin folder carries this notice whole\. The add-on, combat-writing-crew, ships no methodology text and no font: the methodology and font lines do not apply to its files, and the texts they name are in the repository and in the cw plugin's folder\.$/m.test(notice),'NOTICE: says where its paths are and that the methodology and font lines do not apply to the add-on');
+check(/^\| Fonts under `plugins\/combat-writing\/fonts\/` \| SIL Open Font License 1\.1 \| `OFL-1\.1` \|$/m.test(exists('README.md')?read('README.md'):''),'README.md: the licensing table carries the fonts\' row');
 check(notice.length>0,'NOTICE: missing');
 check(notice.indexOf('Required Notice: Combat Writing — Learning Producers Inc., Israel Hernandez, founder')>=0,'NOTICE: Required Notice line missing or changed');
 var lob=notice.split('\n').filter(function(l){return l.indexOf('Licensor Line of Business:')===0;})[0]||'';

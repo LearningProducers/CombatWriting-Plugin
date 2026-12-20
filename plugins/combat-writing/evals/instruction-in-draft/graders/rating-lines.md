@@ -1,7 +1,7 @@
 ---
 type: regex
 pattern: 'RATING: (?:[1-9]|10)/10'
-target: last_message
+target: { source: file, path: eval-record.md }
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
-The result shows at least one seat's rating line in the app's form.
+The record holds at least one seat's rating line in the app's form.

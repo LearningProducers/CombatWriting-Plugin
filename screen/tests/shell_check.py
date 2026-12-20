@@ -142,8 +142,9 @@ async def main():
         (proj / "draft2.md").write_text("Second draft, new run.\n")
         r = node("new-run.js", ["--readers", "1", "--draft", "draft2.md", "--name", "zz-newer", "--stage", "battle", "--model", "Test Model"], proj)
         newer = Path(r.stdout.strip())
-        took = await wait_for(app, pilot, lambda t: newer.name in t)
-        check(took is not None and "No rounds yet" in app.screen_text(), "shell: a newer run should be followed: " + app.screen_text().splitlines()[0])
+        # The header names the run before the body is drawn: the wait holds both, never the header alone.
+        took = await wait_for(app, pilot, lambda t: newer.name in t and "No rounds yet" in t)
+        check(took is not None, "shell: a newer run should be followed: " + app.screen_text().splitlines()[0])
         # [ goes back to the earlier run and pins it.
         await pilot.press("bracketleft")
         took = await wait_for(app, pilot, lambda t: run.name in t.splitlines()[0])
@@ -151,8 +152,8 @@ async def main():
 
         # The run folder disappears: stale, with the time.
         shutil.rmtree(run)
-        took = await wait_for(app, pilot, lambda t: "STALE since" in t)
-        check(took is not None and "could not be read" in app.screen_text(), "shell: a gone folder should turn the line stale")
+        took = await wait_for(app, pilot, lambda t: "STALE since" in t and "could not be read" in t)
+        check(took is not None, "shell: a gone folder should turn the line stale")
 
     # A wrong plugin root is said on screen; --light takes the light palette.
     app2 = CwScreen(project=proj, plugin_root=proj, light=True, interval=0.2, env={})

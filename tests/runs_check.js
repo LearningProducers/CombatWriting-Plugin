@@ -21,6 +21,9 @@
 //     sparring and champion skills read `run:` as a folder or a word; the help has "Returning and
 //     starting fresh", the command and the topic; the rules skill, both READMEs and CLAUDE.md name
 //     the seventh command and the runs script.
+//   - runs.js --pick names a run left after a debate as the sparring stage and one left after the
+//     final reads as the battle stage, so every stage is one the runs skill names (the Fable read of
+//     34597fd, finding 6).
 //
 // Run from the repo root:   node tests/runs_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -58,7 +61,7 @@ var r2=node('new-run.js',['--draft','draft.md','--name','second','--stage','spar
 var run2=r2.stdout.trim();
 check(r1.status===0&&r2.status===0,'two runs made');
 // Round and ship the second.
-node('packet.js',['--run',run2,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',run2,'--round','01-sparring','--seat','seat-1']);
 fs.writeFileSync(path.join(run2,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nShips as is.\n');
 fs.writeFileSync(path.join(proj,'ship.md'),'email to the board\n');
 var sh=node('champion.js',['--run',run2,'--kind','shipped','--file','ship.md','--at','2026-10-31T12:00:00Z']);
@@ -99,7 +102,7 @@ var run3=r3.stdout.trim();
 node('packet.js',['--run',run3,'--round','01-battle','--seat','seat-1']);
 var r4=node('new-run.js',['--draft','draft.md','--name','fourth','--stage','sparring','--model','Test Model']);
 var run4=r4.stdout.trim();
-node('packet.js',['--run',run4,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',run4,'--round','01-sparring','--seat','seat-1']);
 var pk=node('runs.js',['--pick']);
 var picked=JSON.parse(pk.stdout);
 check(pk.status===0&&picked.length===3&&picked.every(function(e){return e.id&&e.slug&&e.dir&&e.label===e.slug&&typeof e.description==='string'&&e.stage&&e.active;}),'runs.js --pick: a JSON array of the open runs with id, slug, dir, label, description, stage, active: '+pk.stdout);
@@ -118,6 +121,12 @@ check(pe.status===0&&pe.stdout==='[]\n','runs.js --pick on an empty project: [] 
 fs.rmSync(emptyRoot,{recursive:true,force:true});
 var before3=read(path.join(run3,'log.jsonl')); node('runs.js',['--pick']);
 check(read(path.join(run3,'log.jsonl'))===before3,'runs.js --pick logs nothing');
+// The Fable read of 34597fd (finding 6): a run left after a debate or the final reads gave the stage `debate` or `final`, which
+// the runs skill has no rule for. A debate is a sparring round and the final reads are battle's, so --pick names those two stages.
+fs.mkdirSync(path.join(run4,'rounds','02-debate'),{recursive:true}); fs.mkdirSync(path.join(run3,'rounds','02-final'),{recursive:true});
+var pkd=JSON.parse(node('runs.js',['--pick']).stdout), byId={}; pkd.forEach(function(e){byId[e.id]=e;});
+check(byId[path.basename(run4)]&&byId[path.basename(run4)].stage==='sparring'&&byId[path.basename(run3)]&&byId[path.basename(run3)].stage==='battle','runs.js --pick: a debate round is the sparring stage and a final round the battle stage: '+pkd.map(function(e){return e.slug+'='+e.stage;}).join(' '));
+check(pkd.every(function(e){return ['sparring','battle','none'].indexOf(e.stage)>=0;}),'runs.js --pick: every stage is one the runs skill names');
 
 // 3. The Next line names the run.
 var n2=node('render-record.js',['--run',run2,'--next']);
@@ -149,6 +158,16 @@ var claude=read(path.join(root,'CLAUDE.md')), rulings=read(path.join(root,'RULIN
 check(/`\/cw:help`, `\/cw:briefs` and `\/cw:runs`;/.test(claude)&&/The seven commands are skills/.test(claude)&&/briefs\.js, runs\.js,/.test(claude)&&new RegExp('^- The Next picker:[^\\n]* Held by: [^\\n]*tests/runs_check\\.js','m').test(claude)&&/The runs and the way back \(Part 85, 2026-10-31/.test(rulings),'CLAUDE.md: the seventh command, the script, and the Next picker bullet names this check (issue 226); RULINGS.md (issue 224): the ruling');
 check(/the seven commands/.test(read(path.join(root,'README.md'))),'the root README says seven commands');
 
+// Item 16 (Astra's report on 10d4ea3): two runs made in one minute share the minute in their ids, so the listing sorted
+// them by name: zulu, made first, came before alpha. Newest first is by when each run was made.
+(function(){
+  var p16=fs.mkdtempSync(path.join(os.tmpdir(),'cw-runs16-'));
+  fs.writeFileSync(path.join(p16,'d.md'),'Dear board, buy it.\n');
+  ['zulu','alpha'].forEach(function(slug){ node('new-run.js',['--root',p16,'--draft',path.join(p16,'d.md'),'--name',slug,'--no-brief'],p16); });
+  var ids=lib.listRunSummaries(p16).map(function(x){return x.slug;});
+  check(ids.join()==='alpha,zulu','item 16: newest first is by when the run was made, alpha (made last) first; got '+ids.join());
+  fs.rmSync(p16,{recursive:true,force:true});
+})();
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'runs_check: '+failures.length+' failure(s), ':'runs_check: all passed, ')+passes+' checks');

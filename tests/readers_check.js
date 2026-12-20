@@ -45,6 +45,8 @@
 //     READMEs, the method text and its mirror, the plugin map and the scripts' printed lines; a
 //     --model-2 that is the session's own model is no pick (start: session, no Models line); the
 //     crew_note and the three lines seats.js prints say the default the same way.
+//   - The new-run line of the three skills offers --model-2 or --readers 1, never both, and the
+//     sentence under it says --readers 1 takes no --model-2 (the Fable read of 34597fd, finding 4).
 // Run from the repository root:   node tests/readers_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
 
@@ -232,7 +234,9 @@ check(/The crew is the two fresh readers\. Next:/.test(help),'help: the not-inst
 // The skills.
 ['battle','sparring','strategy'].forEach(function(s){
   var skill=read(path.join(plugin,'skills',s,'SKILL.md'));
-  check(/new-run\.js [^\n]*--session-model "<the model this session runs on>" \[--model "<the pick for seat-1>"\] --model-2 "<the second most capable model your agent tool offers, or the pick for seat-2>" \[--readers 1\]/.test(skill),s+': the new-run line should carry --session-model, the seat-1 pick, --model-2 and --readers 1');
+  check(/new-run\.js [^\n]*--session-model "<the model this session runs on>" \[--model "<the pick for seat-1>"\] \[--model-2 "<the second most capable model your agent tool offers, or the pick for seat-2>" \| --readers 1\]/.test(skill),s+': the new-run line should carry --session-model, the seat-1 pick, and --model-2 or --readers 1, never both');
+  // The Fable read of 34597fd (finding 4): new-run.js refuses --model-2 beside --readers 1, so the line offers one or the other.
+  check(/`seat-1` alone with `--readers 1`, which takes no `--model-2`/.test(skill),s+': the sentence under the new-run line says --readers 1 takes no --model-2');
   check(skill.indexOf('the first model your agent tool lists')<0,s+': the old seat-1 default is gone');
 });
 // Seat-2's default (issue 194): the sentence in every skill that states it; the list's order gone from every surface.

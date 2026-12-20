@@ -19,15 +19,18 @@
 // not judge it: until this rule the bare name was taken for the reader, here and with no Node.
 //
 // THE FILTER (issue 261). The command in hooks.json opens with one `sed` that reads the hook
-// input and prints it, a line number first, only when it holds the letters `cw:seat` or the
-// characters `\u00`, the way JSON writes a character as an escape; the shell reads that first
-// line and starts Node only when there was one. The `sed`, and the `grep` of a machine with no
+// input and prints it, a line number first, only when it holds the reader's name between double
+// quotes, `"cw:seat"`: the value of `agent_type` on a reader's own call and of `subagent_type` at
+// its start, however the colon before it is spaced. A call of the person's holds it so only when
+// one of its values is exactly the name or ends with it right after a double quote, because JSON
+// writes a quote inside a value with a backslash before it. The shell reads that first line and
+// starts Node only when there was one. The `sed`, and the `grep` of a machine with no
 // Node, run under LC_ALL=C, on bytes: under a UTF-8 locale `sed` stops on a byte that is no UTF-8
 // and prints nothing, and `grep` finds nothing in such input, so a reader's call that held one
 // would have passed unjudged. So a call that names no reader starts no Node
 // process: measured on one machine, about 6 ms where the two Node processes cost about 50. What
-// the filter is trusted on: that the host writes the reader's name in the input as plain letters,
-// or as escapes of that form, which this file reads and `sed` cannot. Measured on the Claude Code
+// the filter is trusted on: that the host writes the reader's name in the input as plain letters
+// between double quotes; a name written with escapes (`\u0063w:seat`) would pass unjudged. Measured on the Claude Code
 // version in START_READ_ON: the input is one line of compact JSON, the name in plain letters. An
 // input that held the name in any other spelling would pass the filter unjudged, and a filter
 // that printed nothing because it failed passes the call as one that found nothing does; the
@@ -90,8 +93,8 @@
 // call through, as before). The
 // host cannot tell a seat from any other caller there. What keeps that from the person's own
 // calls is THE FILTER: this file is started only for a call whose input holds the reader's name
-// or a character written as a `\u00` escape, so a file that cannot be read, or that stops on an error,
-// stops a reader's call and a call of the person's that holds one of those, and no other. Before
+// between double quotes, so a file that cannot be read, or that stops on an error,
+// stops a reader's call and a call of the person's that holds it so, and no other. Before
 // the filter it stopped every Read, every Write and every start of an agent. A machine with no
 // Node on the PATH is not such a failure (issue 255): behind the filter the command asks whether
 // node runs (`node --version`, so a node on the PATH that cannot run counts as none), and when
@@ -151,9 +154,9 @@
 var fs=require('fs'), path=require('path');
 
 // The Claude Code version the live proof last ran on (tests/seat_scope_live.js). One copy.
-var PROVED_ON='2.1.346';
+var PROVED_ON='2.1.353';
 // The Claude Code version the start call's shape was read on, from a real session's hook input. One copy.
-var START_READ_ON='2.1.346';
+var START_READ_ON='2.1.353';
 var START_TOOLS=['Agent','Task'];
 // The plugin's reader, by its one name: the plugin's name, a colon, the agent file's name. One copy.
 var SEAT_TYPE='cw:seat';
@@ -354,7 +357,9 @@ function judgeStart(input){
 // The sweep, for the session start (hooks/session-start.js requires this file for it and nothing
 // else of it runs there): every session's folder past its days, none of them this caller's.
 if(require.main!==module){
-  module.exports={sweepAll:function(dataDir){ if(typeof dataDir==='string'&&path.isAbsolute(dataDir)&&plainDir(path.join(dataDir,KEPT_IN)))sweep(path.join(dataDir,KEPT_IN),null); },KEPT_IN:KEPT_IN,KEPT_DAYS:KEPT_DAYS,SWEPT_AT_ONCE:SWEPT_AT_ONCE};
+  module.exports={sweepAll:function(dataDir){ if(typeof dataDir==='string'&&path.isAbsolute(dataDir)&&plainDir(path.join(dataDir,KEPT_IN)))sweep(path.join(dataDir,KEPT_IN),null); },KEPT_IN:KEPT_IN,KEPT_DAYS:KEPT_DAYS,SWEPT_AT_ONCE:SWEPT_AT_ONCE,
+    // For hooks/seat-stop.js: a seat's record, found and read by the one rule this file keeps.
+    SEAT_TYPE:SEAT_TYPE,ID:ID,recordsOf:recordsOf,readRecord:readRecord,plainDir:plainDir};
   return;
 }
 // A fault in this file's own code is answered here and never left to the host, whose onFailure

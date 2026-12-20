@@ -32,6 +32,9 @@
 //     plugins/, tests/, .github/ or screen/ (folders whose names open with a dot are not entered) marks a
 //     quoted span as the words a decision was made in (the markers are listed below). CLAUDE.md
 //     is held like the rest since its two such spans were restated on the owner's word (issue 252).
+//   - The add-on's README names the provider seats measured live and says the rest have no live
+//     answer recorded; the ollama_model text and the README row say the seat is off only when the
+//     variable OLLAMA_MODEL names no model either (the Fable read of 34597fd, findings 12 and 8).
 //
 // Run from the repo root:   node tests/truth_pages_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -183,6 +186,10 @@ check(!!declared&&JSON.stringify(declared)===JSON.stringify(hosts.slice().sort()
 // where the model is named, must not promise for Ollama that nothing leaves the machine.
 var ollamaText=String(((crew.userConfig||{}).ollama_model||{}).description||'');
 check(ollamaText.length>0&&!/nothing leaves/i.test(ollamaText)&&/to localhost only/.test(ollamaText)&&/is Ollama's/.test(ollamaText),'the add-on\'s plugin.json: the ollama_model text must say the packet goes to localhost only and that what Ollama does with it is Ollama\'s, and must not say nothing leaves the machine: '+JSON.stringify(ollamaText));
+// The Fable read of 34597fd (finding 12): the README says which provider seats were measured live and that the rest have no live answer recorded.
+check(/^Measured live: the two Groq seats, on real rounds \(2026-10-24 to 2026-10-27, the measurements under Rate limits and size\)\. Every other provider has no live answer recorded in this repository, and the tests run it against a fake server on localhost\. Each is sent the same request body, with `max_tokens` and a temperature of 0\.3, and one whose API refuses that body shows as missing every round, with the provider's reason\.$/m.test(crewReadme)&&/temperature:0\.3/.test(read(PLUGINS[1]+'/server.js')),'the add-on README: which provider seats were measured live, the rest named as having no live answer recorded');
+// The Fable read of 34597fd (finding 8b): the server reads OLLAMA_MODEL when the option is empty, so empty alone does not turn the seat off.
+check(/Empty leaves the Ollama seat off, unless the variable OLLAMA_MODEL names a model\./.test(ollamaText)&&/`ollama_model` or `OLLAMA_MODEL`; off when both are empty/.test(crewReadme),'the ollama_model text and the add-on README: empty leaves the seat off only when OLLAMA_MODEL is unset too');
 manifests.forEach(function(m,i){ check(!/nothing leaves your machine|never leaves your machine/i.test(JSON.stringify(m)),PLUGINS[i]+'/.claude-plugin/plugin.json: says nothing leaves your machine; a manifest says where the plugin sends and no more'); });
 check(/What Ollama does with a packet is Ollama's\./.test(privacy),'PRIVACY.md: must say that what Ollama does with a packet is Ollama\'s');
 check(!!cw.network&&Array.isArray(cw.network.hosts)&&cw.network.hosts.length===0,'the cw plugin\'s plugin.json: network.hosts must be an empty list, the plugin reaches no host: '+JSON.stringify(cw.network));
@@ -437,13 +444,13 @@ check(!/uses Read and Write only, reads two files/.test(fenceSrc)&&/no other too
   var d=(/^description: (.+)$/m.exec(read(PLUGINS[0]+'/skills/'+n+'/SKILL.md'))||[])[1]||'';
   check(/ends with a picker for the next round, unless you switched it off\./.test(d)&&!/ends with a picker for the next round\./.test(d),PLUGINS[0]+'/skills/'+n+'/SKILL.md: its description must not say every result ends with a picker without the off switch');
 });
-// The wait (issue 261): a hook cannot say a line before it ends, so the two round skills hand the host one line for the shell
+// The wait (issue 261): a shell call shows no line before it ends, so the two round skills hand the host one line for the shell
 // call that runs the four result scripts, the same words in both. It is the host's writing; this holds only that the skills ask.
-var WAIT_LINE='give the shell call that runs these four scripts the description "Combat Writing: showing the result (on a Mac the voices can take up to a minute)"';
-['battle','sparring'].forEach(function(n){ check(read(PLUGINS[0]+'/skills/'+n+'/SKILL.md').split(WAIT_LINE).length===2,PLUGINS[0]+'/skills/'+n+'/SKILL.md: must ask the host once for the one line the person reads while the hook renders the voices'); });
+var WAIT_LINE='give the shell call that runs these four scripts the description "Combat Writing: showing the result (with voices on, a Mac can take up to a minute)"';
+['battle','sparring'].forEach(function(n){ check(read(PLUGINS[0]+'/skills/'+n+'/SKILL.md').split(WAIT_LINE).length===2,PLUGINS[0]+'/skills/'+n+'/SKILL.md: must ask the host once for the one line the person reads while the shell renders the voices'); });
 // A fence that cannot load (issue 261, and the first fresh read of it: the listing README lagged the root README here).
 // Both READMEs say whose call is stopped when the fence's script is reached and fails: a reader's, or one of the person's
-// that holds the reader's name or a character written as a \u00 escape; neither says "yours included" of every matched call.
+// that holds the reader's name in double quotes; neither says "yours included" of every matched call.
 // Issue 270: the two READMEs were cut to short pages; the sentence stands whole on the map page, in the fence's own table,
 // and neither README may say again that every matched call of the person's is stopped.
 ['README.md',PLUGINS[0]+'/README.md'].forEach(function(rel){
@@ -451,7 +458,7 @@ var WAIT_LINE='give the shell call that runs these four scripts the description 
 });
 ['docs/plugin-map.md'].forEach(function(rel){
   var t=read(rel);
-  check(/when the fence's script is reached and then fails \(it cannot be read, or it stops on an error\) Claude Code stops the call it was asked about, where it would have let it through, and a hook that runs past its five seconds stops that one call: a reader's call, or a call of yours that holds the reader's name or a character written as a `\\u00` escape/.test(t)&&!/a Read, a Write or a start of an agent, yours included, where it would have let it through/.test(t),rel+': must say a fence that is reached and fails stops a reader\'s call or a call of yours that holds the reader\'s name or a character written as a \\u00 escape, and no longer that it stops every Read, Write and start of an agent, yours included');
+  check(/when the fence's script is reached and then fails \(it cannot be read, or it stops on an error\) Claude Code stops the call it was asked about, where it would have let it through, and a hook that runs past its five seconds stops that one call: a reader's call, or a call of yours that holds the reader's name in double quotes/.test(t)&&!/a Read, a Write or a start of an agent, yours included, where it would have let it through/.test(t),rel+': must say a fence that is reached and fails stops a reader\'s call or a call of yours that holds the reader\'s name in double quotes, and no longer that it stops every Read, Write and start of an agent, yours included');
 });
 // The table's own heading (issue 261: no check held it): the four columns the rows above are read by, then the rule line.
 var faceHead=faceH2.length>2?faceLines.slice(faceH2[1],faceH2[2]).filter(function(l){ return /^\|/.test(l); }).slice(0,2):[];
@@ -568,7 +575,7 @@ check(/no reader of the plugin is started, except in the two cases above where `
 [PLUGINS[0]+'/README.md','README.md'].forEach(function(rel){
   check(!/no fresh reader is started/.test(read(rel))&&!/no reader of the plugin is started/.test(read(rel)),rel+': says no fresh reader is started with no Node, which does not hold where `sed` or `grep` is found and then fails; the cases stand on the map page');
 });
-check(/^\| No Node on the PATH, or a `node` that does not run \| None of the three hooks runs, and no command of the plugin runs\./m.test(mapNow),'docs/plugin-map.md: the row for a machine with no Node must say that none of the three hooks runs and no command of the plugin runs');
+check(/^\| No Node on the PATH, or a `node` that does not run \| None of the four hooks runs, and no command of the plugin runs\./m.test(mapNow),'docs/plugin-map.md: the row for a machine with no Node must say that none of the four hooks runs and no command of the plugin runs');
 check(/^\| No Node, on a machine that also has no `grep` \| A Read, a Write and a start of an agent are refused\. \|$/m.test(mapNow),'docs/plugin-map.md: the second exception with no Node must stand in a row of its own: on a machine that also has no `grep`, a Read, a Write and a start of an agent are refused');
 check(/the fence refuses the plugin's reader \(except in the two cases above, where `sed` or `grep` is found and then fails\), and nothing of the person's own work is stopped/.test(mapNow)&&!/the fence refuses the plugin's reader, and nothing of the person's own work/.test(mapNow),'docs/plugin-map.md: "the fence refuses the plugin\'s reader" must carry its exception in the same sentence: the two cases above, where `sed` or `grep` is found and then fails');
 check(/a start of a fresh reader is refused with a line that names Node \(but in the two cases just named, where `sed` or `grep` is found and then fails\), and the session start has said so/.test(rulesNow)&&!/refused with a line that names Node, and the session start has said so/.test(rulesNow),PLUGINS[0]+'/skills/combat-writing/SKILL.md: "a start of a fresh reader is refused with a line that names Node" must carry its exception in the same sentence');
@@ -581,9 +588,9 @@ check(!/the fence says nothing/.test(rulesNow)&&!/no error is shown/.test(rulesN
 // from the runner and the hooks.
 var liveSection=(read('docs/directory-checklist.md').split(/^## The live proofs[^\n]*\n/m)[1]||'').split(/^\| Item \|/m)[0];
 var provedFiles=require('./live_all.js').PROVED_FILES;
-check(provedFiles.length===6&&provedFiles.every(function(f){ return /^(?:hooks\/[a-z.-]+|agents\/seat\.md)$/.test(f); })&&/require\('\.\.\/scripts\/lib\.js'\)/.test(read(PLUGINS[0]+'/hooks/session-start.js'))&&['speak.js','render-board.js','render-record.js'].every(function(s){ return read(PLUGINS[0]+'/hooks/show-result.js').indexOf("path.join(scripts,'"+s+"')")>=0; }),'the test\'s own ground: the record\'s hash is over six files, five under hooks/ and agents/seat.md, none under scripts/, and two of the hooks use files under scripts/ (session-start.js loads lib.js; show-result.js starts speak.js, render-board.js and render-record.js); the hash is over '+JSON.stringify(provedFiles));
-check(/anyone can compute from those six files with no proof run/.test(liveSection)&&/cannot tell a line written after a pass from one written with none/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say what the record is: a hash anyone can compute from the six files with no proof run, so the check cannot tell a line written after a pass from one written with none');
-check(/and not `scripts\/`, which two of the hooks use/.test(liveSection)&&/a change under `scripts\/` does not fail the check/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say the hash does not cover `scripts/`, which two of the hooks use, so a change there does not fail the check');
+check(provedFiles.length===7&&provedFiles.every(function(f){ return /^(?:hooks\/[a-z.-]+|agents\/seat\.md)$/.test(f); })&&/require\('\.\.\/scripts\/lib\.js'\)/.test(read(PLUGINS[0]+'/hooks/session-start.js'))&&/require\('\.\.\/scripts\/lib\.js'\)/.test(read(PLUGINS[0]+'/hooks/seat-stop.js'))&&read(PLUGINS[0]+'/hooks/show-result.js').indexOf("path.join(scripts,'render-record.js')")>=0&&!/speak\.js'|render-board\.js'/.test(read(PLUGINS[0]+'/hooks/show-result.js')),'the test\'s own ground: the record\'s hash is over seven files, six under hooks/ and agents/seat.md, none under scripts/, and three of the hooks use files under scripts/ (session-start.js and seat-stop.js load lib.js; show-result.js starts render-record.js, and neither speak.js nor render-board.js); the hash is over '+JSON.stringify(provedFiles));
+check(/anyone can compute from those seven files with no proof run/.test(liveSection)&&/cannot tell a line written after a pass from one written with none/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say what the record is: a hash anyone can compute from the seven files with no proof run, so the check cannot tell a line written after a pass from one written with none');
+check(/and not `scripts\/`, which three of the hooks use/.test(liveSection)&&/a change under `scripts\/` does not fail the check/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say the hash does not cover `scripts/`, which three of the hooks use, so a change there does not fail the check');
 check(/never to the Claude Code on the machine/.test(liveSection)&&!/so no release is cut on hooks that were not proved/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say the check compares the record to the files and never to the Claude Code on the machine, and must not say that no release is cut on hooks that were not proved');
 
 // FOUR SMALL CLAIMS SET RIGHT (issue 270). Each failed on the pages as they stood.

@@ -16,7 +16,9 @@
 //      the log says the field was refused and holds none of its text. A token count that is
 //      no whole number from 0 to a thousand million is not kept, and 0 is kept as 0.
 //   3. THE LOCAL SEAT. A local model named with a line break is not seated. A reply that
-//      renames the local seat leaves it its maker, written for the new name.
+//      renames the local seat leaves it its maker, written for the new name. A local seat
+//      already in seats.json, with no model named in the setting or the variable, is sent
+//      nothing: missing, with the reason, logged.
 //   4. THE FILE. A seats file that already holds such a name (an older add-on wrote it, or a
 //      hand) is held when the plugin reads it: the packet's crew lines, the record, the short
 //      form and the state carry no line of the name's making. An outside seat's name that
@@ -208,7 +210,7 @@ setTimeout(function(){ console.log('FAIL the test did not finish in 150 seconds'
   var runR=newRun();
   await s.call('crew_register',{run:runR});
   var before=outside(runR).map(function(x){return x.id+'='+x.model;}).join();
-  node('packet.js',['--run',runR,'--round','01-sparring','--seat','seat-2']);
+  node('packet.js',['--rate','--run',runR,'--round','01-sparring','--seat','seat-2']);
   var ans=await s.call('crew_answer',{run:runR,round:'01-sparring',seat:'seat-2'});
   check(2,ans.data.ok===true,'the answer should still be written when the reply\'s model field is refused: '+ans.text.slice(0,200));
   check(2,outside(runR).map(function(x){return x.id+'='+x.model;}).join()===before,'a reply\'s forged model field changed a seat\'s name: '+JSON.stringify(outside(runR).map(function(x){return x.model;})));
@@ -221,14 +223,14 @@ setTimeout(function(){ console.log('FAIL the test did not finish in 150 seconds'
   s=await start(staged,{groq_api_key:K_EMPTY});
   var runY=newRun();
   await s.call('crew_register',{run:runY});
-  node('packet.js',['--run',runY,'--round','01-sparring','--seat','seat-2']);
+  node('packet.js',['--rate','--run',runY,'--round','01-sparring','--seat','seat-2']);
   var empty=await s.call('crew_answer',{run:runY,round:'01-sparring',seat:'seat-2'});
   check(2,empty.data.ok===false&&empty.raw.indexOf(MARK)<0&&logOf(runY).indexOf(MARK)<0,'an empty reply\'s forged model field reached the tool result or the log');
   await s.stop();
   s=await start(staged,{groq_api_key:K_COUNTS});
   var runC=newRun();
   await s.call('crew_register',{run:runC});
-  node('packet.js',['--run',runC,'--round','01-sparring','--seat','seat-2']);
+  node('packet.js',['--rate','--run',runC,'--round','01-sparring','--seat','seat-2']);
   await s.call('crew_answer',{run:runC,round:'01-sparring',seat:'seat-2'});
   var counted=(logOf(runC).split('\n').filter(function(l){return l.indexOf('"crew.answered"')>=0;}).map(function(l){return JSON.parse(l);})[0]||{}).usage||{};
   check(2,counted.prompt_tokens===0&&counted.completion_tokens===null&&counted.total_tokens===null,'a token count is kept when it is a whole number from 0 to a thousand million, 0 as 0, and no other: '+JSON.stringify(counted));
@@ -237,7 +239,7 @@ setTimeout(function(){ console.log('FAIL the test did not finish in 150 seconds'
   s=await start(staged,{groq_api_key:K_NOMODEL});
   var runN=newRun();
   await s.call('crew_register',{run:runN});
-  node('packet.js',['--run',runN,'--round','01-sparring','--seat','seat-2']);
+  node('packet.js',['--rate','--run',runN,'--round','01-sparring','--seat','seat-2']);
   await s.call('crew_answer',{run:runN,round:'01-sparring',seat:'seat-2'});
   await s.stop();
   var plain=logOf(runN).split('\n').filter(function(l){return l.indexOf('"crew.answered"')>=0;}).map(function(l){return JSON.parse(l);})[0]||{};
@@ -268,11 +270,19 @@ setTimeout(function(){ console.log('FAIL the test did not finish in 150 seconds'
   var runO=newRun();
   await s.call('crew_register',{run:runO});
   var lo=outside(runO)[0]||{};
-  node('packet.js',['--run',runO,'--round','01-sparring','--seat',lo.id]);
+  node('packet.js',['--rate','--run',runO,'--round','01-sparring','--seat',lo.id]);
   await s.call('crew_answer',{run:runO,round:'01-sparring',seat:lo.id});
   await s.stop();
   var lo2=outside(runO)[0]||{};
-  var crewO=read(node('packet.js',['--run',runO,'--round','01-sparring','--seat','seat-1']).stdout.trim().split('\n').pop());
+  var crewO=read(node('packet.js',['--rate','--run',runO,'--round','01-sparring','--seat','seat-1']).stdout.trim().split('\n').pop());
+  // The Fable read of 34597fd (finding 8): the local seat already in seats.json, then a server started with no local model
+  // named anywhere. The seat is off: no call goes to the local address, the seat is missing with the reason, and the log says so.
+  s=await start(staged,{});
+  var callsBefore=chatCalls;
+  var off=await s.call('crew_answer',{run:runO,round:'01-sparring',seat:lo.id});
+  await s.stop();
+  var offLine=logOf(runO).split('\n').filter(function(l){return l.indexOf('"crew.failed"')>=0&&l.indexOf('"ollama"')>=0;}).pop()||'';
+  check(3,chatCalls===callsBefore&&off.data.ok===false&&off.data.missing===true&&/^off: /.test(String(off.data.reason))&&/ollama_model/.test(String(off.data.reason))&&/"reason":"off: /.test(offLine),'a local seat in seats.json with no model named should be off: no call, missing with the reason, logged: '+JSON.stringify([chatCalls-callsBefore,off.data,offLine.slice(0,160)]));
   check(3,lo2.model==='llama-test:latest'&&crewO.indexOf('llama-test:latest (the maker of llama-test:latest (local, not reported by the server), served by Ollama (local))')>=0,'a renamed local seat should keep its maker, named for the new id: '+JSON.stringify([lo2.model,lo2.company]));
 
   // ---- 4. THE FILE ---------------------------------------------------------------------------
@@ -287,7 +297,7 @@ setTimeout(function(){ console.log('FAIL the test did not finish in 150 seconds'
   file.seats.push({id:'seat-8',model:'qwen/qwen-test-9b',company:LOCAL_FORGED,served_by:'the maker of x (local, not reported by the server)',provider:'groq',slot:'groq-b',family:'x'}); // the local form on a seat it was not written for
   file.seats[1].company='Anthropic'+FORGED_PLAIN;                // a fresh reader's maker: the host's words
   fs.writeFileSync(path.join(runF,'seats.json'),JSON.stringify(file,null,2)+'\n');
-  var built=node('packet.js',['--run',runF,'--round','01-sparring','--seat','seat-2']);
+  var built=node('packet.js',['--rate','--run',runF,'--round','01-sparring','--seat','seat-2']);
   var packet=read(built.stdout.trim().split('\n').pop());
   var head=packet.slice(0,packet.indexOf('=== DRAFT BEGIN'));
   oneLineEach(head,'the packet above the draft',4);
@@ -368,7 +378,7 @@ setTimeout(function(){ console.log('FAIL the test did not finish in 150 seconds'
 
   // An outside seat whose stored name is no model id is not sent to its provider.
   s=await start(staged,{groq_api_key:'key-plain'});
-  node('packet.js',['--run',runF,'--round','01-sparring','--seat','seat-3']);
+  node('packet.js',['--rate','--run',runF,'--round','01-sparring','--seat','seat-3']);
   var sentBefore=chatCalls;
   var again=await s.call('crew_register',{run:runF});
   // The result holds a fresh reader's name made one line, so the mark may stand in it; a line break before it may not.
@@ -381,7 +391,7 @@ setTimeout(function(){ console.log('FAIL the test did not finish in 150 seconds'
   s=await start(staged,{groq_api_key:K_ERROR});
   var runE=newRun();
   await s.call('crew_register',{run:runE});
-  node('packet.js',['--run',runE,'--round','01-sparring','--seat','seat-2']);
+  node('packet.js',['--rate','--run',runE,'--round','01-sparring','--seat','seat-2']);
   var bad=await s.call('crew_answer',{run:runE,round:'01-sparring',seat:'seat-2'});
   var reason=String(bad.data.reason||'');
   check(5,bad.data.ok===false&&/^HTTP 400: /.test(reason),'a refused answer should give its reason: '+reason.slice(0,120));
@@ -438,7 +448,7 @@ setTimeout(function(){ console.log('FAIL the test did not finish in 150 seconds'
   var runB=newRun();
   var fileB=JSON.parse(read(path.join(runB,'seats.json'))); fileB.seats[0].company='constructor';
   fs.writeFileSync(path.join(runB,'seats.json'),JSON.stringify(fileB,null,2)+'\n');
-  node('packet.js',['--run',runB,'--round','01-sparring','--seat','seat-1']);
+  node('packet.js',['--rate','--run',runB,'--round','01-sparring','--seat','seat-1']);
   fs.writeFileSync(path.join(runB,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nThe ask lands in the first line.\n');
   node('render-record.js',['--run',runB]); node('render-board.js',['--run',runB]);
   var boardB=read(path.join(runB,'board.html'));

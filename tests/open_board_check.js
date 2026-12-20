@@ -30,8 +30,8 @@
 //     same; a path holding , ; or = and no space or tab (Node leaves it unquoted) is held the
 //     same, and one that also holds a space reaches cmd quoted; a
 //     plain path still reaches the stand-in as cmd /c start "" <board>. The refusal's
-//     pattern and words are lib.js's WIN_UNSAFE and WIN_REFUSED, the result hook's own copies
-//     word for word (the hook loads no module of the plugin's, so the two are held equal here).
+//     pattern and words are lib.js's WIN_UNSAFE and WIN_REFUSED. The result hook starts no
+//     opener, so it keeps no copy of either.
 //   - The opener gets the local path and nothing else: no URL, no publish, no network.
 //   - A run with no board.html exits 2 and names render-board.js; a missing --run exits 2.
 //   - The listed plugin's scripts require child_process in open-board.js and speak.js only (the
@@ -119,11 +119,8 @@ check(e5&&e5.ok===true&&/still running after 3000 ms; released/.test(String(e5.r
 // named win32 by a file node loads first, and a stand-in `cmd` first on the PATH that records its words.
 var lib=require(path.join(scripts,'lib.js'));
 var hookSrc=fs.readFileSync(path.join(scripts,'..','hooks','show-result.js'),'utf8');
-var hookUnsafe=(/\bWIN_UNSAFE=(\/[^\n]*?\/)[;,]/.exec(hookSrc)||[])[1], hookRefused=(/^var WIN_REFUSED=('(?:[^'\\]|\\.)*');$/m.exec(hookSrc)||[])[1];
-var libSrc=fs.readFileSync(path.join(scripts,'lib.js'),'utf8');
-var libUnsafe=(/^var WIN_UNSAFE=(\/[^\n]*?\/);$/m.exec(libSrc)||[])[1], libRefused=(/^var WIN_REFUSED=('(?:[^'\\]|\\.)*');$/m.exec(libSrc)||[])[1];
-check(!!hookUnsafe&&hookUnsafe===libUnsafe&&String(lib.WIN_UNSAFE)===hookUnsafe,'lib.js must carry the result hook\'s WIN_UNSAFE character for character: '+JSON.stringify([hookUnsafe,libUnsafe]));
-check(!!hookRefused&&hookRefused===libRefused&&typeof lib.WIN_REFUSED==='string'&&lib.WIN_REFUSED.length>0,'lib.js must carry the result hook\'s WIN_REFUSED word for word: '+JSON.stringify([hookRefused,libRefused]));
+check(!/WIN_UNSAFE|WIN_REFUSED/.test(hookSrc),'the result hook starts no opener, so it must keep no copy of WIN_UNSAFE or WIN_REFUSED');
+check(lib.WIN_UNSAFE instanceof RegExp&&typeof lib.WIN_REFUSED==='string'&&lib.WIN_REFUSED.length>0,'lib.js must carry WIN_UNSAFE and WIN_REFUSED, the Windows opener\'s guard');
 if(process.platform==='win32')console.log('skip the Windows opener legs (they stand in for cmd, and here cmd is real)');
 else{
   var winPre=path.join(proj,'as-win32.js'); fs.writeFileSync(winPre,'Object.defineProperty(process,"platform",{value:"win32"});\n');

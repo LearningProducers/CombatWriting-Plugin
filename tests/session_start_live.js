@@ -23,6 +23,9 @@
 // what was measured (the hook writes it only when both measurements came back, Part 129, so the
 // proof needs a machine where `claude plugin list` or the plugin cache can be read and, on a
 // Mac, `say -v ?` runs); after the second start the sentinel's bytes are the same (measured once).
+// The throwaway plugin holds the repository's session-start.js and every file it loads at run time,
+// followed from its own relative requires (lib.js and what lib.js requires among them); a check fails
+// when a file lib.js requires is not in the fixture.
 // The scratch folder and the throwaway plugin's data folder are deleted after, pass or fail.
 //
 // Run it from a plain terminal, never from a sandboxed shell: the host makes the plugin's data
@@ -38,7 +41,7 @@ var pluginSrc=path.join(repo,'plugins','combat-writing');
 var claude=process.env.CLAUDE_BIN||'claude';
 var NAME='cw-session-start-live';
 // The Claude Code version this proof last passed on, the one home of that number.
-var PROVED_ON='2.1.346';
+var PROVED_ON='2.1.353';
 var failures=[], passes=0, facts=[];
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
 function tilde(p){ var h=os.homedir(); return p&&p.indexOf(h)===0?'~'+p.slice(h.length):p; }
@@ -57,8 +60,20 @@ try{
   var plugin=path.join(tmp,'plugin'), proj=path.join(tmp,'proj'), dump=path.join(tmp,'starts.jsonl');
   fs.mkdirSync(path.join(plugin,'.claude-plugin'),{recursive:true}); fs.mkdirSync(path.join(plugin,'hooks')); fs.mkdirSync(path.join(plugin,'scripts')); fs.mkdirSync(proj);
   fs.writeFileSync(path.join(plugin,'.claude-plugin','plugin.json'),JSON.stringify({name:NAME,version:'0.0.0',description:'the live proof of the Combat Writing session-start hook: loads the repository hook and records what a SessionStart hook is handed'}));
-  fs.copyFileSync(path.join(pluginSrc,'hooks','session-start.js'),path.join(plugin,'hooks','session-start.js'));
-  fs.copyFileSync(path.join(pluginSrc,'scripts','lib.js'),path.join(plugin,'scripts','lib.js'));
+  // Every file the hook loads at run time, read from the files themselves: session-start.js and each relative
+  // require under it, followed file by file, so a new require in lib.js or in the hook cannot leave the fixture
+  // short (run-3 of 2026-12-18 failed here: lib.js had come to require ./markdown.js, and the fixture copied
+  // lib.js alone, so the hook died at its require and wrote no sentinel).
+  var copied=[];
+  (function copyWithRequires(rel){
+    if(copied.indexOf(rel)>=0)return; copied.push(rel);
+    var src=path.join(pluginSrc,rel), dst=path.join(plugin,rel), text=fs.readFileSync(src,'utf8'), re=/require\('(\.{1,2}\/[^']+)'\)/g, m;
+    fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.copyFileSync(src,dst);
+    while((m=re.exec(text)))copyWithRequires(path.relative(pluginSrc,path.resolve(path.dirname(src),m[1])));
+  })(path.join('hooks','session-start.js'));
+  var libRequires=[], lm, lre=/require\('(\.{1,2}\/[^']+)'\)/g, libText=fs.readFileSync(path.join(pluginSrc,'scripts','lib.js'),'utf8');
+  while((lm=lre.exec(libText)))libRequires.push(path.relative(pluginSrc,path.resolve(path.join(pluginSrc,'scripts'),lm[1])));
+  check(copied.indexOf(path.join('scripts','lib.js'))>=0&&libRequires.every(function(r){return copied.indexOf(r)>=0&&fs.existsSync(path.join(plugin,r));}),'the proof\'s own ground: the fixture must hold lib.js and every file lib.js requires ('+libRequires.join(', ')+'); it holds '+copied.join(', '));
   fs.copyFileSync(path.join(pluginSrc,'hooks','no-node.json'),path.join(plugin,'hooks','no-node.json')); // the entry names it for a machine with no Node (issue 255); not read here
   fs.writeFileSync(path.join(plugin,'hooks','dump.js'),"var fs=require('fs');fs.appendFileSync("+JSON.stringify(dump)+",JSON.stringify({args:process.argv.slice(2),data:process.env.CLAUDE_PLUGIN_DATA||null})+'\\n');");
   // The dump hook first, then the repository's entry word for word.

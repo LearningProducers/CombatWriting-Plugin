@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 // announce.js: the line the person sees when a round is chosen, before any packet is built.
 //
-//   node announce.js --run <run folder> --round <nn-kind> --kind FQ|N|SN|SFQ|seat|plain|cold|debate|final --to <seat ids, comma-separated> [--rerate] [--prompt <prompt files, comma-separated>]
+//   node announce.js --run <run folder> --round <nn-kind> --kind FQ|N|SN|SFQ|seat|plain|cold|debate|final --to <seat ids, comma-separated> [--rate | --rerate] [--args <file>] [--prompt <prompt files, comma-separated>]
 //
 // Issue 33: nothing showed between a picker selection and the board. Now the host
 // prints this line as soon as the kind and the seats are known ("Round 03 forming: N to 3 seats
@@ -30,7 +30,16 @@ if(!ids.length)lib.die('--to names no seat');
 var byId={}; seats.forEach(function(s){byId[s.id]=s;});
 var unknown=ids.filter(function(id){return !byId[id];});
 if(unknown.length)lib.die('--to names a seat not in seats.json: '+unknown.join(', ')+' (the crew is '+seats.map(function(s){return s.id;}).join(', ')+')');
-var rerate=!!args.rerate&&kindKey!=='final';
+// A rating is read as packet.js reads it: --rerate or --rate, or `rate` among the option words of the arguments file
+// (--args, lib.rateAsked) in a sparring or debate round. When `rate` opens that line and the words after it make it
+// text (lib.rateAsText), a second line says no rating was asked and how to ask. An --args that is no file is refused.
+if(args.args===true)lib.die('--args takes a file path');
+if(args.args!==undefined&&(!fs.existsSync(path.resolve(args.args))||!fs.statSync(path.resolve(args.args)).isFile()))lib.die('--args names a file that is not there: '+args.args);
+var argsText=args.args!==undefined&&['sparring','debate'].indexOf(lib.roundKind(round))>=0?lib.readText(path.resolve(args.args)):null;
+var rateByWord=argsText!==null&&lib.rateAsked(argsText);
+var rerate=(!!args.rerate||!!args.rate||rateByWord)&&kindKey!=='final';
+// `rate` typed before the draft on one line asks nothing; the person hears it here, before any seat starts.
+var rateAsText=!rerate&&argsText!==null&&kindKey!=='final'&&lib.rateAsText(argsText);
 if(args.prompt===true)lib.die('--prompt takes one or more file paths, comma-separated');
 var promptFiles=args.prompt?String(args.prompt).split(',').map(function(s){return s.trim();}).filter(Boolean):[];
 promptFiles.forEach(function(f){ if(!fs.existsSync(path.resolve(f))||!fs.statSync(path.resolve(f)).isFile())lib.die('--prompt names a file that is not there: '+f); });
@@ -44,5 +53,5 @@ var kindWord=kindKey==='seat'?(ids.length===1?'a seat line':'seat lines'):KINDS[
 var line=kindKey==='crew'
   ?'Round '+round.slice(0,2)+', second pass: to the crew, '+ids.length+' seat'+(ids.length===1?'':'s')+' ('+ids.map(function(id){return id+' '+lib.seatShortName(byId[id]);}).join(', ')+')'
   :'Round '+round.slice(0,2)+' forming: '+kindWord+' to '+ids.length+' seat'+(ids.length===1?'':'s')+' ('+ids.map(function(id){return id+' '+lib.seatShortName(byId[id]);}).join(', ')+')'+(rerate?', rerate':'')+(rewrite?', a rewrite asked':'');
-lib.appendLog(runDir,{event:'round.announced',round:round,kind:kindKey,to:ids,rerate:rerate,rewrite:rewrite,line:line});
-process.stdout.write(line+'\n');
+lib.appendLog(runDir,{event:'round.announced',round:round,kind:kindKey,to:ids,rerate:rerate,rewrite:rewrite,line:line,rate_as_text:rateAsText||undefined});
+process.stdout.write(line+'\n'+(rateAsText?lib.RATE_AS_TEXT_LINE+'\n':''));

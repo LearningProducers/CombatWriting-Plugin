@@ -3,7 +3,7 @@
 
 **Reading is Peace. Writing is War.**
 
-The Combat Writing plugin, `cw`, seats two fresh readers from one company. This add-on seats other companies' models in the second chair, one seat per model you hold a key for, on your own API keys, so a round can be read by more than one company: the moment it seats one, the `cw` plugin's second fresh reader leaves and the outside seats number from 2 (Part 87). The crew is never padded: with one free Groq key it is three seats, seat-1, Qwen as seat-2 and gpt-oss as seat-3; an xAI key seats Grok, a Google key Gemini, each key the model of its provider, resolved from that provider's live catalog. It is a local MCP server, built for **Claude Code**: a local MCP server is ignored in chat on claude.ai and loads in the desktop app only on your own computer. Install it from this repository as Learning Producers' own marketplace. It is not in the Claude plugin directory and is not submitted to it: its work is to reach model providers that Learning Producers does not own or control, and the directory's policy asks a developer to own or control each address their software connects to. The add-on is source-available under the same terms as the `cw` plugin.
+The Combat Writing plugin, `cw`, seats two fresh readers from one company. This add-on seats other companies' models in the second chair, one seat per model you hold a key for, on your own API keys, so a round can be read by more than one company: the moment it seats one, the `cw` plugin's second fresh reader leaves and the outside seats number from 2 (Part 87). One exception, a late registration: on a run where the second fresh reader has already answered a round, that reader stays as seat-2 and the outside seats number from 3. The crew is never padded: with one free Groq key it is three seats, seat-1, Qwen as seat-2 and gpt-oss as seat-3; an xAI key seats Grok, a Google key Gemini, each key the model of its provider, resolved from that provider's live catalog. It is a local MCP server, built for **Claude Code**: a local MCP server is ignored in chat on claude.ai and loads in the desktop app only on your own computer. Install it from this repository as Learning Producers' own marketplace. It is not in the Claude plugin directory and is not submitted to it: its work is to reach model providers that Learning Producers does not own or control, and the directory's policy asks a developer to own or control each address their software connects to. The add-on is source-available under the same terms as the `cw` plugin.
 
 ## What it does
 
@@ -15,7 +15,7 @@ A seat that fails, has no key, or whose packet is too long to send is shown as m
 
 ## The word cap
 
-Every packet states its cap: 500 words for a read alone, 600 when other seats' answers are carried, 250 for a final read. The add-on repeats the number in the system line it sends, so the outside seat knows the cap before it writes. An answer over the cap fails the `cw` plugin's check and the host sends the seat back once, with the reasons in `note`; the reason names the retry target, 80% of the cap, and the add-on's retry line repeats it. If that second answer is over the cap again, the add-on cuts it at the cap: the contract's first line (`RATING: X/10`, or the S/N or red-flag line) is pulled out of the reply wherever the seat put it and kept at the top, the rest is cut at the last sentence end before the cap (at a word boundary when no sentence ends in the last sixty words) so the file counts no more than the cap, and the log line says `truncated` with the word counts. The record and the board mark that read "truncated at N words" with the rating shown. A read in a round that asked for no rating is cut the same way with no line to keep. The `cw` plugin's checker makes the same cut for its fresh reader, so one rule holds for every seat. The answer file holds only the seat's own words; the mark lives in the log. When the packet says no seat can open a link (the `cw` plugin's line, mirrored in `crew-lib.js`), the system line says it too: links are unread, and the seat never states what a page says.
+Every packet states its cap: 500 words for a read alone, 600 when other seats' answers are carried, 250 for a final read, 300 for the second pass of a first round. The add-on repeats the number in the system line it sends, so the outside seat knows the cap before it writes. An answer over the cap fails the `cw` plugin's check and the host sends the seat back once, with the reasons in `note`; the reason names the retry target, 80% of the cap, and the add-on's retry line repeats it. If that second answer is over the cap again, the add-on cuts it at the cap as it stands, its first line kept where the seat put it and no line moved up (a rating line found lower in the reply never becomes the rating: the `cw` plugin's checker then fails the read, as it fails that shape under the cap); the cut falls at the last sentence end before the cap (at a word boundary when no sentence ends in the last sixty words) so the file counts no more than the cap, and the log line says `truncated` with the word counts. The record and the board mark that read "truncated at N words" with the rating shown. A read in a round that asked for no rating is cut the same way with no line to keep. The `cw` plugin's checker makes the same cut for its fresh reader, so one rule holds for every seat. The answer file holds only the seat's own words; the mark lives in the log. When the packet says no seat can open a link (the `cw` plugin's line, mirrored in `crew-lib.js`), the system line says it too: links are unread, and the seat never states what a page says.
 
 ## Install
 
@@ -34,7 +34,7 @@ Or in one step, on Claude Code 2.1.275 or later:
 
 Node must be on your PATH: the add-on's server is started with `node`. Its checks were run on Node 22, and on no other version.
 
-Install the `cw` plugin the same way; the add-on does nothing on its own.
+Install the `cw` plugin the same way; the add-on does nothing on its own. Update the two together: an add-on older than the `cw` beside it can tell the host to run a script `cw` no longer ships.
 
 ## Keys and where the prompt appears
 
@@ -60,7 +60,7 @@ The `ls` line must read `-rw-------`. Then start a new session; the add-on reads
 
 **Where it runs.** The add-on is built for **Claude Code**, in the terminal, the IDE extensions and the desktop app's Code tab: Claude Code starts the server and shows the masked prompt (the install dialog, the VS Code extension's form, and `/plugin configure`). A local MCP server is ignored in chat on claude.ai and loads in the desktop app only on your own computer; in chat the add-on does not run, and the crew is one seat, the host. **Cowork** does not prompt for plugin options, and the directory's platform-support page says it ignores a server whose options have no default, which is every key option here; that line is read from the page, not measured, so count on Claude Code.
 
-A crew with no paid keys is allowed: one free Groq key seats two outside models (OpenAI's open-weight line and Alibaba's Qwen line, both served by Groq) beside the `cw` plugin's first fresh reader, a crew of three (its second fresh reader leaves when the first outside seat registers). Every further key adds one seat, numbered after those in the add-on's provider order.
+A crew with no paid keys is allowed: one free Groq key seats two outside models (OpenAI's open-weight line and Alibaba's Qwen line, both served by Groq) beside the `cw` plugin's first fresh reader, a crew of three (its second fresh reader leaves when the first outside seat registers, unless it has already answered a round of that run; then it stays, and the crew is four). Every further key adds one seat, numbered after those in the add-on's provider order.
 
 ## When a seat you expected is missing
 
@@ -81,9 +81,11 @@ No model id is written in the add-on. For each provider, a seat names a family a
 | xai | xAI | Grok line, newest live | xAI |
 | perplexity | Perplexity | Sonar line, newest live | Perplexity |
 | openai | OpenAI | GPT line, newest live | OpenAI |
-| mistral | Mistral AI | large line, newest live | Mistral AI |
+| mistral | Mistral AI | large and medium lines, newest live | Mistral AI |
 | gemini | Google | Gemini line, newest live, through the OpenAI-compatible endpoint | Google |
-| ollama | Ollama (local) | the model you name in `ollama_model` or `OLLAMA_MODEL`; off when empty | local, not reported by the server |
+| ollama | Ollama (local) | the model you name in `ollama_model` or `OLLAMA_MODEL`; off when both are empty | local, not reported by the server |
+
+Measured live: the two Groq seats, on real rounds (2026-10-24 to 2026-10-27, the measurements under Rate limits and size). Every other provider has no live answer recorded in this repository, and the tests run it against a fake server on localhost. Each is sent the same request body, with `max_tokens` and a temperature of 0.3, and one whose API refuses that body shows as missing every round, with the provider's reason.
 
 ## What it sends where
 

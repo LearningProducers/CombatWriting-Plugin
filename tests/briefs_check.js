@@ -116,6 +116,21 @@ check(/newest update 2026-10-31: Prospect of the day/.test(short(run2)),'the Bri
 var u3=node('brief.js',['--update','up.md','--at','2026-10-31T12:00:00Z']);
 check(u3.status===0&&/in combat-writing\/brief\.md:/.test(u3.stdout)&&/Update 2026-10-31: Prospect of the day/.test(read(lib.projectBriefPath(proj))),'brief.js with no name and no run adds to the default as before');
 check(node('brief.js',['--update','up.md','--name','Bad Name']).status===2,'brief.js refuses a bad name');
+// Item 19 (Astra's report on 10d4ea3): an update named for the saved letter brief, given on a run whose brief is grant,
+// was written into the grant run's brief, so its next packet carried the letter's line. A named update goes to the run
+// only when the run's brief is that one; else the saved brief alone takes it and the line says the run was left.
+(function(){
+  var p19=fs.mkdtempSync(path.join(os.tmpdir(),'cw-briefs19-'));
+  [['d.md','Dear board, buy it.\n'],['g.md','A brief for grants\n'],['l.md','A brief for letters\n'],['u.md','Only mention letterhead\n']].forEach(function(f){fs.writeFileSync(path.join(p19,f[0]),f[1]);});
+  nodeIn(p19,'new-run.js',['--brief','l.md','--brief-name','letter','--draft','d.md','--name','one']);
+  var r19=nodeIn(p19,'new-run.js',['--brief','g.md','--brief-name','grant','--draft','d.md','--name','two']).stdout.trim();
+  var before=read(path.join(r19,'brief.md'));
+  var u=nodeIn(p19,'brief.js',['--name','letter','--update','u.md','--run',r19]);
+  check(u.status===0&&read(path.join(r19,'brief.md'))===before&&/Only mention letterhead/.test(read(lib.briefNamePath(p19,'letter')))&&/the run's brief is grant, left as it was/.test(u.stdout),'item 19: a named update for another brief leaves the run\'s brief; got '+JSON.stringify(u.stdout)+' run brief '+JSON.stringify(read(path.join(r19,'brief.md'))));
+  var same=nodeIn(p19,'brief.js',['--name','grant','--update','u.md','--run',r19]);
+  check(same.status===0&&/Only mention letterhead/.test(read(path.join(r19,'brief.md')))&&/and the run's/.test(same.stdout),'item 19: a named update for the run\'s own brief still reaches the run');
+  fs.rmSync(p19,{recursive:true,force:true});
+})();
 
 // 4. The record, the board, the state.
 node('render-record.js',['--run',run2]); node('render-board.js',['--run',run2]);

@@ -71,15 +71,15 @@ check(lib.capSent(run,'02-battle',path.join(run,'rounds','02-battle','seat-1.ans
 node('packet.js',['--run',run,'--round','02-battle','--seat','seat-1','--sn','sn.md']);
 node('packet.js',['--run',run,'--round','02-battle','--seat','seat-2','--sfq','sfq.md','--rerate']);
 var p2b=contractOf(path.join(run,'rounds','02-battle','seat-2.packet.md'));
-check(p2b.indexOf(lib.SECTIONS_LINE)>=0&&/^Your first line must be exactly `RATING: X\/10`/m.test(p2b)&&/In the Answer, your reasoning with specific evidence from the draft\. Under 600 words in all\./.test(p2b)&&packetLine(run,'02-battle','seat-2').sections===true,'SFQ with rerate: the rating line first, then the sections line, the cap in all');
+check(p2b.indexOf(lib.SECTIONS_LINE_PROMPTED)>=0&&p2b.indexOf(lib.PROMPT_FIRST_LINE)>=0&&/^Your first line must be exactly `RATING: X\/10`/m.test(p2b)&&/Under 600 words in all\./.test(p2b)&&packetLine(run,'02-battle','seat-2').sections===true,'SFQ with rerate: the rating line first, then the sections line for a prompted round, the cap in all');
 node('packet.js',['--run',run,'--round','02-battle','--seat','seat-3']);
 check(packetLine(run,'02-battle','seat-3').sections===true&&contractOf(path.join(run,'rounds','02-battle','seat-3.packet.md')).indexOf(lib.SECTIONS_LINE)>=0,'a plain second battle round shares and asks for the sections');
 node('packet.js',['--run',run,'--round','03-battle','--seat','seat-1','--fq','fq.md']);
 node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2','--n','n.md']);
 node('packet.js',['--run',run,'--round','03-battle','--seat','seat-3','--question','q2.md']);
 ['seat-1','seat-2','seat-3'].forEach(function(s){ check(packetLine(run,'03-battle',s).sections===false&&contractOf(path.join(run,'rounds','03-battle',s+'.packet.md')).indexOf(lib.SECTIONS_LINE)<0,s+' in an FQ, N or seat-line round: no sections'); });
-node('packet.js',['--run',run,'--round','04-sparring','--seat','seat-1']);
-node('packet.js',['--run',run,'--round','05-debate','--seat','seat-1']);
+node('packet.js',['--rate','--run',run,'--round','04-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',run,'--round','05-debate','--seat','seat-1']);
 check(packetLine(run,'04-sparring','seat-1').sections===false&&packetLine(run,'05-debate','seat-1').sections===false,'sparring and debate: no sections');
 
 // 3. The reader.
@@ -133,11 +133,11 @@ var rules=crewLib.packetRules(read(path.join(run,'rounds','02-battle','seat-1.pa
 check(rules.cap===600&&rules.contract==='critique'&&rules.sections===true,'packetRules reads the cap in all, the critique contract and sections; got '+JSON.stringify(rules));
 check(crewLib.packetRules(read(path.join(run,'rounds','01-battle','seat-1.packet.md'))).sections===false,'packetRules: no sections on a first-round packet');
 var server=read(path.join(root,'plugins','combat-writing-crew','server.js'));
-check(/var sections=rules\.sections\?' Two sections, each opened by a line holding only its label: Answer, your reply to the task'\+\(rules\.verdict_first\?' with the verdict line first':' as it asks'\)\+'; then To the crew, where you agree or disagree with the other seats, each named by its model as the packet labels it, never by seat number alone, quoted word for word, or put a question to them\.':'';/.test(server),'the server\'s system line names the two sections when the packet asks');
+check(/var sections=rules\.sections\?' Two sections, each opened by a line holding only its label: Answer, your reply to the task as it asks; then To the crew, where you agree or disagree with the other seats, each named by its model as the packet labels it, never by seat number alone, quoted word for word, or put a question to them\.':'';/.test(server)&&!/verdict_first/.test(server),'the server\'s system line names the two sections when the packet asks, and no verdict line');
 
 // 6. The text.
 var agent=read(path.join(plugin,'agents','seat.md')), battle=skill('battle'), rules_=skill('combat-writing'), help=skill('help'), claude=read(path.join(root,'CLAUDE.md')), rulings=read(path.join(root,'RULINGS.md'));
-check(/When the packet's Contract asks for two sections \(a battle round that carries the other seats' answers, issue 80\), write them, each opened by a line holding only its label: `Answer`, your reply to the task, the verdict line first \(after the rating line when one is asked\); then `To the crew`/.test(agent)&&/each named by its model as the packet labels it, never by seat number alone/.test(agent)&&/a second answer without it is accepted with the fault noted/.test(agent),'the seat agent says the two sections and the retry rule');
+check(/When the packet's Contract asks for two sections \(a battle round that carries the other seats' answers\), write them, each opened by a line holding only its label: `Answer`, your reply to the task as it asks; then `To the crew`/.test(agent)&&/each named by its model as the packet labels it, never by seat number alone/.test(agent)&&/a second answer without it is accepted with the fault noted/.test(agent),'the seat agent says the two sections and the retry rule');
 check(/A round that shares the other seats' answers \(`sn:`, `sfq:`, or a plain round after a first one\) asks every seat for two sections \(issue 80\)/.test(battle)&&/the two sections in a round that carries the other seats' answers \(issue 80: `Answer`/.test(battle)&&/a missing label failing the first check and, on the second, noted and accepted so no read is lost/.test(battle),'the battle skill says the sections and how the checker holds them');
 check(/A battle round that carries the other seats' answers asks for two sections \(issue 80\): `Answer`/.test(rules_),'the rules skill says the sections');
 check(/^- \*\*Two sections\*\* in a round that shares \(SN, SFQ, or a plain round after the first\): each seat writes \*\*Answer\*\*/m.test(help),'the help names the two sections among the rounds');

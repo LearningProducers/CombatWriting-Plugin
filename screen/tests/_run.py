@@ -28,7 +28,7 @@ def seat_more(run: Path, n: int, model: str = "Test Model") -> None:
 
 
 def make_run(name: str = "shell", seats: int = 2) -> tuple[Path, Path]:
-    """A project with one run: two seats, round 01-sparring built, seat-1 answered 8/10 and checked."""
+    """A project with one run: two seats, round 01-sparring built with a rating asked, seat-1 answered 8/10 and checked."""
     proj = Path(tempfile.mkdtemp(prefix="cw-screen-"))
     (proj / "draft.md").write_text("Dear board, buy the company.\n")
     (proj / "brief.md").write_text("CEO. Get a yes.\n")
@@ -39,7 +39,7 @@ def make_run(name: str = "shell", seats: int = 2) -> tuple[Path, Path]:
     run = Path(r.stdout.strip())
     seat_more(run, seats)
     for i in range(1, seats + 1):
-        node("packet.js", ["--run", str(run), "--round", "01-sparring", "--seat", f"seat-{i}"], proj)
+        node("packet.js", ["--rate", "--run", str(run), "--round", "01-sparring", "--seat", f"seat-{i}"], proj)
     answer(run, proj, "01-sparring", "seat-1", "RAT" + "ING: 8/10\nThe ask lands in the first line.\n")
     return proj, run
 

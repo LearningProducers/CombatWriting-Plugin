@@ -35,6 +35,10 @@
 //   - The script carries the Shield header, requires fs, path and lib.js alone, names no model;
 //     the sparring and battle skills carry the fallback sentence and the command; the rules
 //     skill's script table has its row.
+//   - An outside seat whose provider returned another model id later: each answer is named by the id its own
+//     crew.answered line holds (the line that holds the answer's hash), in lib.seatAt and the record; an answer
+//     that line does not hold is named by the seat as it stands; the scoreboard row over the seat's ratings
+//     names each id in order, in the record and on the board.
 // Run from the repository root:   node tests/fallback_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
 
@@ -66,7 +70,7 @@ function newRun(name,extra){ return node('new-run.js',['--draft','draft.md','--n
 
 // The run: seat-1 on the session's model, seat-2 named. One round, both packets built.
 var run=newRun('fall');
-['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run,'--round','01-sparring','--seat',s]); });
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat',s]); });
 check(lib.modelsLine(seatsOf(run),logOf(run))==='Not on this session\'s model ('+SM+'): seat-2 on Test Model B.','before any fallback: the Models line names seat-2 alone, got '+lib.modelsLine(seatsOf(run),logOf(run)));
 
 // The start call the host makes, fed to the real hook, which puts an allowed start on record in
@@ -149,7 +153,7 @@ check(f5.status===0&&e5.to===null&&e5.start==='session'&&seatsOf(runL)[1].model=
 
 // Refusals: exit 2, nothing appended, seats.json untouched.
 var runR=newRun('refuse');
-node('packet.js',['--run',runR,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',runR,'--round','01-sparring','--seat','seat-1']);
 var sj=JSON.parse(read(path.join(runR,'seats.json')));
 sj.seats.push({id:'seat-3',model:'Outside Model',company:'Example',provider:'example',served_by:'Example',source:'test fixture: an outside seat as the add-on would register it'});
 fs.writeFileSync(path.join(runR,'seats.json'),JSON.stringify(sj,null,2)+'\n');
@@ -212,7 +216,7 @@ check(fb(runC,['--seat','seat-2','--to','session','--reason',long]).status===0&&
 var runH=newRun('history',['--session-model','Test Alpha','--model-2','Test Beta']);
 function ans(round,seat,text){ var p=path.join(runH,'rounds',round,seat+'.answer.md'); fs.writeFileSync(p,text); return node('check-answer.js',[p,'--run',runH]); }
 fs.writeFileSync(path.join(proj,'sn.md'),'Answer each other on the ask.\n');
-['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',runH,'--seat',s,'--round','01-sparring']); });
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--rate','--run',runH,'--seat',s,'--round','01-sparring']); });
 ans('01-sparring','seat-1','RATING: 5/10\nAlpha found the ask late.\n');
 ans('01-sparring','seat-2','RATING: 6/10\nBeta saw no specific ask.\n');
 check(fb(runH,['--seat','seat-2','--to','Test Gamma','--reason','a usage limit was hit']).status===0,'history, the ground: the fallback to Test Gamma should be recorded');
@@ -220,7 +224,7 @@ node('render-board.js',['--run',runH]);
 var fig=(/<figure [^>]*data-seat="seat-2"[^]*?<\/figure>/.exec(read(path.join(runH,'board.html')))||[''])[0];
 check(/<figcaption>— Test Beta \(Anthropic\), seat-2 <span class="seat">· round 01-sparring/.test(fig),'history: the board names seat-2\'s round-01 read by Test Beta, who gave it; got '+(/<figcaption>[^]*?<\/figcaption>/.exec(fig)||[''])[0]);
 var pk1=read(node('packet.js',['--run',runH,'--seat','seat-1','--round','02-battle','--sn','sn.md']).stdout.trim());
-check(/### Test Beta \(Anthropic\), seat-2\n\n[^\n]*\nRATING: 6\/10\nBeta saw no specific ask\./.test(pk1),'history: a packet built after the fallback labels seat-2\'s round-01 answer Test Beta; got '+JSON.stringify((/### [^\n]*seat-2[^\n]*/.exec(pk1)||[''])[0]));
+check(/### Test Beta \(Anthropic\), seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 6\/10\nBeta saw no specific ask\./.test(pk1),'history: a packet built after the fallback labels seat-2\'s round-01 answer Test Beta; got '+JSON.stringify((/### [^\n]*seat-2[^\n]*/.exec(pk1)||[''])[0]));
 node('packet.js',['--run',runH,'--seat','seat-2','--round','02-battle','--sn','sn.md']);
 check(fb(runH,['--seat','seat-2','--to','Test Delta','--reason','Gamma did not start','--round','02-battle']).status===0,'history, the ground: the second fallback, to Test Delta, should be recorded');
 ans('02-battle','seat-2','Delta read the ask in the second line.\n');
@@ -235,6 +239,42 @@ check(/^\| Test Beta, then Test Delta \(Anthropic\), seat-2 \|/.test(rowH),'hist
 check(/^\| Test Alpha \(Anthropic\), seat-1 \|/.test(recH.split('\n').filter(function(l){ return /^\| [^|]*seat-1 \|/.test(l); })[0]||''),'history: a seat that never fell back keeps its plain label');
 node('render-board.js',['--run',runH]);
 check(/<tr><td>Test Beta, then Test Delta \(Anthropic\), seat-2<\/td>/.test(read(path.join(runH,'board.html'))),'history: the board\'s scoreboard row names Beta, then Delta');
+
+// An outside seat whose provider returned another model id later (the outside audit of 06e091e): the add-on
+// rewrites the seat's record to the id each call returned, so every earlier answer read as the later id's. An
+// outside seat's answer is named by the id its own crew.answered line holds, the line that holds the answer's hash.
+(function(){
+  var cr=require('crypto');
+  var runO=newRun('outside-id',['--session-model',SM,'--readers','1']);
+  var sf=path.join(runO,'seats.json'), sj=JSON.parse(read(sf));
+  sj.seats.push({id:'seat-2',model:'vendor/model-a',company:'Vendor',provider:'test-fixture',source:'test fixture: an outside seat'});
+  fs.writeFileSync(sf,JSON.stringify(sj,null,2)+'\n');
+  function answered(round,returned,text){
+    var rel='rounds/'+round+'/seat-2.answer.md';
+    node('packet.js',['--run',runO,'--round',round,'--seat','seat-1']); node('packet.js',['--run',runO,'--round',round,'--seat','seat-2']);
+    fs.writeFileSync(path.join(runO,'rounds',round,'seat-1.answer.md'),'RATING: 8/10\nThe ask lands.\n');
+    fs.writeFileSync(path.join(runO,rel),text);
+    // What the add-on does on an answer: the seat's record follows the id returned, and the line holds both.
+    var now=JSON.parse(read(sf)), requested=now.seats[1].model; now.seats[1].model=returned; fs.writeFileSync(sf,JSON.stringify(now,null,2)+'\n');
+    fs.appendFileSync(path.join(runO,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'crew.answered',round:round,seat:'seat-2',company:'Vendor',model_requested:requested,model_returned:returned,model_changed:returned!==requested,file:rel,answer_sha256:cr.createHash('sha256').update(fs.readFileSync(path.join(runO,rel))).digest('hex'),read:'rating'})+'\n');
+  }
+  answered('01-sparring','vendor/model-a','RATING: 4/10\nRound one, written by model a.\n');
+  answered('02-sparring','vendor/model-b','RATING: 4/10\nRound two, written by model b.\n');
+  var seatO=JSON.parse(read(sf)).seats[1];
+  check(seatO.model==='vendor/model-b','outside id, the ground: the seat\'s record follows the id returned last, got '+seatO.model);
+  check(lib.seatAt(runO,'01-sparring',seatO).model==='vendor/model-a'&&lib.seatAt(runO,'02-sparring',seatO).model==='vendor/model-b','outside id: each answer is named by the id returned with it, got '+lib.seatAt(runO,'01-sparring',seatO).model+' and '+lib.seatAt(runO,'02-sparring',seatO).model);
+  node('render-record.js',['--run',runO]);
+  var recO=read(path.join(runO,'record.md'));
+  check(/#### vendor\/model-a \(Vendor\), seat-2\n\nRATING: 4\/10\nRound one/.test(recO)&&/#### vendor\/model-b \(Vendor\), seat-2\n\nRATING: 4\/10\nRound two/.test(recO),'outside id: the record names model-a over round one and model-b over round two; got '+JSON.stringify(recO.match(/#### vendor[^\n]*/g)));
+  // The scoreboard row (the outside audit of 0667c74): the row holds the seat's ratings across rounds, and it read
+  // the later id alone, so model-a's rating stood under model-b's name. The row names each id, in order.
+  check(recO.indexOf('| vendor/model-a, then vendor/model-b (Vendor), seat-2 |')>=0,'outside id: the record\'s scoreboard row names model-a, then model-b; got '+JSON.stringify(recO.split('\n').filter(function(l){return /^\| .*seat-2 \|/.test(l);})));
+  node('render-board.js',['--run',runO]);
+  check(/<tr><td>vendor\/model-a, then vendor\/model-b \(Vendor\), seat-2<\/td>/.test(read(path.join(runO,'board.html'))),'outside id: the board\'s scoreboard row names model-a, then model-b');
+  // An answer written over after the line (another hash) is not that line's answer: the seat stands as it is.
+  fs.writeFileSync(path.join(runO,'rounds','01-sparring','seat-2.answer.md'),'RATING: 4/10\nWritten over by hand.\n');
+  check(lib.seatAt(runO,'01-sparring',seatO).model==='vendor/model-b','outside id: an answer the line does not hold is named by the seat as it stands');
+})();
 
 // The script itself; the skills.
 if(have){

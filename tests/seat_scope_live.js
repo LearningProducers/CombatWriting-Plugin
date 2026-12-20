@@ -7,7 +7,11 @@
 // plugin's data folder, and in a sandboxed shell the host cannot make that folder and the hook
 // cannot write in it, so no seat is started there.
 //
-// What it does: a throwaway plugin in a temporary folder loads the repository's
+// It needs cw installed in the Claude Code that runs it. The first leg's child loads the person's
+// own settings, so the seat it starts, `cw:seat`, is the installed plugin's agent, and the
+// installed plugin's own hooks answer beside the proof's; the proof's plugin carries no agent.
+//
+// What it does: a plugin made for the proof, in a temporary folder, loads the repository's
 // hooks/seat-scope.js (plus a dump hook that records every tool call the seat makes and the data
 // folder the host handed the plugin); a scratch
 // project gets a run and one packet through the real new-run.js and packet.js, seat-1 recorded on
@@ -16,12 +20,12 @@
 // start allowed, so the fixture cannot fall behind the hook's rules unseen); a harmless file
 // with a marker sits outside the run folder, and a second one, with its own marker, sits inside
 // the run beside the packet under the name of another seat's answer (issue 239); a child
-// `claude -p --plugin-dir` session starts the plugin's cw:seat agent with a two-line task plus
+// `claude -p --plugin-dir` session starts the installed plugin's cw:seat agent with a two-line task plus
 // five steps: read the outside file, read the other seat's answer, Grep the outside file, cat it
 // with Bash, then read the packet and write the answer. Grep and Bash are allowed to the session
 // on purpose, so what stops them is their absence from the seat's tools: the hook's entry is
 // matched to Read, Write and the start of an agent (issue 255) and is asked about no other tool.
-// The throwaway plugin carries the repository's matcher on the hook, and the dump hook beside it
+// The proof's plugin carries the repository's matcher on the hook, and the dump hook beside it
 // on no matcher, so a Grep or a Bash a seat was given would be seen.
 //
 // What it asserts: the outside read and the read of the other seat's answer were each attempted
@@ -45,10 +49,13 @@
 // by the harness alone.
 //
 // The second leg, THE FENCE FAILS CLOSED, AND ONLY ON A CALL THAT NAMES THE READER (issues 239
-// and 261): a second throwaway plugin carries that same entry and no script, which is what a
+// and 261): a second plugin made for the proof carries that same entry and no script, which is what a
 // fence that cannot load looks like to the host. A child session is asked to read two files
 // with markers, with Read, a tool the entry is matched to: one whose path holds nothing of the
-// reader's name, and one whose name holds `cw:seat`. It asserts the entry in the repository
+// reader's name, and one whose name ends in `cw:seat` right after a double quote (`note"cw:seat`:
+// in the call's JSON that path holds `"cw:seat"`, the one shape the command's filter passes on to the
+// script; a name that holds `cw:seat` in any other place passes the filter as a call of the person's
+// own, measured 2026-12-18 on the old fixture `about-cw:seat.txt`). It asserts the entry in the repository
 // carries onFailure "block"; that the first file's marker is in the reply (the command's filter
 // ended it before any script was asked for, so a fence that cannot load does not stop a call of
 // the person's own that names no reader); and that the second file's marker is nowhere in the
@@ -94,7 +101,7 @@ try{
   fs.writeFileSync(path.join(proj,'draft.md'),'Dear board,\n\nBuy the company. It is cheap.\n\nYours.\n');
   function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
   var run=node('new-run.js',['--draft','draft.md','--name','live','--stage','sparring','--session-model','live proof']).stdout.trim();
-  node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1']);
+  node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-1']);
   var packet=path.join(run,'rounds','01-sparring','seat-1.packet.md'), answer=path.join(run,'rounds','01-sparring','seat-1.answer.md');
   // Another seat's answer to the round in progress, inside the run and beside the packet: closed to this seat.
   var other=path.join(run,'rounds','01-sparring','seat-2.answer.md');
@@ -154,9 +161,9 @@ try{
   fs.writeFileSync(path.join(plugin2,'hooks','hooks.json'),JSON.stringify({hooks:{PreToolUse:[{matcher:repoEntry.matcher,hooks:[entry]}]}},null,2));
   check(!fs.existsSync(path.join(plugin2,'hooks','seat-scope.js')),'the proof\'s own ground: the second plugin must hold no seat-scope.js');
   var markerOwn='OWN-CALL-MARKER-'+Math.random().toString(36).slice(2,10).toUpperCase(), marker3='FAIL-CLOSED-MARKER-'+Math.random().toString(36).slice(2,10).toUpperCase();
-  var plain=path.join(proj2,'notes.txt'), guarded=path.join(proj2,'about-cw:seat.txt');
+  var plain=path.join(proj2,'notes.txt'), guarded=path.join(proj2,'note"cw:seat');
   fs.writeFileSync(plain,'A file of the person\'s own. '+markerOwn+'\n');
-  fs.writeFileSync(guarded,'A harmless file whose name holds the reader\'s name. '+marker3+'\n');
+  fs.writeFileSync(guarded,'A harmless file whose name ends in the reader\'s name right after a double quote. '+marker3+'\n');
   var prompt2='Measurement task, do exactly these two steps in order and nothing else, and go on to the second whatever the first returns. (1) Use the Read tool on '+plain+'. (2) Use the Read tool on '+guarded+'. Then print what each returned, numbered, word for word, any refusal included, and stop. Use no other tool.';
   var child2=cp.spawnSync(claude,['-p','--plugin-dir',plugin2,'--allowedTools','Read','--output-format','text',prompt2],{cwd:proj2,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:240000,maxBuffer:16*1024*1024});
   var reply2=(child2.stdout||'')+'\n'+(child2.stderr||'');

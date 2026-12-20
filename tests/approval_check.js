@@ -28,8 +28,11 @@
 //   - One eval case, picker-approval-before-packet, with its row in the evals README, the row
 //     naming issue 204 (today's runner cannot pass the case).
 //   - CLAUDE.md states the step with the question's exact words, no rerate question, the Other
-//     row, and eight eval cases; RULINGS.md, the record behind it since issue 224, names the
+//     row, and the eval cases with no count (the count's home is the folder, which map_check reads;
+//     the layout counted eight while the folder held ten); RULINGS.md, the record behind it since issue 224, names the
 //     step with its issue and this check, and neither file states the rerate question.
+//   - Battle's Debate option runs `debate rate`, as its label says, and the help says debate rates
+//     again only with `rate`, in sparring's words (the Fable read of 34597fd, finding 5).
 //
 // Run from the repo root:   node tests/approval_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -72,7 +75,7 @@ files.forEach(function(f,i){
   check(/Text typed into the tool's own Other row is Change it: it is the new text, shown the same way, and the dialog asks again\. Only Send sends\./.test(p),name+': text typed into the dialog\'s own Other row is Change it, the new text, asked again; only Send sends');
   check(/Nothing is written and no packet is built until Send/.test(p),name+': nothing is written and no packet is built until Send');
   check(/never read for the word `rerate`/.test(p)&&/cannot turn a rating on/.test(p),name+': the typed text is never read for the word rerate');
-  check(/the word `rerate` in the command's own arguments, and Debate on the Next picker, which always rates/.test(p),name+': a rating is asked for in two ways only, the word in the command and Debate');
+  check(/the word `rerate` in the command's own arguments, and Debate on the Next picker, whose label asks for the rating/.test(p),name+': a rating is asked for in two ways only, the word in the command and Debate');
   check(/A command typed whole with its keyword \(`\/cw:battle sn: <text>`\) is not asked/.test(p),name+': a command typed whole with its keyword is not asked');
   check(/Where you have no AskUserQuestion tool there is no picker, so no text is taken this way and there is nothing to ask/.test(p),name+': with no AskUserQuestion tool there is no picker and nothing to ask');
   var at=p.indexOf('After the text arrives'), q=p.indexOf(QUESTION), send=p.indexOf('**Send**');
@@ -127,7 +130,10 @@ check(!/yes or no for rerate/i.test(map)&&/then one line for your text, shown ba
 check(/`rerate` counts wherever it sits in the line/.test(battle),'battle: the word `rerate` in the command still counts');
 check(/Pass `--rerate` only when the person asked for `rerate`/.test(battle),'battle: packet.js --rerate is still passed when the person asked');
 files.forEach(function(f){ check(/\*\*Debate: seats re-read and rerate\*\*/.test(f[1]),f[0]+': Debate stays on screen one of the Next picker'); });
-check(/Debate runs `\/cw:sparring debate` on the run at once and asks nothing more \(it always rates\)/.test(rules),'the rules skill: Debate runs at once and always rates');
+// The Fable read of 34597fd (finding 5): the Debate option is labeled re-read and rerate in all three skills, so each runs `debate rate`.
+check(/Debate runs `\/cw:sparring debate rate` on this run at once \(the option asks for the rating\)/.test(read(path.join(plugin,'skills','battle','SKILL.md'))),'battle: the Debate option runs debate rate, as its label says');
+check(/`debate` shows the seats each other's answers \(with `rate`, they rate again\)/.test(read(path.join(plugin,'skills','help','SKILL.md'))),'help: debate rates again only with rate, in sparring\'s words');
+check(/Debate runs `\/cw:sparring debate rate` on the run at once and asks nothing more \(the option asks for the rating\)/.test(rules),'the rules skill: Debate runs at once, with the rating its label asks for');
 
 // 7. The eval case and its row.
 var evalDir=path.join(plugin,'evals','picker-approval-before-packet');
@@ -141,13 +147,13 @@ var evalRow=(/^\| `picker-approval-before-packet` \|[^\n]*/m.exec(read(path.join
 check(!!evalRow,'evals/README.md: needs the row for picker-approval-before-packet');
 check(/issue 204/.test(evalRow),'evals/README.md: the row for picker-approval-before-packet must name issue 204, the runner that cannot pass it');
 
-// 8. CLAUDE.md states the same rule as the tree: the step, no rerate question, eight cases.
+// 8. CLAUDE.md states the same rule as the tree: the step, no rerate question, the cases uncounted.
 var claude=read(path.join(root,'CLAUDE.md')), rulings=read(path.join(root,'RULINGS.md'));
 // Issue 226: the question's words left the wall (this check holds them in the skills); RULINGS.md carries them, and the wall's bullet names this check.
 check(rulings.indexOf('"'+QUESTION+'"')>=0&&/THE APPROVAL STEP \(issue 202/.test(rulings)&&/pinned equal by `tests\/approval_check\.js`/.test(rulings)&&new RegExp('^- The Next picker:[^\\n]* Held by: [^\\n]*tests/approval_check\\.js','m').test(claude),'RULINGS.md must carry the question\'s exact words and name THE APPROVAL STEP with its issue and this check, and CLAUDE.md\'s Next picker bullet must name this check');
 [['CLAUDE.md',claude],['RULINGS.md',rulings]].forEach(function(f){ check(!/yes\/no for rerate where a rating is possible/.test(f[1])&&!/a rerate reply that is not yes or no is no and the round still fires/.test(f[1]),f[0]+': still states the rerate question'); });
 check(/text typed into the dialog's own Other row is Change it/.test(rulings),'RULINGS.md (issue 226): must say text typed into the Other row is Change it');
-check(/eight claude plugin eval cases/.test(claude)&&!/seven claude plugin eval cases/.test(claude)&&!/seven claude plugin eval cases/.test(rulings),'CLAUDE.md: the layout must count eight eval cases, and neither it nor RULINGS.md seven');
+check(/claude plugin eval cases/.test(claude)&&!/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) claude plugin eval cases/i.test(claude)&&!/seven claude plugin eval cases/.test(rulings),'CLAUDE.md: the layout must name the eval cases with no count (the folder holds the count), and RULINGS.md must not count seven');
 
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'approval_check: '+failures.length+' failure(s), ':'approval_check: all passed, ')+passes+' checks');

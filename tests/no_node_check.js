@@ -220,14 +220,19 @@ try{
   var postSeat=Object.assign({},postStart,{tool_input:{description:'seat-1',prompt:'Packet: /x/rounds/01-sparring/seat-1.packet.md\nAnswer file: /x/rounds/01-sparring/seat-1.answer.md',subagent_type:'cw:seat',run_in_background:true}});
   var postScript=Object.assign({},post,{tool_input:{command:'node /p/scripts/render-record.js --run /x/run --short'},tool_response:{stdout:'',stderr:''}});
   var bash=results.filter(function(c){ return c.entry.matcher==='Bash'; })[0], after=results.filter(function(c){ return c.entry.matcher!=='Bash'; })[0];
-  [['the person\'s own Read',fence,mineRead],['the person\'s own Write, its text holding only the word seat',fence,pre('Write',{file_path:path.join(tmp,'notes.md'),content:'Take a seat.\n'})],['the person\'s own start of another agent',fence,mineStart],['the person\'s own shell command',bash,post],['after the person\'s own start of another agent',after,postStart]].forEach(function(t){
+  [['the person\'s own Read',fence,mineRead],['the person\'s own Write, its text holding only the word seat',fence,pre('Write',{file_path:path.join(tmp,'notes.md'),content:'Take a seat.\n'})],['the person\'s own start of another agent',fence,mineStart],['the person\'s own shell command',bash,post],['after the person\'s own start of another agent',after,postStart],['the person\'s own Write that holds a character written as a \\u00 escape (the filter reads the reader\'s quoted name alone)',fence,pre('Write',{file_path:path.join(tmp,'notes.md'),content:'A bell: \u0007\n'})],['the person\'s own Write whose text quotes the reader\'s name (JSON writes its quotes with a backslash)',fence,mineWrite],['the person\'s own shell command whose words differ from a result script\'s name by its dot (speak_js, open-boardXjs, render-record-js)',bash,Object.assign({},post,{tool_input:{command:'git grep speak_js open-boardXjs render-record-js'}})]].forEach(function(t){
     var s=starts(t[1],t[2],counted);
     check(s.n===0&&s.r.status===0&&s.r.out===''&&s.r.err==='','the cost: '+t[0]+' must start no Node process and pass with no word; '+s.n+' started, exit '+s.r.status+' out '+JSON.stringify(s.r.out.slice(0,120))+' err '+JSON.stringify(s.r.err.slice(0,120)));
   });
-  [['a reader\'s own Read',fence,seatRead],['the start of a reader',fence,seatStart],['a shell command that names a result script',bash,postScript],['after the start of a reader',after,postSeat],['a Write that holds a character written as a \\u00 escape, the form sed cannot read as a letter and the script can',fence,pre('Write',{file_path:path.join(tmp,'notes.md'),content:'A bell: \u0007\n'})]].forEach(function(t){
+  [['a reader\'s own Read',fence,seatRead],['the start of a reader',fence,seatStart],['a shell command that names a result script',bash,postScript],['after the start of a reader',after,postSeat],['the start of a reader with a space on each side of the colon',fence,spaced],['a reader\'s own Read with spaces around the colon',fence,spacedOwn]].forEach(function(t){
     var s=starts(t[1],t[2],counted);
     check(s.n>=1,'the cost: '+t[0]+' must reach Node (the filter lets it through); '+s.n+' started, exit '+s.r.status);
   });
+  // KL-escape (docs/known-limits.md): the filter reads the reader's name in plain letters between double quotes; a reader's
+  // call whose name the host wrote with escapes would pass it unjudged. Held as it is: no Node starts.
+  var escaped=JSON.stringify(seatRead).replace('"agent_type":"cw:seat"','"agent_type":"cw\\u003aseat"');
+  var ke=starts(fence,escaped,counted);
+  check(ke.n===0&&ke.r.status===0&&ke.r.out==='','KL-escape: a reader\'s call whose name is written with an escape passes the filter unjudged (a known limit); '+ke.n+' started, exit '+ke.r.status);
   var bb=starts(fence,badBytes,counted), bbj=null; try{ bbj=JSON.parse(bb.r.out); }catch(e){}
   check(bb.n>=1&&!!bbj&&bbj.hookSpecificOutput&&bbj.hookSpecificOutput.permissionDecision==='deny','the cost: a reader\'s call that holds bytes that are no UTF-8 must reach Node and be judged there (the filter runs on bytes); '+bb.n+' started, out '+JSON.stringify(bb.r.out.slice(0,160))+' err '+JSON.stringify(bb.r.err.slice(0,120)));
   var cr=starts(fence,seatGrep,counted), cj=null; try{ cj=JSON.parse(cr.r.out); }catch(e){}

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 // render-record.js: renders record.md for a run from the files on disk and log.jsonl.
 //
-//   node render-record.js --run <run folder> [--short]
+//   node render-record.js --run <run folder> [--short [--print]]
 //
 // record.md opens with the crew line, then the drafts, the brief and the reader (Part 84: who
 // this one piece is for, from reader.md, shown under the brief), the
-// scoreboard (one row per seat, one column per round, every rating shown on its own, flips
-// marked valid or invalid with the earlier number kept visible, Stand marked, missing seats
+// scoreboard (one row per seat, one column per round, every rating shown on its own, a changed
+// number beside the earlier one ("was N") or "held", nothing judged, missing seats
 // marked missing, a seat the round was not put to marked "not asked" (a round of seat lines
-// alone goes to the named seats only), a battle round that asked for no rating marked "critique", an outside
+// alone goes to the named seats only), a round that asked for no rating marked "critique", an outside
 // seat's second overrun the add-on or the checker cut marked "truncated at N words", an outside seat's reply the
 // provider stopped marked "stopped at N tokens", the final round's S/N and
 // red-flag counts per seat), then every answer in full by round under its seat's name (a missing
@@ -28,7 +28,9 @@
 // legend.printed), the ignore-file line once when this run wrote combat-writing/.gitignore (the
 // log line gitignore.printed), the scoreboard, the board's path, and last the seat key (one line, every
 // seat by id and short name, from the live crew). On a run with no round it prints the no-rounds
-// line and the Started-at line instead of the scoreboard. It still writes record.md. --next
+// line and the Started-at line instead of the scoreboard. It still writes record.md. With --print
+// beside --short it writes nothing: no record.md and no log line, the lines said once printed as
+// the log has them (the result hook's call, so the hook's child writes nothing). --next
 // prints the text Next line alone (the picker's "Done for now", or a host with no picker).
 // Without either, prints the record's path.
 
@@ -37,6 +39,9 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 if(!args.run||args.run===true)lib.die('--run is required');
 var runDir=path.resolve(args.run);
+// --print with --short: the short form on stdout and nothing written, no record.md and no log line.
+var WRITE=!(args.print===true&&args.short===true);
+function logLine(obj){ if(WRITE)lib.appendLog(runDir,obj); }
 var seatsFile=lib.readSeats(runDir), seats=seatsFile.seats;
 var log=lib.readLog(runDir);
 // Lines of the log that could not be read are counted and said (lib.logDamageLine), under the
@@ -49,7 +54,7 @@ var rounds=lib.listRounds(runDir);
 // that holds a brief alone says the draft joins it when either command brings one.
 var hasBrief=fs.existsSync(path.join(runDir,'brief.md')), hasDraft=!!lib.latestDraft(runDir);
 var noRoundsLine=hasDraft
-  ?'No rounds yet. The draft'+(hasBrief?' and the brief are':' is')+' stored; no seat has read it. Next: '+lib.CMD.sparring+' for the first reads and ratings, or '+lib.CMD.battle+' to start with the discussion.'
+  ?'No rounds yet. The draft'+(hasBrief?' and the brief are':' is')+' stored; no seat has read it. Next: '+lib.CMD.sparring+' for the first reads (add rate for ratings), or '+lib.CMD.battle+' to start with the discussion.'
   :'No rounds yet. The brief is stored; there is no draft yet. Next: '+lib.CMD.sparring+' or '+lib.CMD.battle+' with the draft pasted; it joins this run.';
 var drafts=lib.listDrafts(runDir);
 var created=log.filter(function(e){return e.event==='run.created';})[0]||{};
@@ -67,8 +72,8 @@ function stopMark(s){ return s?' · '+lib.stoppedMark(s):''; }
 function cell(seat,round){
   if(lib.isFinalRound(round)){
     var f=lib.finalCell(runDir,seat,round,log), snP=f.sn, rfP=f.redflag;
-    var snText=(snP.missing?'S/N missing':snP.ok?'S/N '+snP.value+'%':'S/N failed read')+(snP.truncated?' (truncated at '+snP.truncated.at+' words)':'')+(snP.stopped?' ('+lib.stoppedMark(snP.stopped)+')':'');
-    var rfText=(rfP.missing?'red flags missing':rfP.ok?(rfP.value===0?'no red flags':rfP.value+' red flag'+(rfP.value===1?'':'s')):'red-flag read failed')+(rfP.truncated?' (truncated at '+rfP.truncated.at+' words)':'')+(rfP.stopped?' ('+lib.stoppedMark(rfP.stopped)+')':'');
+    var snText=(snP.missing?(snP.notAsked?'S/N not asked':'S/N missing'):snP.ok?'S/N '+snP.value+'%':'S/N failed read')+(snP.truncated?' (truncated at '+snP.truncated.at+' words)':'')+(snP.stopped?' ('+lib.stoppedMark(snP.stopped)+')':'');
+    var rfText=(rfP.missing?(rfP.notAsked?'red flags not asked':'red flags missing'):rfP.ok?(rfP.value===0?'no red flags':rfP.value+' red flag'+(rfP.value===1?'':'s')):'red-flag read failed')+(rfP.truncated?' (truncated at '+rfP.truncated.at+' words)':'')+(rfP.stopped?' ('+lib.stoppedMark(rfP.stopped)+')':'');
     return {text:snText+' · '+rfText+lib.earlierDraftMark(f),rating:null,final:true,sn:snP,redflag:rfP};
   }
   var c=lib.roundCell(runDir,seat,round,seats,log);
@@ -77,11 +82,8 @@ function cell(seat,round){
   var tail=(c.copy?' · copy of '+c.copy.model:'')+(c.rewrite_missing?' · no rewrite':'')+truncMark(c.truncated)+stopMark(c.stopped);
   if(c.kind==='failed')return {text:'failed read ('+c.reasons[0]+')'+(c.wrote!==null&&c.wrote!==undefined?' · wrote '+c.wrote+'/10':'')+truncMark(c.truncated)+stopMark(c.stopped),rating:null,failed:true,reasons:c.reasons,truncated:c.truncated};
   if(c.kind==='critique')return {text:'critique'+tail,rating:null,critique:true,truncated:c.truncated,copy:c.copy};
-  // The sentence a quote was cut from rides in the full record only: the short form on the terminal holds no answer text.
-  // In the table cell its backslashes are escaped first and its pipes after, so a backslash in it never unescapes a pipe.
-  var mark={first:'',stand:' · Stand','held':' · held, no Stand',
-    'flip-valid':' · flip from '+c.from+', valid (quoted '+c.cited+(c.flip_source&&args.short!==true?' from “'+c.flip_source.replace(/\\/g,'\\\\').replace(/\|/g,'\\|')+'”':'')+(c.flip_evidence==='files'?'; '+(c.flip_evidence_note||lib.EVIDENCE_FILES):'')+')',
-    'flip-invalid':' · flip from '+c.from+', INVALID ('+(c.flip_reason||'quote not found')+')'}[c.kind]||'';
+  // A changed number is shown beside the earlier one, nothing judged: the seat's reasons are in its read.
+  var mark=c.kind==='held'?' · held':c.kind==='changed'?' · was '+c.from+'/10':'';
   return {text:c.rating+'/10'+mark+tail,rating:c.rating,flip:c.flip,truncated:c.truncated,copy:c.copy};
 }
 
@@ -188,10 +190,23 @@ rounds.forEach(function(r){
       out.push('');
       var readName=f.indexOf('.sn.')>=0?'sn':f.indexOf('.redflag.')>=0?'redflag':'rating';
       // A missing seat says why when the add-on logged a reason for it (lib.missingReason).
+      // The second pass of a first round (issue 88), under the answer it belongs to, or under the Missing line
+      // when the seat gave no first pass. A failed second pass is printed with its status, and a cut one marked
+      // beside it: every answer in full. Its heading names the model that wrote it when that is not the
+      // model named above (lib.crewPassTitle).
+      function secondPass(){
+        var crew=lib.crewPassRead(runDir,r,s.id,log);
+        if(crew){out.push('');out.push('*'+lib.crewPassTitle(runDir,r,s,log)+(crew.ok?'':', a failed read: '+crew.reasons.join('; '))+(crew.truncated?', truncated at '+crew.truncated.at+' words':'')+':*');out.push('');out.push(crew.text);}
+      }
+      var askedRead=lib.isFinalRound(r)?lib.finalAsked(log,r,s.id,readName):lib.wasAsked(runDir,r,s.id,log);
       if(!fs.existsSync(p)){
         var why=lib.missingWhy(lib.missingReason(log,s.id,r,readName));
-        out.push(lib.isFinalRound(r)||lib.wasAsked(runDir,r,s.id,log)?'*Missing: no answer file.*'+(why?' '+why:''):'*Not asked this round.*');return;
+        out.push(askedRead?'*Missing: no answer file.*'+(why?' '+why:''):'*Not asked this round.*');
+        if(f===s.id+'.answer.md')secondPass();
+        return;
       }
+      // A file in a round never put to its seat: shown where it stands under the not-asked line, never as a read.
+      if(!askedRead){out.push('*Not asked this round; this file has no packet behind it, so nothing in it is scored.*');out.push('');out.push(lib.readText(p).trimEnd());return;}
       var q=path.join(runDir,'rounds',r,s.id+'.question.md');
       if(fs.existsSync(q)&&f===s.id+'.answer.md'){out.push('*Question to this seat:* '+lib.readText(q).trim());out.push('');}
       var t=lib.truncationOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));
@@ -199,8 +214,7 @@ rounds.forEach(function(r){
       var st=lib.stoppedOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));
       if(st){out.push('*'+lib.stoppedLine(st)+'*');out.push('');}
       out.push(lib.readText(p).trimEnd());
-      // The second pass of a first round (issue 88), under the answer it belongs to.
-      if(f===s.id+'.answer.md'){ var crew=lib.crewPassOf(runDir,r,s.id,log); if(crew){out.push('');out.push('*'+lib.CREW_PASS_HEADING+':*');out.push('');out.push(crew.text);} }
+      if(f===s.id+'.answer.md')secondPass();
     });
   });
 });
@@ -226,8 +240,8 @@ if(measuredLines.length){
 out.push('');
 out.push('Full log: log.jsonl in this folder.');
 out.push('');
-fs.writeFileSync(path.join(runDir,'record.md'),out.join('\n'));
-lib.appendLog(runDir,{event:'record.rendered',file:'record.md',rounds:rounds.length});
+if(WRITE)fs.writeFileSync(path.join(runDir,'record.md'),out.join('\n'));
+logLine({event:'record.rendered',file:'record.md',rounds:rounds.length});
 if(args.next===true){
   // The Next line names the run and the line that leaves it (Part 85), on a run with rounds and on one without.
   process.stdout.write((rounds.length?lib.nextLine(seats,path.basename(runDir)):noRoundsLine+lib.thisRunLine(path.basename(runDir)))+'\n');
@@ -241,14 +255,14 @@ if(args.next===true){
   if(damageLine)s.push('**Log:** '+damageLine,'');
   // The ignore file, said once (issue 36): the run that wrote combat-writing/.gitignore says so in
   // its first short form and never again, like the legend.
-  if(log.some(function(e){return e.event==='gitignore.written';})&&!log.some(function(e){return e.event==='gitignore.printed';})){ s.push(lib.GITIGNORE_LINE,''); lib.appendLog(runDir,{event:'gitignore.printed'}); }
+  if(log.some(function(e){return e.event==='gitignore.written';})&&!log.some(function(e){return e.event==='gitignore.printed';})){ s.push(lib.GITIGNORE_LINE,''); logLine({event:'gitignore.printed'}); }
   // The project brief, said once (issue 65): the run that kept the brief as the project's says so in its first short form.
   var keptLine=lastLog(function(e){return e.event==='brief.kept';});
-  if(keptLine&&!log.some(function(e){return e.event==='brief.kept.printed';})){ s.push(keptLine.name?lib.briefNameKeptLine(keptLine.name):lib.PROJECT_BRIEF_KEPT_LINE,''); lib.appendLog(runDir,{event:'brief.kept.printed'}); }
+  if(keptLine&&!log.some(function(e){return e.event==='brief.kept.printed';})){ s.push(keptLine.name?lib.briefNameKeptLine(keptLine.name):lib.PROJECT_BRIEF_KEPT_LINE,''); logLine({event:'brief.kept.printed'}); }
   if(rounds.length){
     // The legend once per run: the first short form of the run prints it and logs that it did.
     var legendShown=log.some(function(e){return e.event==='legend.printed';});
-    if(!legendShown){ s.push(lib.SCOREBOARD_LEGEND,''); lib.appendLog(runDir,{event:'legend.printed'}); }
+    if(!legendShown){ s.push(lib.SCOREBOARD_LEGEND,''); logLine({event:'legend.printed'}); }
     // The first result after a round also says whose rank seated a reader named at its start and that no seat opens a link:
     // with the legend, so one time among the results that follow a round. A run that began at strategy said both there too (below).
     var firstNotes=legendShown?[]:[lib.rankLine(seats),lib.linksNote(newestText,briefText)].filter(Boolean);

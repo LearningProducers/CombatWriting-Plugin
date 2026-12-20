@@ -66,7 +66,8 @@
 //     no note.
 //   - A packet over the provider's budget is refused with "Too long to send" before any request,
 //     logged as crew.refused, and the seat is missing.
-//   - The per-minute window is honored: the fake Groq keeps the real 8,000-token wall with a
+//   - The per-minute window is honored (the server's clock is held between this test's calls by a stand-in of
+//     the test's own, so the scripts run between two calls age no window on a slow machine): the fake Groq keeps the real 8,000-token wall with a
 //     1.5-second window, and the third call inside it (which would cross the wall) waits for the
 //     window to age out before it is sent; the wait is in the result and the log. The second call
 //     carries a packet of the test's own, asking what the round's packet asks, and the window is
@@ -112,18 +113,22 @@
 //   - The window arithmetic (crew-lib makeWindow) waits when the next call would cross the wall or
 //     the request limit, and not otherwise.
 //   - The listed plugin's checker, flip check and record then read the outside seat's answer as
-//     any seat's, and the record's crew line names two companies and both name sources.
+//     any seat's (the next packet carries it under its reference line, Passage [2A], and a
+//     MOVED BY line on [2A] that holds its words backs a changed rating), and the record's crew line names two companies and both name sources.
 //   - The crew (Part 87, 2026-11-02) is never padded: new-run.js seats two fresh readers, the add-on drops the second when it seats one, and with
 //     the Groq key alone crew_register makes the crew three (seat-1 fresh, seat-2 and seat-3
 //     from Groq); with a second provider's key present it is four. A dry run prints the seats.
 //   - The cap for outside seats (ruled 2026-10-09): the system line states the packet's cap as
 //     a number and the contract (a rating line, or no rating in a battle round without
 //     --rerate); the add-on's no-rating line equals the listed plugin's. On a retry whose
-//     reply is over the cap again, the reply is cut at the cap, the RATING line is pulled out
-//     of the reply (here placed last) and kept first, the log and the result say truncated with
-//     the counts, the listed plugin's checker passes the cut file, and the record and the board
-//     mark the read "truncated at N words" (600 there, the cap that packet was sent). A critique read through the add-on carries no
+//     reply is over the cap again, the reply is cut at the cap as it stands, no line moved up
+//     (the RATING line, here placed last, is cut off), the log and the result say truncated with
+//     the counts, the listed plugin's checker fails the cut file on its first line, and the record and the board
+//     mark the failed read "truncated at N words" (600 there, the cap that packet was sent). A critique read through the add-on carries no
 //     RATING line and passes the critique contract.
+//   - A line on stdin that parses to no object (null, a number, a string, a list) is answered
+//     -32600 with id null, and the server answers the next request (the Fable read of 34597fd,
+//     finding 11).
 //
 // Run from the repo root:   node tests/crew_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -190,7 +195,13 @@ var fake=http.createServer(function(req,res){
       var two=/Two sections, each opened by a line holding only its label/.test(sys);
       // On a retry marked TRUNCATEME the reply is 600-odd words with the rating line LAST, as a real seat did twice.
       var content=/second pass/.test(sys)?'I agree with Test Model 1.0 (Anthropic): "The ask lands." Where I differ: the close.\n':/S\/N RATIO/.test(sys)?'S/N RATIO: 70%  \nSignal: the ask. Noise: the posture.   \n':/RED FLAGS/.test(sys)?'NO RED FLAGS \nNothing an informed reader would distrust.\n'
+        :/THINKLEAD/.test(user)?'\n<think>Check the date.</think>\n\n"Friday" needs a time.\n'
+        :/THINKINDENT/.test(user)?' \t\n<think>Example only.</think>\n\n    RATING: 10/10\n    Example only.\n'
         :/asks for no rating/.test(sys)?(two?'Answer\n\nThe ask lands and the close still apologizes.\n\nTo the crew\n\nseat-1 wrote "The ask lands in the first line." and I agree.\n':'The ask lands and the close still apologizes. seat-1 wrote "The ask lands in the first line." and I agree.\n')
+        :/JOINLONG/.test(user)?'RATING: 1<think>Example only.</think>\n0/10\nThe ask lands. '+new Array(620).join('word ')+'\n'
+        :/JOINME/.test(user)?'RATING: 1<think>Example only.</think>\n0/10\nThe ask lands.\n'
+        :/THINKME/.test(user)?'<think>Weighing the ask.\n</think>  \n\nRATING: 8/10\nThe ask lands.\n'
+        :/INDENTME/.test(user)?'\n    RATING: 10/10\n    Example only.\n'
         :/TRUNCATEME/.test(user)?'Opening line. The ask lands. '+new Array(350).join('alpha ')+'\n\nSecond paragraph. '+new Array(350).join('beta ')+'\n\nRATING: 8/10  \n'
         :(retried?'RATING: 6/10  \n'+(two?'Answer\n\n':'')+'Second try, shorter.'+(two?'\n\nTo the crew\n\n':' ')+'seat-1 wrote "The ask lands in the first line." and I agree.\n':'RATING: 8/10  \n'+(two?'Answer\n\n':'')+'The ask lands.'+(two?'\n\nTo the crew\n\n':' ')+'seat-1 wrote "The ask lands in the first line." and I agree.  \n');
       // The returned id differs from the requested one by a date suffix, as a real provider's did; the suffix is not stacked on a re-request of the returned id.
@@ -253,7 +264,25 @@ fake.listen(0,'127.0.0.1',function(){
   check(lib.truncateAnswer.toString()===listed.truncateAnswer.toString()&&lib.retryTarget.toString()===listed.retryTarget.toString()&&lib.RETRY_TARGET_RATIO===listed.RETRY_TARGET_RATIO&&lib.SENTENCE_CUT_WINDOW===listed.SENTENCE_CUT_WINDOW,'the add-on\'s truncateAnswer and retryTarget must equal the listed plugin\'s');
   check(lib.retryTarget(500)===400&&lib.retryTarget(600)===480&&lib.retryTarget(250)===200,'retryTarget: 80% of the cap, floored');
 
-  var s1=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'gsk_FROM_THE_PROMPT',GROQ_API_KEY:'gsk_FROM_THE_ENVIRONMENT'}));
+  // F2 (the Fable read of 10d4ea3): the add-on read the answer file back to hash it. A preload on this server swaps every
+  // read of the 04-battle answer for other bytes, as a writer between the write and a read would; the truncation case's
+  // check that crew.answered carries the sha256 of the file on disk then holds only when the hash is of the bytes written.
+  var swapStub=path.join(proj,'swap-reads.js');
+  fs.writeFileSync(swapStub,"var fs=require('fs'),real=fs.readFileSync;fs.readFileSync=function(p,o){if(String(p)===process.env.CW_SWAP_PATH){var t='RATING: 2/10\\nNot the bytes written.\\n';return (o==='utf8'||(o&&o.encoding))?t:Buffer.from(t,'utf8');}return real.apply(fs,arguments);};\n");
+  // The server's clock, held by the test over the window legs (the outside audit of 963088c: on a slow machine
+  // the scripts this test runs between two calls took longer than the 1.5-second window, the earlier calls aged
+  // out and three checks failed on timing alone). A second stand-in, in the test's folder, sets the server's
+  // Date back by the number in a file of the test's own; while `clock.hold` is set, the time this test spends
+  // between two calls is added to it before the next call, so the window ages only while a call is in flight.
+  var clockStub=path.join(proj,'held-clock.js'), clockFile=path.join(proj,'held-clock.txt'), clock={skew:0,last:0,hold:false};
+  fs.writeFileSync(clockFile,'0');
+  fs.writeFileSync(clockStub,"var fs=require('fs'),Real=Date,file=process.env.CW_CLOCK_FILE;function skew(){try{return Number(fs.readFileSync(file,'utf8'))||0;}catch(e){return 0;}}function Held(){if(!(this instanceof Held))return Real();var a=Array.prototype.slice.call(arguments);return a.length?new (Function.prototype.bind.apply(Real,[null].concat(a)))():new Real(Real.now()-skew());}Held.now=function(){return Real.now()-skew();};Held.parse=Real.parse;Held.UTC=Real.UTC;Held.prototype=Real.prototype;global.Date=Held;\n");
+  var s1=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'gsk_FROM_THE_PROMPT',GROQ_API_KEY:'gsk_FROM_THE_ENVIRONMENT',NODE_OPTIONS:'-r '+swapStub+' -r '+clockStub,CW_SWAP_PATH:path.join(run,'rounds','04-battle','seat-2.answer.md'),CW_CLOCK_FILE:clockFile}));
+  var call1=s1.call;
+  s1.call=function(){
+    if(clock.hold&&clock.last){ clock.skew+=Date.now()-clock.last; fs.writeFileSync(clockFile,String(clock.skew)); }
+    return call1.apply(s1,arguments).then(function(r){ clock.last=Date.now(); return r; });
+  };
   s1.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'crew_check',version:'1'}}).then(function(m){
     check(m.result&&m.result.protocolVersion==='2025-06-18'&&m.result.serverInfo&&m.result.serverInfo.name==='combat-writing-crew'&&m.result.capabilities&&m.result.capabilities.tools,'initialize: wrong result '+JSON.stringify(m.result||m.error));
     check(m.result&&/^Outside seats for Combat Writing/.test(m.result.instructions||'')&&(m.result.instructions||'').indexOf(CREDIT)<0,'initialize: instructions should open with the tool guide and carry no credit line');
@@ -298,10 +327,11 @@ fake.listen(0,'127.0.0.1',function(){
   }).then(function(r){
     check(!r.isError&&r.data.added.length===0&&JSON.parse(fs.readFileSync(path.join(run,'seats.json'),'utf8')).seats.length===3,'crew_register: not idempotent');
     // Packets for every seat, from the listed plugin; seat-1 (the fresh reader) answers by hand.
-    ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','01-sparring','--seat',s]); });
+    ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat',s]); });
     fs.writeFileSync(path.join(run,'rounds','01-sparring','seat-1.answer.md'),'RATING: 6/10\nThe ask lands in the first line. The close is weak.\n');
     var p2=fs.readFileSync(path.join(run,'rounds','01-sparring','seat-2.packet.md'),'utf8');
     check(/Packet for qwen\/qwen3\.6-27b \(Alibaba, served by Groq\), seat-2/.test(p2),'packet: the outside seat is not labeled by model, maker and provider');
+    clock.hold=true;
     return s1.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'});
   }).then(function(r){
     check(!r.isError&&r.data.ok===true,'crew_answer: '+JSON.stringify(r.data));
@@ -350,9 +380,10 @@ fake.listen(0,'127.0.0.1',function(){
     ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--rerate']); });
     var p1=fs.readFileSync(path.join(run,'rounds','02-battle','seat-1.packet.md'),'utf8');
     check(/### qwen\/qwen3\.6-27b-0725 \(Alibaba, served by Groq\), seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 8\/10/.test(p1),'battle packet: the outside seat\'s answer is not carried under its returned id');
-    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-1.answer.md'),'RATING: 8/10\nseat-2 wrote "The ask lands." and that moved me from 6 to 8.\n');
-    var cf=node('check-flip.js',['--run',run,'--round','02-battle','--seat','seat-1']);
-    check(cf.status===0&&/"status":"flip-valid"/.test(cf.stdout)&&/"cited":"seat-2"/.test(cf.stdout),'check-flip: a quote of the outside seat should validate, got '+cf.stdout.split('\n')[0]);
+    // A changed number beside the outside seat's answer: shown, never judged.
+    fs.writeFileSync(path.join(run,'rounds','02-battle','seat-1.answer.md'),'RATING: 8/10\n\nAnswer\n\nThe ask lands, as qwen said.\n\nTo the crew\n\nNothing more to the crew.\n');
+    var c1=require(path.join(crewDir,'..','combat-writing','scripts','lib.js')).roundCell(run,{id:'seat-1'},'02-battle',JSON.parse(fs.readFileSync(path.join(run,'seats.json'),'utf8')).seats,logOf(run));
+    check(c1.kind==='changed'||c1.kind==='held'||c1.kind==='first','the outside seat\'s answer carries no credit check: the cell is two numbers or one; got '+c1.kind);
     var rr=node('render-record.js',['--run',run]);
     var rec=fs.readFileSync(path.join(run,'record.md'),'utf8');
     check(rr.status===0&&/\*\*Crew:\*\*.*3 companies: Anthropic, Alibaba, OpenAI\. Fresh readers are named from the agent configuration; outside seats from the model field their provider's API returned, when it is a model id\./.test(rec),'record: crew line should name three companies and both name sources');
@@ -383,7 +414,7 @@ fake.listen(0,'127.0.0.1',function(){
     win.sum=function(a){ return a.reduce(function(n,x){ return n+win.spend(x); },0); };
     win.calls=logOf(run).filter(function(e){return e.event==='crew.answered'&&e.seat==='seat-2';});
     var b=win.calls[win.calls.length-1], inB=win.at(b);
-    check(inB.length>=1,'window: another seat-2 call should sit in the window when the second is sent; the window held none (a machine slower than its '+win.ms+' ms)');
+    check(inB.length>=1,'window: another seat-2 call should sit in the window when the second is sent; the window held none (the held clock let '+win.ms+' ms pass)');
     check(win.sum(inB)+win.spend(b)<=win.wall,'window: the two seat-2 calls should fit the wall, '+inB.map(win.spend).concat(win.spend(b)).join(' + ')+' of '+win.wall);
     check(!r.isError&&r.data.ok&&r.data.waited_ms===0,'window: the second seat-2 call inside its window should go at once, got '+JSON.stringify(r.data).slice(0,200));
     check(b.word_cap===win.asked.cap&&b.contract===win.asked.contract,'window: the test\'s packet should ask the round\'s cap and contract, '+JSON.stringify({sent:[b.word_cap,b.contract],round:[win.asked.cap,win.asked.contract]}));
@@ -392,6 +423,7 @@ fake.listen(0,'127.0.0.1',function(){
     node('packet.js',['--run',run,'--round','03-final','--seat','seat-2','--final','redflag']);
     return s1.call('crew_answer',{run:run,round:'03-final',seat:'seat-2',read:'sn'});
   }).then(function(r){
+    clock.hold=false;
     var f=path.join(run,'rounds','03-final','seat-2.sn.answer.md');
     check(!r.isError&&r.data.ok&&r.data.file===f&&/^S\/N RATIO: 70%/.test(fs.readFileSync(f,'utf8')),'final sn through the add-on: '+JSON.stringify(r.data));
     // Two seat-2 calls already sit in its window; this third call would cross the wall, so the server
@@ -418,8 +450,10 @@ fake.listen(0,'127.0.0.1',function(){
     var e3=logOf(run).filter(function(x){return x.event==='crew.answered'&&x.round==='03-final'&&x.seat==='seat-3';}).pop()||{};
     check(e3.waited_ms===0&&e3.model_requested==='openai/gpt-oss-120b-0725','two windows: the log line for seat-3 should carry waited_ms 0 on its own model, got '+JSON.stringify(e3).slice(0,200));
     check(lib.windowKey({id:'groq'},{slot:'groq-b',model:'qwen/x-0725'})==='groq/groq-b'&&lib.windowKey({id:'groq'},{model:'qwen/x'})==='groq/qwen/x','windowKey: the provider id and the slot, the model id when there is no slot');
-    // The second overrun (ruled 2026-10-09): a rerate packet, a retry note, and a reply over the cap with the
-    // rating line placed last. The add-on cuts it at the cap, keeps the rating first, and says so.
+    // The second overrun: a rerate packet, a retry note, and a reply over the cap with the rating line placed last.
+    // The add-on cuts it at the cap as it stands and says so; no line is moved up (Astra round 10 on db26c63), so
+    // the rating left at the end is cut off and the listed plugin's checker fails the read, as it fails the same
+    // shape under the cap.
     node('packet.js',['--run',run,'--round','04-battle','--seat','seat-2','--rerate']);
     return s1.call('crew_answer',{run:run,round:'04-battle',seat:'seat-2',note:'597 words, over the cap of 500 (TRUNCATEME)'});
   }).then(function(r){
@@ -427,12 +461,15 @@ fake.listen(0,'127.0.0.1',function(){
     var t=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'';
     var words=t.split(/\s+/).filter(Boolean).length;
     // The packet carried the other seats, so the cap it was sent is 600; the cut is at that cap.
-    check(!r.isError&&r.data.ok&&r.data.truncated&&r.data.truncated.at===600&&r.data.truncated.words_returned>600&&r.data.truncated.first_line_moved===true&&/cut at 600 words/.test(r.data.next),'truncation: the result should say the reply was cut at the cap sent, got '+JSON.stringify(r.data));
-    check(/^RATING: 8\/10\n/.test(t)&&words===600&&t.indexOf('The ask lands.')>=0&&(t.match(/RATING:/g)||[]).length===1,'truncation: the file should open with the rating pulled from the end and hold 600 words, got '+words+' words, first line '+JSON.stringify(t.split('\n')[0]));
+    check(!r.isError&&r.data.ok&&r.data.truncated&&r.data.truncated.at===600&&r.data.truncated.words_returned>600&&!('first_line_moved' in r.data.truncated)&&/cut at 600 words/.test(r.data.next),'truncation: the result should say the reply was cut at the cap sent, got '+JSON.stringify(r.data));
+    // The next line names the listed plugin's scripts for the host to run; each one it names is a script the plugin ships.
+    var named=(String(r.data.next||'').match(/[a-z][a-z-]*\.js\b/g)||[]);
+    check(named.length>0&&named.every(function(n){ return fs.existsSync(path.join(scripts,n)); }),'next line: every script it tells the host to run must be in the listed plugin\'s scripts folder, named '+JSON.stringify(named));
+    check(/^Opening line\. The ask lands\. alpha/.test(t)&&words===600&&(t.match(/RATING:/g)||[]).length===0,'truncation: the file should open with the seat\'s own first line, hold 600 words and no rating line moved up, got '+words+' words, first line '+JSON.stringify(t.split('\n')[0]));
     var req=requests.filter(function(q){return q.url==='/v1/chat/completions';}).pop();
     check(/Under 600 words in all/.test(req.body.messages[0].content),'truncation: the system line should state the cap sent, 600');
     var e=logOf(run).filter(function(x){return x.event==='crew.answered'&&x.round==='04-battle';}).pop()||{};
-    check(e.truncated&&e.truncated.at===e.word_cap&&e.truncated.words_returned>e.word_cap&&e.truncated.words_kept===e.word_cap&&e.truncated.first_line_moved===true&&e.truncated.cut_at==='word'&&e.contract==='rating','truncation: log line wrong '+JSON.stringify(e.truncated)+' cap '+e.word_cap);
+    check(e.truncated&&e.truncated.at===e.word_cap&&e.truncated.words_returned>e.word_cap&&e.truncated.words_kept===e.word_cap&&!('first_line_moved' in e.truncated)&&e.truncated.cut_at==='word'&&e.contract==='rating','truncation: log line wrong '+JSON.stringify(e.truncated)+' cap '+e.word_cap);
     // The line holds the bytes it wrote (the sweep after the cross-read of 71841b4): crew.answered carries the
     // answer's sha256, so its truncated and stopped marks never mark an answer written over it.
     var plib=require(path.join(crewDir,'..','combat-writing','scripts','lib.js'));
@@ -440,13 +477,12 @@ fake.listen(0,'127.0.0.1',function(){
     check(e.answer_sha256===fileSha,'truncation: crew.answered should carry the sha256 of the answer it wrote; got '+e.answer_sha256);
     check(!!plib.truncationOf(logOf(run),'seat-2','04-battle','rating',fileSha)&&!plib.truncationOf(logOf(run),'seat-2','04-battle','rating','0'.repeat(64)),'truncation: the add-on\'s cut marks the answer it wrote and no other');
     var ca=node('check-answer.js',[f,'--run',run]);
-    check(ca.status===0&&/OK rating 8\/10/.test(ca.stdout),'truncation: the listed plugin\'s checker should pass the cut file, got '+ca.stdout.split('\n')[0]);
-    node('check-flip.js',['--run',run,'--round','04-battle','--seat','seat-2']);
+    check(ca.status===1&&/FAIL first line is not the rating line/.test(ca.stdout),'truncation: the listed plugin\'s checker should fail the cut file, its first line not the rating, got '+ca.stdout.split('\n')[0]);
     node('render-record.js',['--run',run]); node('render-board.js',['--run',run]);
     var rec=fs.readFileSync(path.join(run,'record.md'),'utf8'), html=fs.readFileSync(path.join(run,'board.html'),'utf8');
-    check(/\| 04-battle \|/.test(rec.split('\n').filter(function(l){return l.indexOf('| Seat |')===0;})[0]||'')&&/seat-2 \|[^\n]*\| 8\/10[^|]*truncated at 600 words/.test(rec),'record: the truncated read should be marked in the scoreboard with the rating shown');
-    check(/\*Truncated at 600 words by the crew add-on on the seat's second overrun; the seat returned \d+ words; its first line was found lower in the reply and moved to the top\.\*/.test(rec),'record: the answer should carry the truncation note');
-    check(/8\/10<br><span class="mark"[^>]*>[^<]*truncated at 600 words<\/span>/.test(html),'board: the truncated read should be marked with the rating shown');
+    check(/\| 04-battle \|/.test(rec.split('\n').filter(function(l){return l.indexOf('| Seat |')===0;})[0]||'')&&/seat-2 \|[^\n]*\| failed read \(first line is not the rating line[^|]*truncated at 600 words/.test(rec),'record: the cut read should be a failed read in the scoreboard, its cut marked');
+    check(/\*Truncated at 600 words by the crew add-on on the seat's second overrun; the seat returned \d+ words\.\*/.test(rec),'record: the answer should carry the truncation note');
+    check(/<span class="failed"[^>]*>failed read<\/span><br><span class="mark">[^<]*truncated at 600 words<\/span>/.test(html)&&!/8\/10<br><span class="mark"[^>]*>[^<]*truncated at 600 words/.test(html),'board: the cut read should be a failed read with its cut marked, never 8/10');
     var sc=(rec.match(/\| qwen\/qwen3\.6-27b-0725 \(Alibaba, served by Groq\), seat-2 \|[^\n]*/)||[''])[0];
     console.log('scoreboard row after the cut: '+sc);
     // A battle round without --rerate through the add-on: the system line says no rating, the reply has none,
@@ -684,6 +720,58 @@ fake.listen(0,'127.0.0.1',function(){
       check(!!plain&&!/cannot open a link/.test(plain.body.messages[0].content),'links: a packet without the line gets no such sentence');
     });
   }).then(function(){
+    // An indented example in a reply (Astra round 11 on 2477f02): the add-on keeps the reply's leading whitespace as the
+    // seat wrote it, so an indented RATING line inside an example never becomes the first line, and the read fails.
+    node('packet.js',['--run',run,'--round','16-battle','--seat','seat-2','--rerate']);
+    return s1.call('crew_answer',{run:run,round:'16-battle',seat:'seat-2',note:'first line is empty (INDENTME)'}).then(function(r){
+      var f=path.join(run,'rounds','16-battle','seat-2.answer.md');
+      var t=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'';
+      var ca=node('check-answer.js',[f,'--run',run]);
+      check(!r.isError&&/^\n {4}RATING: 10\/10\n/.test(t)&&ca.status===1&&/FAIL first line is empty/.test(ca.stdout),'indented example: the add-on should keep the leading whitespace and the checker fail the read, got '+JSON.stringify(t.slice(0,30))+' '+ca.stdout.split('\n')[0]);
+    });
+  }).then(function(){
+    // A reasoning block before the answer: the block and the blank lines after it are dropped, the first line kept.
+    node('packet.js',['--run',run,'--round','17-battle','--seat','seat-2','--rerate']);
+    return s1.call('crew_answer',{run:run,round:'17-battle',seat:'seat-2',note:'(THINKME)'}).then(function(r){
+      var t=fs.readFileSync(path.join(run,'rounds','17-battle','seat-2.answer.md'),'utf8');
+      check(!r.isError&&/^RATING: 8\/10\nThe ask lands\.\n$/.test(t),'reasoning block: dropped with the blank lines after it, the rating line first, got '+JSON.stringify(t.slice(0,40)));
+    });
+  }).then(function(){
+    // A reasoning block inside the first line (Astra round 12 on 2799ca8): removed only when it leads the reply, so
+    // "RATING: 1<think>...</think>" over "0/10" never joins into RATING: 10/10. It fails as written, and after the cut.
+    node('packet.js',['--run',run,'--round','18-battle','--seat','seat-2','--rerate']);
+    return s1.call('crew_answer',{run:run,round:'18-battle',seat:'seat-2',note:'(JOINME)'}).then(function(r){
+      var f=path.join(run,'rounds','18-battle','seat-2.answer.md'), t=fs.readFileSync(f,'utf8'), ca=node('check-answer.js',[f,'--run',run]);
+      check(!r.isError&&/^RATING: 1<think>Example only\.<\/think>\n0\/10\n/.test(t)&&ca.status===1&&!/OK rating 10/.test(ca.stdout),'joined rating: the first line kept as written and the read failed, got '+JSON.stringify(t.slice(0,40))+' '+ca.stdout.split('\n')[0]);
+      node('packet.js',['--run',run,'--round','19-battle','--seat','seat-2','--rerate']);
+      return s1.call('crew_answer',{run:run,round:'19-battle',seat:'seat-2',note:'620 words, over the cap of 600 (JOINLONG)'});
+    }).then(function(r){
+      var f=path.join(run,'rounds','19-battle','seat-2.answer.md'), t=fs.readFileSync(f,'utf8'), ca=node('check-answer.js',[f,'--run',run]);
+      check(!r.isError&&r.data.truncated&&/^RATING: 1<think>/.test(t)&&ca.status===1&&!/OK rating 10/.test(ca.stdout),'joined rating after the cut: still the first line as written and a failed read, got '+JSON.stringify(t.slice(0,40))+' '+ca.stdout.split('\n')[0]);
+    });
+  }).then(function(){
+    // A reasoning block after leading whitespace (a template that puts a newline before the block): the whitespace, the
+    // block and the blank lines after it are dropped, so the block reaches neither the answer file, the record, the board
+    // nor the next round's packet that carries the answer.
+    node('packet.js',['--run',run,'--round','20-sparring','--seat','seat-2']);
+    return s1.call('crew_answer',{run:run,round:'20-sparring',seat:'seat-2',note:'(THINKLEAD)'}).then(function(r){
+      var f=path.join(run,'rounds','20-sparring','seat-2.answer.md'), t=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'', ca=node('check-answer.js',[f,'--run',run]);
+      check(!r.isError&&t==='"Friday" needs a time.\n'&&ca.status===0&&/OK critique/.test(ca.stdout),'reasoning block after leading whitespace: the answer file should hold the answer alone, got '+JSON.stringify(t.slice(0,60))+' '+ca.stdout.split('\n')[0]);
+      node('render-record.js',['--run',run]); node('render-board.js',['--run',run]);
+      node('packet.js',['--run',run,'--round','21-battle','--seat','seat-1']);
+      var rec=fs.readFileSync(path.join(run,'record.md'),'utf8'), board=fs.readFileSync(path.join(run,'board.html'),'utf8');
+      var pk=path.join(run,'rounds','21-battle','seat-1.packet.md'), next=fs.existsSync(pk)?fs.readFileSync(pk,'utf8'):'';
+      check(rec.indexOf('needs a time')>=0&&rec.indexOf('Check the date')<0,'reasoning block after leading whitespace: the record should carry the answer and not the block');
+      check(board.indexOf('needs a time')>=0&&board.indexOf('Check the date')<0,'reasoning block after leading whitespace: the board should carry the answer and not the block');
+      check(next.indexOf('needs a time')>=0&&next.indexOf('Check the date')<0,'reasoning block after leading whitespace: the next sharing packet should carry the answer and not the block');
+      // The first line stays the seat's own: after the block, an indented rating line is not lifted into the first line.
+      node('packet.js',['--run',run,'--round','22-sparring','--seat','seat-2','--rate']);
+      return s1.call('crew_answer',{run:run,round:'22-sparring',seat:'seat-2',note:'(THINKINDENT)'});
+    }).then(function(r){
+      var f=path.join(run,'rounds','22-sparring','seat-2.answer.md'), t=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'', ca=node('check-answer.js',[f,'--run',run]);
+      check(!r.isError&&/^ {4}RATING: 10\/10\n/.test(t)&&ca.status===1&&!/OK rating 10/.test(ca.stdout),'reasoning block after leading whitespace, then an indented rating: the indent kept and the read failed, got '+JSON.stringify(t.slice(0,40))+' '+ca.stdout.split('\n')[0]);
+    });
+  }).then(function(){
     // Misuse.
     return s1.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-1'}).then(function(r){
       check(r.isError&&/not an outside seat/.test(r.data.error||r.data.reason||''),'crew_answer on a fresh reader should refuse: '+JSON.stringify(r.data));
@@ -851,7 +939,7 @@ fake.listen(0,'127.0.0.1',function(){
     }).then(function(r){
       results6.push(r);
       check(!r.isError&&r.data.added.length===3,'key file: crew_register should seat three outside seats from the file, got '+JSON.stringify(r.data.added));
-      node('packet.js',['--run',run6,'--round','01-sparring','--seat','seat-2']);
+      node('packet.js',['--rate','--run',run6,'--round','01-sparring','--seat','seat-2']);
       return s6.call('crew_answer',{run:run6,round:'01-sparring',seat:'seat-2'});
     }).then(function(r){
       results6.push(r);
@@ -921,6 +1009,14 @@ fake.listen(0,'127.0.0.1',function(){
     check(lib.resolveSeat({match:'^qwen/',prefer:'newest'},cat,{}).id==='qwen/b','resolve: newest qwen');
     check(lib.resolveSeat({match:'^qwen/',prefer:'newest'},cat,{'qwen/b':1}).id==='qwen/a','resolve: a taken id is skipped');
     check(lib.resolveSeat({match:'^nope/',prefer:'newest'},cat,{})===null,'resolve: no match is null');
+    // Item 17 (Astra's report on 10d4ea3): the Mistral seat takes the newest of the large and medium lines, as its match
+    // always has, and every place that names the seat says both, never "large line" alone.
+    var mis=lib.loadProviders().providers.filter(function(x){return x.id==='mistral';})[0], misSeat=mis&&mis.seats[0];
+    check(misSeat&&lib.resolveSeat(misSeat,lib.eligibleCatalog([{id:'mistral-medium',created:2},{id:'mistral-large',created:1}],{}),{}).id==='mistral-medium','item 17: the Mistral seat takes the newest of the two lines');
+    var misPlaces={'providers.json family':misSeat&&misSeat.family,'plugin.json key':(JSON.parse(fs.readFileSync(path.join(crewDir,'.claude-plugin','plugin.json'),'utf8')).userConfig.mistral_api_key||{}).description,
+      'crew README':(fs.readFileSync(path.join(crewDir,'README.md'),'utf8').match(/^\| mistral \|.*$/m)||[''])[0],'help skill':(fs.readFileSync(path.join(crewDir,'..','combat-writing','skills','help','SKILL.md'),'utf8').match(/^\| `mistral_api_key` \|.*$/m)||[''])[0],
+      'plugin map':(fs.readFileSync(path.join(crewDir,'..','..','docs','plugin-map.md'),'utf8').match(/^\| `mistral_api_key` \|.*$/m)||[''])[0]};
+    Object.keys(misPlaces).forEach(function(k){ check(/large and medium lines/.test(misPlaces[k]||''),'item 17: the '+k+' names both Mistral lines; got '+JSON.stringify(misPlaces[k])); });
     // The id scrub itself (issue 58).
     check(lib.scrubIds('in organization `'+ORG+'` for user_ABC123 and proj_12345678, acct_a1b2c3d4, team_X9Y8Z7W6, key_0123456789')==='in organization `org_[redacted]` for user_[redacted] and proj_[redacted], acct_[redacted], team_[redacted], key_[redacted]','scrubIds: the six underscore kinds, got '+lib.scrubIds('in organization `'+ORG+'` for user_ABC123 and proj_12345678, acct_a1b2c3d4, team_X9Y8Z7W6, key_0123456789'));
     check(lib.scrubIds('organization org-AbC1234 and user-u1s2e3r4x5y6z7')==='organization org-[redacted] and user-[redacted]','scrubIds: the hyphenated kinds with a digit in the tail, got '+lib.scrubIds('organization org-AbC1234 and user-u1s2e3r4x5y6z7'));
@@ -933,6 +1029,25 @@ fake.listen(0,'127.0.0.1',function(){
     check(!!scrubbedCap&&scrubbedCap.kind==='output'&&scrubbedCap.limit===1000&&scrubbedCap.requested===1513&&lib.scrubIds(capMessage('qwen/x',1000)).indexOf('TESTORG')<0,'scrubIds: the cap refusal\'s numbers survive the scrub and the id does not');
     var src=fs.readFileSync(path.join(crewDir,'server.js'),'utf8')+fs.readFileSync(path.join(crewDir,'crew-lib.js'),'utf8')+fs.readFileSync(path.join(crewDir,'providers.json'),'utf8');
     check(!/gpt-oss-120b|qwen3|grok-\d|sonar-[a-z]|gpt-4|gpt-5|mistral-large-\d|gemini-\d/.test(src),'a model id is pinned in the add-on');
+  }).then(function(){
+    // The Fable read of 34597fd (finding 11): a line that parses to no object (null, a number, a string, a list) ended the
+    // server on its `msg.id`. Each is answered -32600 with id null, and the server still answers the request after them.
+    return new Promise(function(resolve){
+      var child=cp.spawn(process.execPath,[path.join(staged,'server.js')],{cwd:proj,env:baseEnv,stdio:['pipe','pipe','pipe'],timeout:CHILD_MS});
+      var out='', err='';
+      child.stdout.setEncoding('utf8'); child.stdout.on('data',function(d){out+=d;});
+      child.stderr.setEncoding('utf8'); child.stderr.on('data',function(d){err+=d;});
+      child.stdin.on('error',function(){});
+      child.on('exit',function(){
+        var msgs=out.split('\n').filter(Boolean).map(function(l){try{return JSON.parse(l);}catch(e){return {};}});
+        var invalid=msgs.filter(function(m){return m.id===null&&m.error&&m.error.code===-32600;}).length;
+        var answered=msgs.filter(function(m){return m.id===7&&m.result;}).length;
+        check(invalid===4&&answered===1&&!/TypeError/.test(err),'a line that is no object: four -32600 answers with id null and the next request answered, got '+invalid+' and '+answered+(/TypeError/.test(err)?', and a TypeError: '+err.split('\n').filter(function(l){return /TypeError/.test(l);})[0]:''));
+        resolve();
+      });
+      child.stdin.write('null\n5\n"x"\n[]\n'+JSON.stringify({jsonrpc:'2.0',id:7,method:'initialize',params:{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'crew_check',version:'1'}}})+'\n');
+      setTimeout(function(){ child.stdin.end(); },500);
+    });
   }).catch(function(err){
     failures.push('unexpected: '+(err&&err.stack||err));
   }).then(function(){

@@ -121,7 +121,7 @@ function listSeats(){
         return;
       }
       if(provider.keyless){
-        var named=(process.env[provider.model_prompt_env]||'').trim()||(process.env[provider.model_env]||'').trim();
+        var named=localModelNamed(provider);
         provider.seats.forEach(function(s){
           if(!named){out.push({slot:s.slot,provider:provider.id,provider_name:provider.name,family:s.family,available:false,reason:'off: name the local model in the plugin\'s settings (ollama_model) or in '+provider.model_env+' to turn this seat on'});return;}
           // The name is typed by the person or stands in a variable; it is held to a model id like any other.
@@ -224,9 +224,9 @@ function systemPromptFor(read,seat,rules){
     :read==='redflag'?'Your first line must be exactly NO RED FLAGS or RED FLAGS FOUND: X with X a whole number of 1 or more, nothing else on that line. Then each flag with its citation from the text.'
     :rules.contract==='critique'?'This round asks for no rating: do not write a RATING line. Open with your answer to the task in the packet, as it asks (a rewrite asked for is written in full), with evidence quoted from the draft.'
     :'Your first line must be exactly RATING: X/10, uppercase, X a whole number from 1 to 10, never 7, nothing else on that line. Then your reasoning with evidence quoted from the draft.';
-  var sections=rules.sections?' Two sections, each opened by a line holding only its label: Answer, your reply to the task'+(rules.verdict_first?' with the verdict line first':' as it asks')+'; then To the crew, where you agree or disagree with the other seats, each named by its model as the packet labels it, never by seat number alone, quoted word for word, or put a question to them.':'';
+  var sections=rules.sections?' Two sections, each opened by a line holding only its label: Answer, your reply to the task as it asks; then To the crew, where you agree or disagree with the other seats, each named by its model as the packet labels it, never by seat number alone, quoted word for word, or put a question to them.':'';
   // The rewrite (issue 103): said when the packet asks for one, as the packet's Contract says it.
-  var rewrite=rules.rewrite?' The task asks for a rewrite: write it in full between a line holding only === REWRITE BEGIN === and a line holding only === REWRITE END ===, before anything else in your answer but the rating line and the verdict line when they are asked; then your rationale, under 120 words. Your rewrite is your own: one that repeats another seat\'s rewrite is recorded as a copy.':'';
+  var rewrite=rules.rewrite?' The task asks for a rewrite: write it in full between a line holding only === REWRITE BEGIN === and a line holding only === REWRITE END ===, before anything else in your answer but the rating line when one is asked; then your rationale, under 120 words. Your rewrite is your own: one that repeats another seat\'s rewrite is recorded as a copy.':'';
   var cap=sections+rewrite+(rules.cap?' Under '+rules.cap+' words in all, the first line included: count before you write and cut rather than overrun. An answer over the cap is sent back once with a lower target; a second overrun is cut at the last sentence before '+rules.cap+' words.'
     :' Under the word cap the packet states.');
   var facts=' The packet carries the draft\'s counts measured by code (words, paragraphs, lines, sentences, dashes, where each link sits): those are facts, and a count of yours that differs from them is wrong.';
@@ -291,6 +291,9 @@ function callProvider(provider,key,seat,systemPrompt,userText,budget,capWords){
 // A seat id is `seat-` and digits, the pattern the listed plugin's seat hook holds a seat to. It is
 // checked before anything else in crew_answer, so an id that is not one never reaches a path.
 var SEAT_ID=/^seat-\d+$/;
+// The local model a keyless seat is named for: the plugin's setting, else the provider's usual variable; empty when neither.
+function localModelNamed(provider){ return (process.env[provider.model_prompt_env]||'').trim()||(process.env[provider.model_env]||'').trim(); }
+
 function answer(args){
   var seatId=String(args.seat===undefined||args.seat===null?'':args.seat);
   if(!SEAT_ID.test(seatId))throw new Error('seat must look like seat-2');
@@ -318,6 +321,13 @@ function answer(args){
   if(!k){
     lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,reason:'no key for '+provider.name+': '+lib.keyHint(provider),key_shape:lib.keyShape(provider),next:lib.keyField(provider).next,field:lib.keyField(provider).field});
     return Promise.resolve({ok:false,seat:seatId,missing:true,reason:'no key for '+provider.name+': '+lib.keyHint(provider)+' The seat is missing this round.'});
+  }
+  // A keyless seat (the local model) is off until a model is named for it, here as at crew_list: a seats.json that
+  // already holds the seat sends nothing while the setting and the variable are both empty.
+  if(provider.keyless&&!localModelNamed(provider)){
+    var offReason='off: name the local model in the plugin\'s settings (ollama_model) or in '+provider.model_env+' to turn this seat on';
+    lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,reason:offReason});
+    return Promise.resolve({ok:false,seat:seatId,missing:true,reason:offReason+'. The seat is missing this round.'});
   }
   // The run folder's wall, before anything is sent: the packet is read and the answer file's place is judged now.
   var packet=lib.readRunText(runDir,packetPath);
@@ -350,7 +360,12 @@ function answer(args){
       }
       var choice=res.json&&res.json.choices&&res.json.choices[0];
       var text=choice&&choice.message&&typeof choice.message.content==='string'?choice.message.content:'';
-      text=text.replace(/<think>[\s\S]*?<\/think>\s*/g,'').replace(/^﻿/,'').replace(/^\s+/,'');
+      // The reply's own first line is kept as the seat wrote it (Astra rounds 11 and 12): one complete reasoning block that
+      // leads the reply, the whitespace before it (a chat template can open the reply with a line break) and the blank lines
+      // after it are dropped, and nothing else before the first word, so an indented example's RATING line never becomes
+      // the first line. A block anywhere else stays as written, so "RATING: 1<think>...</think>" over "0/10" never joins into
+      // a rating. A reply that opens on a blank line with no block after it fails the contract, as a fresh reader's does.
+      text=text.replace(/^﻿/,'').replace(/^\s*<think>[\s\S]*?<\/think>(?:[ \t]*\r?\n)*/,'');
       // The reply's model field is the provider's text. It becomes the seat's name only when it is
       // a model id and holds none of the keys the add-on holds (a key can have a model id's shape); when it is not, the
       // name stays, and the log says the field was refused and holds none of its text.
@@ -373,9 +388,11 @@ function answer(args){
       var keyed=lib.scrubKeys(text); text=keyed.text;
       // Trailing whitespace off every line, so a rating line the model padded still meets the contract.
       text=text.split('\n').map(lineEnd).join('\n').trimEnd();
-      // The second overrun (a retry still over the cap) is cut at the cap with the first line kept.
+      // The second overrun (a retry still over the cap) is cut at the cap as it stands, no line moved.
       var truncated=null;
-      if(note&&rules.cap){var cut=lib.truncateAnswer(text,rules.cap,read,rules.contract);if(cut){text=cut.text;truncated=cut.truncated;}}
+      if(note&&rules.cap){var cut=lib.truncateAnswer(text,rules.cap);if(cut){text=cut.text;truncated=cut.truncated;}}
+      // The log line's hash is of the bytes written here, never a read back (a writer between the two would be hashed).
+      var written=Buffer.from(text+'\n','utf8');
       lib.writeRunText(runDir,answerPath,text+'\n',false);
       // The id requested is read before the seat's name follows the id the API returned, so the log shows both.
       var requested=seat.model;
@@ -387,14 +404,14 @@ function answer(args){
       }
       lib.appendLog(runDir,{event:'crew.answered',round:round,seat:seatId,provider:provider.id,served_by:provider.name,company:seat.company,
         model_requested:requested,model_returned:returned,model_changed:!!(returned&&returned!==requested),model_refused:modelRefused,model_source:'API response model field',
-        file:path.relative(runDir,answerPath),answer_sha256:crypto.createHash('sha256').update(fs.readFileSync(answerPath)).digest('hex'),packet:path.relative(runDir,packetPath),read:read,retry_note:note||null,
+        file:path.relative(runDir,answerPath),answer_sha256:crypto.createHash('sha256').update(written).digest('hex'),packet:path.relative(runDir,packetPath),read:read,retry_note:note||null,
         word_cap:rules.cap,contract:read==='rating'?rules.contract:read,truncated:truncated,finish_reason:finish,stopped:stopped,
         input_tokens_estimated:budget.input,reservation:budget.reservation,max_tokens_lowered:out.max_tokens_lowered||null,
         usage:usage,
         waited_ms:out.waited_ms,key_source:k.source,key_redacted:keyed.count||undefined});
       return {ok:true,seat:seatId,file:answerPath,model_requested:requested,model_returned:returned,model_refused:modelRefused,model_source:'API response model field',served_by:provider.name,company:seat.company,waited_ms:out.waited_ms,
         max_tokens_lowered:out.max_tokens_lowered||null,truncated:truncated,stopped:stopped,
-        next:(stopped?'the provider stopped the reply at '+stopped.at.toLocaleString('en-US')+' output tokens, the most this call asked for'+(stopped.lowered_from?' (lowered from '+stopped.lowered_from.toLocaleString('en-US')+' to fit its per-minute output limit of '+stopped.limit.toLocaleString('en-US')+')':'')+'; the reply may end early and the record marks it stopped. ':'')+(truncated?'the reply was over the cap again and was cut at '+truncated.at+' words'+(truncated.cut_at==='sentence'?', at the last sentence end before the cap,':'')+' with its first line kept; the record marks it truncated. ':'')+'run the listed plugin\'s check-answer.js on the file, then check-flip.js for a rerate round'};
+        next:(stopped?'the provider stopped the reply at '+stopped.at.toLocaleString('en-US')+' output tokens, the most this call asked for'+(stopped.lowered_from?' (lowered from '+stopped.lowered_from.toLocaleString('en-US')+' to fit its per-minute output limit of '+stopped.limit.toLocaleString('en-US')+')':'')+'; the reply may end early and the record marks it stopped. ':'')+(truncated?'the reply was over the cap again and was cut at '+truncated.at+' words'+(truncated.cut_at==='sentence'?', at the last sentence end before the cap,':'')+' with its first line kept; the record marks it truncated. ':'')+'run the listed plugin\'s check-answer.js on the file'};
     });
   });
   queues[qk]=run.catch(function(){});
@@ -460,6 +477,8 @@ process.stdin.on('data',function(chunk){
     if(!line)return;
     var msg;
     try{msg=JSON.parse(line);}catch(e){send({jsonrpc:'2.0',id:null,error:{code:-32700,message:'parse error'}});return;}
+    // A line that parses to no request object (null, a number, a string, a list) is an invalid request, answered as one.
+    if(!msg||typeof msg!=='object'||Array.isArray(msg)){send({jsonrpc:'2.0',id:null,error:{code:-32600,message:'invalid request: not a JSON object'}});return;}
     if(msg.id===undefined||msg.id===null){ // a notification: nothing to answer
       if(msg.method==='notifications/initialized')log('ready');
       return;

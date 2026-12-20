@@ -21,7 +21,7 @@
 // folder's birth time), so a run made in October and worked this morning sorts first; the
 // listing above keeps its creation order. A shipped run is left out (`run: <word>` still
 // reaches it). Each entry: id, slug, dir, label (the slug), description (the run's listing
-// line without its id), stage (the last round's kind, or none), active (the ts read). No open
+// line without its id), stage (the last round's kind, a debate read as sparring and the final reads as battle, or none), active (the ts read). No open
 // run: [] and exit 0. Reads only; writes nothing, logs nothing.
 
 var fs=require('fs'), path=require('path');
@@ -49,10 +49,14 @@ if(args.pick!==undefined){
     if(!last){ try{ last=fs.statSync(dir).birthtime.toISOString(); }catch(err){ last=''; } }
     return last;
   }
+  // The stage a run is returned to: a debate round is sparring's and the final reads are battle's, so the
+  // skill's three stages (sparring, battle, none) name every run.
+  var STAGE={debate:'sparring',final:'battle'};
+  function stageOf(s){ var k=s.last_round?s.last_round.replace(/^\d\d-/,''):'none'; return STAGE[k]||k; }
   var picked=runs.filter(function(s){return !s.shipped;}).map(function(s){return {s:s,active:lastActive(s.dir)};})
     .sort(function(a,b){ return a.active<b.active?1:a.active>b.active?-1:(a.s.id<b.s.id?1:a.s.id>b.s.id?-1:0); }).slice(0,n)
     .map(function(o){ var s=o.s; return {id:s.id,slug:s.slug,dir:s.dir,label:s.slug,
-      description:lib.runsLine(s).slice(s.id.length+3),stage:s.last_round?s.last_round.replace(/^\d\d-/,''):'none',active:o.active}; });
+      description:lib.runsLine(s).slice(s.id.length+3),stage:stageOf(s),active:o.active}; });
   process.stdout.write(JSON.stringify(picked)+'\n');
   process.exit(0);
 }

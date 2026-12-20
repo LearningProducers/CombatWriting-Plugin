@@ -25,7 +25,8 @@
 //   - No Markdown file in the tree says the credit line "stands once" (issue 158: the credit line
 //     stands at the foot of the help card and of the help guide; the phrase outlived the change in
 //     three READMEs after six other files were cured). PLAN.md, PLAN_ARCHIVE.md (Parts 1 to 90,
-//     frozen; issue 166), PLAN_ARCHIVE_2.md (Parts 91 to 140, frozen; issue 249) and
+//     frozen; issue 166), PLAN_ARCHIVE_2.md (Parts 91 to 140, frozen; issue 249), PLAN_ARCHIVE_3.md (Parts 141
+//     to 170, frozen; card 625) and
 //     .github/release-notes/ keep their history and are not read;
 //     node_modules, .git and virtual environments are skipped.
 //   - What must be installed: the Install section of both plugin READMEs and the root README's
@@ -54,6 +55,26 @@
 //     READMEs point at stands. The counter is proved on invented text first.
 //   - The listing README's section on what it runs, sends and fetches says each provider's own
 //     terms apply to every packet it receives, "your draft and brief included".
+//   - THE SANDBOX (card 625, HIGH 1): the root README, the listing README and the checklist page
+//     say of no act of the plugin that it runs "outside the sandbox": the hook opens nothing and
+//     renders no voice, and tests/hook_check.js holds the code to that. Every page the plugin
+//     ships or the repository shows (every skill, the method text and its mirror, PRIVACY.md, the
+//     map page, both READMEs, the checklist) says of no act that the plugin opens, renders or
+//     records it outside the sandbox, or itself where the sandboxed shell could not; a page may
+//     still say the hooks run outside it, which is true. On the same pages, a sentence that says the
+//     board opens in the browser after every round says "where the shell can", and one that says the
+//     opener's line carries the command to open the board by hand says it is the failed opener's; a
+//     sentence that says the board opens after `shipped` says "where the shell can"; and no page says
+//     the hook re-runs a command (it starts render-record.js --short --print alone).
+//   - THE TERMINAL SENTENCE (card 625, MEDIUM 4): the listing README's sentence on what the
+//     terminal shows after a round names the short form and points at the map page, and never
+//     closes on "and nothing else". The map page's Shows row is held to the short form's real
+//     lines: a fixture run's first result, printed by the real render-record.js --short, is split
+//     into its paragraphs, each paragraph is matched to the phrase that names it, and a paragraph
+//     no phrase names, or a phrase the row does not hold, fails.
+//   - THE COST LINE (card 625, MEDIUM 5): the listing README's cost paragraph names its measured
+//     round: "Measured" with a date, the Claude Code version, the command, a dollar figure, and
+//     that the figure holds the host session as well as the readers.
 //
 // Run from the repo root:   node tests/readme_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -194,11 +215,11 @@ var pointer=/the add-on's README, under "([^"]+)"/.exec(brings);
 check(!!pointer&&new RegExp('^## '+(pointer?pointer[1].replace(/[.*+?^${}()|[\]\\]/g,'\\$&'):'x')+'$','m').test(crewReadme),'plugins/combat-writing/README.md: "What one install brings" does not point at a heading the add-on\'s README holds for where a key is read from');
 check(!/environment variable|key file/.test(brings),'plugins/combat-writing/README.md: "What one install brings" copies the list of places a key is read from; it points at the add-on\'s README');
 
-// The phrase "stands once" in any Markdown file outside PLAN.md, its two archive files and the release notes.
+// The phrase "stands once" in any Markdown file outside PLAN.md, its three archive files and the release notes.
 var SKIP={'node_modules':1,'.git':1,'.venv':1,'results':1};
 // A folder whose name opens with a dot is no page of the repository but `.github` (issue 261: an untracked folder a tool
 // leaves in a working tree, read here, made this file's count of checks differ between a working tree and a clean clone).
-function mdFiles(dir){ var out=[]; fs.readdirSync(dir).forEach(function(n){ if(SKIP[n]||(n.charAt(0)==='.'&&n!=='.github'))return; var p=path.join(dir,n); var st=fs.statSync(p); if(st.isDirectory()){ if(path.relative(root,p)==='.github/release-notes')return; out=out.concat(mdFiles(p)); } else if(/\.md$/.test(n)&&['PLAN.md','PLAN_ARCHIVE.md','PLAN_ARCHIVE_2.md'].indexOf(path.relative(root,p))<0)out.push(p); }); return out; }
+function mdFiles(dir){ var out=[]; fs.readdirSync(dir).forEach(function(n){ if(SKIP[n]||(n.charAt(0)==='.'&&n!=='.github'))return; var p=path.join(dir,n); var st=fs.statSync(p); if(st.isDirectory()){ if(path.relative(root,p)==='.github/release-notes')return; out=out.concat(mdFiles(p)); } else if(/\.md$/.test(n)&&['PLAN.md','PLAN_ARCHIVE.md','PLAN_ARCHIVE_2.md','PLAN_ARCHIVE_3.md'].indexOf(path.relative(root,p))<0)out.push(p); }); return out; }
 mdFiles(root).forEach(function(p){ read(path.relative(root,p)).split('\n').forEach(function(l,i){ check(l.indexOf('stands once')<0,path.relative(root,p)+':'+(i+1)+': says the credit line "stands once"; it stands at the foot of the help card and of the help guide'); }); });
 
 // The ceiling (issue 270). The two READMEs said true things in a form nobody reads: one paragraph of
@@ -282,11 +303,82 @@ Object.keys(files).forEach(function(rel){
 (function(){
   var sec=sectionOf(files['plugins/combat-writing/README.md'],'What it runs, sends and fetches');
   var decl=JSON.parse(read('plugins/combat-writing/hooks/hooks.json')).hooks;
-  check(Object.keys(decl).join(',')==='SessionStart,PreToolUse,PostToolUse'&&decl.PreToolUse[0].matcher==='Read|Write|Agent|Task'&&decl.PostToolUse.map(function(e){ return e.matcher; }).join(',')==='Bash,Agent|Task','the test\'s own ground: the hooks are declared on the session start, before Read, Write and the tool that starts an agent, and after a shell command and that tool');
+  check(Object.keys(decl).join(',')==='SessionStart,PreToolUse,SubagentStop,PostToolUse'&&decl.PreToolUse[0].matcher==='Read|Write|Agent|Task'&&decl.SubagentStop[0].matcher==='^cw:seat$'&&decl.PostToolUse.map(function(e){ return e.matcher; }).join(',')==='Bash,Agent|Task','the test\'s own ground: the hooks are declared on the session start, before Read, Write and the tool that starts an agent, when a fresh reader ends its turn, and after a shell command and that tool');
+  check(/when a fresh reader ends its turn/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say a hook runs when a fresh reader ends its turn');
   check(/at session start/.test(sec)&&/before every Read, Write and start of an agent/.test(sec)&&/after every shell command and start of an agent/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say when each hook runs: at session start, before every Read, Write and start of an agent, after every shell command and start of an agent');
   check(/`claude plugin list`/.test(sec)&&/`say`/.test(sec)&&/file opener/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must name the programs it starts besides Node: `claude plugin list`, on a Mac `say`, and the system\'s file opener');
   // The filter every tool hook runs on each call it is handed, before any Node: `sed`, named on the page the directory reads.
   check(/filters it through `sed`/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say each tool hook filters its call through `sed`');
+})();
+
+// THE SANDBOX (card 625, HIGH 1): no page the directory or a reader of the repository reads first says the plugin acts
+// outside the sandbox.
+['README.md','plugins/combat-writing/README.md','docs/directory-checklist.md'].forEach(function(f){
+  var t=read(f), hit=/[^.\n]{0,80}\boutside (?:the |its |Claude Code's |that )?sandbox[^.\n]{0,40}|[^.\n]{0,80}\bruns? them outside it\b/i.exec(t);
+  check(!hit,f+': says the plugin acts outside the sandbox, which it no longer does: '+JSON.stringify(hit&&hit[0]));
+});
+// The same wall over every page the plugin ships and the repository shows, held to an act: a verb of opening,
+// rendering, recording or running, then "outside the sandbox", or "itself" where the sandboxed shell could not.
+var ACT_OUTSIDE=/\b(?:open(?:s|ed|ing)?|render(?:s|ed|ing)?|record(?:s|ed|ing)?|re-?runs?|ran|starts?)\b[^.;\n]{0,60}\boutside (?:the |its |Claude Code's |that )?sandbox|\b(?:open(?:s|ed|ing)?|render(?:s|ed|ing)?|record(?:s|ed|ing)?)\b[^.;\n]{0,40}\bitself\b[^.;\n]{0,20}\b(?:when|where) the sandboxed shell could not/i;
+(function(){
+  var skills=fs.readdirSync(path.join(root,'plugins','combat-writing','skills')).map(function(d){ return 'plugins/combat-writing/skills/'+d+'/SKILL.md'; }).filter(function(f){ return fs.existsSync(path.join(root,f)); });
+  check(skills.length>=8,'THE SANDBOX: the skills folder must hold the eight skills this wall reads, found '+skills.length);
+  skills.concat(['plugins/combat-writing/method/combat-writing.md','docs/combat-writing.md','PRIVACY.md','docs/plugin-map.md','README.md','plugins/combat-writing/README.md','docs/directory-checklist.md']).forEach(function(f){
+    var hit=ACT_OUTSIDE.exec(read(f));
+    check(!hit,f+': says the plugin opens, renders or records something outside the sandbox, which it no longer does: '+JSON.stringify(hit&&hit[0]));
+  });
+  // The wall is proved on invented sentences first: it bites on an act, and passes a fact about where the hooks run.
+  ['when the shell\'s opener fails, the hook opens the board outside the sandbox and says so','opening the board itself when the sandboxed shell could not','the hook renders them outside its sandbox'].forEach(function(t){ check(ACT_OUTSIDE.test(t),'THE SANDBOX: the wall must bite on '+JSON.stringify(t)); });
+  ['They run with the session\'s full access, outside the sandbox the host\'s shell runs in','where the sandboxed shell could not open the board, that line carries its path, and the hook opens nothing'].forEach(function(t){ check(!ACT_OUTSIDE.test(t),'THE SANDBOX: the wall must pass '+JSON.stringify(t)); });
+  var t0=Date.now(); ACT_OUTSIDE.test('open'+new Array(200001).join(' ')+'x'); check(Date.now()-t0<1000,'THE SANDBOX: the wall must not stall on a long run of spaces');
+  // THE BOARD WHERE THE SHELL CAN (card 625, the Fable read's LOW 2 and LOW 3): a sentence that says the board opens in the
+  // browser after a round says "where the shell can", since a sandboxed shell opens nothing and the hook opens nothing for it;
+  // and a sentence that says the opener's line carries the command to open the board by hand says it is the failed opener's.
+  skills.concat(['plugins/combat-writing/method/combat-writing.md','docs/combat-writing.md','PRIVACY.md','docs/plugin-map.md','README.md','plugins/combat-writing/README.md','docs/directory-checklist.md','plugins/combat-writing/hooks/show-result.js']).forEach(function(f){
+    read(f).split(/(?<=[.;])\s+/).forEach(function(sent){
+      if(/\bopens? (?:one page )?in (?:your|the person's) browser\b[^.]{0,60}\bafter every\b/i.test(sent)&&!/where the shell can/.test(sent))check(false,f+': says the board opens in the browser after every round with no "where the shell can": '+JSON.stringify(sent.slice(0,200)));
+      if(/\bAfter `shipped` the board opens\b/.test(sent)&&!/where the shell can/.test(sent))check(false,f+': says the board opens after `shipped` with no "where the shell can": '+JSON.stringify(sent.slice(0,200)));
+      if(/re-?run by the hook|the hook re-?runs/i.test(sent))check(false,f+': says the hook re-runs a command; it starts render-record.js --short --print alone: '+JSON.stringify(sent.slice(0,200)));
+      if(/command that opens it by hand/.test(sent)&&!/fail/.test(sent))check(false,f+': says the opener\'s line carries the command to open the board by hand without saying it is the failed opener\'s: '+JSON.stringify(sent.slice(0,200)));
+    });
+  });
+})();
+
+// THE TERMINAL SENTENCE (card 625, MEDIUM 4): the README points at the map page for the short form's lines, and the map page's
+// Shows row names every paragraph a real first result prints.
+(function(){
+  var cp=require('child_process'), os=require('os');
+  var sent=(/[^.]*\bthe terminal shows\b[^.]*\./.exec(prose)||[''])[0];
+  check(/short form/.test(sent)&&/map page/.test(sent)&&/opener's line/.test(sent)&&!/and nothing else/.test(sent),'plugins/combat-writing/README.md: the sentence on what the terminal shows after a round must name the short form, point at the map page for its lines, name the opener\'s line and not close on "and nothing else"; it reads '+JSON.stringify(sent));
+  var map=read('docs/plugin-map.md'), shows=(/^\| Shows \| ([^\n]*)\|$/m.exec(map)||['',''])[1];
+  var S=path.join(root,'plugins','combat-writing','scripts'), proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-readme-sf-'));
+  try{
+    var run1=function(a){ return cp.spawnSync(process.execPath,a,{cwd:proj,encoding:'utf8'}); };
+    fs.mkdirSync(path.join(proj,'.git'));
+    fs.writeFileSync(path.join(proj,'draft.md'),'Dear board, buy the company. See https://example.com/x for the numbers.\n');
+    fs.writeFileSync(path.join(proj,'brief.md'),'CEO. Get a yes.\n');
+    var run=run1([path.join(S,'new-run.js'),'--draft','draft.md','--brief','brief.md','--name','sf','--session-model','Test Session Model','--model-2','Test Model B']).stdout.trim();
+    ['seat-1','seat-2'].forEach(function(seat){
+      run1([path.join(S,'packet.js'),'--rate','--run',run,'--round','01-sparring','--seat',seat]);
+      var a=path.join(run,'rounds','01-sparring',seat+'.answer.md'); fs.writeFileSync(a,'RATING: 6/10\nThe ask lands late.\n');
+      run1([path.join(S,'check-answer.js'),a,'--run',run]);
+    });
+    var out=run1([path.join(S,'render-record.js'),'--run',run,'--short']).stdout;
+    var NAMES=[['**Crew:**','crew line'],['**Seats:**','Seats line'],['**Models:**','Models line'],['**Log:**','Log line'],['Wrote combat-writing/.gitignore','ignore file'],['This brief is now the project','kept brief'],['Every number is one seat','legend'],['The model seat-2 reads on','rank'],['The draft holds an address','link'],['|','scoreboard'],['Brief:','brief line'],['Board:','board\'s path'],['Seat key:','seat key']];
+    var paras=out.split(/\n\s*\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+    check(paras.length>=10,'the terminal sentence\'s fixture: render-record.js --short printed '+paras.length+' paragraphs, too few to prove anything: '+JSON.stringify(out.slice(0,300)));
+    paras.forEach(function(para){
+      var n=NAMES.filter(function(x){ return para.indexOf(x[0])===0; })[0];
+      check(!!n,'docs/plugin-map.md: the short form prints a paragraph no phrase of this test names, so the Shows row cannot be said to list it: '+JSON.stringify(para.slice(0,120)));
+      if(n)check(shows.indexOf(n[1])>=0,'docs/plugin-map.md: the Shows row of the result hook must name the '+n[1]+', which the short form prints ('+JSON.stringify(para.slice(0,80))+')');
+    });
+  }finally{ fs.rmSync(proj,{recursive:true,force:true}); }
+})();
+
+// THE COST LINE (card 625, MEDIUM 5): a measured round, named, host included.
+(function(){
+  var cost=(/^\*\*Cost\.\*\*[^\n]*$/m.exec(p)||[''])[0];
+  check(/Measured \d{4}-\d\d-\d\d on Claude Code \d+\.\d+\.\d+/.test(cost)&&/`\/cw:[a-z]+[^`]*`/.test(cost)&&/\$\d+\.\d\d/.test(cost)&&/\bhost\b/.test(cost),'plugins/combat-writing/README.md: the cost paragraph must name its measured round: "Measured" with the date and the Claude Code version, the command, a dollar figure, and the host session in the figure; it reads '+JSON.stringify(cost));
 })();
 
 failures.forEach(function(f){console.log('FAIL '+f);});
