@@ -150,4 +150,4 @@ One folder per candidate, `tests/release-runs/cw-<version>/`, in the candidate's
 - section 2's outputs and section 5's comparison, one line per case;
 - the limits that stay, each with its reach, pointed at in `PLAN.md`'s KNOWN LIMITS and not copied here.
 
-Before the folder is committed, the reviewer takes out every host session id and every path of their own machine: the folder of cw 0.9.45 left the tree for holding both (commit `7eaa8d8`). A screenshot is kept only where text cannot show the thing (the board's layout). A record that holds a real person's name, a real address or a key is not committed: invent the data again and rerun the stage.
+Before the folder is committed, the reviewer takes out every host session id and every path of their own machine: the last such folder left the tree for holding both (commit `7eaa8d8`). A screenshot is kept only where text cannot show the thing (the board's layout). A record that holds a real person's name, a real address or a key is not committed: invent the data again and rerun the stage.
