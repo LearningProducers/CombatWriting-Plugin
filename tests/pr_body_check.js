@@ -28,14 +28,22 @@
 //     environment variable and never touches process.stdin.
 //   - THE PUBLISH WALL (lpi-ops card 1201): a body carrying a quote of 10 words or more
 //     attributed to the owner (in straight or curly quotes, under a colon in a block quote or
-//     a fence, inside an HTML comment), a rating line (bare, in a block quote, in a fence, on
-//     a block's second line) or a block opened by a reader's head over an answer fails
-//     naming the wall and the line, never a section and never the words; each passes with a
-//     line Publish: lpi-ops #<N>. A crew verdict line, the crew's own reader's head, a
-//     reader's verdict alone (bare or in a block quote), a nine-word quote, an unattributed quote, a sentence end
-//     between, the rating contract described in prose and an unattributed block pass. A
-//     publish line with no card, card 0, other words on it, another repository or inside a
-//     comment (one cut in two around another included) or inside a fenced block does not count. A 60,000-character line is read in under a second.
+//     a fence, inside an HTML comment, in bold or italics, after a dash, after an abbreviation,
+//     of exactly ten words), a rating line (bare, in a block quote, in a fence, on a block's
+//     second line, after a list number or bullet) or a block opened by a reader's head over an
+//     answer (in a fence inside a block quote, first or lower, or inside a list item) fails
+//     naming the wall and the line the shape stands on, never a section and never three words
+//     in a row of the quote; each passes with a line Publish: lpi-ops #<N>. An HTML comment
+//     left open is refused, the line or none. A crew verdict line, the crew's own reader's head
+//     (CROSS-READ, FABLE) over its read, a reader's verdict alone (bare or in a block quote), a
+//     nine-word quote, an unattributed quote, a sentence end between (one inside a closing quote
+//     included), the rating contract described in prose, an unattributed block and a comment
+//     marker in a code span or a fence pass. A publish line with no card, card 0, other words on
+//     it, another repository, inside a comment (one cut in two around another, and one left
+//     open, included) or inside a fenced block (one whose inner opener carries a label, one in a
+//     block quote, one in a list) does not count; one between two fenced examples, or after a
+//     comment that holds a fence, does. A 60,000-character line, and seven bodies built to make
+//     a reader go back over the text, are each read in under a second.
 //   - Every child process started here is stopped after CHILD_MS, so a script that waits
 //     for input fails the test and never hangs it.
 // Run from the repo root:   node tests/pr_body_check.js
@@ -137,14 +145,26 @@ var PUB = 'Publish: lpi-ops #1201';
 var DQ = String.fromCharCode(34);   // the quote mark, built so that no line here holds the shape tests/truth_pages_check.js refuses
 var TEN = 'the board should open beside the draft every single time we run';      // 12 words
 var NINE = 'the board should open beside the draft every time';                       // 9 words
+var EXACT = 'the board should open beside the draft every single time';               // 10 words, the least the wall refuses
+// The body's line 6 is the first line `at` adds; a refusal names the line it found, never another.
 function at(body, line) { return filled.replace('The gate.', 'The gate.\n\n' + line); }
 function withPub(body) { return body.replace(footer, PUB + '\n\n' + footer); }
-function expectWall(label, body, kind) {
+// No refusal carries three words in a row of an invented quote or answer: the words never leave the body.
+var LEAKS = [TEN, EXACT, 'Part 1. Fixed.', 'The close asks for nothing.', 'The draft holds.', 'A copper bell rang twice.'];
+function leaked(out) {
+  var said = out.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+  return LEAKS.some(function (q) {
+    var w = q.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ');
+    for (var k = 0; k + 3 <= w.length; k++) if (said.indexOf(' ' + w.slice(k, k + 3).join(' ') + ' ') >= 0) return true;
+    return false;
+  });
+}
+function expectWall(label, body, kind, line) {
   var r = run(body);
   check(r.code === 1, label + ': exit ' + r.code + ', expected 1\n' + r.out);
-  check(new RegExp('^pr-body: publish wall: line \\d+ ' + kind, 'm').test(r.out), label + ': the output must name the publish wall and ' + kind + '\n' + r.out);
+  check(new RegExp('^pr-body: publish wall: line ' + (line || 6) + ' ' + kind, 'm').test(r.out), label + ': the output must name the publish wall, line ' + (line || 6) + ', and ' + kind + '\n' + r.out);
   check(named(r.out).length === 0, label + ': no section should be named\n' + r.out);
-  check(r.out.indexOf('every single time') < 0, label + ': the refusal must not echo the quoted words\n' + r.out);
+  check(!leaked(' ' + r.out + ' '), label + ': the refusal must not echo the quoted words\n' + r.out);
   expectPass(label + ', with the publish line', withPub(body));
 }
 expectWall('his words in quotes', at(filled, 'The founder\'s words, 2026-12-13: ' + DQ + TEN + DQ + '.'), 'carries a quote');
@@ -162,10 +182,38 @@ expectWall('his first name over a block quote', at(filled, 'Israel, at the revie
 expectWall('a rating line', at(filled, 'RATING: 6/10\nThe close asks for nothing.'), 'is a rating line');
 expectWall('a rating line in another case', at(filled, 'Rating: 8/10\nThe close asks for nothing.'), 'is a rating line');
 expectWall('a rating line in a block quote', at(filled, '> RATING: 9/10\n> The close asks for nothing.'), 'is a rating line');
-expectWall('a rating line in a fence, after a backtick', at(filled, '```\n`RATING: 8 / 10`\n```'), 'is a rating line');
-expectWall('a rating line on the second line of a block quote', at(filled, '> The read, as it came:\n> RATING: 5/10'), 'is a rating line');
+expectWall('a rating line in a fence, after a backtick', at(filled, '```\n`RATING: 8 / 10`\n```'), 'is a rating line', 7);
+expectWall('a rating line on the second line of a block quote', at(filled, '> The read, as it came:\n> RATING: 5/10'), 'is a rating line', 7);
 expectWall('a reader\'s head over an answer', at(filled, '> GROK READ 2477f02\n> The draft holds.'), 'opens a block with a reader\'s head');
 expectWall('a reader\'s head over an answer, fenced', at(filled, '```\nASTRA READ 5591958b637accaf848b81bd90217529f386fc3e\nPart 1. Fixed.\n```'), 'opens a block with a reader\'s head');
+// The outside read of e718a7e (lpi-ops card 1201): each shape below passed there.
+expectWall('a quote of exactly ten words', at(filled, 'The founder\'s words: ' + DQ + EXACT + DQ + '.'), 'carries a quote');
+expectWall('a block of exactly ten words', at(filled, 'The founder wrote:\n\n> ' + EXACT), 'carries a quoted block');
+expectWall('his words in bold', at(filled, 'He wrote: **' + DQ + EXACT + DQ + '**'), 'carries a quote');
+expectWall('his words in italics', at(filled, 'He wrote: _' + DQ + EXACT + DQ + '_'), 'carries a quote');
+expectWall('his words after a dash', at(filled, 'The owner wrote\u2014' + DQ + EXACT + DQ), 'carries a quote');
+expectWall('his words after a hyphen', at(filled, 'The owner wrote -' + DQ + EXACT + DQ), 'carries a quote');
+expectWall('an abbreviation before his words', at(filled, 'The founder said on Dec. 8, ' + DQ + EXACT + DQ), 'carries a quote');
+expectWall('an abbreviation before a name before his words', at(filled, 'The founder wrote to Dr. Ada Lee, ' + DQ + EXACT + DQ), 'carries a quote');
+expectWall('a reader\'s answer in a fence inside a block quote', at(filled, '> ~~~text\n> ORBIT READ abc1234\n> A copper bell rang twice.\n> ~~~'), 'opens a block with a reader\'s head');
+expectWall('a reader\'s answer in a fence lower in a block quote', at(filled, '> The read:\n> ~~~\n> ORBIT READ abc1234\n> A copper bell rang twice.\n> ~~~'), 'opens a block with a reader\'s head', 7);
+expectWall('a reader\'s answer in a fence in a numbered list', at(filled, '1. ```\n   ORBIT READ abc1234\n   A copper bell rang twice.\n   ```'), 'opens a block with a reader\'s head');
+expectWall('a reader\'s answer in a fence in a bullet list', at(filled, '- ~~~\n  ORBIT READ abc1234\n  A copper bell rang twice.\n  ~~~'), 'opens a block with a reader\'s head');
+expectWall('a rating line after a number', at(filled, '1. RATING: 4/10\n2. The close asks for nothing.'), 'is a rating line');
+expectWall('a rating line after a bullet', at(filled, '- RATING: 4/10'), 'is a rating line');
+// An HTML comment that never closes hides the rest of the page and leaves it in the body: refused, with the publish line too.
+(function () {
+  var body = at(filled, 'The close.\n<!--\nRATING: 4/10');
+  [body, withPub(body)].forEach(function (b, k) {
+    var r = run(b);
+    check(r.code === 1 && /^pr-body: publish wall: line 7 opens an HTML comment that never closes/m.test(r.out), 'an HTML comment left open' + (k ? ', with the publish line' : '') + ': refused naming line 7\n' + r.out);
+  });
+  expectPass('a comment marker in a code span', at(filled, 'A hint opens with `<!--`, and the template closes each one.'));
+  expectPass('a comment marker in a fence', at(filled, '```html\n<!--\n```'));
+})();
+// The line between fenced examples is the line; a fence inside a comment is the comment's text.
+expectPass('the publish line between two fenced examples', at(filled, 'RATING: 4/10\n~~~html\n<!--\n~~~\n' + PUB + '\n~~~html\n-->\n~~~'));
+expectPass('the publish line after a comment that holds a fence', at(filled, 'RATING: 4/10\n<!--\n```\n-->\n' + PUB));
 // What passes untouched: crew verdict lines, a head alone, short or unattributed quotes, a sentence end between.
 expectPass('a crew verdict line', at(filled, 'CROSS-READ PASS d2fd429'));
 expectPass('the crew\'s own reader over its read', at(filled, '> FABLE PASS ece21a61f198740259c742dbf049efef6f928a5a\n> No STOP.'));
@@ -174,12 +222,15 @@ expectPass('a reader\'s verdict alone in a block quote', at(filled, '> ASTRA PAS
 expectPass('a quote of nine words', at(filled, 'The founder\'s words: ' + DQ + NINE + DQ + '.'));
 expectPass('a long quote attributed to no one', at(filled, 'The packet says "' + TEN + '".'));
 expectPass('a sentence end between', at(filled, 'The founder ruled. The packet says "' + TEN + '".'));
+expectPass('a sentence end inside a closing quote', at(filled, 'He said ' + DQ + 'Yes.' + DQ + ' Ada added ' + DQ + EXACT + DQ));
+expectPass('the crew\'s cross-read over its read', at(filled, '> CROSS-READ STOP d2fd429\n> Two holes, both cured.'));
+expectPass('the crew\'s cross-read over its read, fenced', at(filled, '```\nCROSS-READ PASS d2fd429\nNo STOP.\n```'));
 expectPass('the rating contract described', at(filled, 'A rated answer opens with `RATING: X/10` and the checker reads it.'));
 expectPass('a block quote not under his words', at(filled, 'The skill reads:\n\n> ' + TEN));
 // The publish line counts only whole, with a card number, outside a comment.
 (function () {
   var body = at(filled, 'The founder\'s words: ' + DQ + TEN + DQ + '.');
-  ['Publish: lpi-ops #0', 'Publish: lpi-ops #', 'Publish lpi-ops #1201', 'Publish: lpi-ops #1201 and more', 'Publish: other #1201', '<!-- Publish: lpi-ops #1201 -->', '<!--\nPublish: lpi-ops #1201\n-->', '<!-<!-- -->-\nPublish: lpi-ops #1201\n-->', '```\nPublish: lpi-ops #1201\n```', '~~~~\nPublish: lpi-ops #1201\n~~~~']
+  ['Publish: lpi-ops #0', 'Publish: lpi-ops #', 'Publish lpi-ops #1201', 'Publish: lpi-ops #1201 and more', 'Publish: other #1201', '<!-- Publish: lpi-ops #1201 -->', '<!--\nPublish: lpi-ops #1201\n-->', '<!-<!-- -->-\nPublish: lpi-ops #1201\n-->', '```\nPublish: lpi-ops #1201\n```', '~~~~\nPublish: lpi-ops #1201\n~~~~', '```md\n```js\nPublish: lpi-ops #1201\n```', '~~~md\n~~~js\nPublish: lpi-ops #1201\n~~~', '<!--\nPublish: lpi-ops #1201', '> ```\n> Publish: lpi-ops #1201\n> ```', '- ```\n  Publish: lpi-ops #1201\n  ```']
     .forEach(function (l) { var r = run(body.replace(footer, l + '\n\n' + footer)); check(r.code === 1 && /publish wall/.test(r.out), 'the publish line "' + l + '" must not count\n' + r.out); });
   var mod2 = require(SCRIPT);
   check(typeof mod2.publishProblems === 'function' && mod2.K === 10, 'the script exports publishProblems and K = 10, the run the crew\'s wall counts');
@@ -187,6 +238,12 @@ expectPass('a block quote not under his words', at(filled, 'The skill reads:\n\n
   if (typeof mod2.publishProblems !== 'function') return;
   var t0 = Date.now(); mod2.publishProblems('the founder said ' + '"a '.repeat(20000));
   check(Date.now() - t0 < 1000, 'publishProblems took ' + (Date.now() - t0) + ' ms on a 60,000-character line');
+  // Many attributions before many short quotes: each attribution must not read the line again.
+  [filled + 'he said '.repeat(1000) + '"x" '.repeat(1000), 'he said '.repeat(1000) + '"x" '.repeat(1000), 'he said \u201c'.repeat(4000) + '\u201d',
+   '> ~~~a\n'.repeat(6000), '> he said:\n'.repeat(6000), 'he said:\n~~~a\n'.repeat(4000), '<!-<!-- -->-'.repeat(1000) + '\n' + '-->\n'.repeat(1000)].forEach(function (b) {
+    var t1 = Date.now(); mod2.publishProblems(b);
+    check(Date.now() - t1 < 1000, 'publishProblems took ' + (Date.now() - t1) + ' ms on a body of ' + b.length + ' characters opening ' + JSON.stringify(b.slice(0, 16)));
+  });
 })();
 
 // The shipped template.
