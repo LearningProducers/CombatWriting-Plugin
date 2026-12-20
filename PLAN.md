@@ -291,14 +291,20 @@ Lpi-ops card 1201, stamped, the one clause still open: "Enforced by: ... tier 3,
 
 What is built.
 - `.github/scripts/pr-body.js` refuses three shapes unless the body carries, outside any HTML comment, a line of its own `Publish: lpi-ops #<N>`. The first shape is a quote of 10 words or more attributed to him ("the founder", "the owner", "his words", "he said|wrote|typed|asked|ruled", then a quote in the same sentence, or a block quote or fence under a line ending in a colon). The second is a rating line. The third is a block opened by a reader's head over an answer. The crew's own heads (CROSS-READ, FABLE) and a verdict line alone pass. 10 is the run the crew's wall counts. The refusal names the line and the shape, never the words. `Publish: lpi-ops #<N>` names the card in the form the crew's wall reads, so the wall checks his word for that card when the body is posted.
-- The decision on the card's proposed fix: it says the body is refused when it "names an outside reader". This part refuses an answer's shape instead, as the desk's order words it ("carries ... an outside reader's answer"). A name alone publishes no words of a reader, and the add-on's own pull requests name providers.
+- The decision on the card's proposed fix: it refuses a body that names an outside reader. This part refuses an answer's shape instead, as the desk's order words it: a body that carries a reader's answer. A name alone publishes no words of a reader, and the add-on's own pull requests name providers.
 - `tests/pr_body_check.js`: 13 shapes refused and passed with the line, 9 shapes that pass, 7 publish lines that do not count, every quote invented. Red first: 34 failures on main's script. 13 mutations of the wall each fail it.
 - The measurement: the wall run over every pull request body of this repository (167, read 2026-12-20) refuses 36, every one for a quote attributed to him. Each of the 36 was read: each holds a quote the body gives as his. Two matched lines in those bodies quote a program's output, not him. No body carries a rating line or a reader's head. A probe found 15 lines that name him beside a 10-word quote the rule passes. One of them is his: a navigation he typed into a run, quoted with no attribution.
 - The workflow header, the template's hint and the map page say the same.
 
 Named limits: a quote in single quotes, one broken across lines, a paraphrase, a quote of nine words or fewer, an attribution by another name, and an answer pasted with no rating line and no head pass. The line is the writer's to add. Only the crew's wall checks it against his word, so a body written off the crew's machine passes here with any line. The check runs from the pull request's own tree.
 
-`CLAUDE.md` is the owner's, by a wall, and two places now lag. The four-sections paragraph could gain, after its sentence on the `pr-body` check: "The same check holds the publish wall (lpi-ops card 1201): a quote of the owner's own words, a rating line or a reader's answer is refused unless the body carries the line `Publish: lpi-ops #<N>`." The layout's two `pr-body` lines could read "the four-section gate and the publish wall".
+`CLAUDE.md` is the owner's, by a wall, and two places now lag. The proposed text for the four-sections paragraph, after its sentence on the `pr-body` check:
+
+```
+The same check holds the publish wall (lpi-ops card 1201): a quote of the owner's own words, a rating line or a reader's answer is refused unless the body carries the line `Publish: lpi-ops #<N>`.
+```
+
+The layout's two `pr-body` lines: the four-section gate and the publish wall.
 
 Delivers: `.github/scripts/pr-body.js`, `.github/workflows/pr-body.yml`, `.github/PULL_REQUEST_TEMPLATE.md`, `docs/plugin-map.md`, this file, `tests/pr_body_check.js`. No file under the three bumped folders changes, so no version moves.
 
