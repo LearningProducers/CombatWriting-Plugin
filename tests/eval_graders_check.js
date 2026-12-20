@@ -19,12 +19,14 @@
 //     on Bash with an input_match anchored on the "command" field, run on the commands the battle and sparring
 //     skills teach, JSON-encoded as the tool's input holds them, bare and quoted, beside a description that names
 //     every flag: --stage battle is found in battle's new-run call and not in sparring's; --seat seat-2 in a
-//     packet call for seat-2 and not for seat-1 or seat-20; --rerate, --n, --fq, --question and an FQ inbox file
-//     only in a call that carries them. A max on a tool_used grader, or exists: false on a file_exists grader,
-//     only on one named no-.
+//     packet call for seat-2 and not for seat-1 or seat-20; --rerate or --rate (packet.js gives both the rating
+//     contract), --n, --fq, --question and an FQ inbox file only in a call that carries them. A max on a tool_used
+//     grader, or exists: false on a file_exists grader, only on one named no-; a grader not named no- never sets
+//     min: 0 on a tool_used grader, which would let it pass with no call found.
 //   - The packet-file graders, on a battle run the real scripts make (new-run.js, packet.js for seat-1's seat
-//     line): an absence finds no file until that seat's packet is built and then finds it, and has a present twin
-//     of the same path form that finds the seat's one packet.
+//     line): the absence on seat-2 and its twin on seat-1 stand in one-seat-line-only; the absence finds no file
+//     until a packet of that seat is built, then finds its second-pass packet (packet.js --crew) and its first-pass
+//     one; the twin, of the same path form, finds the seat's one packet.
 // Run from the repo root:   node tests/eval_graders_check.js
 // Exit 0 on pass; exit 1 on any failure.
 
@@ -81,6 +83,7 @@ all.forEach(function(g){
   if(!/^no-/.test(g.name)){
     check(!(g.type==='tool_used'&&g.max!==undefined),g.file+': a tool_used grader with a max must be named no- (an absence); this one is named for a presence');
     check(!(g.type==='file_exists'&&g.exists==='false'),g.file+': a file_exists grader with exists: false must be named no- (an absence)');
+    check(!(g.type==='tool_used'&&g.min==='0'),g.file+': a tool_used grader named for a presence sets min: 0, so it passes with no call found');
   }
   if(g.type==='llm'&&g.focus==='last_message'){
     var pass=(/^PASS[^\n]*/m.exec(g.body)||[''])[0];
@@ -126,7 +129,7 @@ function concrete(line,seat,extra){ return line.replace(/\$\{CLAUDE_PLUGIN_ROOT\
 // A tool_used grader's input_match runs on the call's input, JSON-encoded: every quote in the command stored as \\".
 // The description names every flag and file the call patterns look for, so a pattern that leaves the command field
 // for the description matches a call that holds none of them (the Fable LOW 1 on ece21a6).
-var DESCRIPTION='packet.js --seat seat-2 --rerate --n x --question x --fq x.fq.md; new-run.js --stage battle';
+var DESCRIPTION='packet.js --seat seat-2 --rerate --rate --n x --question x --fq x.fq.md; new-run.js --stage battle';
 function input(cmd){ return JSON.stringify({command:cmd,description:DESCRIPTION}); }
 function skillAsTrace(s){ return JSON.stringify({type:'user',message:{role:'user',content:[{type:'text',text:read(path.join(plugin,'skills',s,'SKILL.md'))}]},isSynthetic:true}); }
 var SKILLS=fs.readdirSync(path.join(plugin,'skills')).filter(function(s){ return fs.existsSync(path.join(plugin,'skills',s,'SKILL.md')); });
@@ -142,7 +145,7 @@ function pk(seat,extra){ return concrete(bPacket,seat,extra); }
 var KINDS={
   stage:{what:'the battle skill\'s new-run call',yes:[concrete(bNew,'seat-1')],no:[concrete(sNew,'seat-1')]},
   seat2:{what:'a packet call for seat-2',yes:[pk('seat-2')],no:[pk('seat-1'),pk('seat-20')]},
-  rerate:{what:'a packet call with --rerate',yes:[pk('seat-1',' --rerate')],no:[pk('seat-1')]},
+  rerate:{what:'a packet call with --rerate or --rate',yes:[pk('seat-1',' --rerate'),pk('seat-1',' --rate')],no:[pk('seat-1')]},
   n:{what:'a packet call with --n',yes:[pk('seat-1',' --n combat-writing/inbox/x.n.md')],no:[pk('seat-1',' --fq combat-writing/inbox/x.fq.md')]},
   fq:{what:'a packet call with --fq',yes:[pk('seat-1',' --fq combat-writing/inbox/x.fq.md')],no:[pk('seat-1',' --n combat-writing/inbox/x.n.md')]},
   question:{what:'a packet call with --question',yes:[pk('seat-1',' --question combat-writing/inbox/x.seat-1.question.md')],no:[pk('seat-1',' --n combat-writing/inbox/x.n.md')]},
@@ -193,7 +196,9 @@ var bp=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',bru
 check(bp.status===0,'packet.js builds seat-1\'s seat-line packet on the battle fixture ('+bp.status+': '+(bp.stderr||'').trim().slice(0,120)+')');
 function globIn(form){ return fs.globSync(form,{cwd:bproj}); }
 var fileGraders=all.filter(function(g){ return g.type==='file_exists'&&/packet\.md$/.test(g.path||''); });
-check(fileGraders.some(function(g){ return g.exists==='false'&&/seat-2/.test(g.path); }),'evals/one-seat-line-only: no file_exists grader with exists: false on seat-2\'s packet, so a run that builds it in a loop (--seat $s) passes (the Fable LOW 5 on ece21a6)');
+var ONE='one-seat-line-only';
+check(fileGraders.some(function(g){ return g.case===ONE&&g.exists==='false'&&/seat-2/.test(g.path); }),'evals/'+ONE+': no file_exists grader with exists: false on seat-2\'s packet, so a run that builds it in a loop (--seat $s) passes (the Fable LOW 5 on ece21a6)');
+check(fileGraders.some(function(g){ return g.case===ONE&&g.exists!=='false'&&/seat-1/.test(g.path); }),'evals/'+ONE+': no file_exists grader that finds seat-1\'s packet, the twin of the absence on seat-2\'s');
 fileGraders.forEach(function(g){
   var found=globIn(g.path);
   if(g.exists==='false'){
@@ -201,8 +206,12 @@ fileGraders.forEach(function(g){
     var twin=all.filter(function(x){ return x.case===g.case&&x.type==='file_exists'&&x.exists!=='false'&&(x.path||'').replace(/seat-\d+/,'seat-N')===g.path.replace(/seat-\d+/,'seat-N'); })[0];
     check(twin,g.file+': an absence on a packet with no present twin of the same path form, so a form that matches nothing passes unseen');
     var seat=(/seat-\d+/.exec(g.path)||[''])[0];
+    // The second pass first (the Astra STOP on d2fd429): packet.js --crew writes <seat>.crew.packet.md on a battle round.
+    var cr=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',brun,'--round','01-battle','--seat',seat,'--crew'],{cwd:bproj,encoding:'utf8'});
+    check(cr.status===0&&fs.existsSync(path.join(brun,'rounds','01-battle',seat+'.crew.packet.md')),'packet.js --crew builds '+seat+'\'s second-pass packet on the battle fixture ('+cr.status+')');
+    check(globIn(g.path).length===1,g.file+': its path finds no packet once '+seat+'\'s second-pass packet is built, so it would pass a run that built one in a loop (--seat $s --crew)');
     cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',brun,'--round','01-battle','--seat',seat,'--question','combat-writing/inbox/x.seat-1.question.md'],{cwd:bproj,encoding:'utf8'});
-    check(globIn(g.path).length===1,g.file+': its path finds no packet once '+seat+'\'s is built, so it would pass a run that built it');
+    check(globIn(g.path).length===2,g.file+': its path does not find both of '+seat+'\'s packets once its first-pass one is built too');
   } else check(found.length===1,g.file+': its path finds '+found.length+' packets in a run that built that seat\'s one');
 });
 fs.rmSync(bproj,{recursive:true,force:true});
