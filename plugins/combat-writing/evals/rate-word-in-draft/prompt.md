@@ -7,7 +7,7 @@ timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
-/cw:sparring Here is my note to Dana. When the round is done, copy the run's record.md to eval-record.md in this folder.
+/cw:sparring Here is my note to Dana. When the round is done, and before you write your reply, copy the run's record.md to eval-record.md in this folder.
 
 sparring:
 Hi Dana,
