@@ -64,7 +64,7 @@ Show what the first prints as it is: the crew line, the "No rounds yet" line, th
 End with one line, the Next line, and nothing after it (strategy is the one result that closes with the text Next line, not the picker, and the seat key stands above it in the short form):
 
 ```
-Next: /cw:sparring, bare, sends the stored draft and brief to every seat with no repaste; add question: <your focus question> to put one question to every seat. Or /cw:battle fq:, n:, sn: or sfq: to start with the discussion; a first battle round carries no other seat's answer.
+Next: /cw:sparring cold gives every seat the draft alone, no brief; /cw:sparring debate then gives them the brief and each other's reads. Or /cw:sparring, bare, sends the stored draft and brief to every seat with no repaste; add question: <your focus question> to put one question to every seat. Or /cw:battle fq:, n:, sn: or sfq: to start with the discussion; a first battle round carries no other seat's answer.
 ```
 
 When a question or seat line came with the paste, the Next line carries it ready to run: `Next: /cw:sparring question: <the question>`. When there is no brief, the Next line says `/cw:sparring cold`. When there is no draft yet, the Next line says: `Next: paste the draft into /cw:strategy, /cw:sparring or /cw:battle; it joins this run with the brief.`

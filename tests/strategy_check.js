@@ -87,7 +87,10 @@ check(/Paste the draft, or give its path\. \/cw:help for the full guide\./.test(
 check(/\*\*Draft\*\* \(the text is the draft\) or \*\*Brief\*\* \(the text is the brief\)/.test(strategy)&&/\(best guess\)/.test(strategy)&&/no "Other"/.test(strategy),'strategy.md: the picker must offer Draft or Brief, mark the best guess, and never point at Other');
 check(strategy.split(HELP_LINE).length>=3,'strategy.md: every question to the person must end with the help line');
 check(/End with one line, the Next line, and nothing after it/.test(strategy),'strategy.md: must end with the one Next line');
-check(/Next: \/cw:sparring, bare, sends the stored draft and brief to every seat with no repaste; add question: <your focus question>/.test(strategy),'strategy.md: the Next line must name /cw:sparring with an optional question');
+check(/^Next: \/cw:sparring cold [^\n]*no brief[^\n]*\/cw:sparring debate[^\n]* Or \/cw:sparring, bare, sends the stored draft and brief to every seat with no repaste; add question: <your focus question>/m.test(strategy),'strategy.md: the Next line must name the cold read first (step 4), then debate, then /cw:sparring bare with an optional question');
+// Departure 4 says what the default first read carries, so the private-browser line claims no more than the packet does.
+var dep4=(/^4\. \*\*[^\n]*/m.exec(read(path.join(plugin,'method','combat-writing.md')))||[''])[0];
+check(/default first read carries the brief/.test(dep4)&&/`\/cw:sparring cold`/.test(dep4),'method: departure 4 must say the default first read carries the brief and name /cw:sparring cold');
 check(strategy.indexOf(CREDIT)<0,'strategy.md: carries the credit line');
 check(!/\bClaude\b/.test(strategy),'strategy.md: names the host by a product name; write "the host"');
 check(/the host/.test(strategy),'strategy.md: never says "the host"');
