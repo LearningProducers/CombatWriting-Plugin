@@ -17,7 +17,7 @@ It is source-available.
 
 This install also brings the add-on, `combat-writing-crew`, a local MCP server that calls other companies' models on API keys you give it. While it holds no key and no local model is named, its server runs, seats no model and makes no call outside your machine.
 
-Then `/cw:help` prints the card; commands, examples and the Claude Code floor are in [the plugin's README](plugins/combat-writing/README.md). Node must be on your PATH. When Node is not on your PATH, no command of the plugin runs and nothing of your own work is stopped; [the map page](docs/plugin-map.md) says what each hook does then.
+Then `/cw:help` prints the card; commands, examples and the Claude Code floor are in [the plugin's README](plugins/combat-writing/README.md). Node must be on your PATH. When Node is not on your PATH, no command of the plugin runs and nothing of your own work is stopped; the host can still run the method alone, as its one seat; [the map page](docs/plugin-map.md) says what each hook does then.
 
 ## The hooks
 

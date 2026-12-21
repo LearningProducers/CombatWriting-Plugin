@@ -421,3 +421,20 @@ The live proofs' record goes stale: the hook files changed, so `node tests/prove
 Delivers: the hooks, `hooks.json`, the scripts named above, `scripts/inbox.js`, the skills, the method text and its mirror, the root README, `docs/plugin-map.md`, RULINGS.md (a new last entry), `CLAUDE.md` (on the founder's typed line), this Part, the version in two places, and the tests named above.
 
 Status: built on 2026-12-21 on `claude/lpi-ops-625-audit-23bf809`.
+
+## Part 184 — the words follow the code (cw 0.9.50)
+
+Card 625, the text findings of the two outside ratings of 2026-12-21. Words, the README and the tests that pin words; one word of one script. Built beside Part 183, on its version, and merged into it before the pull request.
+
+What is built.
+- `rerate` is said to count where the code reads it, among the option words that open the arguments, in battle, the combat-writing skill and the help guide. `tests/approval_check.js` pinned the old sentence; it now refuses it in all three.
+- The triggers of the combat-writing, champion, runs and briefs skills name Combat Writing or a run of it. The cost: "stress-test this letter" with no mention of the method no longer starts it.
+- No Node, one statement on every page: no command of the plugin runs, nothing of the person's own work is stopped, and the host can still run the method alone, keeping nothing. The combat-writing skill said no round can run, and four skills said the host is the one seat.
+- The README's sparring and battle samples are the 2026-12-12 run rendered again by this version's script: the scoreboard first, the crew line under it. `tests/readme_check.js` holds the blocks to that order and the order to the script's own output. The strategy sample came out the same, byte for byte.
+- Windows is said to be untested, in the README and on the map page.
+- The checklist gains rows for clauses 2.C, 2.D and 2.E and a longer case on 1.G. None claims an approval. Whether an outside seat joins a run by itself stands there as an open question.
+- Strategy no longer tells the host to print what the hook has shown. Battle says a run holds 99 rounds at most. The forming line says `rate` in sparring and `rerate` in battle.
+
+Owed: the CLAUDE.md sentence that says the forming line's ", rerate" shows a misread draft; the word is now ", rate".
+
+Status: built on 2026-12-21, not pushed.

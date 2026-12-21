@@ -50,8 +50,9 @@ var rewrite=['final','crew','cold'].indexOf(kindKey)<0&&promptFiles.some(functio
 var ordinal=lib.announcedOrdinal(lib.readLog(runDir),kindKey,round);
 var kindWord=kindKey==='seat'?(ids.length===1?'a seat line':'seat lines'):KINDS[kindKey]+(ordinal>1?String(ordinal):'');
 // The second pass of a first round (issue 88) has its own line, so the person sees the crew turn to each other.
+// A rating is said by the word the stage takes: `rate` in sparring, `rerate` in battle.
 var line=kindKey==='crew'
   ?'Round '+round.slice(0,2)+', second pass: to the crew, '+ids.length+' seat'+(ids.length===1?'':'s')+' ('+ids.map(function(id){return id+' '+lib.seatShortName(byId[id]);}).join(', ')+')'
-  :'Round '+round.slice(0,2)+' forming: '+kindWord+' to '+ids.length+' seat'+(ids.length===1?'':'s')+' ('+ids.map(function(id){return id+' '+lib.seatShortName(byId[id]);}).join(', ')+')'+(rerate?', rerate':'')+(rewrite?', a rewrite asked':'');
+  :'Round '+round.slice(0,2)+' forming: '+kindWord+' to '+ids.length+' seat'+(ids.length===1?'':'s')+' ('+ids.map(function(id){return id+' '+lib.seatShortName(byId[id]);}).join(', ')+')'+(rerate?(lib.roundKind(round)==='battle'?', rerate':', rate'):'')+(rewrite?', a rewrite asked':'');
 lib.appendLog(runDir,{event:'round.announced',round:round,kind:kindKey,to:ids,rerate:rerate,rewrite:rewrite,line:line,rate_as_text:rateAsText||undefined});
 process.stdout.write(line+'\n'+(rateAsText?lib.RATE_AS_TEXT_LINE+'\n':''));

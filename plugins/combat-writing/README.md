@@ -15,7 +15,7 @@ Combat Writing is a method for drafts that make decisions, move money, and have 
 
 **The floor.** The plugin needs Claude Code 2.1.295 or later. The manifest's `engines` holds this floor, read from 2.1.323; 2.1.75 and earlier refuse the manifest.
 
-Node must be on your PATH, and on Windows Git for Windows, whose Git Bash runs the hooks. The checks were run on Node 22 alone. When Node is not on your PATH, no command of the plugin runs and nothing of your own work is stopped: each hook is one `node` line, and a hook that cannot start or runs past its time stops no call (a timeout leaves one reader's call unjudged).
+Node must be on your PATH, and on Windows Git for Windows, whose Bash runs the hooks. The checks ran on Node 22 alone. The plugin is not tested on Windows. When Node is not on your PATH, no command of the plugin runs and nothing of your own work is stopped; the host can still run the method alone, keeping nothing. A hook that times out leaves one reader's call unjudged.
 
 **Cost.** Measured 2026-12-18 on Claude Code 2.1.353, one `/cw:sparring rate` round of a 74-word draft cost about $1.52 at list price, the host and both readers together. An upper range: the session's prompt was large.
 
@@ -61,12 +61,12 @@ Spar and ask for ratings, no second paste:
 ```
 
 ```
-**Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). Seat names come from the agent configuration, not from an API field.
-
 | Seat | 01-sparring | Latest |
 |---|---|---|
 | Claude Opus 5.5 (Anthropic), seat-1 | 6/10 | ██████░░░░ 6/10 |
 | Claude Opus 5.5 (Anthropic), seat-2 | 6/10 | ██████░░░░ 6/10 |
+
+**Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). Seat names come from the agent configuration, not from an API field.
 
 Brief: stored, pasted with the draft.
 
@@ -84,12 +84,12 @@ Ask both:
 ```
 
 ```
-**Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). Seat names come from the agent configuration, not from an API field.
-
 | Seat | 01-sparring | 02-battle | Latest |
 |---|---|---|---|
 | Claude Opus 5.5 (Anthropic), seat-1 | 6/10 | critique | ██████░░░░ 6/10 |
 | Claude Opus 5.5 (Anthropic), seat-2 | 6/10 | critique | ██████░░░░ 6/10 |
+
+**Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). Seat names come from the agent configuration, not from an API field.
 
 Brief: stored, pasted with the draft.
 
@@ -108,7 +108,7 @@ Keep an insight:
 Insight recorded 2026-12-12 in combat-writing/insight-vault.md: a cold ask to a library says what it costs before anything else
 ```
 
-The crew is two fresh readers, never the assistant you talk to: the first on your own session's model, the other on the second most capable model the agent tool offers, never by the order of the list; the model each fresh reader started on is measured, from the start call, and shown under its answer when it differs. One model offered: one reader. No agent tool: the host alone. The seats cannot open a link.
+The crew is two fresh readers, never the assistant you talk to: the first on your own session's model, the other on the second most capable model the agent tool offers, never by the order of the list; the model each fresh reader started on is measured, from the start call, and shown under its answer when it differs. One model offered: one reader. No agent tool, or no Node: the host alone. The seats cannot open a link.
 
 ## Commands
 

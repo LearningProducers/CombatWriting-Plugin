@@ -10,7 +10,9 @@
 //     that exists under plugins/combat-writing/skills/<command>/SKILL.md, and each is followed by a
 //     fenced block of real output that carries no credit line (ruled 2026-10-12), except the help
 //     block, which is the card, the one place the credit line stands (issue 158, 2026-11-04): the
-//     strategy, sparring and battle blocks open with the crew line, the help block with the motto,
+//     strategy block opens with the crew line, the sparring and battle blocks with the scoreboard and
+//     the crew line under it (the order render-record.js --short prints, held on the fixture run of THE
+//     TERMINAL SENTENCE), the help block with the motto,
 //     the champion block with its Shipped, Result or Insight line (2026-10-19).
 //   - The disclosures: what the plugin runs, sends and fetches; that every record opens
 //     the credit line stands at the foot of the help guide, quoted in full; that the add-on exists, is a local MCP server
@@ -122,9 +124,10 @@ prompts.forEach(function(pr){
   if(cmd==='help')check(!!out&&out.indexOf(CREDIT)>=0,'plugin README: the output block after "/cw:help" is the card and closes with the credit line');
   else check(!!out&&out.indexOf(CREDIT)<0,'plugin README: the output block after "'+pr.text.slice(0,40)+'" carries the credit line');
   // The help block opens with the motto, a champion block with its Shipped, Result or Insight line
-  // (ruled 2026-10-19; champion is not a round and prints no crew line), every other with the crew line.
+  // (ruled 2026-10-19; champion is not a round and prints no crew line), the strategy block with the crew line (no round has
+  // run), and a round's block with the scoreboard, the crew line under it, as the short form prints them.
   var first=(out||'').split('\n')[0];
-  check(!!out&&(cmd==='help'?first==='Reading is Peace. Writing is War.':cmd==='champion'?/^(Shipped|Result recorded|Insight recorded) /.test(first):/^(\*\*)?Crew:(\*\*)?/.test(first)),'plugin README: the output block after "'+pr.text.slice(0,40)+'" does not open with '+(cmd==='help'?'the motto':cmd==='champion'?'a Shipped, Result or Insight line':'the crew line'));
+  check(!!out&&(cmd==='help'?first==='Reading is Peace. Writing is War.':cmd==='champion'?/^(Shipped|Result recorded|Insight recorded) /.test(first):cmd==='strategy'?/^\*\*Crew:\*\*/.test(first):/^\| Seat \|/.test(first)&&/\n\n\*\*Crew:\*\*/.test(out||'')),'plugin README: the output block after "'+pr.text.slice(0,40)+'" does not open with '+(cmd==='help'?'the motto':cmd==='champion'?'a Shipped, Result or Insight line':cmd==='strategy'?'the crew line':'the scoreboard, the crew line under it'));
 });
 ['help','strategy','sparring','battle','champion'].forEach(function(c){ check(named[c],'plugin README: no example prompt for /cw:'+c); });
 var prose=p.replace(/```[\s\S]*?```/g,' ').replace(/<!--[\s\S]*?-->/g,' ');
@@ -205,8 +208,8 @@ var brings=p.split('\n').filter(function(l){ return l.indexOf('**What one instal
 check(brings.length>0,'plugins/combat-writing/README.md: no "What one install brings" paragraph');
 // The keyless road (card 625): a local Ollama model named seats a seat with no key, so the two-reader crew needs both absent.
 check(/with none found and no local Ollama model named, the crew is its two fresh readers/.test(brings),'plugins/combat-writing/README.md: "What one install brings" does not say that with no key and no local Ollama model named, the crew is its two fresh readers');
-// The one-reader road (card 625): one model offered seats one reader; with no agent tool the host reads alone.
-check(/One model offered: one reader\. No agent tool: the host alone\./.test(p),'plugins/combat-writing/README.md: the crew paragraph does not name the one-reader road and the host alone');
+// The one-reader road (card 625): one model offered seats one reader; with no agent tool, or no Node, the host reads alone.
+check(/One model offered: one reader\. No agent tool, or no Node: the host alone\./.test(p),'plugins/combat-writing/README.md: the crew paragraph does not name the one-reader road and the host alone');
 check(!/prompt left empty/.test(brings),'plugins/combat-writing/README.md: "What one install brings" still says a prompt left empty decides the crew');
 var pointer=/the add-on's README, under "([^"]+)"/.exec(brings);
 check(!!pointer&&new RegExp('^## '+(pointer?pointer[1].replace(/[.*+?^${}()|[\]\\]/g,'\\$&'):'x')+'$','m').test(crewReadme),'plugins/combat-writing/README.md: "What one install brings" does not point at a heading the add-on\'s README holds for where a key is read from');
@@ -364,6 +367,8 @@ var ACT_OUTSIDE=/\b(?:open(?:s|ed|ing)?|render(?:s|ed|ing)?|record(?:s|ed|ing)?|
     var NAMES=[['**Crew:**','crew line'],['**Seats:**','Seats line'],['**Models:**','Models line'],['**Log:**','Log line'],['Wrote combat-writing/.gitignore','ignore file'],['This brief is now the project','kept brief'],['Every number is one seat','legend'],['The model seat-2 reads on','rank'],['The draft holds an address','link'],['|','scoreboard'],['Brief:','brief line'],['Board:','board\'s path'],['Seat key:','seat key']];
     var paras=out.split(/\n\s*\n/).map(function(x){ return x.trim(); }).filter(Boolean);
     check(paras.length>=10,'the terminal sentence\'s fixture: render-record.js --short printed '+paras.length+' paragraphs, too few to prove anything: '+JSON.stringify(out.slice(0,300)));
+    // The order the README's sparring and battle blocks are held to is the renderer's own.
+    check(/^\| Seat \|/.test(paras[0]||'')&&/^\*\*Crew:\*\*/.test(paras[1]||''),'render-record.js --short: a round\'s result opens with the scoreboard, the crew line under it; got '+JSON.stringify(paras.slice(0,2).map(function(x){ return x.slice(0,60); })));
     paras.forEach(function(para){
       var n=NAMES.filter(function(x){ return para.indexOf(x[0])===0; })[0];
       check(!!n,'docs/plugin-map.md: the short form prints a paragraph no phrase of this test names, so the Shows row cannot be said to list it: '+JSON.stringify(para.slice(0,120)));

@@ -147,17 +147,17 @@ check(r4.status===0&&!!e4&&e4.contract==='rating','packet.js --rate alone still 
 // 3. announce.js reads --rate and --args as packet.js does.
 function forming(extra){ var r=node('announce.js',['--run',run,'--round','01-sparring','--kind','plain','--to','seat-1'].concat(extra)); return {status:r.status,out:r.stdout.trim()}; }
 var a1=forming(['--rate']), a2=forming(['--args','option.paste.md']), a3=forming(['--args','in-draft.paste.md']), a4=forming([]);
-check(a1.status===0&&/, rerate$/.test(a1.out),'announce.js --rate: the forming line says rerate ('+a1.out+')');
-check(a2.status===0&&/, rerate$/.test(a2.out),'announce.js --args with `rate` among the option words: the forming line says rerate ('+a2.out+')');
-check(a3.status===0&&!/rerate/.test(a3.out),'announce.js --args with "rate" in the draft alone: no rerate ('+a3.out+')');
-check(a4.status===0&&!/rerate/.test(a4.out),'announce.js with no flag: no rerate ('+a4.out+')');
+check(a1.status===0&&/, rate$/.test(a1.out),'announce.js --rate: the forming line says rate ('+a1.out+')');
+check(a2.status===0&&/, rate$/.test(a2.out),'announce.js --args with `rate` among the option words: the forming line says rate ('+a2.out+')');
+check(a3.status===0&&!/, (re)?rate/.test(a3.out),'announce.js --args with "rate" in the draft alone: no rating word ('+a3.out+')');
+check(a4.status===0&&!/, (re)?rate/.test(a4.out),'announce.js with no flag: no rating word ('+a4.out+')');
 fs.writeFileSync(path.join(proj,'same-line.paste.md'),'rate Hi Dana,\n\nOur response rate doubled this year.\n');
 var a5=forming(['--args','same-line.paste.md']), a6=forming(['--args','same-line.paste.md','--rate']), a7=forming(['--args','option.paste.md']);
 var a5lines=a5.out.split('\n');
-check(a5.status===0&&a5lines.length===2&&!/rerate/.test(a5lines[0])&&a5lines[1]===lib.RATE_AS_TEXT_LINE,'announce.js --args with `rate` before the draft on one line: the forming line, then the rate-as-text line ('+JSON.stringify(a5.out)+')');
+check(a5.status===0&&a5lines.length===2&&!/, (re)?rate/.test(a5lines[0])&&a5lines[1]===lib.RATE_AS_TEXT_LINE,'announce.js --args with `rate` before the draft on one line: the forming line, then the rate-as-text line ('+JSON.stringify(a5.out)+')');
 var annLog=logOf(run).filter(function(e){ return e.event==='round.announced'; });
 check(annLog.some(function(e){ return e.rate_as_text===true&&e.line===a5lines[0]; })&&annLog.filter(function(e){ return e.rate_as_text===true; }).length===1,'announce.js logs rate_as_text on that round');
-check(a6.status===0&&a6.out.split('\n').length===1&&/, rerate$/.test(a6.out),'announce.js --rate with the same file: rerate, and no rate-as-text line ('+JSON.stringify(a6.out)+')');
+check(a6.status===0&&a6.out.split('\n').length===1&&/, rate$/.test(a6.out),'announce.js --rate with the same file: rate, and no rate-as-text line ('+JSON.stringify(a6.out)+')');
 check(a7.status===0&&a7.out.split('\n').length===1,'announce.js with `rate` on its own line: one line ('+JSON.stringify(a7.out)+')');
 var a8=node('announce.js',['--run',run,'--round','02-battle','--kind','N','--to','seat-1','--args','same-line.paste.md']);
 check(a8.status===0&&a8.stdout.trim().split('\n').length===1,'announce.js on a battle round prints no rate-as-text line ('+JSON.stringify(a8.stdout.trim())+')');

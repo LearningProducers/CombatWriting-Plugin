@@ -1,6 +1,6 @@
 ---
 name: champion
-description: "Champion. The piece went out. `shipped <link>` or `shipped email to <whom>` freezes the final draft as canon in the run folder with the time and the channel; with a link the link is recorded and opened by nobody; a page pasted after `page:` is checked for canon. `result: <what came back>` adds a dated line to the record; silence is a result. `insight: <what you learned>` adds a dated, run-tagged line to the project's insight vault, one file across all runs; a lexicon term is an insight. Three keywords and no more; a bare command opens a picker. The roundtable is not built. Use when the person says the draft was published, sent, posted or shipped, reports a reply, a number, a silence or an outcome, or names a lesson, a lexicon term or an insight from a run."
+description: "Champion. The piece went out. `shipped <link>` or `shipped email to <whom>` freezes the final draft as canon in the run folder with the time and the channel; with a link the link is recorded and opened by nobody; a page pasted after `page:` is checked for canon. `result: <what came back>` adds a dated line to the record; silence is a result. `insight: <what you learned>` adds a dated, run-tagged line to the project's insight vault, one file across all runs; a lexicon term is an insight. Three keywords and no more; a bare command opens a picker. The roundtable is not built. Use when the person says the draft of a Combat Writing run was published, sent, posted or shipped, reports what came back on it (a reply, a number, a silence, an outcome), or names an insight or a lexicon term from a run."
 argument-hint: "shipped [<url> | email to <recipient> | <channel>] | result: <text> | insight: <text> [run: <folder or word>]"
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
@@ -27,7 +27,7 @@ The tool appends a row of its own, "Other", that cannot be suppressed (measured 
 
 ## 2. Decide where you are running
 
-With a run folder on disk (any host that runs `node`), the steps below. In chat with no run folder (the one-seat case), say in one line that champion keeps nothing without a run folder, show the line that would have been recorded (the Shipped, Result or Insight line in the same words), and stop. Never error.
+With a run folder on disk (any host that runs `node`), the steps below. With no run folder (chat or no Node, the one-seat case), say in one line that champion keeps nothing without a run folder, show the line that would have been recorded (the Shipped, Result or Insight line in the same words), and stop. Never error.
 
 ## 3. Shipped with a link: recorded, never opened
 
