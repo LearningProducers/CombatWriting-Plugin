@@ -69,6 +69,9 @@ function nameAndCompany(text){
   return {model:t.slice(0,open-1),company:company,served_by:served};
 }
 function crewOnlyLine(round,failed){ return 'This seat\'s first pass in round '+round+(failed?' failed its contract and is not carried':' gave no answer')+'. Nothing stands in for it. What follows is its second pass alone, written after it read the other seats.'; }
+// The line over an answer from before the round a packet reads: that round was not put to its seat (latestAskedAnswer).
+function olderAnswerLine(round,from,draft){ return 'Round '+round+' was not put to this seat. This is its latest answer, from round '+from+(draft?', written about '+draft:'')+'.'; }
+var OLDER_ANSWER_RE=/^Round \d\d-[a-z][a-z0-9-]* was not put to this seat\. This is its latest answer, from round (\d\d-[a-z][a-z0-9-]*)[,.]/;
 var CREW_ONLY_RE=/^This seat's first pass in round \d\d-[a-z][a-z0-9-]* (?:failed its contract and is not carried|gave no answer)\. Nothing stands in for it\. What follows is its second pass alone/;
 // The heading over a second pass in the record and on the board: the model named when it is not the one that
 // wrote the answer over it.
@@ -128,6 +131,14 @@ function vaultPath(runDir){
   if(path.basename(parent)!=='runs'||path.basename(grand)!=='combat-writing')return null;
   return path.join(grand,VAULT_FILE);
 }
+// How many entries the vault beside a run holds: one line opening "- " each, 0 with no vault or one that cannot be read.
+function vaultCount(runDir){
+  var p=vaultPath(runDir), text='';
+  try{ text=p?fs.readFileSync(p,'utf8'):''; }catch(e){}
+  return (text.match(/^- /gm)||[]).length;
+}
+// Said once, in a new run's first result (step 19): the count and the place, never an insight; the person carries one.
+function vaultLine(n,briefName){ return 'Your Insight Vault holds '+n+' insight'+(n===1?'':'s')+': '+VAULT_REL.split(path.sep).join('/')+'. To carry one into this work, add it to the brief yourself: brief update'+(briefName?' '+briefName:'')+': <the insight>'; }
 // The ignore file: on the first run inside a git repository the plugin writes
 // <project>/combat-writing/.gitignore, which keeps the whole combat-writing/ folder out of git
 // but the file itself, and the result says so once. Under that it carries one commented line
@@ -1425,6 +1436,12 @@ function previousRound(runDir,beforeRound){
   }
   return null;
 }
+// A seat's answer in the latest round before `beforeRound` that was put to it, as roundAnswers gives it (a failed read
+// stays failed, and nothing older is taken in its place), or null when no round was ever put to it.
+function latestAskedAnswer(runDir,seat,beforeRound){
+  for(var r=previousRound(runDir,beforeRound);r;r=previousRound(runDir,r)){ var a=roundAnswers(runDir,r,[seat])[0]; if(!a.notAsked)return a; }
+  return null;
+}
 // Note: previousRound counts any answer file, sound or failed, so a round where every
 // seat failed is still the round read; its packets then list every seat as a failed read.
 
@@ -1613,7 +1630,7 @@ function rewriteCopy(runDir,round,seatId,text,seats,log){
     ev.carried.forEach(function(c){
       if(!c.id||c.id===seatId)return;
       var cut=c.text.indexOf('\n\n'+CREW_PASS_HEADING+'\n\n');
-      measure(c.id,ev.readsRound||round,cut>=0?c.text.slice(0,cut):c.text,headModel(c.label));
+      measure(c.id,c.round||ev.readsRound||round,cut>=0?c.text.slice(0,cut):c.text,headModel(c.label));
     });
     return best;
   }
@@ -1898,7 +1915,7 @@ function packetCarried(text,mark){
     if(!mark)return null;
   }
   var out={shares:false,readsRound:null,carried:[],earlier:null,marked:marked};
-  var inFence=false, inCarried=false, label=null, capture=null, crewOnly=false, entry=null;
+  var inFence=false, inCarried=false, label=null, capture=null, crewOnly=false, entry=null, from=null;
   var fence=new RegExp('^=== (?:'+Object.keys(FENCES).map(function(k){return FENCES[k];}).join('|')+') (BEGIN|END) '+mark.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' ===$');
   lines.forEach(function(l){
     var f=fence.exec(l);
@@ -1908,7 +1925,7 @@ function packetCarried(text,mark){
         inFence=false;
         if(capture){
           var body=capture.join('\n');
-          if(!entry){ entry={label:label,id:(/, (seat-\d+)$/.exec(label)||[])[1]||null,text:body,crewOnly:crewOnly}; out.carried.push(entry); }
+          if(!entry){ entry={label:label,id:(/, (seat-\d+)$/.exec(label)||[])[1]||null,text:body,crewOnly:crewOnly}; if(from)entry.round=from; out.carried.push(entry); }
           else if(!entry.crewOnly&&entry.text.indexOf('\n\n'+CREW_PASS_HEADING+'\n\n')<0)entry.text=entry.text.trimEnd()+'\n\n'+CREW_PASS_HEADING+'\n\n'+body;
           capture=null;
         }
@@ -1917,10 +1934,11 @@ function packetCarried(text,mark){
     }
     if(inFence){ if(capture)capture.push(l); return; }
     if(inCarried&&label&&CREW_ONLY_RE.test(l)){ crewOnly=true; if(entry)entry.crewOnly=true; return; }
+    if(inCarried&&label&&(m=OLDER_ANSWER_RE.exec(l))){ from=m[1]; return; }
     var h=CARRIED_HEADING_RE.exec(l);
     if(h){ inCarried=true; out.shares=true; out.readsRound=h[1]||null; return; }
     if(/^## /.test(l)){ inCarried=false; label=null; crewOnly=false; entry=null; return; }
-    if(inCarried&&/^### /.test(l)){ label=/ — (failed read|not asked|missing)$/.test(l)?null:l.slice(4); crewOnly=false; entry=null; return; }
+    if(inCarried&&/^### /.test(l)){ label=/ — (failed read|not asked|missing)$/.test(l)?null:l.slice(4); crewOnly=false; entry=null; from=null; return; }
     var r=/^Your latest rating was (\d+)\/10, in round (\d\d-[a-z][a-z0-9-]*)\./.exec(l);
     if(r)out.earlier={rating:parseInt(r[1],10),round:r[2]};
   });
@@ -2595,7 +2613,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
-  DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,nameAndCompany:nameAndCompany,crewOnlyLine:crewOnlyLine,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
+  DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,nameAndCompany:nameAndCompany,crewOnlyLine:crewOnlyLine,olderAnswerLine:olderAnswerLine,latestAskedAnswer:latestAskedAnswer,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,
   DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
   SIGNAL_LINE:SIGNAL_LINE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,
@@ -2610,7 +2628,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   PROJECT_BRIEF_FILE:PROJECT_BRIEF_FILE,PROJECT_BRIEF_REL:PROJECT_BRIEF_REL,PROJECT_BRIEF_KEPT_LINE:PROJECT_BRIEF_KEPT_LINE,projectBriefPath:projectBriefPath,briefSourceOf:briefSourceOf,briefWords:briefWords,briefLine:briefLine,
   READER_FILE:READER_FILE,READER_HEADING:READER_HEADING,READER_SHOWN:READER_SHOWN,readerPath:readerPath,readReader:readReader,readerWords:readerWords,
   BRIEF_UPDATE_RE:BRIEF_UPDATE_RE,BRIEF_UPDATE_SHOWN:BRIEF_UPDATE_SHOWN,briefUpdateParagraph:briefUpdateParagraph,newestBriefUpdate:newestBriefUpdate,briefUpdateWords:briefUpdateWords,
-  URL_RE:URL_RE,liveCheck:liveCheck,crewPassRead:crewPassRead,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,canonSentences:canonSentences,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
+  URL_RE:URL_RE,liveCheck:liveCheck,crewPassRead:crewPassRead,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,vaultCount:vaultCount,vaultLine:vaultLine,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,canonSentences:canonSentences,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
   DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rateAsText:rateAsText,RATE_AS_TEXT_LINE:RATE_AS_TEXT_LINE,rateAsked:rateAsked,rerateAsked:rerateAsked,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipOf:flipOf,packetPathOf:packetPathOf,fileAsked:fileAsked,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetBuildOf:packetBuildOf,statedRating:statedRating,packetFor:packetFor,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,cutWhen:cutWhen,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
   verdictFrame:verdictFrame,cardRead:cardRead,NO_FRAME_QUOTED:NO_FRAME_QUOTED,NO_FRAME_EMPTY:NO_FRAME_EMPTY,bareLine:bareLine,readAnswer:readAnswer,holdCodeSpans:holdCodeSpans,codeBody:codeBody,
   earlierDraftMark:earlierDraftMark,finalRoundDraft:finalRoundDraft,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,finalAsked:finalAsked,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState

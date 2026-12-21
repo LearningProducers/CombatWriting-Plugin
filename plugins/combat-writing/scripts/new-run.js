@@ -238,4 +238,7 @@ lib.appendLog(runDir,{event:'run.created',run:path.basename(runDir),stage:stage,
   crew_note:(readers===2?'two fresh readers, seat-1 on the session\'s own model unless a pick names another and seat-2 on the second most capable model the host\'s agent tool offers, ranked by the host and never by the order of the list':'one fresh reader, seat-1: the host\'s agent tool offers one model')+', every seat is '+company+'\'s models until the crew add-on registers outside seats, which take the second chair; the plugin never fakes a seat and never pads the crew'});
 if(ignore.state==='written')lib.appendLog(runDir,{event:'gitignore.written',file:path.join('combat-writing',lib.GITIGNORE_FILE).split(path.sep).join('/'),lines:lib.GITIGNORE_LINES});
 if(kept)lib.appendLog(runDir,{event:'brief.kept',file:kept.file,name:kept.name||null,sha256:kept.sha256,replaced:kept.replaced});
+// The vault's count as the run starts: the first short form says it once.
+var insights=lib.vaultCount(runDir);
+if(insights)lib.appendLog(runDir,{event:'vault.found',insights:insights});
 process.stdout.write(runDir+'\n');

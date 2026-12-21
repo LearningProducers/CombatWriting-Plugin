@@ -172,6 +172,11 @@ if(champ.length){
 out.push('');
 var tableEnd=out.length;
 out.push('## Answers');
+// The seats a round's packets carried from before the round they read, each with its own round (packet.js, latestAskedAnswer).
+function olderCarried(r,reads){
+  var seen=[]; log.forEach(function(e){ if(e.event==='packet.built'&&e.round===r&&e.reads_round===reads)(e.older||[]).forEach(function(c){ var w=c.seat+' '+c.round; if(seen.indexOf(w)<0)seen.push(w); }); });
+  return seen.length?'; from an earlier round, for a seat it was not put to: '+seen.sort().join(', '):'';
+}
 rounds.forEach(function(r){
   out.push('');
   out.push('### Round '+r);
@@ -182,7 +187,7 @@ rounds.forEach(function(r){
   var newestDraft=lib.latestDraft(runDir);
   var finalDrafts=lib.isFinalRound(r)?log.filter(function(e){return e.event==='packet.built'&&e.round===r&&/^final-/.test(String(e.mode||''))&&typeof e.draft==='string';}).map(function(e){return e.draft;}).filter(function(d,i,a){return a.indexOf(d)===i;}):[];
   if(pb&&finalDrafts.length>1)out.push('Draft read: '+finalDrafts.join(' and ')+', two drafts in one final round: each seat\'s line in the scoreboard names the draft of each read; the newest is '+newestDraft+'. Task: '+lib.taskLine(task)+'.');
-  else if(pb)out.push('Draft read: '+pb.draft+(lib.isFinalRound(r)&&newestDraft&&pb.draft!==newestDraft?', an earlier draft (the newest is '+newestDraft+')':'')+(lib.draftChangedSince(runDir,pb)?', changed since this round read it':'')+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
+  else if(pb)out.push('Draft read: '+pb.draft+(lib.isFinalRound(r)&&newestDraft&&pb.draft!==newestDraft?', an earlier draft (the newest is '+newestDraft+')':'')+(lib.draftChangedSince(runDir,pb)?', changed since this round read it':'')+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+olderCarried(r,pb.reads_round)+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
   var askedHere=lib.askedIn(runDir,r,log);
   var notAskedHere=askedHere?seats.filter(function(s){return !askedHere[s.id];}).map(function(s){return s.id;}):[];
   if(notAskedHere.length)out.push('');
@@ -270,6 +275,9 @@ if(args.next===true){
   // The project brief, said once (issue 65): the run that kept the brief as the project's says so in its first short form.
   var keptLine=lastLog(function(e){return e.event==='brief.kept';});
   if(keptLine&&!log.some(function(e){return e.event==='brief.kept.printed';})){ s.push(keptLine.name?lib.briefNameKeptLine(keptLine.name):lib.PROJECT_BRIEF_KEPT_LINE,''); logLine({event:'brief.kept.printed'}); }
+  // The Insight Vault, said once: how many insights earlier runs left and how the person carries one (step 19).
+  var vaultFound=lastLog(function(e){return e.event==='vault.found';});
+  if(vaultFound&&!log.some(function(e){return e.event==='vault.printed';})){ s.push(lib.vaultLine(vaultFound.insights,briefName),''); logLine({event:'vault.printed'}); }
   if(rounds.length){
     // The legend once per run: the first short form of the run prints it and logs that it did.
     var legendShown=log.some(function(e){return e.event==='legend.printed';});

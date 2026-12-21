@@ -16,7 +16,8 @@
 // Same snapshot for all: a packet carries the previous round only (the latest earlier
 // round that holds an answer), never anything from the current round, so no seat sees
 // another's new answer before giving its own. A seat with no answer in that round is
-// listed as missing; a seat the round was not put to is listed as not asked; a seat whose
+// listed as missing; a seat the round was not put to is carried by its latest answer, labeled
+// with its own round, or listed as not asked when no round was ever put to it; a seat whose
 // answer failed its contract is listed as a failed read and not carried. The seat's own latest sound answer rides as its earlier turn, and its
 // latest earlier rating is named. The full history lives in log.jsonl.
 //
@@ -153,6 +154,9 @@ var seatAlone=!!question&&!sn&&!sfq&&!nav&&!fq&&lib.roundKind(args.round)==='bat
 // debate is the round that shares), so sparring after battle is a read of the draft.
 var shares=!!prev&&!nav&&!fq&&!seatAlone&&lib.roundKind(args.round)!=='sparring';
 var prevAnswers=shares?lib.roundAnswers(runDir,prev,seats):[];
+// A seat that round was not put to (a question to one seat alone) is carried by its latest answer, labeled with its
+// own round (lib.latestAskedAnswer). Never in a second pass, which carries this round's first passes alone.
+if(!crewPass)prevAnswers=prevAnswers.map(function(a){ return a.notAsked?lib.latestAskedAnswer(runDir,a.seat,prev)||a:a; });
 // The second pass reads this round's own first-pass answer, not an earlier round's.
 var own=crewPass?(prevAnswers.filter(function(a){return a.seat.id===seat.id&&!a.missing;})[0]||null):prev?lib.latestOwnAnswer(runDir,seat,args.round):null;
 var ownRated=(prev&&!crewPass)?lib.latestOwnRating(runDir,seat,args.round):null;
@@ -165,6 +169,8 @@ var missing=others.filter(function(a){return a.missing;});
 // alone, so the next round reads it (lib.crewOnlyLine). Never in a second-pass packet, which carries first passes.
 var secondOnly={};
 if(!crewPass)missing.forEach(function(o){ if(!o.notAsked){ var cp=lib.crewPassOf(runDir,o.round,o.seat.id,builtLog); if(cp)secondOnly[o.seat.id]=cp; } });
+// The answers below by where they come from: the round this packet reads, or an earlier one (each labeled with its own).
+var below=others.filter(function(o){return !o.missing||secondOnly[o.seat.id];}), older=below.filter(function(o){return o.round!==prev;});
 // A seat is carried when its answer is, or its second pass alone: the task's lines and the fence mark count both.
 var carriedAny=carried.length+Object.keys(secondOnly).length;
 var synthesis=shares&&!crewPass;
@@ -180,10 +186,8 @@ var prompted=!cold&&!finalMode&&!crewPass&&!!(sfq||sn||nav||fq||question);
 var rewrite=prompted&&[sfq,sn,nav,fq,question].some(function(p){return !!p&&lib.asksRewrite(p.text);});
 
 // Which draft the previous round read, from the log, so the packet can say when it differs.
-var prevDraft=null;
-if(prev){
-  lib.readLog(runDir).forEach(function(e){ if(e.event==='packet.built'&&e.round===prev&&e.draft)prevDraft=e.draft; });
-}
+var prevDraft=prev?draftOf(prev):null;
+function draftOf(round){ var d=null; builtLog.forEach(function(e){ if(e.event==='packet.built'&&e.round===round&&e.draft)d=e.draft; }); return d; }
 
 // Links are unread (issue 90): when the brief, the draft or the round's text carries an address, the
 // Contract says no seat can open it, so a seat never describes a page it never read.
@@ -242,7 +246,7 @@ else{
   if(synthesis&&carriedAny){
     out.push('');
     out.push('Read your own earlier turn and the other seats\' answers below before you write. Quote the other seats by model name as the packet labels them (never by seat number alone), in double quotes, word for word, where you agree or disagree.');
-    if(prevDraft&&prevDraft!==draftName)out.push('The draft below is '+draftName+'. The answers below were written about '+prevDraft+'. '+(rated?'Rate':'Read')+' the draft below.');
+    if(prevDraft&&prevDraft!==draftName)out.push('The draft below is '+draftName+'. '+(older.length<below.length?'The answers below'+(older.length?' from round '+prev:'')+' were written about '+prevDraft+'. ':'')+(rated?'Rate':'Read')+' the draft below.');
   }else if((nav||fq||seatAlone||!shares||!carriedAny)&&own){
     out.push('');
     out.push('Read your own earlier turn below before you write.');
@@ -345,11 +349,13 @@ if(shares){
     out.push(text.trimEnd());
     out.push(lib.fenceLine(lib.FENCES.answer,'END',mark));
   }
+  function olderLine(o){ if(o.round!==prev){ out.push(lib.olderAnswerLine(prev,o.round,draftOf(o.round))); out.push(''); } }
   carried.forEach(function(o){
     out.push('');
     var wrote=lib.seatAt(runDir,o.round,o.seat,null,builtLog);
     out.push('### '+lib.seatLabel(wrote));
     out.push('');
+    olderLine(o);
     // A second-pass packet carries first passes alone; every other packet carries the second pass under the
     // answer, named by the model that wrote it when that is another (a fallback between the two passes).
     var second=o.crew_pass&&!crewPass;
@@ -365,16 +371,17 @@ if(shares){
     if(secondOnly[o.seat.id]){
       out.push('### '+lib.seatLabel(lib.seatAt(runDir,o.round,o.seat,o.seat.id+'.crew.answer.md',builtLog)));
       out.push('');
-      out.push(lib.crewOnlyLine(prev,!!o.failed));
+      olderLine(o);
+      out.push(lib.crewOnlyLine(o.round,!!o.failed));
       out.push('');
       passage(o.seat.id,'crew',secondOnly[o.seat.id].text,null);
       return;
     }
     out.push('### '+lib.seatLabel(lib.seatAt(runDir,o.round,o.seat,null,builtLog))+' — '+(o.failed?'failed read':o.notAsked?'not asked':'missing'));
     out.push('');
-    out.push(o.failed?'This seat\'s answer in round '+prev+' failed the '+(o.contract==='critique'?'critique':'rating')+' contract ('+o.reasons.join('; ')+') and is not carried. Nothing stands in for it.'
+    out.push(o.failed?'This seat\'s answer in round '+o.round+' failed the '+(o.contract==='critique'?'critique':'rating')+' contract ('+o.reasons.join('; ')+') and is not carried. Nothing stands in for it.'
       :o.notAsked?'Round '+prev+' was not put to this seat. Nothing stands in for it.'
-      :'This seat gave no answer in round '+prev+'. Nothing stands in for it.');
+      :'This seat gave no answer in round '+o.round+'. Nothing stands in for it.');
   });
 }
 out.push('');
@@ -413,6 +420,8 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   carried:carried.map(function(o){return {seat:o.seat.id,round:o.round};}),
   // The seats carried by their second pass alone: each is still in `missing` (its first pass), and `failed` when that failed.
   second_pass_only:Object.keys(secondOnly),
+  // Every answer here from before the round this packet reads, an answer or a second pass alone, with its own round.
+  older:older.map(function(o){return {seat:o.seat.id,round:o.round};}),
   // The seats as this packet named them: a flip in this round names a seat against these labels, so a later
   // fallback that rewrites seats.json never renames a seat in a round already built (lib.flipInputs).
   roster:seats.map(function(s){return {seat:s.id,model:s.model,company:s.company};}),
