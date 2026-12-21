@@ -179,12 +179,17 @@ if(!process.env.CW_PROVED_COPY){
     // The check's failure is the stale record's own line, under the check's FAIL line: a flag handed on misspelt fails on another line.
     check(r3.code===1&&/^FAIL tests\/proved_check\.js \(exit 1\)\n\s+FAIL the hook files changed since the live proofs/m.test(r3.out)&&!/takes one argument/.test(r3.out),'the release run: run_all.js --release on a stale record must hand the flag on, the check failing on the stale record\'s own line; it exited '+r3.code+'\n'+r3.out);
     check(r4.code===0&&/^ok   tests\/proved_check\.js\n\s+NOTE the hook files changed since the live proofs/m.test(r4.out),'the plain run: run_all.js with no flag on a stale record must exit 0 with the NOTE line right under the check\'s ok line; it exited '+r4.code+'\n'+r4.out);
+    // The documented command, `node tests/run_all.js --release` and no other flag: the copy holds no screen/ and its PATH no uv
+    // or claude, so the checks alone run, and the flag must reach proved_check without --no-screen or --no-validate beside it.
+    var bare=Object.assign({},env,{PATH:path.join(tmp,'no-tools')});
+    var r5=cp.spawnSync(process.execPath,[path.join(tmp,'tests','run_all.js'),'--release'],{cwd:tmp,encoding:'utf8',env:bare,timeout:120000}), out5=(r5.stdout||'')+(r5.stderr||'');
+    check(r5.status===1&&/^FAIL tests\/proved_check\.js \(exit 1\)\n\s+FAIL the hook files changed since the live proofs/m.test(out5),'the release run: run_all.js --release alone on a stale record must hand the flag on, the check failing on the stale record\'s own line; it exited '+r5.status+'\n'+out5);
     // A refused argument: run_all's own line first, and no test's line at all.
     [['--relese','--no-screen','--no-validate'],['--profile','directory','--profile','--relese','--no-screen','--no-validate'],['--profile','directory','--profile']].forEach(function(a){
       var r=go('run_all.js',a);
       check(r.code===1&&/^FAIL (?:run_all takes |--profile takes )/.test(r.out)&&!/^(?:ok   |FAIL )(?:tests|screen)\//m.test(r.out),'run_all.js '+a.join(' ')+': must be refused with its own line before any test runs; it exited '+r.code+'\n'+r.out);
     });
-    // A fresh record, the hash of the copy's own files, whatever the real record holds: the release run passes it.
+    // A fresh record, the real record with its hooks field set to the hash of the copy's own files: the release run passes it.
     fs.writeFileSync(path.join(tmp,'tests','live-proofs.json'),withHooks(now));
     var r6=go('proved_check.js',['--release']);
     check(r6.code===0&&!/^NOTE /m.test(r6.out),'the release run: proved_check.js --release on a record of the files as they stand must pass with no NOTE; it exited '+r6.code+'\n'+r6.out);
