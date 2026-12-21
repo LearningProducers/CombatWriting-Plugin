@@ -12,7 +12,8 @@
 // render-board.js and render-state.js from plugins/combat-writing/scripts, and the REAL
 // hooks/show-result.js on the start call as the host hands it, in a throwaway project under the
 // OS temp folder. Invented model names and ids only. Pins:
-//   - lib.seatModels: the latest seat.model line per seat per round. lib.measuredModels: null
+//   - lib.seatModels: every seat.model line, in round order, none written over by a later one (which read each
+//     belongs to is tests/attribution_check.js's). lib.measuredModels: null
 //     unless a fresh reader has a line in the run's latest round.
 //   - lib.modelsLine with no seat.model line, and with lines for an earlier round alone, is the
 //     line the records give, compared to the rule as it stood before the measurement (kept here
@@ -25,8 +26,8 @@
 //     "<seat> answered on <id> from round <round> (<YYYY-MM-DD HH:MM UTC>), where it answered on
 //     <earlier id> before.", the newest change alone; with no session id on the lines the first
 //     sentence is the records' and the change sentence stands; the fallback sentence stays last.
-//   - lib.measuredLines, the record and the board's Run details: one line per fresh reader per
-//     round with a measured model, in round order, naming the id that answered, the model passed
+//   - lib.measuredLines, the record and the board's Run details: one line per measured start of a
+//     fresh reader, in round order, naming the id that answered, the model passed
 //     at start or "none passed at start", and "read from the seat's own transcript"; replies
 //     carrying two ids list both; an unread meta file says so. The record carries them under
 //     "What was sent", the board in its Run details panel, the same lines.
@@ -72,7 +73,8 @@ var SM='Test Session Model';
 
 // lib's parts: a lib without them fails here by name, and every check below still runs.
 check(typeof lib.seatModels==='function'&&typeof lib.measuredModels==='function'&&typeof lib.measuredLines==='function'&&typeof lib.modelChangeWords==='function'&&typeof lib.MEASURED_HEADING==='string'&&typeof lib.MEASURED_NOTE==='string'&&typeof lib.MEASURED_SOURCE==='string','lib.js: seatModels, measuredModels, measuredLines, modelChangeWords, MEASURED_HEADING, MEASURED_NOTE and MEASURED_SOURCE should be exported');
-var seatModels=typeof lib.seatModels==='function'?lib.seatModels:function(){ return {}; };
+var seatModels=typeof lib.seatModels==='function'?lib.seatModels:function(){ return []; };
+function modelsOfSeat(log,seat,round){ return seatModels(log).filter(function(e){ return e.seat===seat&&(!round||e.round===round); }).map(function(e){ return e.model; }); }
 var measuredModels=typeof lib.measuredModels==='function'?lib.measuredModels:function(){ return null; };
 var measuredLines=typeof lib.measuredLines==='function'?lib.measuredLines:function(){ return []; };
 var HEADING=lib.MEASURED_HEADING||'Models measured', NOTE=lib.MEASURED_NOTE||'', SOURCE='read from the seat\'s own transcript';
@@ -129,10 +131,9 @@ var both=[CREATED,sm('seat-1',R1,'test-id-3'),sm('seat-2',R1,'test-id-2')];
 check(lib.modelsLine([S1,S2S],both)==='Not on this session\'s model (test-id-1): seat-1 answered on test-id-3, seat-2 answered on test-id-2.','measured, a reader recorded on the session\'s model that answered on another id is named, got '+lib.modelsLine([S1,S2S],both));
 // Compared as written.
 check(lib.modelsLine([S1],[CREATED,sm('seat-1',R1,'Test-Id-1')])==='Not on this session\'s model (test-id-1): seat-1 answered on Test-Id-1.','measured: the two ids are compared as written, got '+lib.modelsLine([S1],[CREATED,sm('seat-1',R1,'Test-Id-1')]));
-// The latest line per seat per round.
+// Two lines for one seat in one round: both are kept, the newest speaks for the seat, and the change is said.
 var twice=[CREATED,sm('seat-1',R1,'test-id-1'),sm('seat-2',R1,'test-id-3',{ts:'2026-11-10T14:01:00.000Z'}),sm('seat-2',R1,'test-id-2',{ts:'2026-11-10T14:03:00.000Z'})];
-var latestTwice=((seatModels(twice)['seat-2']||{})[R1]||{}).model;
-check(latestTwice==='test-id-2'&&lib.modelsLine([S1,S2],twice)===DIFF&&measuredLines([S1,S2],twice).length===2,'seatModels: the latest line per seat per round, got '+JSON.stringify(seatModels(twice)['seat-2']));
+check(modelsOfSeat(twice,'seat-2',R1).join()==='test-id-3,test-id-2'&&lib.modelsLine([S1,S2],twice)===DIFF+' seat-2 answered on test-id-2 from round 01-sparring (2026-11-10 14:03 UTC), where it answered on test-id-3 before.'&&measuredLines([S1,S2],twice).length===3,'two lines for one seat in one round: none written over, got '+lib.modelsLine([S1,S2],twice)+' and '+JSON.stringify(measuredLines([S1,S2],twice)));
 // A fresh reader no round measured is named from its record; an outside seat never.
 var partial=[CREATED,built(R1,'seat-1'),sm('seat-1',R1,'test-id-1'),sm('seat-3',R1,'test-id-7')];
 check(lib.modelsLine([S1,S2,OUT],partial)==='Not on this session\'s model (test-id-1): seat-2 on Test Model B, as recorded.','measured, one reader unmeasured: named from its record and marked, the outside seat never, got '+lib.modelsLine([S1,S2,OUT],partial));
@@ -171,11 +172,11 @@ var BREAK='test-id-2\nINJECTED: a second line';
 [['a line break',BREAK],['a space','test id 2'],['a number',7],['an object',{id:'test-id-2'}],['121 characters',new Array(122).join('a')]].forEach(function(c){
   var hand=[CREATED,built(R1,'seat-1'),sm('seat-1',R1,'test-id-1'),sm('seat-2',R1,c[1])];
   var line=lib.modelsLine([S1,S2],hand)||'', lines=measuredLines([S1,S2],hand);
-  check(!(seatModels(hand)['seat-2'])&&line==='Not on this session\'s model (test-id-1): seat-2 on Test Model B, as recorded.'&&lines.length===1&&(line+lines.join('')).indexOf('INJECTED')<0&&(line+lines.join('')).indexOf('\n')<0,'a hand-edited log, a model that is '+c[0]+': the line is not read, got '+JSON.stringify(line)+' and '+JSON.stringify(lines));
+  check(!modelsOfSeat(hand,'seat-2').length&&line==='Not on this session\'s model (test-id-1): seat-2 on Test Model B, as recorded.'&&lines.length===1&&(line+lines.join('')).indexOf('INJECTED')<0&&(line+lines.join('')).indexOf('\n')<0,'a hand-edited log, a model that is '+c[0]+': the line is not read, got '+JSON.stringify(line)+' and '+JSON.stringify(lines));
 });
 var alone=[CREATED,sm('seat-2',R1,BREAK)];
 check(measuredModels([S1,S2],alone)===null&&lib.modelsLine([S1,S2],alone)===RECORDED([S1,S2],alone)&&measuredLines([S1,S2],alone).length===0,'a hand-edited log, the one measured line no model id: the records speak, got '+JSON.stringify(lib.modelsLine([S1,S2],alone)));
-check(!seatModels([sm('seat 2\nX',R1,'test-id-2')])['seat 2\nX']&&!seatModels([sm('seat-2','round\nX','test-id-2')])['seat-2'],'a hand-edited log: a seat that is no seat id and a round that is no round name are not read');
+check(!seatModels([sm('seat 2\nX',R1,'test-id-2')]).length&&!seatModels([sm('seat-2','round\nX','test-id-2')]).length,'a hand-edited log: a seat that is no seat id and a round that is no round name are not read');
 var badSession=[CREATED,sm('seat-1',R1,'test-id-1',{session:BREAK}),sm('seat-2',R1,'test-id-2',{session:BREAK,passed:BREAK,models:['test-id-2',BREAK]})];
 var lineBS=lib.modelsLine([S1,S2],badSession)||'', linesBS=measuredLines([S1,S2],badSession);
 check(lineBS===RECORDED([S1,S2],badSession)&&linesBS[1]==='seat-2, round 01-sparring: answered on test-id-2; the start choice could not be read; the session\'s own model could not be read; '+SOURCE+'.'&&(lineBS+linesBS.join('')).indexOf('INJECTED')<0,'a hand-edited log: a session, a start choice and a list of ids that are no model ids are read as not there, got '+JSON.stringify(lineBS)+' and '+JSON.stringify(linesBS));
@@ -190,7 +191,7 @@ check(threw===null&&lineND==='Not on this session\'s model (test-id-1): seat-1 a
 var SOURCE_START='the model the host resolved when it started the reader, handed to the plugin\'s hook with the start call';
 check(lib.MEASURED_SOURCE_START===SOURCE_START,'lib.MEASURED_SOURCE_START: a line read at the start says where it was read, got '+lib.MEASURED_SOURCE_START);
 check(/each saying where it was read/.test(NOTE)&&!/replies/.test(NOTE),'lib.MEASURED_NOTE: the note over the lines says each line says where it was read, and speaks of no replies; got '+NOTE);
-function st(seat,round,model,extra){ return Object.assign({ts:'2026-11-10T14:05:30.000Z',event:'seat.model',seat:seat,round:round,model:model,passed:null,at:'start',by:'hook'},extra||{}); }
+function st(seat,round,model,extra){ return Object.assign({ts:'2026-11-10T14:05:30.000Z',event:'seat.model',seat:seat,round:round,read:'answer',model:model,passed:null,at:'start',by:'hook'},extra||{}); }
 var atStart=[CREATED,st('seat-1',R1,'test-id-1'),st('seat-2',R1,'test-id-2',{passed:'test-b'})];
 var MS=measuredLines([S1,S2],atStart.concat([built(R2,'seat-1'),st('seat-1',R2,'test-id-1',{meta:false})]));
 check(MS.length===3&&MS[0]==='seat-1, round 01-sparring: started on test-id-1; none passed at start; '+SOURCE_START+'.','measuredLines, a line read at the start: the id, none passed, the source, and no word of the session; got '+JSON.stringify(MS[0]));
@@ -229,12 +230,12 @@ var h1=started(R1,'seat-1','test-id-1'), h2=started(R1,'seat-2','test-id-2','tes
 ['seat-1','seat-2'].forEach(function(s){ node('check-answer.js',[path.join(run,'rounds',R1,s+'.answer.md'),'--run',run]); });
 var lines1=logOf(run).filter(function(e){return e.event==='seat.model';});
 check(h1.status===0&&h2.status===0&&h1.stdout===''&&h2.stdout===''&&lines1.length===2&&lines1[1].seat==='seat-2'&&lines1[1].model==='test-id-2'&&lines1[1].passed==='test-b'&&lines1[1].at==='start'&&!('session' in lines1[1]),'end to end: the real hook writes one seat.model line per seat at its start and prints nothing, got '+JSON.stringify(lines1));
-var DIFF_E2E='Not on this session\'s model ('+SM+'): seat-2 on Test Model B.';
-check(lib.modelsLine(seatsOf(run),logOf(run))===DIFF_E2E,'end to end: with lines read at the start the Models line is the records\' sentence, got '+lib.modelsLine(seatsOf(run),logOf(run)));
+var DIFF_E2E='Not on this session\'s model ('+SM+'): seat-2 on Test Model B. Measured at the start: seat-1 started on test-id-1, not '+SM+' as recorded (01-sparring); seat-2 started on test-id-2, not Test Model B as recorded (01-sparring).';
+check(lib.modelsLine(seatsOf(run),logOf(run),run)===DIFF_E2E,'end to end: with lines read at the start the Models line is the records\' sentence and the reads that started on another model, got '+lib.modelsLine(seatsOf(run),logOf(run),run));
 var short=node('render-record.js',['--run',run,'--short']).stdout.split('\n');
 var iCrew=short.findIndex(function(l){return l.indexOf('**Crew:**')===0;}), iMod=short.indexOf('**Models:** '+DIFF_E2E), iKey=short.findIndex(function(l){return l.indexOf('Seat key:')===0;});
 check(short[0].indexOf('| Seat |')===0&&iCrew>0&&iMod>iCrew&&iMod<iKey,'short form: the scoreboard first, then the Models line between the crew line and the seat key, got '+JSON.stringify({crew:iCrew,models:iMod,key:iKey}));
-check(short.join('\n').indexOf(HEADING)<0,'short form: the measured lines stay in the record and on the board, never on the terminal');
+check(short.join('\n').indexOf(HEADING)<0,'short form: the Models line says what differs; the list of every start stays in the record and on the board');
 var E1='seat-1, round 01-sparring: started on test-id-1; none passed at start; '+SOURCE_START+'.';
 var E2='seat-2, round 01-sparring: started on test-id-2; passed at start: test-b; '+SOURCE_START+'.';
 var record=read(path.join(run,'record.md'));
@@ -252,30 +253,31 @@ var MM2='Measured at its start: seat-2 started on test-id-2, not Test Model B as
 var iSeat2=record.indexOf('#### Test Model B (Anthropic), seat-2');
 check(iSeat2>=0&&record.indexOf('*'+MM2+'*',iSeat2)>iSeat2&&record.indexOf('*'+MM2+'*',iSeat2)<record.indexOf('The close asks for a vote',iSeat2),'record: the mismatch line sits under seat-2\'s heading, before its answer, got '+JSON.stringify(record.slice(iSeat2,iSeat2+300)));
 check(board.indexOf('<p class="final mismatch">'+lib.escapeHtml(MM2)+'</p>')>0,'board: seat-2\'s card carries the mismatch line');
-function mm(shown,got,passed){ return lib.startMismatch({id:'seat-1',model:shown,company:'Anthropic'},R1,[{event:'seat.model',seat:'seat-1',round:R1,model:got,passed:passed||null,at:'start'}]); }
-check(mm('Test Name 5.5','maker-test-name-5-5')===null&&mm('maker-test-name-5-5','maker-test-name-5-5[1m]')===null&&mm('test-id-1','test-id-1')===null,'startMismatch: a display name and its id, an id and its id with a bracketed tail, and two equal ids agree');
-check(mm('test-a','test-b','test-a')==='Measured at its start: seat-1 started on test-b, not test-a as recorded; passed at start: test-a.','startMismatch: another model names the recorded, the passed and the resolved, got '+mm('test-a','test-b','test-a'));
-var noName=lib.startMismatch({id:'seat-2',model:null},'03-battle',[{event:'seat.model',seat:'seat-2',round:'03-battle',model:'test-b',passed:null,at:'start'}]);
-check(noName==='Measured at its start: seat-2 started on test-b; the run recorded no model name for it; none passed at start.','startMismatch: a seat with no recorded name says the run recorded none, got '+noName);
-check(lib.startMismatch({id:'seat-1',model:'test-a',company:'Anthropic'},R1,[sm('seat-1',R1,'test-b')])===null,'startMismatch: a line read from a transcript, not at the start, carries no mismatch line');
+var NO_RUN=path.join(tmp,'no-run');
+function mm(shown,got,passed){ return lib.startNote(NO_RUN,R1,{id:'seat-1',model:shown,company:'Anthropic'},null,[{event:'seat.model',seat:'seat-1',round:R1,read:'answer',model:got,passed:passed||null,at:'start'}]); }
+check(mm('Test Name 5.5','maker-test-name-5-5')===null&&mm('maker-test-name-5-5','maker-test-name-5-5[1m]')===null&&mm('test-id-1','test-id-1')===null,'startNote: a display name and its id, an id and its id with a bracketed tail, and two equal ids agree');
+check(mm('test-a','test-b','test-a')==='Measured at its start: seat-1 started on test-b, not test-a as recorded; passed at start: test-a.','startNote: another model names the recorded, the passed and the resolved, got '+mm('test-a','test-b','test-a'));
+var noName=lib.startNote(NO_RUN,'03-battle',{id:'seat-2',model:null},null,[{event:'seat.model',seat:'seat-2',round:'03-battle',read:'answer',model:'test-b',passed:null,at:'start'}]);
+check(noName==='Measured at its start: seat-2 started on test-b; the run recorded no model name for it; none passed at start.','startNote: a seat with no recorded name says the run recorded none, got '+noName);
+check(lib.startNote(NO_RUN,R1,{id:'seat-1',model:'test-a',company:'Anthropic'},null,[sm('seat-1',R1,'test-b')])===null,'startNote: a line read from a transcript, not at the start, carries no mismatch line');
 var state=JSON.parse(node('render-state.js',['--run',run]).stdout);
 check(state.models_line===DIFF_E2E&&state.session_model===SM,'state: models_line is the Models line and session_model stays the recorded name, got '+JSON.stringify({l:state.models_line,m:state.session_model}));
 // The label is never rewritten.
 check(read(path.join(run,'seats.json'))===seatsBefore&&seatsOf(run).map(lib.seatLabel).join('; ')===labelsBefore&&lib.seatKey(seatsOf(run))===keyBefore,'the label: seats.json, the labels and the seat key are what they were before the measurement');
 ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run,'--round',R2,'--seat',s,'--sn',path.join(proj,'draft.md')]); });
 var packet2=read(path.join(run,'rounds',R2,'seat-1.packet.md'));
-check(packet2.indexOf('### Test Model B (Anthropic), seat-2')>=0&&packet2.indexOf('test-id-2')<0,'the label: a packet built after the measurement carries the other seat\'s answer under its recorded label and no measured id');
+check(packet2.indexOf('### Test Model B (Anthropic), seat-2\n\n*'+MM2+'*\n')>=0&&packet2.split('test-id-2').length===2,'the label: a packet built after the measurement carries the other seat\'s answer under its recorded label, the measured model on the line under it and nowhere else');
 // Round 02: seat-1 answers on another id; the change is said, and the record lists both rounds.
 fs.writeFileSync(path.join(run,'rounds',R2,'seat-1.answer.md'),'The ask still lands in the first line.\n');
 fs.writeFileSync(path.join(run,'rounds',R2,'seat-2.answer.md'),'The close still asks for a vote and never says on what.\n');
 started(R2,'seat-1','test-id-3'); started(R2,'seat-2','test-id-2','test-b');
-var line2=lib.modelsLine(seatsOf(run),logOf(run))||'';
-check(/^Not on this session's model \(Test Session Model\): seat-2 on Test Model B\. seat-1 started on test-id-3 from round 02-battle \(\d{4}-\d\d-\d\d \d\d:\d\d UTC\), where it started on test-id-1 before\.$/.test(line2),'end to end, round 02: the change between rounds is said with its round and time, got '+line2);
+var line2=lib.modelsLine(seatsOf(run),logOf(run),run)||'';
+check(/^Not on this session's model \(Test Session Model\): seat-2 on Test Model B\. Measured at the start: [^.]*\. seat-1 started on test-id-3 from round 02-battle \(\d{4}-\d\d-\d\d \d\d:\d\d UTC\), where it started on test-id-1 before\.$/.test(line2),'end to end, round 02: the change between rounds is said with its round and time, got '+line2);
 node('render-record.js',['--run',run]);
 var record2=read(path.join(run,'record.md'));
 check((record2.match(/^- seat-\d, round \d\d-[a-z]+: started on /gm)||[]).length===4&&record2.indexOf('- seat-1, round 02-battle: started on test-id-3; none passed at start; '+SOURCE_START+'.')>0,'record, round 02: four lines, one per fresh reader per round');
 // A hand-edited time on the newest change: the record, the board and the state still render, the sentence without a time.
-fs.appendFileSync(path.join(run,'log.jsonl'),JSON.stringify({ts:'not a date',event:'seat.model',seat:'seat-2',round:R2,model:'test-id-9',passed:'test-b',at:'start',by:'hook'})+'\n');
+fs.appendFileSync(path.join(run,'log.jsonl'),JSON.stringify({ts:'not a date',event:'seat.model',seat:'seat-2',round:R2,read:'answer',model:'test-id-9',passed:'test-b',at:'start',by:'hook'})+'\n');
 var rr=node('render-record.js',['--run',run]), rb=node('render-board.js',['--run',run]), rs=node('render-state.js',['--run',run]);
 var SAID='seat-2 started on test-id-9 from round 02-battle, where it started on test-id-2 before.';
 check(rr.status===0&&rb.status===0&&rs.status===0&&read(path.join(run,'record.md')).indexOf(SAID)>0&&read(path.join(run,'board.html')).indexOf(lib.escapeHtml(SAID))>0,'a time that is no date: the record, the board and the state render and the change is said without it, got exits '+[rr.status,rb.status,rs.status].join(', ')+' '+String(rr.stderr||rb.stderr||rs.stderr).split('\n')[0].slice(0,160));

@@ -92,7 +92,7 @@ try{
   var lines=fs.readFileSync(path.join(run,'log.jsonl'),'utf8').trim().split('\n').map(function(l){ try{ return JSON.parse(l); }catch(e){ return {}; } }).filter(function(e){ return e.event==='seat.model'; });
   check(lines.length===1,'the run\'s log must hold exactly one seat.model line, written by the hook at the start; it holds '+JSON.stringify(lines));
   var l=lines[0]||{};
-  check(l.seat==='seat-1'&&l.round==='01-sparring'&&l.at==='start'&&l.by==='hook'&&l.passed===null&&l.model===st.resolved&&Object.keys(l).sort().join(',')==='at,by,event,model,passed,round,seat,ts','the line must name seat-1, the round, at start, by hook, nothing passed, the very id the host handed, and no other field; got '+JSON.stringify(l));
+  check(l.seat==='seat-1'&&l.round==='01-sparring'&&l.read==='answer'&&l.at==='start'&&l.by==='hook'&&l.passed===null&&l.model===st.resolved&&Object.keys(l).sort().join(',')==='at,by,event,model,passed,read,round,seat,ts','the line must name seat-1, the round, the answer as its read, at start, by hook, nothing passed, the very id the host handed, and no other field; got '+JSON.stringify(l));
   facts.push('the reader\'s answer file was '+(fs.existsSync(answer)?'written':'not written by the time the child ended'));
 }catch(e){
   if(!e||!e.skip)failures.push('the proof stopped on an error of its own: '+(e&&e.stack||e));

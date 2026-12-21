@@ -102,7 +102,7 @@ out.push('');
 var seatsLines=lib.crewStateLines(runDir,seats,log).map(function(l){ return '**Seats:** '+l; });
 seatsLines.forEach(function(l){ out.push(l); out.push(''); });
 // A fresh reader on a model other than the session's own is named, in one line (issue 189).
-var modelsLine=lib.modelsLine(seats,log);
+var modelsLine=lib.modelsLine(seats,log,runDir);
 if(modelsLine){ out.push('**Models:** '+modelsLine); out.push(''); }
 if(damageLine){ out.push('**Log:** '+damageLine); out.push(''); }
 out.push('**Seat key:** '+lib.seatKey(seats));
@@ -198,8 +198,8 @@ rounds.forEach(function(r){
       var p=path.join(runDir,'rounds',r,f);
       out.push('');
       out.push('#### '+lib.seatLabel(lib.seatAt(runDir,r,s,f,log))+(f.indexOf('.sn.')>=0?' — S/N ratio':f.indexOf('.redflag.')>=0?' — red flags':''));
-      var mism=lib.startMismatch(lib.seatAt(runDir,r,s,f,log),r,log);
-      if(mism){out.push('');out.push('*'+mism+'*');}
+      var startNote=fs.existsSync(p)&&lib.fileAsked(runDir,r,f,log)?lib.startNote(runDir,r,s,f,log):null;
+      if(startNote){out.push('');out.push('*'+startNote+'*');}
       out.push('');
       var readName=f.indexOf('.sn.')>=0?'sn':f.indexOf('.redflag.')>=0?'redflag':'rating';
       // A missing seat says why when the add-on logged a reason for it (lib.missingReason).
@@ -209,7 +209,7 @@ rounds.forEach(function(r){
       // model named above (lib.crewPassTitle).
       function secondPass(){
         var crew=lib.crewPassRead(runDir,r,s.id,log);
-        if(crew){out.push('');out.push('*'+lib.crewPassTitle(runDir,r,s,log)+(crew.ok?'':', a failed read: '+crew.reasons.join('; '))+(crew.truncated?', truncated at '+crew.truncated.at+' words':'')+':*');out.push('');out.push(crew.text);}
+        if(crew){out.push('');out.push('*'+lib.crewPassTitle(runDir,r,s,log)+(crew.ok?'':', a failed read: '+crew.reasons.join('; '))+(crew.truncated?', truncated at '+crew.truncated.at+' words':'')+':*');out.push('');var crewNote=lib.startNote(runDir,r,s,s.id+'.crew.answer.md',log);if(crewNote){out.push('*'+crewNote+'*');out.push('');}out.push(crew.text);}
       }
       var askedRead=lib.isFinalRound(r)?lib.finalAsked(log,r,s.id,readName):lib.wasAsked(runDir,r,s.id,log);
       if(!fs.existsSync(p)){

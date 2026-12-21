@@ -22,6 +22,9 @@
 // Run from the repo root:   node tests/announce_check.js
 // Exit 0 on pass; exit 1 on any failure.
 
+// The rounds here are built by hand, with no reader started, so every read says nothing was measured (tests/attribution_check.js
+// holds those words); this test reads the text without that line.
+function unsaid(t){ return String(t).replace(/\*Measured at its start: nothing;[^\n]*\*\n\n/g,'').replace(/<p class="(?:final )?mismatch">Measured at its start: nothing;[^<]*<\/p>/g,'').replace(/\. Measured at its start: nothing;[^\n]*/g,''); }
 var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
 var root=path.resolve(__dirname,'..');
 var scripts=path.join(root,'plugins','combat-writing','scripts');
@@ -121,7 +124,7 @@ check(pk.status===0,'packet.js failed: '+pk.stderr);
 var ans=path.join(run,'rounds','01-sparring','seat-1.answer.md');
 fs.writeFileSync(ans,'RATING: 8/10\nShips as is. The ask is in the first line.\n');
 var c1=node('check-answer.js',[ans,'--run',run]);
-check(c1.status===0&&c1.stdout.split('\n')[0]==='seat-1 Test Model finished round 01-sparring: OK rating 8/10, 12 words','per-seat line with --run: got '+JSON.stringify(c1.stdout.split('\n')[0]));
+check(c1.status===0&&unsaid(c1.stdout.split('\n')[0])==='seat-1 Test Model finished round 01-sparring: OK rating 8/10, 12 words','per-seat line with --run: got '+JSON.stringify(c1.stdout.split('\n')[0]));
 fs.writeFileSync(ans,'RATING: 7/10\nHedging.\n');
 var c2=node('check-answer.js',[ans,'--run',run]);
 check(c2.status===1&&/^seat-1 Test Model finished round 01-sparring: FAIL /.test(c2.stdout),'per-seat line on FAIL: got '+JSON.stringify(c2.stdout.split('\n')[0]));

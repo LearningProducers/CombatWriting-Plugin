@@ -76,6 +76,14 @@ Two shapes go the other way. `rate` after a path (`letter.md rate`, `cold letter
 
 Held by: `tests/rate_word_check.js`
 
+### Two readers started together are told apart by what they ask for
+
+Id: KL-start
+
+The host tells one hook which packet a reader is started on, and another hook which reader is calling, and never both at once. So a reader is tied to its packet by the first file it asks for (`hooks/seat-scope.js`). When two readers wait and one asks first for the other's packet, it takes that packet and writes that seat's answer. The model said beside an answer is the one its packet was started with, so in that case it is the other reader's. No code tells the two apart.
+
+Held by: `tests/seat_scope_check.js`
+
 ### The stop hook has no live proof
 
 Id: KL-stop

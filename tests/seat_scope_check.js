@@ -370,6 +370,7 @@ var cross='sess-cross', X=as(cross,'seatX'), Y=as(cross,'seatY');
 allowed('crossed: the start of seat-1',start(taskText(packet,answer),'m',{session_id:cross}));
 allowed('crossed: the start of seat-2',start(taskText(packet2,answer2),undefined,{session_id:cross}));
 allowed('crossed: the reader started for seat-1 names seat-2\'s packet first, and takes that start',X('Read',packet2));
+check(/^Id: KL-start$/m.test(fs.readFileSync(path.join(__dirname,'..','docs','known-limits.md'),'utf8')),'docs/known-limits.md must name KL-start while a reader takes the start whose file it asks for first');
 denied('crossed: that reader, placed on seat-2, is refused seat-1\'s packet, the one it was started for',X('Read',packet),OWN);
 denied('crossed: that reader is refused seat-1\'s answer file',X('Write',answer),/writes only its own answer file, /);
 allowed('crossed: that reader writes seat-2\'s answer file, the answer of the packet it read',X('Write',answer2));

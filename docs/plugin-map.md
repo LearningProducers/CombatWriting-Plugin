@@ -184,7 +184,9 @@ The plugin's reader has one name, `cw:seat`, the name Claude Code reports for it
 
 Without the add-on the crew is one company's models, and the plugin says so; it never fakes a seat.
 
-A result's Models line names a fresh reader that is not on the session's model, and one that fell back to another model because the host's tool refused its start, with the time and the reason. A reader's label is the name the host gave, not read from an API field. The model each fresh reader started on is measured, from the start call the host hands the plugin's hook, and shown in the record and under Run details; a reader whose model changed between two rounds is named on the Models line. A model you pick for a seat, kept in `combat-writing/seats.json`, wins whenever the host offers it.
+A result's Models line names a fresh reader that is not on the session's model, and one that fell back to another model because the host's tool refused its start, with the time and the reason. A reader's label is the name the host gave, not read from an API field.
+
+The model each fresh reader started on is measured, from the start call the host hands the plugin's hook, and shown in the record and under Run details; when it is not the label's model, or nothing was measured, the same words say so on the checker's line, the Models line, the record, the board and the next packet, read by read, and the label stays. A reader whose model changed between two rounds is named on the Models line. A model you pick for a seat, kept in `combat-writing/seats.json`, wins whenever the host offers it.
 
 **The add-on**, `plugins/combat-writing-crew/`, a local MCP server (`server.js`) installed from this repository's marketplace. It is not in the Claude plugin directory and is not submitted to it; the root README says why, under "The add-on". The moment it seats one outside model, the second chair is the outside seats' and the fresh seat-2 leaves, unless a round has read it already: then it stays and the outside seats number after it.
 
@@ -279,6 +281,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/links_check.js` | links are unread: the packet says so when one is present |
 | `tests/map_check.js` | this page: every row set equals the folder it describes |
 | `tests/marketplace_check.js` | the marketplace names both plugins and the add-on rides as cw's dependency |
+| `tests/attribution_check.js` | which model gave which read: one measurement per read (an answer, its second pass, each final read, a second start), and a measured model that is not the label's said on every surface that shows the label |
 | `tests/measured_check.js` | the model a fresh reader started on, measured: the Models line from the log's `seat.model` lines, the change between two rounds, the record's and Run details' lines, the label never rewritten |
 | `tests/method_check.js` | the step text is the app's, with the departures listed |
 | `tests/no_node_check.js` | every hook command run through `sh` with `node` on the PATH and with none: each is one plain `node` line with no `onFailure`; with none it hands the host no decision, so the person's own calls pass; with Node each script runs |

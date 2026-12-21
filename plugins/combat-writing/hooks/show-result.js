@@ -90,20 +90,20 @@
 // no file Claude Code keeps: the hook input's transcript_path is never read.
 //
 // The seat and the round come from the packet's place, <run>/rounds/<round>/<seat>.packet.md
-// (and the final reads' and the second pass's own names), the path placed under the hook
+// and the read from the packet's own name (the answer, the second pass, `crew`, or a final read, `sn` or `redflag`), the path placed under the hook
 // input's working folder when it is written relative, and no path when that is no string. The
 // run must be a real run folder (THE REAL RUN), the round a round of it, the packet a plain
 // file there, and the run's seats.json must hold the seat with no provider: an outside seat is
 // another company's model, named by its own API, and is never measured here.
 //
-// It appends one line to the run's log, `seat.model` {seat, round, model, passed, at: "start",
+// It appends one line to the run's log, `seat.model` {seat, round, read, model, passed, at: "start",
 // by: "hook"}: model is the id the host resolved, passed the model choice or null, and `meta:
 // false` rides when a choice was passed that is no model id, so "none passed" is never said of
 // a choice nobody could read. An id is taken only when it is of the class a model id is
 // written in (MODEL_ID_RE: letters, digits, dot, dash, underscore, slash, colon, square
 // brackets, at most 120, no space and no line break): a resolved model that is anything else
-// means no line. Nothing is written twice: a log whose latest seat.model line for that seat
-// and round holds the same model is left as it is. The hook prints nothing for it and tells
+// means no line. Nothing is written twice: a log whose latest seat.model line for that seat,
+// round and read holds the same model is left as it is. The hook prints nothing for it and tells
 // the host nothing. A start the hook cannot place (another agent, a task with no Packet line,
 // a folder that is no run) means no line and no word: the run keeps the recorded name.
 //
@@ -121,7 +121,7 @@
 // 4,096 characters.
 //
 // Named and not cured: two starts of one seat landing at the same instant can each write the
-// line (the output reads the latest per seat and round, so it shows once). The start call's
+// line (the same model twice, which the results say once). The start call's
 // shape was read from a real session on the Claude Code version in STARTED_READ_ON, and the
 // field is in the host's hooks reference.
 //
@@ -365,7 +365,7 @@ function packetLineOf(task){
   }
   return null;
 }
-// The seat, the round and the run a task's packet belongs to, from the packet's place in the run:
+// The seat, the round, the read and the run a task's packet belongs to, from the packet's place in the run:
 // null when the Packet line names no path, when the file is not a seat's packet two levels under
 // a run's rounds folder, when that folder is no real run folder or the round no round of it,
 // when the packet is no plain file there, when the run holds no record for the seat, and for an
@@ -379,7 +379,7 @@ function seatOfTask(task,cwd){
   seats=seats&&Array.isArray(seats.seats)?seats.seats:null;
   var seat=seats?seats.filter(function(s){ return s&&s.id===m[1]; })[0]:null;
   if(!seat||seat.provider)return null;
-  return {run:run,seat:m[1],round:round};
+  return {run:run,seat:m[1],round:round,read:m[2]?m[2].slice(1):'answer'};
 }
 // THE MEASURED MODEL: after the host started the plugin's reader, one log line with the model the
 // host resolved for it. What is read of the start, and of the hook input around it, is the list
@@ -392,9 +392,9 @@ function measureStart(input){
   var place=seatOfTask(ti.prompt.slice(0,TASK_CHARS),typeof input.cwd==='string'&&input.cwd?input.cwd:null); if(!place)return;
   var logFile=path.join(place.run,'log.jsonl'), log=bytesOf(logFile,LOG_BYTES,true); if(!log)return;
   var last=null, logLines=log.text.split('\n'); if(log.partial)logLines.shift(); // the first line of a tail is a cut one
-  logLines.forEach(function(l){ if(l.indexOf('seat.model')<0)return; try{ var e=JSON.parse(l); if(e.event==='seat.model'&&e.seat===place.seat&&e.round===place.round)last=e; }catch(x){} });
+  logLines.forEach(function(l){ if(l.indexOf('seat.model')<0)return; try{ var e=JSON.parse(l); if(e.event==='seat.model'&&e.seat===place.seat&&e.round===place.round&&e.read===place.read)last=e; }catch(x){} });
   if(last&&last.model===model)return; // measured already: nothing is written twice
-  var line={ts:new Date().toISOString(),event:'seat.model',seat:place.seat,round:place.round,model:model};
+  var line={ts:new Date().toISOString(),event:'seat.model',seat:place.seat,round:place.round,read:place.read,model:model};
   var passed=typeof ti.model==='string'?ti.model.trim():'';
   line.passed=isModelId(passed)?passed:null;
   if(ti.model!==undefined&&ti.model!==null&&!isModelId(passed))line.meta=false; // a choice was passed that is no model id: unknown, not none
