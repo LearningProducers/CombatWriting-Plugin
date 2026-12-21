@@ -11,7 +11,7 @@
 // proves the host gives it.
 //
 // What it does: a throwaway plugin in a temporary folder carries the repository's SessionStart
-// entry from hooks.json word for word, the repository's hooks/session-start.js and scripts/lib.js,
+// entry from hooks.json word for word, the repository's hooks/session-start.js and what it loads,
 // and one dump hook beside it that records what a SessionStart hook is handed (its arguments and
 // its CLAUDE_PLUGIN_DATA). A child `claude -p --plugin-dir` session starts twice in a scratch
 // project, with a fixed prompt and no MCP server loaded (--strict-mcp-config): the child reads
@@ -20,12 +20,13 @@
 // What it asserts: the repository's command names no ${CLAUDE_PLUGIN_DATA} (else nothing is
 // proved); the hook fired at each start; it was handed no argument; its environment named an
 // absolute data folder; after the first start that folder holds the `first-session` sentinel with
-// what was measured (the hook writes it only when both measurements came back, Part 129, so the
-// proof needs a machine where `claude plugin list` or the plugin cache can be read and, on a
-// Mac, `say -v ?` runs); after the second start the sentinel's bytes are the same (measured once).
+// what was measured (the hook writes it only when the add-on's measurement came back, Part 129, so
+// the proof needs a machine where `claude plugin list` or the plugin cache can be read); after the
+// second start the sentinel's bytes are the same (measured once).
 // The throwaway plugin holds the repository's session-start.js and every file it loads at run time,
-// followed from its own relative requires (lib.js and what lib.js requires among them); a check fails
-// when a file lib.js requires is not in the fixture.
+// followed from its own relative requires (seat-scope.js, for the sweep of old records); a check
+// fails when a file any of them requires is not in the fixture, because the hook loads
+// seat-scope.js inside a try and a missing one would say nothing.
 // The scratch folder and the throwaway plugin's data folder are deleted after, pass or fail.
 //
 // Run it from a plain terminal, never from a sandboxed shell: the host makes the plugin's data
@@ -61,9 +62,9 @@ try{
   fs.mkdirSync(path.join(plugin,'.claude-plugin'),{recursive:true}); fs.mkdirSync(path.join(plugin,'hooks')); fs.mkdirSync(path.join(plugin,'scripts')); fs.mkdirSync(proj);
   fs.writeFileSync(path.join(plugin,'.claude-plugin','plugin.json'),JSON.stringify({name:NAME,version:'0.0.0',description:'the live proof of the Combat Writing session-start hook: loads the repository hook and records what a SessionStart hook is handed'}));
   // Every file the hook loads at run time, read from the files themselves: session-start.js and each relative
-  // require under it, followed file by file, so a new require in lib.js or in the hook cannot leave the fixture
-  // short (run-3 of 2026-12-18 failed here: lib.js had come to require ./markdown.js, and the fixture copied
-  // lib.js alone, so the hook died at its require and wrote no sentinel).
+  // require under it, followed file by file, so a new require in any of them cannot leave the fixture short
+  // (run-3 of 2026-12-18 failed here: a file the hook loaded had come to require another, the fixture held the
+  // first alone, and the hook died at its require and wrote no sentinel).
   var copied=[];
   (function copyWithRequires(rel){
     if(copied.indexOf(rel)>=0)return; copied.push(rel);
@@ -71,10 +72,13 @@ try{
     fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.copyFileSync(src,dst);
     while((m=re.exec(text)))copyWithRequires(path.relative(pluginSrc,path.resolve(path.dirname(src),m[1])));
   })(path.join('hooks','session-start.js'));
-  var libRequires=[], lm, lre=/require\('(\.{1,2}\/[^']+)'\)/g, libText=fs.readFileSync(path.join(pluginSrc,'scripts','lib.js'),'utf8');
-  while((lm=lre.exec(libText)))libRequires.push(path.relative(pluginSrc,path.resolve(path.join(pluginSrc,'scripts'),lm[1])));
-  check(copied.indexOf(path.join('scripts','lib.js'))>=0&&libRequires.every(function(r){return copied.indexOf(r)>=0&&fs.existsSync(path.join(plugin,r));}),'the proof\'s own ground: the fixture must hold lib.js and every file lib.js requires ('+libRequires.join(', ')+'); it holds '+copied.join(', '));
-  fs.copyFileSync(path.join(pluginSrc,'hooks','no-node.json'),path.join(plugin,'hooks','no-node.json')); // the entry names it for a machine with no Node (issue 255); not read here
+  // The ground, read back from the fixture with a wider pattern than the copy's (either quote, spaces in the brackets).
+  var missing=[];
+  copied.forEach(function(rel){
+    var text=fs.readFileSync(path.join(plugin,rel),'utf8'), re=/require\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*\)/g, m;
+    while((m=re.exec(text))){ var need=path.normalize(path.join(path.dirname(rel),m[2])); if(!fs.existsSync(path.join(plugin,need)))missing.push(need+' (required by '+rel+')'); }
+  });
+  check(missing.length===0,'the proof\'s own ground: the fixture must hold every file its files require; missing: '+missing.join(', ')+'; it holds '+copied.join(', '));
   fs.writeFileSync(path.join(plugin,'hooks','dump.js'),"var fs=require('fs');fs.appendFileSync("+JSON.stringify(dump)+",JSON.stringify({args:process.argv.slice(2),data:process.env.CLAUDE_PLUGIN_DATA||null})+'\\n');");
   // The dump hook first, then the repository's entry word for word.
   var hooks={hooks:{SessionStart:[{matcher:entry[0].matcher,hooks:[{type:'command',command:'node "${CLAUDE_PLUGIN_ROOT}/hooks/dump.js"',timeout:5}]}].concat(entry)}};
@@ -102,10 +106,10 @@ try{
     facts.push('CLAUDE_PLUGIN_DATA in a SessionStart hook\'s environment: '+(dataDir?tilde(dataDir):'absent'));
     var sentinel=dataDir?path.join(dataDir,'first-session'):null;
     var bytes=sentinel&&fs.existsSync(sentinel)?fs.readFileSync(sentinel,'utf8'):null;
-    check(bytes!==null,'the first start wrote no first-session sentinel in the data folder '+tilde(dataDir||'(none)')+'; the hook writes it only when both measurements came back (the add-on by the plugin list or the cache, and on a Mac the voice list), so either the folder refused the write or one of them did not come back here');
+    check(bytes!==null,'the first start wrote no first-session sentinel in the data folder '+tilde(dataDir||'(none)')+'; the hook writes it only when the add-on\'s measurement came back (by the plugin list or the cache), so either the folder refused the write or the measurement did not come back here');
     var s=null; try{ s=JSON.parse(bytes); }catch(x){}
-    check(s&&/^\d{4}-\d\d-\d\dT/.test(s.at)&&s.addon&&['claude plugin list','plugin cache'].indexOf(s.addon.by)>=0&&typeof s.addon.present==='boolean'&&(Array.isArray(s.voices)||(s.voices===null&&process.platform!=='darwin')),'the sentinel does not record two measurements that came back (an unmeasured add-on, or on a Mac an unread voice list, writes none): '+bytes);
-    if(s&&s.addon)facts.push('the first start measured the add-on by '+s.addon.by+' ('+(s.addon.present?'present':'absent')+') and '+(s.voices?s.voices.length+' quality voice(s)':'no voice list, none owed off a Mac'));
+    check(s&&/^\d{4}-\d\d-\d\dT/.test(s.at)&&s.addon&&['claude plugin list','plugin cache'].indexOf(s.addon.by)>=0&&typeof s.addon.present==='boolean','the sentinel does not record a measurement of the add-on that came back (an unmeasured add-on writes none): '+bytes);
+    if(s&&s.addon)facts.push('the first start measured the add-on by '+s.addon.by+' ('+(s.addon.present?'present':'absent')+')');
     check(s&&s.at&&Date.now()-Date.parse(s.at)<10*60*1000,'the sentinel is older than this run, left by an earlier one; it is removed now, rerun the proof: '+bytes);
 
     // Second start: the sentinel is the memory, so nothing is measured again.

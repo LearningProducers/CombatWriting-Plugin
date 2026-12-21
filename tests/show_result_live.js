@@ -32,8 +32,8 @@
 // Leg A: the output the hook was handed carries the Crew line and the opener's own line; the
 // stand-in opener never ran; board.html still holds the planted page (the hook rendered nothing);
 // the run's log holds no board.opened line by the hook; the hook's answer, read from the session's
-// own event stream (--include-hook-events), is one JSON line whose message opens with the Crew line
-// and ends with the opener's own line as the script printed it (its path and that no opener was
+// own event stream (--include-hook-events), is one JSON line whose message opens with the scoreboard's head,
+// the Crew line under the table, and ends with the opener's own line as the script printed it (its path and that no opener was
 // there), with the context for the host. Leg B: the stand-in opener never ran, and the hook
 // answered with nothing: no message, no context.
 // Whether the message also reached the stream as the plugin's own line is recorded as a measured
@@ -137,6 +137,8 @@ try{
   function answers(l){ return l.events.filter(function(e){ return e&&e.type==='system'&&e.subtype==='hook_response'&&e.hook_event==='PostToolUse'&&typeof e.stdout==='string'&&e.stdout.trim(); }).map(function(e){ return e.stdout.trim(); }); }
   function responses(l){ return l.events.filter(function(e){ return e&&e.type==='system'&&e.subtype==='hook_response'&&e.hook_event==='PostToolUse'; }).length; }
 
+  // The short form's opening: the scoreboard, its | Seat | head first, one blank line, then the Crew line.
+  var SHORT_HEAD=/^\| Seat \|[^\n]*\n(?:\|[^\n]*\n)+\n\*\*Crew:\*\* /;
   // Leg A: a real round's tail, with a line in its output that names another file.
   var a=leg(cmdA), recA=common('leg A',a,cmdA);
   if(recA){
@@ -150,7 +152,7 @@ try{
     var outA=answers(a), jA=null; try{ jA=outA.length===1?JSON.parse(outA[0]):null; }catch(e){}
     check(responses(a)>=2,'leg A: the session\'s event stream carries '+responses(a)+' PostToolUse hook answer(s), expected the dump hook\'s and the hook\'s under test; on this version --include-hook-events may no longer show them');
     var tail=(/^Board: .* \(no browser opener here: .*$/m.exec(recA.output)||[''])[0];
-    check(!!tail&&!!jA&&typeof jA.systemMessage==='string'&&jA.systemMessage.indexOf('**Crew:**')===0&&jA.systemMessage.slice(-tail.length)===tail&&tail.indexOf(board)===7,'leg A: the hook\'s answer must be one JSON line whose message opens with the Crew line and ends with the opener\'s own line on the run\'s board, as printed ('+JSON.stringify(tail)+'); got '+JSON.stringify(outA).slice(0,600));
+    check(!!tail&&!!jA&&typeof jA.systemMessage==='string'&&SHORT_HEAD.test(jA.systemMessage)&&jA.systemMessage.slice(-tail.length)===tail&&tail.indexOf(board)===7,'leg A: the hook\'s answer must be one JSON line whose message opens with the scoreboard, the Crew line under it, and ends with the opener\'s own line on the run\'s board, as printed ('+JSON.stringify(tail)+'); got '+JSON.stringify(outA).slice(0,600));
     var ctxA=jA&&jA.hookSpecificOutput?String(jA.hookSpecificOutput.additionalContext||''):'';
     check(/on the person's screen already/.test(ctxA)&&/then open the Next picker\.$/.test(ctxA),'leg A: the hook must hand the host its context for a real run folder; got '+JSON.stringify(ctxA.slice(0,200)));
     facts.push('the message reached the stream as the plugin\'s own line: '+(a.events.some(function(e){ return e&&e.type==='system'&&typeof e.content==='string'&&e.content.indexOf(tail)>=0; })?'yes':'not seen'));
