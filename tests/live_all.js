@@ -7,9 +7,10 @@
 // Why it exists: the plugin's hooks are proved against a real session by five files of this
 // folder (no_node_live, seat_scope_live, session_start_live, show_result_live, start_model_live),
 // and nothing held that they were run before a release was cut: the hooks named the Claude Code
-// version they were proved on, and no check compared it. Now tests/proved_check.js, which CI
-// runs, fails a pull request whose hook files differ from the ones the last recorded pass ran
-// on. This file makes the pass and prints its record.
+// version they were proved on, and no check compared it. Now tests/proved_check.js --release,
+// the run before a release, fails when the hook files differ from the ones the last recorded
+// pass ran on; CI runs it with no flag, where the difference is a NOTE line (card 625). This
+// file makes the pass and prints its record.
 //
 // What it does: runs the five proofs one after another, each as its own process, and prints the
 // last line of each. When all five exit 0 on one Claude Code version it prints one line,
@@ -23,7 +24,10 @@
 //
 // The hash (hooksHash, also used by tests/proved_check.js): sha256 over the files a live proof
 // proves against the host, in a fixed order, each as its path and its bytes: the hooks folder's
-// hooks.json, no-node.json and four scripts, and agents/seat.md. The lines that hold a version
+// hooks.json, no-node.json and four scripts, agents/seat.md, and the three files under scripts/
+// the hooks load at run time (lib.js and markdown.js, which session-start.js and seat-stop.js
+// require, and render-record.js, which show-result.js starts). tests/proved_check.js measures
+// that set from hooks.json by the require graph and fails when a file in it is missing here. The lines that hold a version
 // constant (PROVED_ON, START_READ_ON, STARTED_READ_ON) are read with the version left out, so
 // moving a constant to the version of a new pass does not itself ask for another pass.
 //
@@ -33,7 +37,7 @@
 var fs=require('fs'), path=require('path'), cp=require('child_process'), crypto=require('crypto');
 var repo=path.join(__dirname,'..'), plugin=path.join(repo,'plugins','combat-writing');
 var PROOFS=['no_node_live','seat_scope_live','session_start_live','show_result_live','start_model_live'];
-var PROVED_FILES=['hooks/hooks.json','hooks/no-node.json','hooks/seat-scope.js','hooks/seat-stop.js','hooks/session-start.js','hooks/show-result.js','agents/seat.md'];
+var PROVED_FILES=['hooks/hooks.json','hooks/no-node.json','hooks/seat-scope.js','hooks/seat-stop.js','hooks/session-start.js','hooks/show-result.js','agents/seat.md','scripts/lib.js','scripts/markdown.js','scripts/render-record.js'];
 var VERSION_LINE=/^(var (?:PROVED_ON|START_READ_ON|STARTED_READ_ON)=)'[^'\n]*';$/gm;
 // `read` is the reader of a file by its place in the plugin folder; the test hands its own to try the rule on changed text.
 function hooksHash(read){
