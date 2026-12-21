@@ -295,9 +295,23 @@ function take(dir,aid,tool,placed){
   }
   return readRecord(mine)||{waiting:waiting.length};
 }
+// The words after a task line's key: the first line that opens with the key and holds anything after it, the spaces and
+// tabs around them dropped (a line of spaces alone gives one space, which places nothing). Read a character at a time and by
+// no pattern: a pattern that drops the spaces at a line's end took seconds on one long run of them, past the host's limit.
+function taskLine(task,key){
+  var lines=task.split(/[\n\r\u2028\u2029]/);
+  for(var i=0;i<lines.length;i++){
+    var l=lines[i], from=key.length, to=l.length;
+    if(l.lastIndexOf(key,0)!==0||to===from)continue;
+    while(from<to-1&&(l[from]===' '||l[from]==='\t'))from++;
+    while(to>from+1&&(l[to-1]===' '||l[to-1]==='\t'))to--;
+    return l.slice(from,to);
+  }
+  return null;
+}
 function pathsOf(task){
-  var packet=/^Packet:[ \t]*(.+?)[ \t]*$/m.exec(task), answer=/^Answer file:[ \t]*(.+?)[ \t]*$/m.exec(task);
-  return packet&&answer?{packet:packet[1],answer:answer[1]}:null;
+  var packet=taskLine(task,'Packet:'), answer=taskLine(task,'Answer file:');
+  return packet&&answer?{packet:packet,answer:answer}:null;
 }
 
 // How the record says a seat starts: the rule of lib.seatStart (scripts/lib.js), kept equal by the test.

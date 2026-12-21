@@ -456,3 +456,10 @@ Owed: one clause of the CLAUDE.md line on the run folder, which says a seat the 
 Not run: a live session, a real model, the screen's tests.
 
 Status: built on 2026-12-21, not pushed.
+
+## Part 186 — a slow pattern, and logged paths on Windows (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, two findings of the outside ratings of 2026-12-21.
+
+What is built.
+- The hook that judges a reader's start (`hooks/seat-scope.js`) read the task's two lines with a pattern whose time grew with the square of the spaces inside one: 40,000 spaces took 3.3 seconds here, the host stops the hook at five, and a stopped hook lets the start through unjudged. The lines are read a character at a time (`taskLine`); a million spaces in each take under a millisecond. The old reading and the new gave the same answer on two million random inputs. `tests/seat_scope_check.js` runs 200,000 spaces inside the five seconds.

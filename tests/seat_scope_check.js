@@ -551,6 +551,25 @@ var readOn=(/^var START_READ_ON='([^']+)';$/m.exec(fs.readFileSync(hook,'utf8'))
 check(typeof readOn==='string'&&/^\d+\.\d+\.\d+( to \d+\.\d+\.\d+)?$/.test(readOn)&&hookSrc.split(/^var START_READ_ON='/m).length===2&&hookSrc.replace(constLines,'').split(readOn).length===1,'seat-scope.js: START_READ_ON must be one constant on its own line, its versions on no line but the two version constants, got '+readOn);
 denied('start: no Packet line',start('Read the draft and rate it.'),new RegExp('^Combat Writing seat scope: the call that starts a seat names no packet or answer file \\(its task opens with the two lines `Packet: <path>` and `Answer file: <path>`, the start call as Claude Code '+String(readOn).replace(/\./g,'\\.')+' writes it\\); the seat is not started$'));
 denied('start: no prompt at all',call('Agent','',{agent_type:undefined,agent_id:undefined,tool_name:'Agent',tool_input:{subagent_type:'cw:seat'}}),/names no packet or answer file/);
+// THE TASK LINES' COST (the outside rating of 23bf809): the pattern that read the two lines took time by the square of the
+// spaces inside one, and past the host's five seconds the hook is stopped and the start goes on unjudged. Read inside that
+// limit, the one hooks.json states, on a line of 200,000 spaces; the old pattern is stopped there every time.
+var LIMIT=5000, wide=new Array(200001).join(' ');
+[['the Packet line',taskText(packet2+wide+'x',answer2),/packet named in the seat's task cannot be placed/],
+ ['the Answer file line',taskText(packet2,answer2+wide+'x'),/answer file/],
+ ['a Packet line of spaces alone, the paths after it',taskText(wide,answer2),/names no packet or answer file|cannot be placed/]
+].forEach(function(c){
+  var r=cp.spawnSync(process.execPath,[hook],{input:JSON.stringify({session_id:'sess-wide',hook_event_name:'PreToolUse',cwd:proj,tool_name:'Agent',tool_input:{description:'a seat reads',prompt:c[1],subagent_type:'cw:seat'}}),encoding:'utf8',env:Object.assign({},process.env,{CLAUDE_PLUGIN_DATA:data}),timeout:LIMIT});
+  var out=null; try{ out=JSON.parse(r.stdout); }catch(e){}
+  check(!r.error&&!!out&&out.hookSpecificOutput.permissionDecision==='deny'&&c[2].test(out.hookSpecificOutput.permissionDecisionReason),'start: '+c[0]+' with 200,000 spaces in it must be refused inside the hook\'s five seconds; got '+(r.error?r.error.code:JSON.stringify(String(r.stdout).slice(0,200))));
+});
+// What the two lines may carry is as it was: spaces and tabs around a path, a CRLF end, the first line that holds anything.
+[['spaces and tabs around both paths',' \t'+packet2+' \t ','\t'+answer2+'  ','\n'],['CRLF line ends',packet2,answer2,'\r\n']].forEach(function(c,i){
+  allowed('start: '+c[0],start('Read this.'+c[3]+'Packet:'+c[1]+c[3]+'Answer file:'+c[2]+c[3]+'Go.',undefined,{session_id:'sess-around-'+i}));
+});
+allowed('start: an empty Packet line before the one with the path',start('Packet:\n'+taskText(packet2,answer2),undefined,{session_id:'sess-empty-first'}));
+denied('start: a Packet line of one space before the one with the path is the line read',start('Packet: \n'+taskText(packet2,answer2),undefined,{session_id:'sess-space-first'}),/cannot be placed|not a seat's packet/);
+
 denied('start: a packet that does not exist',start(taskText(path.join(run,'rounds','01-sparring','seat-9.packet.md'),answer)),/packet named in the seat's task cannot be placed; the seat is not started/);
 denied('start: a packet outside a rounds folder',start(taskText(path.join(run,'draft.md'),answer)),/not a seat's packet inside a run's rounds folder; the seat is not started/);
 denied('start: an answer file outside the run',start(taskText(packet2,path.join(elsewhere,'seat-2.answer.md'))),/answer file named in the seat's task is not inside the run folder; the seat is not started/);
