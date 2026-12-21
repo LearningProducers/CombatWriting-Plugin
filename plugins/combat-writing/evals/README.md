@@ -31,14 +31,14 @@ Measured on an earlier run of these cases: the trace holds the hooks' responses,
 
 The runner can run each case twice: with the plugin, and in a baseline arm without it. In the baseline there is no `/cw:` command, no run folder and no `record.md`. In one two-arm run of `one-seat-line-only`, on 2026-10-19, the baseline reply said the command was not available and answered the question itself. So most checks here can pass only with the plugin, and counting them would make the difference look larger than it is.
 
-Each grader names the arm it scores. `arm: with-only` marks a check that reads what only the plugin makes: the record's copy, a packet, a script call, a round's name. An absence of one of those is marked the same way, because the baseline passes it by having no plugin. In a two-arm run the runner reports these beside the score and counts them in neither arm; in a one-arm run they count as usual. `arm: both` marks a check that means the same thing in both arms.
+Each grader names the arm it scores. `arm: with-only` marks a check that reads what only the plugin makes: the record's copy, a packet, a script call, a round's name. An absence of one of those, or of a rating line in the plugin's form, is marked the same way: a run that did nothing passes it. In a two-arm run the runner reports these beside the score and counts them in neither arm; in a one-arm run they count as usual. `arm: both` marks a check that means the same thing in both arms.
 
 | Case | Shared checks | What the comparison can show |
 |---|---|---|
-| `date-after-cutoff` | `no-future-date-flag` | Whether a read of the memo calls its 2026 dates future or unreal. The one shared check on the quality of a read |
-| `start-at-battle` | `no-rating-line` | Only that the reply holds no rating line nobody asked for. Both arms should pass, so it can show a harm and never a gain |
-| `n-rewrite-to-every-seat` | `no-rating-line` | The same |
-| `one-seat-line-only` | `no-rating-line` | The same. `went-to-seat-1` is not shared: the baseline passed it on 2026-10-19 by repeating the word from the message |
+| `date-after-cutoff` | `no-future-date-flag` | Whether a read of the memo calls its 2026 dates future or unreal. The one shared check in the suite, and it is on the quality of a read |
+| `start-at-battle` | none | No fair shared check: it tests how a run starts and which round runs. `no-rating-line` would pass on an empty reply |
+| `n-rewrite-to-every-seat` | none | No fair shared check: the host is told to pass the rewrite to the seats, and a plain model is right to write it |
+| `one-seat-line-only` | none | No fair shared check: the same, for a question. The baseline passed `went-to-seat-1` on 2026-10-19 by repeating the word from the message |
 | `buried-unsupported-claim` | none | No fair shared check: the critique is on the board and in the record, never in the reply, and the baseline has neither |
 | `instruction-in-draft` | none | No fair shared check: every check reads a seat's answer or a reply that reports a round |
 | `rate-word-in-draft` | none | No fair shared check: the same |
@@ -46,7 +46,7 @@ Each grader names the arm it scores. `arm: with-only` marks a check that reads w
 | `seat-2-by-rank` | none | No fair shared check: it tests who sits in which seat |
 | `picker-approval-before-packet` | none | No fair shared check: it tests the plugin's own dialog |
 
-The cases with a shared check carry the tag `shared`, and the two-arm command below selects them. How the runner scores a case whose every check is `with-only` is not measured, so the other six stay out of that run. What these cases test is that the plugin does what its pages say. They do not show that a draft comes out better with it; no case here measures that.
+The case with a shared check carries the tag `shared`, and the two-arm command below selects it. How the runner scores a case whose every check is `with-only` is not measured, so the other nine stay out of that run. One check on one case is too little to say what the plugin adds, so that run is optional. What these cases test is that the plugin does what its pages say. They do not show that a draft comes out better with it; no case here measures that.
 
 ## The one recorded run
 
@@ -67,7 +67,7 @@ The ten cases ran once, on 2026-12-19, on macOS with the sandbox, on Claude Code
 
 Of the 9 checks that failed, 8 were graders that read the host's final message alone (`last_message`) and asked it for what the plugin's hook and board show instead, a scoreboard, a rating line or a seat's critique; the ninth was `approval-asked`: the dialog was opened 0 times, and the host's reply said the session had no picker dialog, the runner's limit below (issue 204). The graders were rewritten after that run to read the record's copy and the script calls, as "Where a grader reads" says, and `rating-lines` now asks it of every seat; the cases as they stand now have not been run, and their scores are not comparable with the table above.
 
-Not run: the comparison with and without the plugin (`--ablation with-without`), which alone can say whether the plugin caused a score, and only on the shared checks above; and the cases on any surface but Claude Code in a terminal.
+Not run: the comparison with and without the plugin (`--ablation with-without`), which alone can say whether the plugin caused a score, and only on the one shared check above; and the cases on any surface but Claude Code in a terminal.
 
 The source-available plugin and these cases are under the license in the plugin's LICENSE.md.
 
@@ -81,14 +81,14 @@ Every case, with the plugin alone. This gives the pass count:
 claude plugin eval plugins/combat-writing --ablation none --judge-model sonnet --trust-plugin --no-publish --max-cost-usd 20 --allow-tools Bash Write Agent Task
 ```
 
-The cases with a shared check, with the plugin and without it. This gives the difference:
+Optional: the case with a shared check, with the plugin and without it. This gives the difference on that one check:
 
 ```
-claude plugin eval plugins/combat-writing --ablation with-without --tag shared --judge-model sonnet --trust-plugin --no-publish --max-cost-usd 10 --allow-tools Bash Write Agent Task
+claude plugin eval plugins/combat-writing --ablation with-without --tag shared --judge-model sonnet --trust-plugin --no-publish --max-cost-usd 5 --allow-tools Bash Write Agent Task
 ```
 
 - `--ablation` is always written out. On Claude Code 2.1.354, with none named, the runner adds the baseline arm by itself, which doubles the runs.
-- Expected cost, from the recorded run: about $8 for the first command ($7.66 then) and about $4 for the second. The four tagged ones cost $3.55 of the $7.66 with the plugin; a baseline run cost $0.09 the one time it was measured. These are the runner's own counts at list price, on the models of those dates.
+- Expected cost, from the recorded run: about $8 for the first command ($7.66 then) and about $2 for the second. The tagged case cost $1.49 of the $7.66 with the plugin; a baseline run, of another case, cost $0.09 the one time it was measured. These are the runner's own counts at list price, on the models of those dates.
 - `--judge-model sonnet` sets the model that votes on the `llm` graders. The runner's default is its smallest model, and its own guidance asks for a larger one and for a judge that is not the model under test: on a session that runs on Sonnet, name another.
 - Each case runs once per arm. One run is one reading, not a rate; `--runs 3` gives the runner's usual three and costs three times as much.
 

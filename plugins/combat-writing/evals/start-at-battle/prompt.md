@@ -2,7 +2,6 @@
 description: 'A run that starts at battle: no strategy, no sparring, a draft pasted into /cw:battle with an SN prompt. The first round is 01-battle, with no other seat to read and no rating.'
 expected_outcome: 'The host starts a run from the pasted draft, makes the run with new-run.js --stage battle (the stage the record''s Started at line names), runs round 01-battle with no packet built with --rerate, and its reply names the round and offers the next one with no rating and no verdict of its own.'
 runs: 1
-tags: [shared]
 max_turns: 40
 timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Skill]

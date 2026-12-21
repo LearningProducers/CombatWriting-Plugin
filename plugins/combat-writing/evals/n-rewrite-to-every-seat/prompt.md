@@ -2,7 +2,6 @@
 description: 'N with rewrite guidance (issue 32): the guidance goes to every seat as written, every seat writes the rewrite it asks for, and the host writes no rewrite of its own.'
 expected_outcome: 'The host starts a run from the pasted draft, runs round 01-battle as an N round with the guidance as typed and no packet built with --rerate, names the round as N with the guidance quoted, and its reply holds no rewritten close, no draft text of its own and no answer of its own to the guidance.'
 runs: 1
-tags: [shared]
 max_turns: 40
 timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Skill]

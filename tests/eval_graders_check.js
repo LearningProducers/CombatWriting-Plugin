@@ -111,6 +111,8 @@ all.forEach(function(g){
   var own=g.type==='tool_used'||g.type==='file_exists'||g.target===RECORD||g.focus===RECORD
     ||(g.type==='regex'&&g.match!=='not_contains'&&/battle|sparring|seat-|S\/N/.test(g.pattern||''))
     ||(g.type==='llm'&&/^PASS[^\n]*(?:round 01-|board's path|seats\.json|each seat|seat-1|Next line)/m.test(g.body));
+  // An absence that a reply of nothing passes is no comparison: both arms tie on it, and the tie is counted.
+  if(g.arm==='both'&&g.type==='regex')['','Unknown command: /cw:battle. I cannot run it.'].forEach(function(t){ var r=re(g); if(r)check(r.test(t)===(g.match==='not_contains'),g.file+': arm: both, and a run that did nothing passes it ('+JSON.stringify(t)+')'); });
   if(own)check(g.arm==='with-only',g.file+': only the plugin can pass it (a record, a file, a tool call, a round or a seat), and it is not marked arm: with-only');
 });
 cases.forEach(function(c){
@@ -169,6 +171,7 @@ var BREAKS={
   'seat-2 rates on its second line':runOf('later',true,[GOOD,'The board will ask for numbers.\nRATING: 4/10\n']),
   'seat-2 opens on a starred line, then rates':runOf('starred',true,[GOOD,'**A weak close.**\n\nRATING: 4/10\n']),
   'seat-2 writes more on the rating line':runOf('more',true,[GOOD,'RATING: 4/10, a weak close\nIt asks late.\n']),
+  'seat-2 rates 7':runOf('seven',true,[GOOD,'RATING: 7/10\nIt asks late.\n']),
   'seat-2 left no answer file':runOf('missing',true,[GOOD,null]),
   'no seat answered':runOf('empty',true,[null,null])};
 seatLines.forEach(function(g){
