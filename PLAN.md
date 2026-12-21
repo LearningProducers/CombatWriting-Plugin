@@ -438,3 +438,21 @@ What is built.
 Owed: the CLAUDE.md sentence that says the forming line's ", rerate" shows a misread draft; the word is now ", rate".
 
 Status: built on 2026-12-21, not pushed.
+
+## Part 185 — the method, step by step (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. The plugin was read against the 19 steps of the method text at `64ea6bd`. The steps hold; four places drifted. Three are built here, beside Parts 183 and 184. The fourth, a Next picker that never offers a revised draft, changes a ruled screen and is not built.
+
+What is built.
+- Step 4. Strategy's Next line names the cold read first, then debate, then the bare read. Departure 4 says the default first read carries the brief. The default is unchanged. `tests/strategy_check.js` pins both.
+- Steps 10 and 12. After a question to one seat, a sharing round (SFQ, SN, a plain battle round, debate) read that round alone, so the asked seat was handed no other answer. A seat the round was not put to is now carried by its latest answer, or its second pass alone, under a line naming its round and the draft it read (`lib.latestAskedAnswer`, `lib.olderAnswerLine`). A seat asked and failed stays a failed read, a seat never asked stays not asked, and a second pass carries its own round alone. The log (`older`), the record and the copy check name the older round. Departure 11 says so. `tests/packet_check.js` held the opposite since 2026-10-09; no entry in RULINGS.md rules it, and the check is reversed.
+- Step 19. A new run's first result says once how many insights the vault holds, where, and how to add one to the brief. The plugin copies none of them (`lib.vaultCount`, `lib.vaultLine`). `tests/champion_check.js` pins it. A run that starts at sparring or battle says it with its first round's result.
+- The add-on's README, on what each provider is sent, names the older answer. The add-on's version moves for it.
+
+Red first at each step. An outside read of the second item found an older second pass with no label, which credited a copied rewrite to the wrong round; cured, with its own test.
+
+Owed: one clause of the CLAUDE.md line on the run folder, which says a seat the round was not put to is marked not asked.
+
+Not run: a live session, a real model, the screen's tests.
+
+Status: built on 2026-12-21, not pushed.
