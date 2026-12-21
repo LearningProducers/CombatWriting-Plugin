@@ -221,7 +221,7 @@ The files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The
 | `lib.js` | by every other script | nothing; the shared rules (the contract lines, the paste keywords, the draft's counts, the word caps, the bands) |
 | `markdown.js` | by `lib.js` | nothing; the Markdown reader: each line of an answer as the seat's own, a quote, code or a rewrite, and the emphasis and code-span rules the board and the spoken read use |
 | `inbox.js` | before the first file of a paste is written (THE INBOX STEP) | `combat-writing/.gitignore` inside a git repository, the `combat-writing/inbox/` folder and in it one empty `<slug>.held`; prints the free slug it holds |
-| `new-run.js` | a run starts | the run folder, `draft.md`, `brief.md`, `reader.md`, `seats.json`; the project's brief; the gitignore on the first run; nothing at all for a draft with no words, which it refuses |
+| `new-run.js` | a run starts | the run folder, `draft.md`, `brief.md`, `reader.md`, `seats.json`; the project's brief; the gitignore on the first run; nothing at all for a draft or a brief file with no words, which it refuses |
 | `add-draft.js` | `draft:` or `reader:` on an existing run | `draft-N.md`, `reader.md`; nothing for a draft with no words, which it refuses |
 | `brief.js` | `brief update:` | one dated line on the project's or the named brief, and on the run's |
 | `briefs.js` | `/cw:briefs` | nothing; prints the list |

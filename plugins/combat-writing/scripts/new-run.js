@@ -66,7 +66,7 @@
 // brief's (its name) or the project's own (brief).
 //
 // A draft with no words (an empty file, or spaces and line ends alone, by lib.wordCount) is
-// refused with one line, exit 2, before anything is made: no run folder, no seats, no log.
+// refused with one line, exit 2, before anything is made: no run folder, no seats, no log. A brief given with none is too.
 //
 // Seats: every seat is named by model and company. The model name is what the host
 // knows about the agent it will run (--session-model, --model, --model-2); when the host cannot tell, the seat
@@ -132,6 +132,7 @@ var briefBuf=null;
 if(briefFile){
   try{ briefBuf=fs.readFileSync(briefFile); }
   catch(e){ lib.die('the brief could not be read ('+String(e.message).split('\n')[0]+'); no run was made'); }
+  if(hasBrief&&!lib.wordCount(briefBuf.toString('utf8')))lib.die('the brief has no words: '+args.brief+'; no run was made');
 }
 
 if(args.seats!==undefined)lib.die('--seats is not an option: the crew is two fresh readers, seat-1 and seat-2 (--readers 1 for one), plus the outside seats the add-on registers, which take the second chair; never padded (Part 87)');

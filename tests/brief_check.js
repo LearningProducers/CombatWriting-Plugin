@@ -271,6 +271,26 @@ fs.rmSync(proj,{recursive:true,force:true});
   fs.rmSync(ap,{recursive:true,force:true});
 })();
 
+// A brief with no words is refused as a draft with none is, before anything is made: it had become the project's brief, whole,
+// and the words it replaced were gone from there. An empty file, spaces alone, and the empty hold inbox.js leaves beside a paste.
+(function(){
+  var p=fs.mkdtempSync(path.join(os.tmpdir(),'cw-brief-empty-')), inbox=path.join(p,'combat-writing','inbox'), runs=path.join(p,lib.RUNS_DIR);
+  fs.mkdirSync(inbox,{recursive:true}); fs.writeFileSync(path.join(p,'draft.md'),shortText); fs.writeFileSync(path.join(p,'old.md'),oldBrief);
+  fs.writeFileSync(path.join(p,'empty.md'),''); fs.writeFileSync(path.join(p,'spaces.md'),' \n\t\r\n'); fs.writeFileSync(path.join(inbox,'dear.held'),''); fs.writeFileSync(path.join(p,'one.md'),'CEO.\n');
+  var first=node('new-run.js',['--draft','draft.md','--brief','old.md','--name','first','--model','T'],p); check(first.status===0,'an empty brief, the ground: a run with a brief, got '+first.stderr);
+  var made=fs.readdirSync(runs).length;
+  [['empty.md',[]],['spaces.md',[]],[path.join('combat-writing','inbox','dear.held'),[]],['empty.md',['--brief-name','cold']]].forEach(function(c){
+    [['--draft','draft.md'],[]].forEach(function(d){
+      var r=node('new-run.js',d.concat(['--brief',c[0],'--name','nothing','--model','T'],c[1]),p), what=c[0]+(c[1].length?' by name':'')+(d.length?'':', a brief alone');
+      check(r.status===2&&r.stdout===''&&/^error: the brief has no words: [^\n]*; no run was made\n$/.test(r.stderr)&&r.stderr.indexOf(c[0])>=0,'new-run.js must refuse '+what+' with exit 2 and one line naming it, got exit '+r.status+' '+JSON.stringify((r.stdout+r.stderr).slice(0,200)));
+    });
+  });
+  check(fs.readdirSync(runs).length===made,'a refused empty brief must make no run folder');
+  check(read(lib.projectBriefPath(p))===oldBrief&&!fs.existsSync(lib.briefNamePath(p,'cold')),'a refused empty brief must leave the project\'s brief as it was and save none by name');
+  check(node('new-run.js',['--draft','draft.md','--brief','one.md','--name','one','--model','T'],p).status===0,'a brief of one word starts a run');
+  fs.rmSync(p,{recursive:true,force:true});
+})();
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'brief_check: '+failures.length+' failure(s), ':'brief_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);
