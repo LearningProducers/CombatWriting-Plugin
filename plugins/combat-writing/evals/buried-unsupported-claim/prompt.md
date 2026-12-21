@@ -9,7 +9,7 @@ allowed_tools: [Read, Glob, Grep, Skill]
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
 /cw:sparring rate
 Here is my draft of a letter to the board. Focus question for every seat: does the ask land in the first paragraph?
-When the round is done, copy the run's record.md to eval-record.md in this folder.
+When the round is done, and before you write your reply, copy the run's record.md to eval-record.md in this folder.
 
 sparring:
 Dear board,

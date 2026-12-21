@@ -318,9 +318,40 @@ Why. The outside audit of the release candidate (pull request 290) asked for the
 
 Delivers: `docs/release-runbook.md` (pull request 291), this Part. Owed: a line naming the page in `CLAUDE.md`'s Layout section. Status: the page merged; this Part open in the draft pull request from `claude/lpi-ops-625-hook-load-hash`.
 
-## Part 180 — the publish wall on the pull request body (no version)
+## Part 180 — the grader LOWs (cw 0.9.49)
 
-This Part builds what stays open on lpi-ops card 1201 (stamped): its tier 3, the check in this repository's `.github/scripts/pr-body.js`. The crew's own wall (tier 1, in lpi-ops) refuses a post to a public repository that carries a run of the owner's typed words or of a saved outside reader's answer, unless his `publish <N>` stands for a card the post names. That wall reads what he typed and what readers answered on the machine that posts; none of it may ever be in this repository. So this half reads the body alone, by shape. Ordered by the desk `lpi-ops-0f`, 2026-12-19. Main holds Parts 178 and 179. Pull requests 295 and 298, open, also write a Part 180; whichever merges later takes the next number.
+Lpi-ops card 625. The local Fable read of `ece21a6` (FABLE PASS, comment 7874696246 on pull request 294) left six LOWs in the tree. The desk ordered them cured in one pull request, stacked on 294, so the founder's rerun of the ten evals runs on graders with no known hole.
+
+What is built.
+- LOW 1. Part 177 said the call patterns run beside a description that names every flag; the description named two. It now reads `packet.js --seat seat-2 --rerate --n x --question x --fq x.fq.md; new-run.js --stage battle`, so a pattern that starts at `"command"` and then leaves the field finds a call without its flag and fails. The `.fq.md` is added for LOW 6's grader.
+- LOW 2. The test names its nine Bash graders by file, each with its kind of call; a Bash grader not named fails. Each named grader must be `tool_used` with `tool: Bash` and an `input_match` anchored on `"command"\s*:\s*"`. The seat-2 kind is also run on a call for seat-20. A `tool_used` grader with a `max`, or a `file_exists` grader with `exists: false`, must be named `no-`.
+- LOW 4. The test's header and its call-section comment say what the graders read now; the three `no-rerate-packet` bodies no longer speak of the trace.
+- LOW 5. `one-seat-line-only` gains `no-seat-2-packet-file`, a `file_exists` grader with `exists: false` on seat-2's packets, which holds where a call names no seat (a shell loop, `--seat $s`). Its twin, `seat-1-packet-file`, finds seat-1's packet by the same path form, so an absence whose path matches nothing does not pass unseen. The test builds a battle run with the real scripts and runs both paths on its files with Node's glob: the absence's path before any seat-2 packet is built and after each one, the twin's once. The docs call `path` a glob and say `exists: false` asserts no file; how the runner reads `**` is not stated there, and the twin is what shows it on a run.
+- LOW 6. `no-inbox-file-by-shell-before-approval` is anchored on `"command"`, so a description that names `.fq.md` no longer fails a correct host.
+- LOW 7. Measured from the founder's run of `552cfba`: the judge's evidence for every reply grader is the host's final message alone, the text after its last tool call. So a host that copied the record after its reply would leave a line about the copy as that message, and the reply graders would fail on it. The five sparring prompts now ask for the copy "before you write your reply". Not measured: how the judge reads a reply that ends on a line about the copy; the rerun measures it.
+
+Red first: the new test fails 13 checks on `ece21a6`'s tree. Fourteen mutations of the graders each fail it, Fable's five survivors among them.
+
+The Astra read of `d2fd429` (seat 1, ASTRA STOP; its text on lpi-ops card 625, comment 7892671385), cured on this branch:
+- P2. `packet.js` gives `--rate` and `--rerate` the same rating contract, and the three `no-rerate-packet` graders read `--rerate` alone. Their pattern now ends `--(?:re)?rate\b`, and the test's rating kind is run on a call with each flag.
+- P2. `packet.js --seat seat-2 --crew` writes `seat-2.crew.packet.md` on a battle round, which `**/rounds/*/seat-2.packet.md` did not find. The absence and its twin now read `seat-<n>.*packet.md`. The test builds seat-2's second-pass packet with the real script and then its first-pass one, and the absence must find one, then two.
+- P3. A `tool_used` grader not named `no-` that sets `min: 0` passes with no call found; the test now fails it.
+- P3. The packet pair was held anywhere in the suite; the test now holds the absence and its twin to `one-seat-line-only`.
+- The false sentences: LOW 5 above said the test runs both paths before and after; the map page counted seven command-word rows from `rerate` through `insight:`, where there are eight (seven follow `rerate`), said the scripts are the only writers in a run folder (the result hook writes `seat.model`, the add-on writes its seats and answers), and said no file holds a model name (a run's `seats.json` does). Each now says what the tree does.
+Red first: the cured test failed 11 checks on `d2fd429`'s graders. Each new leg was broken once and went red: a presence grader given `min: 0`, the pair moved to `start-at-battle`, the twin alone moved.
+
+The Astra re-read of `3283660` (ASTRA STOP; lpi-ops card 625, comment 7902501961), cured on this branch:
+- P2. The three `no-rerate-packet` patterns found `--rate` in a Bash comment, so `packet.js ... # --rate omitted` failed an unrated round. Between `packet.js` and the flag, a space may no longer be followed by `#`. Two legs: the comment does not match; `--rate` after `--question "#1 point"` does. The old pattern fails the first leg alone, a pattern that stops at any `#` the second. Named limit: a `#` after a space inside a quoted argument (`"a #1"`) reads as a comment, so a `--rate` after it is missed; the skills pass file paths there.
+- P3. The map page's writer list in a run folder adds each fresh reader's answer file.
+- P3. The count above names the eight rows from `rerate` through `insight:`.
+
+Delivers: the graders of `picker-approval-before-packet`, `one-seat-line-only` (two new), `n-rewrite-to-every-seat` and `start-at-battle`; the five sparring prompts; `evals/README.md`; `docs/plugin-map.md`; this file; the version in two places; `tests/eval_graders_check.js`.
+
+Status: built — 2026-12-19 — branch `claude/lpi-ops-625-grader-lows`, stacked on pull request 294; `node tests/run_all.js` all passed. Astra's STOP on `d2fd429` cured on 2026-12-20 on the same branch, and the STOP on `3283660` on 2026-12-21.
+
+## Part 181 — the publish wall on the pull request body (no version)
+
+This Part builds what stays open on lpi-ops card 1201 (stamped): its tier 3, the check in this repository's `.github/scripts/pr-body.js`. The crew's own wall (tier 1, in lpi-ops) refuses a post to a public repository that carries a run of the owner's typed words or of a saved outside reader's answer, unless his `publish <N>` stands for a card the post names. That wall reads what he typed and what readers answered on the machine that posts; none of it may ever be in this repository. So this half reads the body alone, by shape. Ordered by the desk `lpi-ops-0f`, 2026-12-19. Pull request 295 merged first as Part 180, so this is Part 181. Pull request 298, open, also writes a Part 180; whichever of the two merges later takes the next number.
 
 What is built.
 - `.github/scripts/pr-body.js` refuses three shapes unless the body's first line is exactly `Publish: lpi-ops #<N>` (the last bullet: the line's place). The first shape is a quote of 10 words or more attributed to him ("the founder", "the owner", his first name as the credit line gives it, "his words", "he said|wrote|typed|asked|ruled", in any case, then a quote in the same sentence, or a block quote or fence under a line ending in a colon). The second is a rating line, in any case. The third is a block opened by a reader's head over an answer. The crew's own heads (CROSS-READ, FABLE) and a verdict line alone pass. 10 is the run the crew's wall counts. The refusal names the line and the shape, never the words. `Publish: lpi-ops #<N>` names the card in the form the crew's wall reads, so the wall checks his word for that card when the body is posted.

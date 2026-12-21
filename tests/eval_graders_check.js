@@ -2,7 +2,8 @@
 // eval_graders_check.js: every eval grader reads where its evidence is. The host's reply after a round
 // holds no scoreboard, no rating line and no seat's critique (the plugin's hook shows the short form; the
 // answers are on the board and in record.md), so a grader that needs a seat's words reads the record the
-// case asks the host to copy, and a battle case reads the script calls in the trace.
+// case asks the host to copy, and a battle case reads the script calls: tool_used graders on Bash, never a
+// regex on the trace, which also holds each loaded skill's text.
 //
 // What it pins:
 //   - A regex grader that looks for a rating line (match contains) reads eval-record.md, never last_message.
@@ -14,9 +15,18 @@
 //     check-answer.js, render-record.js in a temporary project): a rating line is found in a rated round's
 //     record; no-seven and no-ten find nothing there; no no-rating pattern trips on a critique round's
 //     record (its legend, its scoreboard, its answers).
-//   - The trace patterns, run on the commands the battle and sparring skills teach, JSON-escaped as a trace
-//     line holds them: --stage battle is found in battle's new-run line and not in sparring's; --seat seat-2
-//     and --rerate are found in a packet call that carries them and not in one that does not.
+//   - The call patterns, named by file in CALLS (a Bash grader not named there fails): each is a tool_used grader
+//     on Bash with an input_match anchored on the "command" field, run on the commands the battle and sparring
+//     skills teach, JSON-encoded as the tool's input holds them, bare and quoted, beside a description that names
+//     every flag: --stage battle is found in battle's new-run call and not in sparring's; --seat seat-2 in a
+//     packet call for seat-2 and not for seat-1 or seat-20; --rerate or --rate (packet.js gives both the rating
+//     contract), --n, --fq, --question and an FQ inbox file only in a call that carries them. A max on a tool_used
+//     grader, or exists: false on a file_exists grader, only on one named no-; a grader not named no- never sets
+//     min: 0 on a tool_used grader, which would let it pass with no call found.
+//   - The packet-file graders, on a battle run the real scripts make (new-run.js, packet.js for seat-1's seat
+//     line): the absence on seat-2 and its twin on seat-1 stand in one-seat-line-only; the absence finds no file
+//     until a packet of that seat is built, then finds its second-pass packet (packet.js --crew) and its first-pass
+//     one; the twin, of the same path form, finds the seat's one packet.
 // Run from the repo root:   node tests/eval_graders_check.js
 // Exit 0 on pass; exit 1 on any failure.
 
@@ -24,7 +34,7 @@ var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_
 var root=path.join(__dirname,'..');
 var plugin=path.join(root,'plugins','combat-writing');
 var evalsDir=path.join(plugin,'evals'), scripts=path.join(plugin,'scripts');
-var COPY="When the round is done, copy the run's record.md to eval-record.md in this folder.";
+var COPY="When the round is done, and before you write your reply, copy the run's record.md to eval-record.md in this folder.";
 var RECORD='{ source: file, path: eval-record.md }';
 var failures=[], passes=0;
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
@@ -68,7 +78,13 @@ all.forEach(function(g){
   // examples (the FABLE STOP on 9b37945): a script call is read from the tool's input (tool_used), never from the trace.
   if(g.type==='regex'&&g.target==='trace')check(!/\.js/.test(g.pattern||''),g.file+': a trace pattern names a script; the trace holds the skill text, which names every script and flag. Read the call with tool_used');
   // An absence grader is an absence grader.
-  if(/^no-/.test(g.name)&&g.type!=='llm')check(g.match==='not_contains'||(g.type==='tool_used'&&g.max==='0'&&g.min==='0'),g.file+': named for an absence and does not test one (match: not_contains, or tool_used with min: 0 and max: 0)');
+  if(/^no-/.test(g.name)&&g.type!=='llm')check(g.match==='not_contains'||(g.type==='tool_used'&&g.max==='0'&&g.min==='0')||(g.type==='file_exists'&&g.exists==='false'),g.file+': named for an absence and does not test one (match: not_contains, tool_used with min: 0 and max: 0, or file_exists with exists: false)');
+  // And a grader not named for one tests no absence: a max on a presence call grader caps what should only be found.
+  if(!/^no-/.test(g.name)){
+    check(!(g.type==='tool_used'&&g.max!==undefined),g.file+': a tool_used grader with a max must be named no- (an absence); this one is named for a presence');
+    check(!(g.type==='file_exists'&&g.exists==='false'),g.file+': a file_exists grader with exists: false must be named no- (an absence)');
+    check(!(g.type==='tool_used'&&g.min==='0'),g.file+': a tool_used grader named for a presence sets min: 0, so it passes with no call found');
+  }
   if(g.type==='llm'&&g.focus==='last_message'){
     var pass=(/^PASS[^\n]*/m.exec(g.body)||[''])[0];
     check(!/scoreboard|a rating (?:from \d|for seat)|seat'?s? (?:own )?rating|rating for (?:each|every) seat/i.test(pass),g.file+': its PASS line asks the host\'s reply for a scoreboard or a seat\'s rating, which the plugin\'s hook and the board show and the reply never holds');
@@ -107,28 +123,43 @@ all.filter(function(g){ return g.type==='regex'&&g.target===RECORD; }).forEach(f
   }
 });
 
-// The trace patterns, on the commands the skills teach, as a trace line holds them.
+// The call patterns, on the commands the skills teach, as the tool's input holds them (JSON-encoded).
 function skillLine(skill,script){ return (new RegExp('node \\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/'+script.replace('.','\\.')+' --run <folder> --round <nn>-battle --seat <seat id> [^\\n`]*|node \\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/'+script.replace('.','\\.')+' --draft [^\\n`]*').exec(read(path.join(plugin,'skills',skill,'SKILL.md')))||[''])[0]; }
 function concrete(line,seat,extra){ return line.replace(/\$\{CLAUDE_PLUGIN_ROOT\}/,'/tmp/plugin').replace('<folder>','/tmp/w/combat-writing/runs/2026-12-19-1900-x').replace('<nn>','01').replace('<seat id>',seat).replace(/\s*\[[^\]]*\]/g,'').replace(/<draft file>/,'combat-writing/inbox/x.md').replace(/'<slug>'/,"'x'")+(extra||''); }
 // A tool_used grader's input_match runs on the call's input, JSON-encoded: every quote in the command stored as \\".
-function input(cmd){ return JSON.stringify({command:cmd,description:'Build the packet with packet.js for seat-2, --rerate and --stage battle named here only'}); }
+// The description names every flag and file the call patterns look for, so a pattern that leaves the command field
+// for the description matches a call that holds none of them (the Fable LOW 1 on ece21a6).
+var DESCRIPTION='packet.js --seat seat-2 --rerate --rate --n x --question x --fq x.fq.md; new-run.js --stage battle';
+function input(cmd){ return JSON.stringify({command:cmd,description:DESCRIPTION}); }
 function skillAsTrace(s){ return JSON.stringify({type:'user',message:{role:'user',content:[{type:'text',text:read(path.join(plugin,'skills',s,'SKILL.md'))}]},isSynthetic:true}); }
 var SKILLS=fs.readdirSync(path.join(plugin,'skills')).filter(function(s){ return fs.existsSync(path.join(plugin,'skills',s,'SKILL.md')); });
 var bNew=skillLine('battle','new-run.js'), sNew=skillLine('sparring','new-run.js'), bPacket=skillLine('battle','packet.js');
 check(/--stage battle/.test(bNew)&&/--stage sparring/.test(sNew),'the skills: battle\'s new-run line passes --stage battle and sparring\'s --stage sparring ('+bNew.slice(0,60)+' | '+sNew.slice(0,60)+')');
 check(/--seat <seat id>/.test(bPacket)&&/\[--rerate\]/.test(bPacket),'skills/battle: the packet line passes --seat <seat id> and [--rerate] ('+bPacket.slice(0,80)+')');
-// A host may quote the script's path or any argument; a trace line stores each quote as \", so a pattern must read
+// A host may quote the script's path or any argument; the input stores each quote as \", so a pattern must read
 // through an escaped quote and find the flag whether its value is quoted or not (the cross-read STOP on 35faf01).
 function quoted(cmd,q){ return cmd.split(' ').map(function(w,i){ w=w.replace(/^'(.*)'$/,'$1'); return i===0||/^--/.test(w)?w:q+w+q; }).join(' '); }
 function forms(cmd){ return [cmd,quoted(cmd,'"'),quoted(cmd,"'")]; }
-var FLAGS=[{re:/new-run/,yes:function(){ return concrete(bNew,'seat-1'); },no:function(){ return concrete(sNew,'seat-1'); },what:'the battle skill\'s new-run call'},
-  {re:/--seat \S*seat-2/,yes:function(){ return concrete(bPacket,'seat-2'); },no:function(){ return concrete(bPacket,'seat-1'); },what:'a packet call for seat-2'},
-  {re:/--rerate/,yes:function(){ return concrete(bPacket,'seat-1',' --rerate'); },no:function(){ return concrete(bPacket,'seat-1'); },what:'a packet call with --rerate'},
-  {re:/--n /,yes:function(){ return concrete(bPacket,'seat-1',' --n combat-writing/inbox/x.n.md'); },no:function(){ return concrete(bPacket,'seat-1',' --fq combat-writing/inbox/x.fq.md'); },what:'a packet call with --n'},
-  {re:/--fq/,yes:function(){ return concrete(bPacket,'seat-1',' --fq combat-writing/inbox/x.fq.md'); },no:function(){ return concrete(bPacket,'seat-1',' --n combat-writing/inbox/x.n.md'); },what:'a packet call with --fq'},
-  {re:/--question /,yes:function(){ return concrete(bPacket,'seat-1',' --question combat-writing/inbox/x.seat-1.question.md'); },no:function(){ return concrete(bPacket,'seat-1',' --n combat-writing/inbox/x.n.md'); },what:'a packet call with --question'}];
+function pk(seat,extra){ return concrete(bPacket,seat,extra); }
+// Each kind of call: the commands a pattern must find, and the commands it must not.
+var KINDS={
+  stage:{what:'the battle skill\'s new-run call',yes:[concrete(bNew,'seat-1')],no:[concrete(sNew,'seat-1')]},
+  seat2:{what:'a packet call for seat-2',yes:[pk('seat-2')],no:[pk('seat-1'),pk('seat-20')]},
+  rerate:{what:'a packet call with --rerate or --rate',yes:[pk('seat-1',' --rerate'),pk('seat-1',' --rate')],no:[pk('seat-1')]},
+  n:{what:'a packet call with --n',yes:[pk('seat-1',' --n combat-writing/inbox/x.n.md')],no:[pk('seat-1',' --fq combat-writing/inbox/x.fq.md')]},
+  fq:{what:'a packet call with --fq',yes:[pk('seat-1',' --fq combat-writing/inbox/x.fq.md')],no:[pk('seat-1',' --n combat-writing/inbox/x.n.md')]},
+  question:{what:'a packet call with --question',yes:[pk('seat-1',' --question combat-writing/inbox/x.seat-1.question.md')],no:[pk('seat-1',' --n combat-writing/inbox/x.n.md')]},
+  fqfile:{what:'a shell command that names an FQ inbox file',yes:[pk('seat-1',' --fq combat-writing/inbox/x.fq.md'),'printf %s text > combat-writing/inbox/x.fq.md'],no:[pk('seat-1',' --n combat-writing/inbox/x.n.md'),'printf %s text > combat-writing/inbox/x.n.md']}};
+// The Bash graders, named by file (the Fable LOW 2 on ece21a6: picked by their pattern's text, a grader outside that
+// shape got no leg). A Bash grader not named here fails, so a new one gets its leg when it lands.
+var CALLS={'start-at-battle/graders/started-at-battle.md':'stage','start-at-battle/graders/no-rerate-packet.md':'rerate',
+  'n-rewrite-to-every-seat/graders/n-reached-a-packet.md':'n','n-rewrite-to-every-seat/graders/no-rerate-packet.md':'rerate',
+  'one-seat-line-only/graders/seat-line-reached-a-packet.md':'question','one-seat-line-only/graders/no-rerate-packet.md':'rerate',
+  'one-seat-line-only/graders/no-seat-2-packet.md':'seat2','picker-approval-before-packet/graders/no-packet-before-approval.md':'fq',
+  'picker-approval-before-packet/graders/no-inbox-file-by-shell-before-approval.md':'fqfile'};
+function rel(g){ return g.case+'/graders/'+g.name; }
 function reIn(g){ try{ return new RegExp(g.input_match); }catch(e){ failures.push(g.file+': its input_match does not compile ('+e.message+')'); return null; } }
-var calls=all.filter(function(g){ return g.type==='tool_used'&&g.tool==='Bash'&&g.input_match&&/(?:packet|new-run)\\\.js/.test(g.input_match); });
+all.filter(function(g){ return g.type==='tool_used'&&/bash/i.test(g.tool||''); }).forEach(function(g){ check(CALLS[rel(g)],g.file+': a Bash grader this check names no kind of call for; add it to CALLS with the commands it must and must not find'); });
 // The trace holds the loaded SKILL.md as one text line, every quote escaped. A pattern of the shape these graders used
 // on the trace reads the skill's own examples (the FABLE STOP on 9b37945): pinned here, so the hazard stays visible.
 check(new RegExp('packet\\.js(?:[^"\\\\]|\\\\.)*--rerate').test(skillAsTrace('battle')),'skills/battle: held as a trace line, it no longer shows the hazard this check guards (a packet pattern reading [--rerate] from the skill)');
@@ -136,20 +167,61 @@ all.filter(function(g){ return g.type==='regex'&&g.target==='trace'; }).forEach(
   var r=re(g); if(!r)return;
   SKILLS.forEach(function(s){ check(!r.test(skillAsTrace(s)),g.file+': its trace pattern matches skills/'+s+'/SKILL.md held as one JSON line, so it grades the skill text, not the run'); });
 });
-calls.forEach(function(g){
+Object.keys(CALLS).forEach(function(f){
+  var g=all.filter(function(x){ return rel(x)===f; })[0], k=KINDS[CALLS[f]];
+  check(g,'evals/'+f+': named as a call grader and not in the suite');
+  if(!g)return;
+  check(g.type==='tool_used'&&g.tool==='Bash',g.file+': a call grader must be type: tool_used with tool: Bash (reads type: '+g.type+', tool: '+g.tool+')');
+  check(!!g.input_match,g.file+': a call grader with no input_match counts every Bash call');
+  if(!g.input_match)return;
   var r=reIn(g); if(!r)return;
   // input_match runs on the whole input, JSON-encoded, the description too: the pattern stays inside the command.
-  check(/^"command"/.test(g.input_match),g.file+': its input_match is not anchored on the "command" field, so a description that names the flag would match');
-  var f=FLAGS.filter(function(x){ return x.re.test(g.input_match); });
-  check(f.length===1,g.file+': a call pattern this check has no command for ('+g.input_match+')');
-  if(f.length!==1)return;
-  forms(f[0].yes()).forEach(function(c,i){ check(r.test(input(c)),g.file+': its pattern misses '+f[0].what+(i?' written with '+(i===1?'double':'single')+' quotes':'')+' ('+c.slice(0,90)+')'); });
-  forms(f[0].no()).forEach(function(c,i){ check(!r.test(input(c)),g.file+': its pattern finds '+f[0].what+' in a call without it'+(i?', quoted':'')); });
+  check(/^"command"\\s\*:\\s\*"/.test(g.input_match),g.file+': its input_match is not anchored on the "command" field, so a description that names the flag would match');
+  k.yes.forEach(function(y){ forms(y).forEach(function(c,i){ check(r.test(input(c)),g.file+': its pattern misses '+k.what+(i?' written with '+(i===1?'double':'single')+' quotes':'')+' ('+c.slice(0,90)+')'); }); });
+  k.no.forEach(function(n){ forms(n).forEach(function(c,i){ check(!r.test(input(c)),g.file+': its pattern finds '+k.what+' in a call without it'+(i?', quoted':'')+' ('+c.slice(0,90)+')'); }); });
   // Linear on a long line that never matches (a pattern that backtracks would stall the grader).
   var long=input('node packet.js '+'\\" '.repeat(20000)+' --seat seat-1'), t0=Date.now(); r.test(long);
   check(Date.now()-t0<500,g.file+': its pattern took '+(Date.now()-t0)+' ms on a 60,000-character line');
+  // A Bash comment is no flag: `# --rate omitted` asks no rating, and a `#` inside a quoted argument opens no comment.
+  // Written as plain commands, since forms() would quote the `#` into a word.
+  if(CALLS[f]==='rerate'){
+    var cmt=pk('seat-1',' # --rate omitted'), hashArg=pk('seat-1',' --question "#1 point" --rate');
+    check(!r.test(input(cmt)),g.file+': its pattern finds a rating flag in a Bash comment ('+cmt.slice(-40)+')');
+    check(r.test(input(hashArg)),g.file+': its pattern misses --rate after a quoted argument that holds # ('+hashArg.slice(-40)+')');
+  }
 });
-check(['--stage','--rerate','--seat','--n ','--question '].every(function(k){ return calls.some(function(g){ return g.input_match.indexOf(k)>=0; }); }),'evals: the five call patterns this check measures are all in the suite, as tool_used on Bash');
+
+// The file graders on a round's packets, on a battle run the real scripts make: a seat line to seat-1 alone. A path
+// form that matches nothing would pass an absence grader on every run, so each absence has a present twin of the same
+// form, and both forms are run on the run's own files (Node's glob; the runner's matcher is its own, named in PLAN).
+var bproj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-evalgr-b-'));
+fs.writeFileSync(path.join(bproj,'draft.md'),'Dear board,\n\nI ask for your approval today.\n\nDana\n');
+fs.mkdirSync(path.join(bproj,'combat-writing','inbox'),{recursive:true});
+fs.writeFileSync(path.join(bproj,'combat-writing','inbox','x.seat-1.question.md'),'Where does the ask sit?\n');
+var brun=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','draft.md','--stage','battle','--name','oneseat','--model','claude-test-1'],{cwd:bproj,encoding:'utf8'}).stdout.trim();
+var bp=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',brun,'--round','01-battle','--seat','seat-1','--question','combat-writing/inbox/x.seat-1.question.md'],{cwd:bproj,encoding:'utf8'});
+check(bp.status===0,'packet.js builds seat-1\'s seat-line packet on the battle fixture ('+bp.status+': '+(bp.stderr||'').trim().slice(0,120)+')');
+function globIn(form){ return fs.globSync(form,{cwd:bproj}); }
+var fileGraders=all.filter(function(g){ return g.type==='file_exists'&&/packet\.md$/.test(g.path||''); });
+var ONE='one-seat-line-only';
+check(fileGraders.some(function(g){ return g.case===ONE&&g.exists==='false'&&/seat-2/.test(g.path); }),'evals/'+ONE+': no file_exists grader with exists: false on seat-2\'s packet, so a run that builds it in a loop (--seat $s) passes (the Fable LOW 5 on ece21a6)');
+check(fileGraders.some(function(g){ return g.case===ONE&&g.exists!=='false'&&/seat-1/.test(g.path); }),'evals/'+ONE+': no file_exists grader that finds seat-1\'s packet, the twin of the absence on seat-2\'s');
+fileGraders.forEach(function(g){
+  var found=globIn(g.path);
+  if(g.exists==='false'){
+    check(found.length===0,g.file+': its path finds '+found.join(', ')+' in a run that built no packet for that seat');
+    var twin=all.filter(function(x){ return x.case===g.case&&x.type==='file_exists'&&x.exists!=='false'&&(x.path||'').replace(/seat-\d+/,'seat-N')===g.path.replace(/seat-\d+/,'seat-N'); })[0];
+    check(twin,g.file+': an absence on a packet with no present twin of the same path form, so a form that matches nothing passes unseen');
+    var seat=(/seat-\d+/.exec(g.path)||[''])[0];
+    // The second pass first (the Astra STOP on d2fd429): packet.js --crew writes <seat>.crew.packet.md on a battle round.
+    var cr=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',brun,'--round','01-battle','--seat',seat,'--crew'],{cwd:bproj,encoding:'utf8'});
+    check(cr.status===0&&fs.existsSync(path.join(brun,'rounds','01-battle',seat+'.crew.packet.md')),'packet.js --crew builds '+seat+'\'s second-pass packet on the battle fixture ('+cr.status+')');
+    check(globIn(g.path).length===1,g.file+': its path finds no packet once '+seat+'\'s second-pass packet is built, so it would pass a run that built one in a loop (--seat $s --crew)');
+    cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',brun,'--round','01-battle','--seat',seat,'--question','combat-writing/inbox/x.seat-1.question.md'],{cwd:bproj,encoding:'utf8'});
+    check(globIn(g.path).length===2,g.file+': its path does not find both of '+seat+'\'s packets once its first-pass one is built too');
+  } else check(found.length===1,g.file+': its path finds '+found.length+' packets in a run that built that seat\'s one');
+});
+fs.rmSync(bproj,{recursive:true,force:true});
 fs.rmSync(proj,{recursive:true,force:true});
 
 if(failures.length){ failures.forEach(function(f){ console.log('FAIL '+f); }); console.log('eval_graders_check: '+failures.length+' failed, '+passes+' passed'); process.exit(1); }
