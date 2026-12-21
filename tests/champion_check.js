@@ -313,6 +313,30 @@ var src=read(path.join(scripts,'champion.js'));
 check(/lib\.URL_RE/.test(src)&&!/https?:/.test(src)&&!/www\./.test(src),'champion.js: must build its address pattern from lib.URL_RE and hold no address literal, comments included');
 check(!/require\(['"](https?|net|dgram|child_process)['"]\)/.test(src)&&!/\bfetch\(/.test(src),'champion.js: must fetch nothing and spawn nothing');
 
+// THE VAULT COMES BACK (step 19): a new run's first result says how many insights the vault holds, where, and how a person
+// carries one, once a run; the plugin copies none of them into a brief or a packet.
+var vp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-vault-'));
+write(path.join(vp,'draft.md'),'Dear board,\n\nBuy the company.\n'); write(path.join(vp,'brief.md'),'CEO. Get a yes.\n');
+function vaultRun(name,more){ var r=node('new-run.js',['--draft','draft.md','--name',name,'--stage','strategy','--model','Test Model'].concat(more||[]),vp); check(r.status===0&&r.stdout.trim().split('\n').length===1,'vault: new-run prints the run folder alone; got '+r.status+' '+r.stdout+r.stderr); return r.stdout.trim(); }
+function shortOf(run){ return node('render-record.js',['--run',run,'--short'],vp).stdout; }
+var v1=vaultRun('one',['--brief','brief.md']);
+check(shortOf(v1).indexOf('Insight Vault')<0&&!logOf(v1).some(function(e){return /^vault\./.test(e.event);}),'vault: with no vault a new run says nothing');
+['Lead with VAULTWORD.','Say the price.'].forEach(function(w,i){ write(path.join(vp,'i.md'),w+'\n'); node('champion.js',['--run',v1,'--kind','insight','--file','i.md'],vp);
+  var run=vaultRun('next-'+i), n=i+1, s=shortOf(run);
+  var want='Your Insight Vault holds '+(n===1?'1 insight':n+' insights')+': combat-writing/insight-vault.md. To carry one into this work, add it to the brief yourself: brief update: <the insight>';
+  check(s.split('\n').indexOf(want)>0,'vault: the first result must carry the line for '+n+'; got '+s.slice(0,400));
+  check(shortOf(run).indexOf('Insight Vault')<0,'vault: said once a run');
+  var p=node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1'],vp);
+  check(p.status===0&&read(p.stdout.trim()).indexOf('VAULTWORD')<0&&read(path.join(run,'brief.md')).indexOf('VAULTWORD')<0,'vault: no insight enters a packet or a brief by itself');
+});
+var vn=vaultRun('named',['--brief','brief.md','--brief-name','memo']);
+check(shortOf(vn).indexOf('brief update memo: <the insight>')>0,'vault: on a run with a named brief the line names that brief');
+write(path.join(vp,'combat-writing','insight-vault.md'),read(path.join(vp,'combat-writing','insight-vault.md')).split('\n').filter(function(l){return l.indexOf('- ')!==0;}).join('\n'));
+check(shortOf(vaultRun('empty')).indexOf('Insight Vault')<0,'vault: a vault with no entry says nothing');
+fs.rmSync(path.join(vp,'combat-writing','insight-vault.md')); fs.mkdirSync(path.join(vp,'combat-writing','insight-vault.md'));
+check(shortOf(vaultRun('folder')).indexOf('Insight Vault')<0,'vault: a vault that cannot be read stops no run');
+fs.rmSync(vp,{recursive:true,force:true});
+
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'champion_check: '+failures.length+' failure(s), ':'champion_check: all passed, ')+passes+' checks');

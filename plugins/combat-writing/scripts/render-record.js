@@ -275,6 +275,9 @@ if(args.next===true){
   // The project brief, said once (issue 65): the run that kept the brief as the project's says so in its first short form.
   var keptLine=lastLog(function(e){return e.event==='brief.kept';});
   if(keptLine&&!log.some(function(e){return e.event==='brief.kept.printed';})){ s.push(keptLine.name?lib.briefNameKeptLine(keptLine.name):lib.PROJECT_BRIEF_KEPT_LINE,''); logLine({event:'brief.kept.printed'}); }
+  // The Insight Vault, said once: how many insights earlier runs left and how the person carries one (step 19).
+  var vaultFound=lastLog(function(e){return e.event==='vault.found';});
+  if(vaultFound&&!log.some(function(e){return e.event==='vault.printed';})){ s.push(lib.vaultLine(vaultFound.insights,briefName),''); logLine({event:'vault.printed'}); }
   if(rounds.length){
     // The legend once per run: the first short form of the run prints it and logs that it did.
     var legendShown=log.some(function(e){return e.event==='legend.printed';});
