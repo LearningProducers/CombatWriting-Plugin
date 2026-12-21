@@ -174,7 +174,7 @@ var tableEnd=out.length;
 out.push('## Answers');
 // The seats a round's packets carried from before the round they read, each with its own round (packet.js, latestAskedAnswer).
 function olderCarried(r,reads){
-  var seen=[]; log.forEach(function(e){ if(e.event==='packet.built'&&e.round===r&&e.reads_round===reads)(e.carried||[]).forEach(function(c){ var w=c.seat+' '+c.round; if(c.round!==reads&&seen.indexOf(w)<0)seen.push(w); }); });
+  var seen=[]; log.forEach(function(e){ if(e.event==='packet.built'&&e.round===r&&e.reads_round===reads)(e.older||[]).forEach(function(c){ var w=c.seat+' '+c.round; if(seen.indexOf(w)<0)seen.push(w); }); });
   return seen.length?'; from an earlier round, for a seat it was not put to: '+seen.sort().join(', '):'';
 }
 rounds.forEach(function(r){

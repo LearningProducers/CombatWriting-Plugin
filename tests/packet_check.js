@@ -441,11 +441,35 @@ check(lnf.failed.join()==='seat-3'&&lnf.not_asked.join()==='seat-4','not asked: 
 var pso1=node('packet.js',['--run',soRun,'--round','03-battle','--seat','seat-1','--sfq','sfq.md']);
 check(pso1.status===0&&/## Your earlier turn \(round 01-sparring\)/.test(read(pso1.stdout.trim()))&&/seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRound two, seat-2 alone\./.test(read(pso1.stdout.trim())),'not asked: an unasked seat keeps its own earlier turn and reads the asked seat');
 
+// An older answer that is a second pass alone (no sound first pass in the round it came from) carries the same label, so a
+// copied rewrite is credited to the round its words came from; the record lists it with the other older answers.
+function rw(words){ return '=== REWRITE BEGIN ===\n'+words+'\n=== REWRITE END ===\nShorter.\n'; }
+var RW='Dear board, we ask for one vote on the purchase today, and the price stands on the second page of this short letter for you.';
+['missing','failed'].forEach(function(kind){
+  var r=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','second-'+kind,'--model','Test Model 1.0']).stdout.trim(),2,'Test Model 1.0');
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',r,'--round','01-battle','--seat',s,'--sn','sfq.md'].concat(kind==='failed'?['--rerate']:[])); });
+  write(path.join(r,'rounds','01-battle','seat-2.answer.md'),(kind==='failed'?'RATING: 6/10\n':'')+'Answer\nFirst.\nTo the crew\nNone.\n');
+  if(kind==='failed')write(path.join(r,'rounds','01-battle','seat-1.answer.md'),'No rating line.\n');
+  node('packet.js',['--run',r,'--round','01-battle','--seat','seat-1','--crew']);
+  write(path.join(r,'rounds','01-battle','seat-1.crew.answer.md'),rw(RW));
+  node('add-draft.js',['--run',r,'--file','rev.md']);
+  node('packet.js',['--run',r,'--round','02-battle','--seat','seat-2','--question','q2.md']);
+  write(path.join(r,'rounds','02-battle','seat-2.answer.md'),'The close.\n');
+  node('add-draft.js',['--run',r,'--file','draft.md']);
+  var p=node('packet.js',['--run',r,'--round','03-battle','--seat','seat-2','--sfq','sfq.md']), x=p.status===0?read(p.stdout.trim()):'';
+  check(/seat-1\n\nRound 02-battle was not put to this seat\. This is its latest answer, from round 01-battle, written about draft\.md\.\n\nThis seat's first pass in round 01-battle /.test(x),'second pass alone ('+kind+'): the older answer must carry its round and draft');
+  check(!/The answers below/.test(x)&&/The draft below is draft-3\.md\./.test(x),'second pass alone ('+kind+'): with no answer from the round read, the task names no draft for one');
+  var c=lib.rewriteCopy(r,'03-battle','seat-2',rw(RW),lib.readSeats(r).seats);
+  check(!!c&&c.seat==='seat-1'&&c.round==='01-battle','second pass alone ('+kind+'): a copied rewrite is credited to the round its words came from; got '+JSON.stringify(c));
+  node('render-record.js',['--run',r]);
+  check(/for a seat it was not put to: seat-1 01-battle\./.test(read(path.join(r,'record.md'))),'second pass alone ('+kind+'): the record lists the older answer\'s round');
+});
+
 // The scripts wrote nowhere but the run folders.
 var top=fs.readdirSync(proj).sort().join(',');
 check(top==='brief.md,combat-writing,draft.md,fq.md,n.md,q2.md,rev.md,sfq.md,sn.md','project folder has unexpected entries: '+top);
 var runs=fs.readdirSync(path.join(proj,'combat-writing','runs')).length;
-check(runs===7,'expected 7 run folders (board-letter, board-letter-2, free, caps, older, seatonly, notasked), found '+runs);
+check(runs===9,'expected 9 run folders (board-letter, board-letter-2, free, caps, older, seatonly, notasked, second-missing, second-failed), found '+runs);
 
 var creditHits=creditFree(path.join(proj,'combat-writing'));
 check(creditHits.length===0,'credit line found in run files: '+creditHits.join(', '));
