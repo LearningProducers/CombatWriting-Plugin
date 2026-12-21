@@ -42,7 +42,7 @@
 // can hold it. An HTML comment that never closes is refused with or without the line, because the
 // page hides the rest of the body and the body still holds it; a comment marker inside a fence or
 // a code span opens none. Blocks are read as the page reads them: a fence closes only on a line
-// holding its marker, indented three spaces at most past a list item's content column, a fence
+// holding its marker, indented three spaces at most past its opener's column, a fence
 // opened inside a block quote or a list item is read there too, and a block quote inside a list
 // item is a block quote. The three shapes:
 //   - a quote of K (10) words or more attributed to him: "the founder", "the owner", his
@@ -159,8 +159,9 @@ function fenceAt(lines, i, cap) {
   var lead = LEAD.exec(lines[i])[0], f = FENCE_OPEN.exec(lines[i].slice(lead.length));
   if (!f) return null;
   var quoted = lead.indexOf('>') >= 0, listed = /(?:[-*+]|[0-9][.)])[ \t]/.test(lead);
-  // A list item's content column: its lines lose that much indent before the closing marker is read.
-  var indent = new RegExp('^ {0,' + (listed ? lead.replace(/^[ \t]*(?:>[ \t]?)+/, '').length : 0) + '}');
+  // The opener's own column (a list item's content column, or the opener's indent): each line loses
+  // that much indent before the closing marker is read.
+  var indent = new RegExp('^ {0,' + lead.replace(/^[ \t]*(?:>[ \t]?)+/, '').length + '}');
   var c = [], j, words = 0;
   for (j = i + 1; j < lines.length && !(cap && words >= cap); j++) {
     var l = lines[j];

@@ -32,14 +32,16 @@
 //     of exactly ten words, the attribution itself in italics or bold), a rating line (bare, in a block quote, in a fence, on a block's
 //     second line, after a list number or bullet) or a block opened by a reader's head over an
 //     answer (in a fence inside a block quote, first or lower, or inside a list item, or in a
-//     block quote inside a list item) fails
+//     block quote inside a list item, or after a fence closed flush, three spaces in, at a list
+//     item's column plus three, or four spaces in under a numbered step) fails
 //     naming the wall and the line the shape stands on, never a section and never three words
 //     in a row of the quote; each passes with Publish: lpi-ops #<N> as the first line. An HTML comment
 //     left open is refused, the line or none. A crew verdict line, the crew's own reader's head
 //     (CROSS-READ, FABLE) over its read, a reader's verdict alone (bare or in a block quote), a
 //     nine-word quote, an unattributed quote, a sentence end between (one inside a closing quote
 //     included), the rating contract described in prose, an unattributed block and a comment
-//     marker in a code span or a fence pass. The publish line counts with trailing spaces and in
+//     marker in a code span or a fence pass, and so does a block after a marker four spaces in,
+//     which does not close the fence. A comment left open below a code-span marker is found. The publish line counts with trailing spaces and in
 //     a CRLF body; on line 2, indented, in a fence, a comment, a quote or a list, with no card,
 //     card 0, other words on it, another repository, a second space, or lower in the body it does
 //     not. A 60,000-character line, and eight bodies built to make a reader go back over the
@@ -205,6 +207,18 @@ expectWall('a rating line after a bullet', at(filled, '- RATING: 4/10'), 'is a r
 expectWall('a reader\'s answer in a block quote inside a list item', at(filled, '- > ORBIT READ abc1234\n  > A copper bell rang twice.'), 'opens a block with a reader\'s head');
 expectWall('his words after emphasis on the attribution', at(filled, '_The founder_ said ' + DQ + EXACT + DQ), 'carries a quote');
 expectWall('his words after bold on the attribution', at(filled, '__The owner__ wrote ' + DQ + EXACT + DQ), 'carries a quote');
+// Where a fence closes (Fable's read of 46b17e9): a reader's answer after a closed fence is still read.
+var ANSWER = '> ORBIT READ abc1234\n> A copper bell rang twice.';
+expectWall('an answer after a fence closed flush', at(filled, '```\nx\n```\n\n' + ANSWER), 'opens a block with a reader\'s head', 10);
+expectWall('an answer after a fence closed three spaces in', at(filled, '```\nx\n   ```\n\n' + ANSWER), 'opens a block with a reader\'s head', 10);
+expectWall('an answer after a list item\'s fence closed at its column plus three', at(filled, '1. ```\n   x\n      ```\n\n' + ANSWER), 'opens a block with a reader\'s head', 10);
+expectWall('an answer after a fence four spaces in under a numbered step', at(filled, '1. Run the check:\n\n    ```\n    node tests/run_all.js\n    ```\n\n2. Read the result.\n\n' + ANSWER), 'opens a block with a reader\'s head', 14);
+expectPass('a marker four spaces in does not close a fence', at(filled, '```\n    ```\n' + ANSWER + '\n```'));
+// After a marker in a code span that nothing closes, a real comment left open lower down is still found.
+(function () {
+  var r = run(at(filled, 'A hint opens with `<!--`.\nThe close.\n<!--'));
+  check(r.code === 1 && /^pr-body: publish wall: line 8 opens an HTML comment that never closes/m.test(r.out), 'a comment left open after a code-span marker: refused naming line 8\n' + r.out);
+})();
 // An HTML comment that never closes hides the rest of the page and leaves it in the body: refused, with the publish line too.
 (function () {
   var body = at(filled, 'The close.\n<!--\nRATING: 4/10');
