@@ -30,7 +30,7 @@ Claude Code hands a plugin's hooks more than the plugin's own work. One hook of 
 In your project, in the folder `combat-writing`:
 
 - a folder for each run, under `combat-writing/runs`. Among its files: your draft and its revisions, the draft as shipped, the brief, your description of the reader when you gave one, the list of seats, every packet sent to a seat, every answer, a question you put to one seat, a timestamped log, a record and a board page;
-- under `combat-writing/inbox`, the text you paste into a command, saved whole before the plugin reads it, the pieces cut from it, and the page saved for a shipped link;
+- under `combat-writing/inbox`, the text you paste into a command, saved whole before the plugin reads it, the pieces cut from it, the page saved for a shipped link, and for each paste one empty file, ending in `.held`, that keeps its name from another paste;
 - your briefs, the insight vault, your choice of a model for a seat, and the switch for the picker that ends a round;
 - a `.gitignore` that keeps the whole `combat-writing/` folder out of git, with a commented line for each thing you may share, written inside a git repository when no such file is there, before the first paste is saved to the inbox and when a run starts. It is never written over a file already there.
 
