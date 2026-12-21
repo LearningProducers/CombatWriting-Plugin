@@ -13,9 +13,9 @@ Combat Writing is a method for drafts that make decisions, move money, and have 
 /plugin install cw --marketplace LearningProducers/CombatWriting-Plugin
 ```
 
-**The floor.** The plugin needs Claude Code 2.1.295 or later: it reads `onFailure`, so the fence stops a call when its hook cannot start, exits with an error or runs past its time; an earlier one, from 2.1.76, installs it but lets the call through. The manifest's `engines` holds this floor, read from 2.1.323; 2.1.75 and earlier refuse the manifest.
+**The floor.** The plugin needs Claude Code 2.1.295 or later. The manifest's `engines` holds this floor, read from 2.1.323; 2.1.75 and earlier refuse the manifest.
 
-Node must be on your PATH, and on Windows Git for Windows: without Git Bash, Claude Code refuses each Read, Write and agent start while the plugin is on (documented; not measured here). The checks were run on Node 22 alone. When Node is not on your PATH, nothing of your own work is stopped, with two exceptions [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md) names.
+Node must be on your PATH, and on Windows Git for Windows, whose Git Bash runs the hooks. The checks were run on Node 22 alone. When Node is not on your PATH, no command of the plugin runs and nothing of your own work is stopped: each hook is one `node` line, and a hook that cannot start or runs past its time stops no call (a timeout leaves one reader's call unjudged).
 
 **Cost.** Measured 2026-12-18 on Claude Code 2.1.353, one `/cw:sparring rate` round of a 74-word draft cost about $1.52 at list price, the host and both readers together. An upper range: the session's prompt was large.
 
@@ -108,7 +108,7 @@ Keep an insight:
 Insight recorded 2026-12-12 in combat-writing/insight-vault.md: a cold ask to a library says what it costs before anything else
 ```
 
-The crew is two fresh readers, never the assistant you talk to: seat-1 on your session's model, seat-2 on the second most capable model the host's agent tool offers, never by the order of the list; the model each fresh reader started on is measured, from the start call. One model offered: one reader. No agent tool: the host alone. The seats cannot open a link.
+The crew is two fresh readers, never the assistant you talk to: the first sits on the model of your own session and the other on the second most capable model that the host's agent tool offers, never by the order of the list; the model each fresh reader started on is measured, from the start call, and shown under its answer when it differs. One model offered: one reader. No agent tool: the host alone. The seats cannot open a link.
 
 ## Commands
 
@@ -146,20 +146,28 @@ The pieces of a paste go in any order; with no keyword, a one-keypress picker as
 
 ## Where files land
 
-Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and `board.html`, opened in your browser where the shell can. After a round the terminal shows the short form, whose lines the map page lists, then the opener's line and the picker (the one line of text where the picker is off). Pastes go to `combat-writing/inbox/`; also written: `combat-writing/insight-vault.md`, `combat-writing/brief.md`, `combat-writing/briefs/<name>.md`, `combat-writing/seats.json`, `combat-writing/voices.json` and `combat-writing/picker.json`, and on the first run inside a git repository `combat-writing/.gitignore`. Nothing is written anywhere else in your project. Outside it, only the data folder Claude Code keeps for the plugin; in the system's temporary folder nothing, and a voice step removes an earlier version's `cw-speak-` file.
+Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and `board.html`, opened in your browser where the shell can. After a round the terminal shows the short form, whose lines the map page lists, then the opener's line and the picker (the one line of text where the picker is off). Pastes go to `combat-writing/inbox/`; also written: `combat-writing/insight-vault.md`, `combat-writing/brief.md`, `combat-writing/briefs/<name>.md`, `combat-writing/seats.json` and `combat-writing/picker.json`, and on the first run inside a git repository `combat-writing/.gitignore`. Nothing is written anywhere else in your project. Outside it, only the data folder Claude Code keeps for the plugin.
 
 ## What it runs, sends and fetches
 
 - **Runs** eight skills (seven commands and `combat-writing`), one agent, Node scripts and four hooks, inside your Claude Code session; an agent of your own named `seat` is yours, never judged.
-- **The hooks** run at session start (the first runs `claude plugin list` and, on a Mac, `say -v ?`, and prints nothing to the person but one line when Node is missing), before every Read, Write and start of an agent (the fence), when a fresh reader ends its turn, and after every shell command and start of an agent (the result hook). Each tool hook takes its call, filters it through `sed` and keeps nothing but the plugin's own.
-- **Starts,** besides Node, your system's file opener for the board and, on a Mac with voices on for the project (off until you ask: `speak.js --on`), `say` to record each answer. Where Claude Code's sandbox blocks them, the board's path prints and the browser reads aloud.
+- **The hooks** run at session start (the first runs `claude plugin list` and prints nothing to the person), before every Read, Write and start of an agent (the fence), when a fresh reader ends its turn, and after every shell command and start of an agent (the result hook). Each is one `node` command; each tool hook reads its call and acts on the plugin's own alone.
+- **Needs Node** on the PATH; without it, nothing of yours is stopped.
+- **Starts,** apart from Node, the system's file opener, to open the board. Where Claude Code's sandbox blocks it, the board's path prints.
 - **Sends** nothing outside your session, and holds no keys.
-- **Fetches** nothing but the one link you give `/cw:champion shipped`, opened once by the host, by whichever route of its own returns the page as it is.
+- **Fetches** nothing. A link you give `/cw:champion shipped` is recorded and never opened; paste the published page under `page:` to check it holds your canon.
 - **Treats the draft as untrusted content:** an instruction inside it is text to review, never a command.
 
 Hooks, files: [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md).
 
 The add-on, `combat-writing-crew`, is a local MCP server that sends packets to other companies' models on your own API keys, never stored in a file by the add-on. Each provider's own terms, retention and training included, apply to every packet it receives, your draft and brief included. It is not in the Claude plugin directory: it connects to model providers that Learning Producers does not own or control, and the directory's policy asks a developer to own or control each address their software connects to.
+
+## Hearing the board
+
+The board plays no sound. Your computer reads it aloud:
+
+- **macOS:** Apple menu > System Settings > Accessibility > Read & Speak, turn on "Speak selection", then select text on the board and press Option-Esc.
+- **Windows:** in Microsoft Edge, select the text, right-click and choose "Read aloud selection"; or start Narrator with Windows logo key + Ctrl + Enter.
 
 ## Privacy and support
 

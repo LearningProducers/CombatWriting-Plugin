@@ -10,7 +10,7 @@ A defect of one of these kinds is fixed before a release, whatever the date:
 1. A rating is taken from anything but the seat's own first line: a quotation, an example, another seat's words or prose read for meaning.
 2. A rating is read where none was asked: a RATING line in a round that asked for none is shown as a number.
 3. A packet asks for a rating, a verdict on the draft or a call on whether it is ready that the person did not ask for.
-4. The shipped check says a canon sentence stands in a page whose saved source does not hold it.
+4. The shipped check says a canon sentence stands in a page whose pasted text does not hold it.
 
 ## Scope
 
@@ -38,7 +38,7 @@ Held by: `tests/flip_check.js`
 
 Id: KL-visibility
 
-The shipped check reports how many of canon's sentences stand in the source of the page the host saved. It never says the canon is shown: a hidden element, a style that hides it, the title, a comment or a script still counts. Beside a count of one or more sentences found, the line it prints says "visibility not checked"; a count of none ("0 of N canon sentences in the page's source") carries no such words, since it claims no sentence is there.
+The shipped check reports how many of canon's sentences stand in the source of the page the person pasted. It never says the canon is shown: a hidden element, a style that hides it, the title, a comment or a script still counts. Beside a count of one or more sentences found, the line it prints says "visibility not checked"; a count of none ("0 of N canon sentences in the page's source") carries no such words, since it claims no sentence is there.
 
 Held by: `tests/champion_check.js`
 
@@ -91,11 +91,3 @@ Id: KL-segment
 Canon is cut into sentences by the runtime's own sentence segmenter. It cuts after an abbreviation: "Dr. Lee will call." is two sentences, "Dr." and "Lee will call.", each searched alone, and the count says two.
 
 Held by: `tests/champion_check.js`
-
-### The filter reads the name as plain letters
-
-Id: KL-escape
-
-The hooks before a Read, a Write or an agent's start, and the hook after an agent's start, start Node only when the call holds the reader's name between double quotes, `"cw:seat"`, as Claude Code writes the agent type of a reader's calls and of its start. The result hook on the shell is filtered another way: it starts on the names of the result scripts (`render-record.js`, `open-board.js`, `speak.js`), never on the reader's name. A filter runs only where its program is there: with no `sed`, and for the hook before a Read, a Write or an agent's start also with no `grep`, the hook starts Node on every call it is matched to, with no filter. A call whose name was written with escapes, `cw\u003aseat`, would pass the filter unjudged. The live proofs, run before a release, hold the spelling the host writes.
-
-Held by: `tests/no_node_check.js`

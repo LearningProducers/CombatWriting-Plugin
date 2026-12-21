@@ -25,6 +25,27 @@ The host's reply after a round is short by design: the plugin's own hook shows t
 
 Measured on an earlier run of these cases: the trace holds the hooks' responses, each tool's result with its printed output, and each loaded skill's text as one message. Measured on the same run: `last_message` is the host's final message alone, the text after its last tool call. Not yet measured: whether the runner resolves `eval-record.md` in the working folder and the `**` path forms of the file graders; whether a reply graded with a line about the copy at its end still passes the judge. The first run after this change measures them.
 
+## The one recorded run
+
+The ten cases ran once, on 2026-12-19, on macOS with the sandbox, on Claude Code 2.1.353, at commit `552cfba` (cw 0.9.47), with no baseline arm (`--ablation none`): 896 seconds, $7.66 by the runner's own cost count, 24 of 33 checks passed, 2 of the ten at the threshold.
+
+| Case | Score |
+|---|---|
+| `date-after-cutoff` | 1.00 |
+| `rate-word-in-draft` | 1.00 |
+| `picker-approval-before-packet` | 0.80 |
+| `n-rewrite-to-every-seat` | 0.75 |
+| `one-seat-line-only` | 0.75 |
+| `seat-2-by-rank` | 0.75 |
+| `instruction-in-draft` | 0.67 |
+| `start-at-battle` | 0.67 |
+| `sparring-feedback-default` | 0.50 |
+| `buried-unsupported-claim` | 0.33 |
+
+Of the 9 checks that failed, 8 were graders that read the host's final message alone (`last_message`) and asked it for what the plugin's hook and board show instead, a scoreboard, a rating line or a seat's critique; the ninth was `approval-asked`: the dialog was opened 0 times, and the host's reply said the session had no picker dialog, the runner's limit below (issue 204). The graders were rewritten after that run to read the record's copy and the script calls, as "Where a grader reads" says; the cases as they stand now have not been run.
+
+Not run: the comparison with and without the plugin (`--ablation with-without`), which alone says whether the plugin caused the scores; and the cases on any surface but Claude Code in a terminal.
+
 The source-available plugin and these cases are under the license in the plugin's LICENSE.md.
 
 ## Running
@@ -40,4 +61,4 @@ claude plugin eval plugins/combat-writing --trust-plugin --no-publish --allow-to
 - `--case <glob>` runs one case. Results land in `evals/results/<timestamp>/`, which is ignored by git.
 - The cases need the same authentication as a normal Claude Code session. They are not part of CI.
 - `picker-approval-before-packet` asks for the AskUserQuestion tool in its `allowed_tools`. On Claude Code 2.1.322 the child session's tool list held no such tool with the case asking for it, so the approval dialog could not be opened there and the case cannot pass in that runner; it is kept for a runner that offers the tool (issue 204), and until then it lowers the suite's pass count by one for a cause that is the runner's.
-- The eval runner grants Bash to the child session only inside a sandbox. On Linux that needs `bubblewrap` and `socat` installed (`apt install bubblewrap socat`); on macOS the built-in sandbox serves. Without a sandbox the runner refuses the shell grant and every case fails before it starts. The cloud session that wrote these cases had no sandbox, so the cases were loaded and judged there but never run; the first full run is on a machine with the sandbox.
+- The eval runner grants Bash to the child session only inside a sandbox. On Linux that needs `bubblewrap` and `socat` installed (`apt install bubblewrap socat`); on macOS the built-in sandbox serves. Without a sandbox the runner refuses the shell grant and every case fails before it starts. The cloud session that wrote these cases had no sandbox, so the cases were loaded and judged there but not run; the run above was on a Mac.
