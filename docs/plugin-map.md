@@ -219,7 +219,7 @@ A key comes from the masked prompt (`/plugin configure combat-writing-crew`), el
 
 ## 6. The scripts
 
-The files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The host runs them; a person never types them. Inside a run folder they are the only writers but two: the result hook, `hooks/show-result.js`, appends a `seat.model` line to the run's log when a fresh reader starts, and the add-on's `crew_register` and `crew_answer` write the outside seats into `seats.json`, their answers and their log lines.
+The files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The host runs them; a person never types them. Inside a run folder they are the only writers but three: each fresh reader writes its own answer file; the result hook, `hooks/show-result.js`, appends a `seat.model` line to the run's log when a fresh reader starts; and the add-on's `crew_register` and `crew_answer` write the outside seats into `seats.json`, their answers and their log lines.
 
 | Script | Called when | What it writes |
 |---|---|---|

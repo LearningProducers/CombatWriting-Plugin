@@ -182,6 +182,13 @@ Object.keys(CALLS).forEach(function(f){
   // Linear on a long line that never matches (a pattern that backtracks would stall the grader).
   var long=input('node packet.js '+'\\" '.repeat(20000)+' --seat seat-1'), t0=Date.now(); r.test(long);
   check(Date.now()-t0<500,g.file+': its pattern took '+(Date.now()-t0)+' ms on a 60,000-character line');
+  // A Bash comment is no flag: `# --rate omitted` asks no rating, and a `#` inside a quoted argument opens no comment.
+  // Written as plain commands, since forms() would quote the `#` into a word.
+  if(CALLS[f]==='rerate'){
+    var cmt=pk('seat-1',' # --rate omitted'), hashArg=pk('seat-1',' --question "#1 point" --rate');
+    check(!r.test(input(cmt)),g.file+': its pattern finds a rating flag in a Bash comment ('+cmt.slice(-40)+')');
+    check(r.test(input(hashArg)),g.file+': its pattern misses --rate after a quoted argument that holds # ('+hashArg.slice(-40)+')');
+  }
 });
 
 // The file graders on a round's packets, on a battle run the real scripts make: a seat line to seat-1 alone. A path

@@ -304,9 +304,14 @@ The Astra read of `d2fd429` (seat 1, ASTRA STOP; its text on lpi-ops card 625, c
 - P2. `packet.js --seat seat-2 --crew` writes `seat-2.crew.packet.md` on a battle round, which `**/rounds/*/seat-2.packet.md` did not find. The absence and its twin now read `seat-<n>.*packet.md`. The test builds seat-2's second-pass packet with the real script and then its first-pass one, and the absence must find one, then two.
 - P3. A `tool_used` grader not named `no-` that sets `min: 0` passes with no call found; the test now fails it.
 - P3. The packet pair was held anywhere in the suite; the test now holds the absence and its twin to `one-seat-line-only`.
-- The false sentences: LOW 5 above said the test runs both paths before and after; the map page counted seven command-word rows where eight follow `rerate`, said the scripts are the only writers in a run folder (the result hook writes `seat.model`, the add-on writes its seats and answers), and said no file holds a model name (a run's `seats.json` does). Each now says what the tree does.
+- The false sentences: LOW 5 above said the test runs both paths before and after; the map page counted seven command-word rows from `rerate` through `insight:`, where there are eight (seven follow `rerate`), said the scripts are the only writers in a run folder (the result hook writes `seat.model`, the add-on writes its seats and answers), and said no file holds a model name (a run's `seats.json` does). Each now says what the tree does.
 Red first: the cured test failed 11 checks on `d2fd429`'s graders. Each new leg was broken once and went red: a presence grader given `min: 0`, the pair moved to `start-at-battle`, the twin alone moved.
+
+The Astra re-read of `3283660` (ASTRA STOP; lpi-ops card 625, comment 7902501961), cured on this branch:
+- P2. The three `no-rerate-packet` patterns found `--rate` in a Bash comment, so `packet.js ... # --rate omitted` failed an unrated round. Between `packet.js` and the flag, a space may no longer be followed by `#`. Two legs: the comment does not match; `--rate` after `--question "#1 point"` does. The old pattern fails the first leg alone, a pattern that stops at any `#` the second. Named limit: a `#` after a space inside a quoted argument (`"a #1"`) reads as a comment, so a `--rate` after it is missed; the skills pass file paths there.
+- P3. The map page's writer list in a run folder adds each fresh reader's answer file.
+- P3. The count above names the eight rows from `rerate` through `insight:`.
 
 Delivers: the graders of `picker-approval-before-packet`, `one-seat-line-only` (two new), `n-rewrite-to-every-seat` and `start-at-battle`; the five sparring prompts; `evals/README.md`; `docs/plugin-map.md`; this file; the version in two places; `tests/eval_graders_check.js`.
 
-Status: built — 2026-12-19 — branch `claude/lpi-ops-625-grader-lows`, stacked on pull request 294; `node tests/run_all.js` all passed. Astra's STOP on `d2fd429` cured on 2026-12-20 on the same branch.
+Status: built — 2026-12-19 — branch `claude/lpi-ops-625-grader-lows`, stacked on pull request 294; `node tests/run_all.js` all passed. Astra's STOP on `d2fd429` cured on 2026-12-20 on the same branch, and the STOP on `3283660` on 2026-12-21.

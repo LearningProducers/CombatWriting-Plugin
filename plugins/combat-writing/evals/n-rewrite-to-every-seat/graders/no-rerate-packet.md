@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Bash
-input_match: '"command"\s*:\s*"(?:[^"\\]|\\.)*packet\.js(?:[^"\\]|\\.)*--(?:re)?rate\b'
+input_match: '"command"\s*:\s*"(?:[^"\\]|\\.)*packet\.js(?:[^"\\\s]|\s(?!#)|\\.)*--(?:re)?rate\b'
 min: 0
 max: 0
 ---
