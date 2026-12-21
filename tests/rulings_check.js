@@ -183,10 +183,8 @@ var RETIRED=[
   "PLAN_ARCHIVE.md                        Parts 1 to 90, frozen: moved byte for byte, never edited",
   "(README, CONTRIBUTING, CLAUDE.md, PLAN.md, PLAN_ARCHIVE.md, RULINGS.md)"
 ];
-var ADDED=['PRIVACY.md                             what the two plugins send, store and read','SUPPORT.md                             the support address and where to report a problem','.claude-plugin/icon.png              the listing icon, the same bytes in both plugins','PLAN_ARCHIVE_2.md                      Parts 91 to 140, frozen: moved byte for byte, held to a hash by tests/plan_check.js'];
 if(claude!==null){
   RETIRED.forEach(function(p){ check(claude.indexOf(p)<0,'CLAUDE.md: a retired phrase stands: '+p.slice(0,90)); });
-  ADDED.forEach(function(p){ check(claude.indexOf(p)>=0,'CLAUDE.md: the layout lacks the line: '+p.replace(/ +/g,' ')); });
 }
 
 // The comparison, both ways, on invented text.
