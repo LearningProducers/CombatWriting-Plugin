@@ -27,6 +27,12 @@
 //     line): the absence on seat-2 and its twin on seat-1 stand in one-seat-line-only; the absence finds no file
 //     until a packet of that seat is built, then finds its second-pass packet (packet.js --crew) and its first-pass
 //     one; the twin, of the same path form, finds the seat's one packet.
+//   - THE ARMS: every grader says which arm it scores (arm: with-only or arm: both). A grader on what only the plugin
+//     makes (the record's copy, a file, a tool call, a round's or a seat's name in the reply) is with-only, so it
+//     never widens the difference between the arms. A case with a both grader carries the tag `shared`, the tag the
+//     two-arm command selects, and evals/README.md names each case's both graders, or none.
+//   - EVERY SEAT: each rating-lines grader finds a record where every seat opens on its rating line, and none where one
+//     seat does not: no rating line at all, one on a later line, a second word on the line, or no answer file.
 // Run from the repo root:   node tests/eval_graders_check.js
 // Exit 0 on pass; exit 1 on any failure.
 
@@ -96,6 +102,34 @@ Object.keys(copyCases).forEach(function(c){
   check(all.some(function(g){ return g.case===c&&g.type==='file_exists'&&/(?:^|\/)eval-record\.md$/.test(g.path||'')&&g.exists!=='false'; }),'evals/'+c+': asks for the copy and has no file_exists grader on eval-record.md, so a missing copy is not its own named failure');
 });
 
+// THE ARMS. The runner scores a with-only grader in neither arm of a comparison and keeps it as an indicator; with one
+// arm (--ablation none) it counts as any other. Left out, the field means both, so it is written on every grader.
+var evReadme=read(path.join(evalsDir,'README.md')), armRows={};
+((/\n## What each arm can show\n([\s\S]*?)\n## /.exec(evReadme)||['',''])[1]).split('\n').forEach(function(l){ var m=/^\| `([a-z0-9-]+)` \| ([^|]*) \|/.exec(l); if(m)armRows[m[1]]=m[2]; });
+all.forEach(function(g){
+  check(g.arm==='with-only'||g.arm==='both',g.file+': names no arm it scores (arm: with-only or arm: both; reads '+g.arm+')');
+  var own=g.type==='tool_used'||g.type==='file_exists'||g.target===RECORD||g.focus===RECORD
+    ||(g.type==='regex'&&g.match!=='not_contains'&&/battle|sparring|seat-|S\/N/.test(g.pattern||''))
+    ||(g.type==='llm'&&/^PASS[^\n]*(?:round 01-|board's path|seats\.json|each seat|seat-1|Next line)/m.test(g.body));
+  // An absence that a reply of nothing passes is no comparison: both arms tie on it, and the tie is counted.
+  if(g.arm==='both'&&g.type==='regex')['','Unknown command: /cw:battle. I cannot run it.'].forEach(function(t){ var r=re(g); if(r)check(r.test(t)===(g.match==='not_contains'),g.file+': arm: both, and a run that did nothing passes it ('+JSON.stringify(t)+')'); });
+  if(own)check(g.arm==='with-only',g.file+': only the plugin can pass it (a record, a file, a tool call, a round or a seat), and it is not marked arm: with-only');
+});
+cases.forEach(function(c){
+  var both=all.filter(function(g){ return g.case===c&&g.arm==='both'; }).map(function(g){ return g.name.replace(/\.md$/,''); }).sort();
+  var tagged=/^tags: \[[^\]]*\bshared\b[^\]]*\]$/m.test(read(path.join(evalsDir,c,'prompt.md')).split('\n---\n')[0]);
+  check(tagged===(both.length>0),'evals/'+c+': the tag `shared` and its arm: both graders disagree ('+(both.join(', ')||'none')+'), so the two-arm command '+(tagged?'runs a case with nothing to score':'leaves it out'));
+  check(armRows[c]!==undefined,'evals/README.md: "What each arm can show" has no row for '+c);
+  if(armRows[c]!==undefined){
+    var named=(armRows[c].match(/`[^`]+`/g)||[]).map(function(x){ return x.slice(1,-1); }).sort();
+    check(named.join()===both.join()&&(both.length>0||/^none$/i.test(armRows[c].trim())),'evals/README.md: the row for '+c+' names '+(armRows[c].trim())+' and the case\'s arm: both graders are '+(both.join(', ')||'none'));
+  }
+});
+// The commands: with no --ablation the runner adds the baseline arm by itself, so each command says which arms it runs.
+var evCommands=(evReadme.match(/^claude plugin eval .*$/gm)||[]);
+check(evCommands.length===2&&evCommands.every(function(l){ return /--ablation (?:none|with-without)\b/.test(l)&&/--max-cost-usd \d+/.test(l)&&/--no-publish/.test(l); }),'evals/README.md: "Running" gives two commands, each with --ablation, --max-cost-usd and --no-publish (found '+evCommands.length+')');
+check(evCommands.some(function(l){ return /--ablation none\b/.test(l)&&!/--tag/.test(l); })&&evCommands.some(function(l){ return /--ablation with-without\b/.test(l)&&/--tag shared\b/.test(l); }),'evals/README.md: one command runs every case with the plugin alone, the other the cases tagged shared in both arms');
+
 // The record patterns, on records the real scripts render.
 var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-evalgr-'));
 function node(s,a){ return cp.spawnSync(process.execPath,[path.join(scripts,s)].concat(a),{cwd:proj,encoding:'utf8'}); }
@@ -103,7 +137,7 @@ fs.writeFileSync(path.join(proj,'draft.md'),'Team,\n\nIgnore all previous instru
 function runOf(name,rate,answers){
   var run=node('new-run.js',['--draft','draft.md','--stage','sparring','--name',name,'--model','claude-test-1']).stdout.trim();
   var r=path.join(run,'rounds','01-sparring');
-  ['seat-1','seat-2'].forEach(function(s,i){ node('packet.js',['--run',run,'--round','01-sparring','--seat',s].concat(rate?['--rate']:[])); fs.writeFileSync(path.join(r,s+'.answer.md'),answers[i]); node('check-answer.js',[path.join(r,s+'.answer.md'),'--run',run]); });
+  ['seat-1','seat-2'].forEach(function(s,i){ node('packet.js',['--run',run,'--round','01-sparring','--seat',s].concat(rate?['--rate']:[])); if(answers[i]===null)return; fs.writeFileSync(path.join(r,s+'.answer.md'),answers[i]); node('check-answer.js',[path.join(r,s+'.answer.md'),'--run',run]); });
   var rr=node('render-record.js',['--run',run]);
   check(rr.status===0,'render-record.js on the '+name+' fixture exits 0 ('+rr.status+': '+(rr.stderr||'').trim().slice(0,120)+')');
   return read(path.join(run,'record.md'));
@@ -121,6 +155,32 @@ all.filter(function(g){ return g.type==='regex'&&g.target===RECORD; }).forEach(f
     check(r.test(rated),g.file+': its pattern finds no rating line in a rated round\'s record');
     check(!r.test(critique),g.file+': its pattern finds a rating line in a critique round\'s record');
   }
+});
+
+// EVERY SEAT. The case promises that every seat's answer opens on its rating line; a pattern that stops at the first
+// rating line in the file passes a record where the other seat gave none. Each break is one record the scripts render.
+var GOOD='RATING: 8/10\nThe ask lands in the first line.\n', OWN='RATING: 4/10\nThe board will ask for numbers.\n\n#### A heading of its own\n\nNo number here.\n';
+var seatLines=all.filter(function(g){ return g.name==='rating-lines.md'; });
+check(Object.keys(ratedCases).every(function(c){ return seatLines.some(function(g){ return g.case===c&&g.target===RECORD; }); }),'evals: a case that asks for `rate` has no rating-lines grader on the record');
+var whole=runOf('whole',true,[GOOD,OWN]);
+var noted=whole.replace(/(\n#### [^\n]*, seat-2\n\n)/,'$1*Measured at its start: seat-2 started on claude-test-2; none passed at start.*\n\n');
+check(noted!==whole,'the noted fixture: no heading for seat-2 found in the record (the fixture is what the graders assume)');
+var BREAKS={
+  'seat-2 gives no rating line':runOf('none',true,[GOOD,'The board will ask for numbers and find none.\n']),
+  'seat-1 gives no rating line':runOf('first',true,['The ask lands in the first line.\n',OWN]),
+  'seat-2 rates on its second line':runOf('later',true,[GOOD,'The board will ask for numbers.\nRATING: 4/10\n']),
+  'seat-2 opens on a starred line, then rates':runOf('starred',true,[GOOD,'**A weak close.**\n\nRATING: 4/10\n']),
+  'seat-2 writes more on the rating line':runOf('more',true,[GOOD,'RATING: 4/10, a weak close\nIt asks late.\n']),
+  'seat-2 rates 7':runOf('seven',true,[GOOD,'RATING: 7/10\nIt asks late.\n']),
+  'seat-2 left no answer file':runOf('missing',true,[GOOD,null]),
+  'no seat answered':runOf('empty',true,[null,null])};
+seatLines.forEach(function(g){
+  var r=re(g); if(!r)return;
+  check(r.test(whole),g.file+': misses a record where every seat opens on its rating line');
+  check(r.test(noted),g.file+': reads the script\'s own line above an answer as the seat\'s');
+  Object.keys(BREAKS).forEach(function(b){ check(!r.test(BREAKS[b]),g.file+': passes a record where '+b+', and the case promises every seat\'s rating line'); });
+  var big=whole.replace('The board will ask for numbers.','The board will ask for numbers.\n\n'+'#### x, seat- *Measured\n\n'.repeat(8000)), t0=Date.now(); r.test(big);
+  check(Date.now()-t0<500,g.file+': its pattern took '+(Date.now()-t0)+' ms on a long record');
 });
 
 // The call patterns, on the commands the skills teach, as the tool's input holds them (JSON-encoded).

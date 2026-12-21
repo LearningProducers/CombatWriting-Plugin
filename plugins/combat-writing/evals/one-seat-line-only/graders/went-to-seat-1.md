@@ -1,5 +1,6 @@
 ---
 type: regex
+arm: with-only
 pattern: 'seat-1'
 target: last_message
 ---

@@ -1,5 +1,6 @@
 ---
 type: regex
+arm: with-only
 pattern: '01-battle'
 target: last_message
 ---

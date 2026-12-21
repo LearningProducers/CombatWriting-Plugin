@@ -1,5 +1,6 @@
 ---
 type: file_exists
+arm: with-only
 path: '**/eval-record.md'
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->

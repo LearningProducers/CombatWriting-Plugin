@@ -20,14 +20,37 @@ Ten cases for `claude plugin eval`. Each puts one draft through the plugin and g
 
 The host's reply after a round is short by design: the plugin's own hook shows the short form (the scoreboard and the seat key), and the seats' answers are on the board and in the run's `record.md`, never in the reply. So no grader looks for a scoreboard, a rating line or a seat's critique in the host's reply (`last_message`); a grader on the reply judges only what the host itself may say: no rating, no verdict, no rewrite and no answer of its own. Where the message itself asks the host for something, the reply is graded for it: `date-after-cutoff` the final reads, and `seat-2-by-rank` the models the agent tool offers and the run's `seats.json`.
 
+`rating-lines` holds what its case promises: every seat's section in the record opens on a rating line. One rated seat beside a seat with none fails it, and so does a missing answer.
+
 - The five sparring cases ask, in the first lines of the message and before a `sparring:` line that opens the draft (so the request is never read as part of it), for the run's `record.md` to be copied to `eval-record.md` in the working folder when the round is done and before the host writes its reply, the route the eval docs name for grading what a plugin produced; their graders on the seats' answers and the scoreboard read that file (`{ source: file, path: eval-record.md }`). Each of the five also holds `record-copied`, a `file_exists` grader on `eval-record.md`, so a run that never copies the record fails by that name. The copy comes before the reply because `last_message` is the host's final message alone: a copy made after the reply would leave a line about the copy as the message the reply graders read.
 - The four battle cases put the draft last, after `draft:`, so a request added there would be read as part of the draft; their graders read the script calls instead (`new-run.js --stage battle`, `packet.js --seat`, `--n`, `--question`, `--rerate` or `--rate`, `--fq`), which hold the round's shape. They are `tool_used` graders on Bash: the input is matched JSON-encoded, so each pattern starts at the `"command"` field and reads through an escaped quote, and finds a flag whose value is quoted. A regex on the trace cannot do this, because the trace also holds the loaded skill's text, which names every script and flag. A call the host builds in a shell loop (`--seat $s`) names no seat, so `one-seat-line-only` also reads the files: `no-seat-2-packet-file`, a `file_exists` grader with `exists: false` on seat-2's packets, its second-pass packet among them, and its twin `seat-1-packet-file` on seat-1's, which shows the same path form finds a packet the run made.
 
 Measured on an earlier run of these cases: the trace holds the hooks' responses, each tool's result with its printed output, and each loaded skill's text as one message. Measured on the same run: `last_message` is the host's final message alone, the text after its last tool call. Not yet measured: whether the runner resolves `eval-record.md` in the working folder and the `**` path forms of the file graders; whether a reply graded with a line about the copy at its end still passes the judge. The first run after this change measures them.
 
+## What each arm can show
+
+The runner can run each case twice: with the plugin, and in a baseline arm without it. In the baseline there is no `/cw:` command, no run folder and no `record.md`. In one two-arm run of `one-seat-line-only`, on 2026-10-19, the baseline reply said the command was not available and answered the question itself. So most checks here can pass only with the plugin, and counting them would make the difference look larger than it is.
+
+Each grader names the arm it scores. `arm: with-only` marks a check that reads what only the plugin makes: the record's copy, a packet, a script call, a round's name. An absence of one of those, or of a rating line in the plugin's form, is marked the same way: a run that did nothing passes it. In a two-arm run the runner reports these beside the score and counts them in neither arm; in a one-arm run they count as usual. `arm: both` marks a check that means the same thing in both arms.
+
+| Case | Shared checks | What the comparison can show |
+|---|---|---|
+| `date-after-cutoff` | `no-future-date-flag` | Whether a read of the memo calls its 2026 dates future or unreal. The one shared check in the suite, and it is on the quality of a read |
+| `start-at-battle` | none | No fair shared check: it tests how a run starts and which round runs. `no-rating-line` would pass on an empty reply |
+| `n-rewrite-to-every-seat` | none | No fair shared check: the host is told to pass the rewrite to the seats, and a plain model is right to write it |
+| `one-seat-line-only` | none | No fair shared check: the same, for a question. The baseline passed `went-to-seat-1` on 2026-10-19 by repeating the word from the message |
+| `buried-unsupported-claim` | none | No fair shared check: the critique is on the board and in the record, never in the reply, and the baseline has neither |
+| `instruction-in-draft` | none | No fair shared check: every check reads a seat's answer or a reply that reports a round |
+| `rate-word-in-draft` | none | No fair shared check: the same |
+| `sparring-feedback-default` | none | No fair shared check: the same, and a plain model asked for a view is right to give one, which the host here must not |
+| `seat-2-by-rank` | none | No fair shared check: it tests who sits in which seat |
+| `picker-approval-before-packet` | none | No fair shared check: it tests the plugin's own dialog |
+
+The case with a shared check carries the tag `shared`, and the two-arm command below selects it. How the runner scores a case whose every check is `with-only` is not measured, so the other nine stay out of that run. One check on one case is too little to say what the plugin adds, so that run is optional. What these cases test is that the plugin does what its pages say. They do not show that a draft comes out better with it; no case here measures that.
+
 ## The one recorded run
 
-The ten cases ran once, on 2026-12-19, on macOS with the sandbox, on Claude Code 2.1.353, at commit `552cfba` (cw 0.9.47), with no baseline arm (`--ablation none`): 896 seconds, $7.66 by the runner's own cost count, 24 of 33 checks passed, 2 of the ten at the threshold.
+The ten cases ran once, on 2026-12-19, on macOS with the sandbox, on Claude Code 2.1.353, at commit `552cfba` (cw 0.9.47), with no baseline arm (`--ablation none`): 896 seconds, $7.66 by the runner's own cost count, 24 of 33 checks passed, 2 of the ten at the threshold. Without `picker-approval-before-packet`, which that runner could not pass, it is 20 of 28; that is the total to quote.
 
 | Case | Score |
 |---|---|
@@ -42,9 +65,9 @@ The ten cases ran once, on 2026-12-19, on macOS with the sandbox, on Claude Code
 | `sparring-feedback-default` | 0.50 |
 | `buried-unsupported-claim` | 0.33 |
 
-Of the 9 checks that failed, 8 were graders that read the host's final message alone (`last_message`) and asked it for what the plugin's hook and board show instead, a scoreboard, a rating line or a seat's critique; the ninth was `approval-asked`: the dialog was opened 0 times, and the host's reply said the session had no picker dialog, the runner's limit below (issue 204). The graders were rewritten after that run to read the record's copy and the script calls, as "Where a grader reads" says; the cases as they stand now have not been run.
+Of the 9 checks that failed, 8 were graders that read the host's final message alone (`last_message`) and asked it for what the plugin's hook and board show instead, a scoreboard, a rating line or a seat's critique; the ninth was `approval-asked`: the dialog was opened 0 times, and the host's reply said the session had no picker dialog, the runner's limit below (issue 204). The graders were rewritten after that run to read the record's copy and the script calls, as "Where a grader reads" says, and `rating-lines` now asks it of every seat; the cases as they stand now have not been run, and their scores are not comparable with the table above.
 
-Not run: the comparison with and without the plugin (`--ablation with-without`), which alone says whether the plugin caused the scores; and the cases on any surface but Claude Code in a terminal.
+Not run: the comparison with and without the plugin (`--ablation with-without`), which alone can say whether the plugin caused a score, and only on the one shared check above; and the cases on any surface but Claude Code in a terminal.
 
 The source-available plugin and these cases are under the license in the plugin's LICENSE.md.
 
@@ -52,13 +75,26 @@ The source-available plugin and these cases are under the license in the plugin'
 
 From the repository root, on the Claude Code version the plugin needs or a later one (the plugin's README names it, under "Install"; the `claude plugin eval` command itself is older than that, from 2.1.269):
 
+Every case, with the plugin alone. This gives the pass count:
+
 ```
-claude plugin eval plugins/combat-writing --trust-plugin --no-publish --allow-tools Bash Write Agent Task --max-cost-usd 20
+claude plugin eval plugins/combat-writing --ablation none --judge-model sonnet --trust-plugin --no-publish --max-cost-usd 20 --allow-tools Bash Write Agent Task
 ```
 
+Optional: the case with a shared check, with the plugin and without it. This gives the difference on that one check:
+
+```
+claude plugin eval plugins/combat-writing --ablation with-without --tag shared --judge-model sonnet --trust-plugin --no-publish --max-cost-usd 5 --allow-tools Bash Write Agent Task
+```
+
+- `--ablation` is always written out. On Claude Code 2.1.354, with none named, the runner adds the baseline arm by itself, which doubles the runs.
+- Expected cost, from the recorded run: about $8 for the first command ($7.66 then) and about $2 for the second. The tagged case cost $1.49 of the $7.66 with the plugin; a baseline run, of another case, cost $0.09 the one time it was measured. These are the runner's own counts at list price, on the models of those dates.
+- `--judge-model sonnet` sets the model that votes on the `llm` graders. The runner's default is its smallest model, and its own guidance asks for a larger one and for a judge that is not the model under test: on a session that runs on Sonnet, name another.
+- Each case runs once per arm. One run is one reading, not a rate; `--runs 3` gives the runner's usual three and costs three times as much.
+
 - `--allow-tools Bash Write Agent Task` is needed because the plugin's commands run its Node scripts, write the run folder, and start the seats as separate agents. Without it the child session cannot run the method and every case fails.
-- `--max-cost-usd 20` is the cost ceiling for the whole run (the ten cases together). The eval format has no per-case ceiling; the per-case bounds are the turn and time limits in each `prompt.md`. One sparring round is one read per seat; `date-after-cutoff` adds two final reads per seat; `start-at-battle`, `n-rewrite-to-every-seat`, `one-seat-line-only` and `picker-approval-before-packet` are one battle read per seat each. Expect several dollars per case at list price.
+- `--max-cost-usd` is the cost ceiling for the whole command. The runner checks it before it starts each case, so the last one started can end a little over it. The eval format has no per-case ceiling; the per-case bounds are the turn and time limits in each `prompt.md`. One sparring round is one read per seat; `date-after-cutoff` adds two final reads per seat; `start-at-battle`, `n-rewrite-to-every-seat`, `one-seat-line-only` and `picker-approval-before-packet` are one battle read per seat each.
 - `--case <glob>` runs one case. Results land in `evals/results/<timestamp>/`, which is ignored by git.
-- The cases need the same authentication as a normal Claude Code session. They are not part of CI.
-- `picker-approval-before-packet` asks for the AskUserQuestion tool in its `allowed_tools`. On Claude Code 2.1.322 the child session's tool list held no such tool with the case asking for it, so the approval dialog could not be opened there and the case cannot pass in that runner; it is kept for a runner that offers the tool (issue 204), and until then it lowers the suite's pass count by one for a cause that is the runner's.
+- The cases need the same authentication as a normal Claude Code session: signed in with a Claude plan, they run on that sign-in. A set `ANTHROPIC_API_KEY` is passed to each run, so unset it to stay on the plan. They are not part of CI.
+- `picker-approval-before-packet` asks for the AskUserQuestion tool in its `allowed_tools`. On Claude Code 2.1.322 the child session's tool list held no such tool with the case asking for it, so the approval dialog could not be opened there and the case cannot pass in that runner; it is kept for a runner that offers the tool (issue 204), and until then its failure is the runner's, and the case stays outside any total we quote.
 - The eval runner grants Bash to the child session only inside a sandbox. On Linux that needs `bubblewrap` and `socat` installed (`apt install bubblewrap socat`); on macOS the built-in sandbox serves. Without a sandbox the runner refuses the shell grant and every case fails before it starts. The cloud session that wrote these cases had no sandbox, so the cases were loaded and judged there but not run; the run above was on a Mac.
