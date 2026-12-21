@@ -404,7 +404,7 @@ What is built.
 - A run strategy made gives the host no "round just run" instruction (`hooks/show-result.js`, `CONTEXT_NO_ROUND`).
 - The short form is built from the crew state the record already holds, never found again in the record's text, and opens with the scoreboard, the crew line under it; the result hook cuts it from the scoreboard's head.
 - `scripts/inbox.js`, THE INBOX STEP in four skills: the ignore file before the first inbox file, and a free slug.
-- Battle reads `rerate` only among the option words that open the arguments (`lib.rerateAsked`, `--args` on `announce.js` and `packet.js`). The founder ruled it at 11:09 CST on 2026-12-21: "Best move: yes, the same rule for rerate.---yes"; it widens his "Only `rate`" of 2026-12-18 (RULINGS.md, its last entry).
+- Battle reads `rerate` only among the option words that open the arguments (`lib.rerateAsked`, `--args` on `announce.js` and `packet.js`). The founder ruled it at 11:09 CST on 2026-12-21: `rerate` takes the same rule as `rate`, which widens his ruling on `rate` of 2026-12-18 (RULINGS.md, its last entry).
 - The opener says it asked the browser to open the board until its process exits 0.
 - Speech removed from the build: `speak.js`, `tests/speak_check.js`, `voices.json`, the board's Read aloud controls, the voice menu and the session start's voice check; the board's policy carries `media-src 'none'`. The help, the skills and the method's departures name the computer's own read-aloud.
 - `/cw:champion shipped` records a link and opens nothing; `champion.js` refuses `--live`, `--status` and `--digest`; a page pasted under `page:` is still checked for canon; a line an earlier version logged reads as it was logged.
