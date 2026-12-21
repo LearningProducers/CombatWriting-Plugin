@@ -396,9 +396,9 @@ if(fs.existsSync(packetPath)){
   if(!oldText.equals(Buffer.from(packetText,'utf8'))){
     var keptPath=packetPath.replace(/\.packet\.md$/,'.packet.'+lib.sha256(oldText).slice(0,12)+'.md');
     if(!fs.existsSync(keptPath))fs.writeFileSync(keptPath,oldText,{flag:'wx'});
-    kept=path.relative(runDir,keptPath);
+    kept=lib.loggedPath(runDir,keptPath);
     var answerThere=packetPath.replace(/\.packet\.md$/,'.answer.md');
-    if(fs.existsSync(answerThere)&&fs.statSync(answerThere).isFile())answerBinding={answer:path.relative(runDir,answerThere),answer_sha256:lib.sha256(fs.readFileSync(answerThere)),answer_packet_sha256:lib.sha256(oldText)};
+    if(fs.existsSync(answerThere)&&fs.statSync(answerThere).isFile())answerBinding={answer:lib.loggedPath(runDir,answerThere),answer_sha256:lib.sha256(fs.readFileSync(answerThere)),answer_packet_sha256:lib.sha256(oldText)};
   }
 }
 fs.writeFileSync(packetPath,packetText);
@@ -410,7 +410,7 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   contract:contract,rerate:rerate,rate_by:rerate?(args.rerate===true||args.rate===true?'flag':'option word'):null,shares:shares,sections:sections,prompted:prompted,rewrite:rewrite,first_round:firstRound,pass:crewPass?'crew':null,links_unread:linked,
   // The fence mark of this build, beside the hash of the bytes it wrote: the flip check reads the mark here and never
   // from the packet's text, where a brief, a reader's page or a prompt can state another (lib.packetMarkOf).
-  file:path.relative(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),mark:mark,kept:kept,
+  file:lib.loggedPath(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),mark:mark,kept:kept,
   answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,draft:draftName,draft_sha256:lib.sha256(fs.readFileSync(path.join(runDir,draftName))),draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
   // The person's whole text for the round (Astra's rating of e447d34, finding 2): the second pass carries it whole;
   // the round line on the board and the record shows its first paragraph.

@@ -272,6 +272,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/inbox_check.js` | THE INBOX STEP: the ignore file before the first inbox file, a free slug before the first save, held so that calls made at once get one each, the same words in the four skills |
 | `tests/key_route_check.js` | where a key comes from, as the shipped files and the public pages say it: a provider's key name stands beside the key file or a word that it is not read, a sentence on an environment variable names one the code reads, and the configure command is the bare one the add-on prints |
 | `tests/known_limits_check.js` | `docs/known-limits.md`: the bug bar, the scope, and every limit naming the test that pins it by id or the PLAN.md Part that records its decision |
+| `tests/logged_path_check.js` | a path in a run's log carries forward slashes on every system: the same run made as it is and under Node's `path.win32`, with one log and one record; a stand-in for Windows' paths alone, no run on Windows |
 | `tests/license_check.js` | the right license header on every file by path |
 | `tests/lists_check.js` | the board shows the numbers a seat wrote, blank lines between the items or not |
 | `tests/live_all.js` | not in CI: the five live proofs in one command; when all five pass on one Claude Code version it prints the record line `tests/proved_check.js` reads, the version, the hash of the hook files and the date |

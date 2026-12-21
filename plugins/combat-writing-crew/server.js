@@ -337,7 +337,7 @@ function answer(args){
   var systemPrompt=systemPromptFor(read,seat,rules);
   var budget=lib.budgetFor(provider,systemPrompt,packet);
   if(!budget.ok){
-    lib.appendLog(runDir,{event:'crew.refused',round:round,seat:seatId,read:read,provider:provider.id,model:seat.model,file:path.relative(runDir,packetPath),input_tokens:budget.input,reason:budget.message});
+    lib.appendLog(runDir,{event:'crew.refused',round:round,seat:seatId,read:read,provider:provider.id,model:seat.model,file:lib.loggedPath(runDir,packetPath),input_tokens:budget.input,reason:budget.message});
     return Promise.resolve({ok:false,seat:seatId,missing:true,reason:budget.message});
   }
   var qk=lib.windowKey(provider,seat);
@@ -349,13 +349,13 @@ function answer(args){
         // The provider's per-minute output limit is itself under what the packet's cap needs: missing, with the numbers.
         var c=out.output_cap;
         var capReason=lib.capRefusalReason(provider.name,c.limit,c.cap_words,c.needed);
-        lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,model_requested:seat.model,file:path.relative(runDir,packetPath),status:res.status,waited_ms:out.waited_ms,output_cap:c,reason:capReason});
+        lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,model_requested:seat.model,file:lib.loggedPath(runDir,packetPath),status:res.status,waited_ms:out.waited_ms,output_cap:c,reason:capReason});
         return {ok:false,seat:seatId,missing:true,output_cap:c,reason:capReason+'.'};
       }
       if(res.status!==200){
         var msg=lib.errorLine(res.json&&res.json.error&&res.json.error.message?res.json.error.message:(res.text||'').slice(0,200));
         var reason='HTTP '+res.status+(msg?': '+msg:'')+(res.status===429?(out.max_tokens_lowered?' (still refused after max_tokens was lowered to '+out.max_tokens_lowered.to+')':' (rate limit still hit after waiting)'):res.status===413?' (payload too large for the provider)':res.status===401?' (the key was refused)':'');
-        lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,model_requested:seat.model,file:path.relative(runDir,packetPath),status:res.status,waited_ms:out.waited_ms,max_tokens_lowered:out.max_tokens_lowered||null,reason:reason});
+        lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,model_requested:seat.model,file:lib.loggedPath(runDir,packetPath),status:res.status,waited_ms:out.waited_ms,max_tokens_lowered:out.max_tokens_lowered||null,reason:reason});
         return {ok:false,seat:seatId,missing:true,reason:reason+'. The seat is missing this round.'};
       }
       var choice=res.json&&res.json.choices&&res.json.choices[0];
@@ -380,7 +380,7 @@ function answer(args){
       var stopped=lib.stoppedBy(finish,out.max_tokens,usage.completion_tokens,out.max_tokens_lowered);
       if(!text.trim()){
         var emptyReason='empty reply'+(stopped?' (the provider stopped it at '+stopped.at.toLocaleString('en-US')+' output tokens before any text)':'');
-        lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,model_requested:seat.model,model_returned:returned,file:path.relative(runDir,packetPath),finish_reason:finish,max_tokens_lowered:out.max_tokens_lowered||null,reason:emptyReason});
+        lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,model_requested:seat.model,model_returned:returned,file:lib.loggedPath(runDir,packetPath),finish_reason:finish,max_tokens_lowered:out.max_tokens_lowered||null,reason:emptyReason});
         return {ok:false,seat:seatId,missing:true,reason:'the provider returned an '+emptyReason+'. The seat is missing this round.'};
       }
       // A reply that repeats a key the add-on holds (a provider, or a proxy before it, echoing the request): the answer is a file
@@ -404,7 +404,7 @@ function answer(args){
       }
       lib.appendLog(runDir,{event:'crew.answered',round:round,seat:seatId,provider:provider.id,served_by:provider.name,company:seat.company,
         model_requested:requested,model_returned:returned,model_changed:!!(returned&&returned!==requested),model_refused:modelRefused,model_source:'API response model field',
-        file:path.relative(runDir,answerPath),answer_sha256:crypto.createHash('sha256').update(written).digest('hex'),packet:path.relative(runDir,packetPath),read:read,retry_note:note||null,
+        file:lib.loggedPath(runDir,answerPath),answer_sha256:crypto.createHash('sha256').update(written).digest('hex'),packet:lib.loggedPath(runDir,packetPath),read:read,retry_note:note||null,
         word_cap:rules.cap,contract:read==='rating'?rules.contract:read,truncated:truncated,finish_reason:finish,stopped:stopped,
         input_tokens_estimated:budget.input,reservation:budget.reservation,max_tokens_lowered:out.max_tokens_lowered||null,
         usage:usage,

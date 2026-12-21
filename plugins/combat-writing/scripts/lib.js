@@ -875,6 +875,9 @@ function refuseFileRoot(root){ if(fs.existsSync(root)&&!fs.statSync(root).isDire
 function sha256(buf){ return crypto.createHash('sha256').update(buf).digest('hex'); }
 function readText(p){ return fs.readFileSync(p,'utf8'); }
 
+// A path as a run's log holds it: from the run folder, with forward slashes on every system, because each reader of the log
+// compares it with one written that way. On Windows path.relative gives backslashes. `p` is the path module, for the test.
+function loggedPath(runDir,file,p){ p=p||path; return p.relative(runDir,file).split(p.sep).join('/'); }
 function appendLog(runDir,obj){
   var line=JSON.stringify(Object.assign({ts:new Date().toISOString()},obj));
   fs.appendFileSync(path.join(runDir,'log.jsonl'),line+'\n');
@@ -1850,7 +1853,7 @@ function crewPassRead(runDir,round,seatId,log){
   var logged=null;
   for(var i=log.length-1;i>=0;i--){var e=log[i];if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.contract==='crew'){logged=e;break;}}
   var check=checkAnswer(text,capInForce(runDir,round,p,logged,log),'crew');
-  return {ok:check.ok,reasons:check.reasons,text:text.trimEnd(),words:wordCount(text),file:path.join('rounds',round,seatId+'.crew.answer.md'),truncated:truncationOf(log,seatId,round,'crew',sha256(bytes))};
+  return {ok:check.ok,reasons:check.reasons,text:text.trimEnd(),words:wordCount(text),file:'rounds/'+round+'/'+seatId+'.crew.answer.md',truncated:truncationOf(log,seatId,round,'crew',sha256(bytes))};
 }
 
 // The seat's own latest sound answer in any earlier non-final round, rated or not: its earlier turn.
@@ -1953,10 +1956,10 @@ function packetFor(runDir,round,seatId,log){
   if(!fs.existsSync(p))return null;
   var text=readText(p), sha=sha256(Buffer.from(text,'utf8'));
   var bound=boundPacketSha(runDir,round,seatId+'.answer.md',log);
-  if(!bound||bound===sha)return {text:text,file:path.join('rounds',round,seatId+'.packet.md'),kept:false};
+  if(!bound||bound===sha)return {text:text,file:'rounds/'+round+'/'+seatId+'.packet.md',kept:false};
   var k=path.join(runDir,'rounds',round,seatId+'.packet.'+bound.slice(0,12)+'.md');
-  if(fs.existsSync(k)){ var kt=readText(k); if(sha256(Buffer.from(kt,'utf8'))===bound)return {text:kt,file:path.join('rounds',round,path.basename(k)),kept:true}; }
-  return {unverified:true,file:path.join('rounds',round,seatId+'.packet.md')};
+  if(fs.existsSync(k)){ var kt=readText(k); if(sha256(Buffer.from(kt,'utf8'))===bound)return {text:kt,file:'rounds/'+round+'/'+path.basename(k),kept:true}; }
+  return {unverified:true,file:'rounds/'+round+'/'+seatId+'.packet.md'};
 }
 // The earlier rating a seat's change is shown against: the number its packet stated (the build's own_rating_was), else
 // the seat's latest earlier rating on file. Code shows the two numbers and judges nothing between them.
@@ -2450,7 +2453,7 @@ function missingWhy(reason){ return reason?'Why: '+reason+(/[.!?]$/.test(reason)
 // changed; rating is the number or null (a 7 is a failed read, so a rating here is always a sound
 // one); text is the scoreboard cell's word.
 function roundCell(runDir,seat,round,seats,log){
-  var rel=path.join('rounds',round,seat.id+'.answer.md'), p=path.join(runDir,rel);
+  var rel='rounds/'+round+'/'+seat.id+'.answer.md', p=path.join(runDir,rel);
   var q=path.join(runDir,'rounds',round,seat.id+'.question.md');
   var note=fs.existsSync(q)?readText(q).trim():null;
   var asked=wasAsked(runDir,round,seat.id,log);
@@ -2486,7 +2489,7 @@ function roundCell(runDir,seat,round,seats,log){
 function finalCell(runDir,seat,round,log){
   var out={};
   ['sn','redflag'].forEach(function(c){
-    var rel=path.join('rounds',round,seat.id+'.'+c+'.answer.md'), p=path.join(runDir,rel);
+    var rel='rounds/'+round+'/'+seat.id+'.'+c+'.answer.md', p=path.join(runDir,rel);
     // A read no packet asked for is not asked, file or no file: a stray file is never scored.
     if(!finalAsked(log,round,seat.id,c)){ out[c]={missing:true,notAsked:true,ok:false,value:null,reasons:[],truncated:null,stopped:null,reason:null,file:null,words:0,answer:null}; return; }
     if(!fs.existsSync(p)){ out[c]={missing:true,ok:false,value:null,reasons:[],truncated:null,stopped:null,reason:missingReason(log,seat.id,round,c),file:null,words:0,answer:null}; return; }
@@ -2621,7 +2624,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,startMismatch:startMismatch,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,
   MAX_FRESH_READERS:MAX_FRESH_READERS,READERS_FILE:READERS_FILE,READERS_REL:READERS_REL,freshReaders:freshReaders,crewAloneWords:crewAloneWords,readersPicksPath:readersPicksPath,readReaderPicks:readReaderPicks,
   PICKER_FILE:PICKER_FILE,PICKER_REL:PICKER_REL,PICKER_OPTION:PICKER_OPTION,PICKER_ON_CMD:PICKER_ON_CMD,pickerPath:pickerPath,readPicker:readPicker,projectOfRun:projectOfRun,
-  parseArgs:parseArgs,die:die,sha256:sha256,readText:readText,holdSeats:holdSeats,isSeatName:isSeatName,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,appendLog:appendLog,readLog:readLog,logDamage:logDamage,logDamageLine:logDamageLine,readSeats:readSeats,isFreshReader:isFreshReader,isPaddedSeat:isPaddedSeat,seatLabel:seatLabel,seatShortName:seatShortName,seatKey:seatKey,askedIn:askedIn,wasAsked:wasAsked,nameSources:nameSources,
+  parseArgs:parseArgs,die:die,sha256:sha256,readText:readText,holdSeats:holdSeats,isSeatName:isSeatName,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,appendLog:appendLog,loggedPath:loggedPath,readLog:readLog,logDamage:logDamage,logDamageLine:logDamageLine,readSeats:readSeats,isFreshReader:isFreshReader,isPaddedSeat:isPaddedSeat,seatLabel:seatLabel,seatShortName:seatShortName,seatKey:seatKey,askedIn:askedIn,wasAsked:wasAsked,nameSources:nameSources,
   listDrafts:listDrafts,draftNumber:draftNumber,latestDraft:latestDraft,listNumbered:listNumbered,listCanons:listCanons,latestCanon:latestCanon,publishNew:publishNew,stageWhole:stageWhole,replaceStaged:replaceStaged,listRounds:listRounds,roundKind:roundKind,isFinalRound:isFinalRound,previousRound:previousRound,
   GITIGNORE_FILE:GITIGNORE_FILE,GITIGNORE_LINES:GITIGNORE_LINES,GITIGNORE_LINE:GITIGNORE_LINE,inGitRepo:inGitRepo,writeGitignore:writeGitignore,
   BRIEFS_DIR:BRIEFS_DIR,BRIEFS_DIR_REL:BRIEFS_DIR_REL,BRIEF_NAME_RE:BRIEF_NAME_RE,briefsDir:briefsDir,briefNamePath:briefNamePath,isBriefName:isBriefName,listBriefs:listBriefs,briefFirstLine:briefFirstLine,briefNameKeptLine:briefNameKeptLine,
