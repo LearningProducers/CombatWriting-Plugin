@@ -3,7 +3,9 @@
 # reopened or synchronized (ruled 2026-10-14): the body must carry the four sections,
 # WHAT CHANGED, WHY, HOW IT WAS TESTED and WHAT COULD BREAK, each with text under it.
 # The check is .github/scripts/pr-body.js, pinned by tests/pr_body_check.js; it names
-# each section that is missing or empty. Because it reruns on `edited`, fixing the body
+# each section that is missing or empty. The same script holds the publish wall (lpi-ops
+# card 1201): a quote of the owner's own words or a reader's answer only with
+# `Publish: lpi-ops #<N>` as the body's first line; its header says what it reads. Because it reruns on `edited`, fixing the body
 # in GitHub's editor turns the check green with no push.
 #
 # The workflow grants the token nothing (`permissions: {}`): the body comes from the event

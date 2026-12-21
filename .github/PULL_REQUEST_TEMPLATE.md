@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
-<!-- Fill the four sections in plain words. The hints are comments: they do not count as text, so a section left as it is fails the pr-body check, naming the section. Keep or delete the hints. -->
+<!-- Fill the four sections in plain words. The hints are comments: they do not count as text, so a section left as it is fails the pr-body check, naming the section. Keep or delete the hints. A quote of the owner's own words, a rating line or a reader's answer is refused unless the body's first line is exactly Publish: lpi-ops #<N>, for the card his word was given for. -->
 
 ## WHAT CHANGED
 
