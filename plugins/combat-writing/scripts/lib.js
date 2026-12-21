@@ -69,6 +69,9 @@ function nameAndCompany(text){
   return {model:t.slice(0,open-1),company:company,served_by:served};
 }
 function crewOnlyLine(round,failed){ return 'This seat\'s first pass in round '+round+(failed?' failed its contract and is not carried':' gave no answer')+'. Nothing stands in for it. What follows is its second pass alone, written after it read the other seats.'; }
+// The line over an answer from before the round a packet reads: that round was not put to its seat (latestAskedAnswer).
+function olderAnswerLine(round,from,draft){ return 'Round '+round+' was not put to this seat. This is its latest answer, from round '+from+(draft?', written about '+draft:'')+'.'; }
+var OLDER_ANSWER_RE=/^Round \d\d-[a-z][a-z0-9-]* was not put to this seat\. This is its latest answer, from round (\d\d-[a-z][a-z0-9-]*)[,.]/;
 var CREW_ONLY_RE=/^This seat's first pass in round \d\d-[a-z][a-z0-9-]* (?:failed its contract and is not carried|gave no answer)\. Nothing stands in for it\. What follows is its second pass alone/;
 // The heading over a second pass in the record and on the board: the model named when it is not the one that
 // wrote the answer over it.
@@ -1425,6 +1428,12 @@ function previousRound(runDir,beforeRound){
   }
   return null;
 }
+// A seat's answer in the latest round before `beforeRound` that was put to it, as roundAnswers gives it (a failed read
+// stays failed, and nothing older is taken in its place), or null when no round was ever put to it.
+function latestAskedAnswer(runDir,seat,beforeRound){
+  for(var r=previousRound(runDir,beforeRound);r;r=previousRound(runDir,r)){ var a=roundAnswers(runDir,r,[seat])[0]; if(!a.notAsked)return a; }
+  return null;
+}
 // Note: previousRound counts any answer file, sound or failed, so a round where every
 // seat failed is still the round read; its packets then list every seat as a failed read.
 
@@ -1613,7 +1622,7 @@ function rewriteCopy(runDir,round,seatId,text,seats,log){
     ev.carried.forEach(function(c){
       if(!c.id||c.id===seatId)return;
       var cut=c.text.indexOf('\n\n'+CREW_PASS_HEADING+'\n\n');
-      measure(c.id,ev.readsRound||round,cut>=0?c.text.slice(0,cut):c.text,headModel(c.label));
+      measure(c.id,c.round||ev.readsRound||round,cut>=0?c.text.slice(0,cut):c.text,headModel(c.label));
     });
     return best;
   }
@@ -1898,7 +1907,7 @@ function packetCarried(text,mark){
     if(!mark)return null;
   }
   var out={shares:false,readsRound:null,carried:[],earlier:null,marked:marked};
-  var inFence=false, inCarried=false, label=null, capture=null, crewOnly=false, entry=null;
+  var inFence=false, inCarried=false, label=null, capture=null, crewOnly=false, entry=null, from=null;
   var fence=new RegExp('^=== (?:'+Object.keys(FENCES).map(function(k){return FENCES[k];}).join('|')+') (BEGIN|END) '+mark.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' ===$');
   lines.forEach(function(l){
     var f=fence.exec(l);
@@ -1908,7 +1917,7 @@ function packetCarried(text,mark){
         inFence=false;
         if(capture){
           var body=capture.join('\n');
-          if(!entry){ entry={label:label,id:(/, (seat-\d+)$/.exec(label)||[])[1]||null,text:body,crewOnly:crewOnly}; out.carried.push(entry); }
+          if(!entry){ entry={label:label,id:(/, (seat-\d+)$/.exec(label)||[])[1]||null,text:body,crewOnly:crewOnly}; if(from)entry.round=from; out.carried.push(entry); }
           else if(!entry.crewOnly&&entry.text.indexOf('\n\n'+CREW_PASS_HEADING+'\n\n')<0)entry.text=entry.text.trimEnd()+'\n\n'+CREW_PASS_HEADING+'\n\n'+body;
           capture=null;
         }
@@ -1917,10 +1926,11 @@ function packetCarried(text,mark){
     }
     if(inFence){ if(capture)capture.push(l); return; }
     if(inCarried&&label&&CREW_ONLY_RE.test(l)){ crewOnly=true; if(entry)entry.crewOnly=true; return; }
+    if(inCarried&&label&&(m=OLDER_ANSWER_RE.exec(l))){ from=m[1]; return; }
     var h=CARRIED_HEADING_RE.exec(l);
     if(h){ inCarried=true; out.shares=true; out.readsRound=h[1]||null; return; }
     if(/^## /.test(l)){ inCarried=false; label=null; crewOnly=false; entry=null; return; }
-    if(inCarried&&/^### /.test(l)){ label=/ — (failed read|not asked|missing)$/.test(l)?null:l.slice(4); crewOnly=false; entry=null; return; }
+    if(inCarried&&/^### /.test(l)){ label=/ — (failed read|not asked|missing)$/.test(l)?null:l.slice(4); crewOnly=false; entry=null; from=null; return; }
     var r=/^Your latest rating was (\d+)\/10, in round (\d\d-[a-z][a-z0-9-]*)\./.exec(l);
     if(r)out.earlier={rating:parseInt(r[1],10),round:r[2]};
   });
@@ -2595,7 +2605,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   statusLive:statusLive,
   draftChangedSince:draftChangedSince,
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
-  DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,nameAndCompany:nameAndCompany,crewOnlyLine:crewOnlyLine,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
+  DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,nameAndCompany:nameAndCompany,crewOnlyLine:crewOnlyLine,olderAnswerLine:olderAnswerLine,latestAskedAnswer:latestAskedAnswer,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,
   DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
   SIGNAL_LINE:SIGNAL_LINE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,
