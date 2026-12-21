@@ -249,7 +249,7 @@ Beside the scripts: `skills/combat-writing/SKILL.md`, the method as the host run
 
 ## 7. The checks
 
-One command runs everything CI runs: `node tests/run_all.js` from the repository root (the plugin's tests, then the screen's through uv, then `claude plugin validate --strict` on three folders). Exit 0 is a pass. CI runs the same on every pull request and adds the version-bump gate; `pr-body.yml` holds every pull request to the four sections.
+One command runs everything CI runs: `node tests/run_all.js` from the repository root (the plugin's tests, then the screen's through uv, then `claude plugin validate --strict` on three folders). Exit 0 is a pass. CI runs the same on every pull request and adds the version-bump gate; `pr-body.yml` holds every pull request to the four sections and to the publish wall: a quote of the owner's words or a reader's answer only with `Publish: lpi-ops #<N>` as the body's first line.
 
 | Check | What it pins |
 |---|---|
@@ -296,7 +296,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/plan_check.js` | where each part of the plan is read: Parts 1 to 90 in the first archive file, Parts 91 to 140 in the second, Parts 141 to 170 in the third, the last two held to a hash of the bytes that moved, Part 171 onward in the plan; no part in two files |
 | `tests/proved_check.js` | the record of the last pass of the five live proofs, `tests/live-proofs.json`, the hash of the hook files as they stand and the version constants held to each other, so a hook file changed since the recorded pass fails the run before a release, `--release`, and is a NOTE line on CI's run with no flag; the hash covers every file the hooks load at run time, measured from `hooks/hooks.json` by the require graph, `scripts/lib.js`, `markdown.js` and `render-record.js` among them, and fails when one is missing from it; the hash is one anyone can compute, so the check holds the record to the files and cannot show that the five ran (`docs/directory-checklist.md`, the live proofs) |
 | `tests/provenance_check.js` | the shipped folders carry the rule, never the ruling: no "ruled", no "founder" outside the credit line |
-| `tests/pr_body_check.js` | the four-section gate script |
+| `tests/pr_body_check.js` | the four-section gate script and its publish wall |
 | `tests/rate_word_check.js` | `rate` read by code from the command's option words, never from the draft |
 | `tests/rating_contract_check.js` | `RATING: X/10` when asked, 7 forbidden, the first line read for form and the cap, never for what the words say |
 | `tests/reader_check.js` | the reader rides in the run, not in the project's brief |
