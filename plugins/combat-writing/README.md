@@ -108,7 +108,7 @@ Keep an insight:
 Insight recorded 2026-12-12 in combat-writing/insight-vault.md: a cold ask to a library says what it costs before anything else
 ```
 
-The crew is two fresh readers, never the assistant you talk to: the first sits on the model of your own session and the other on the second most capable model that the host's agent tool offers, never by the order of the list; the model each fresh reader started on is measured, from the start call, and shown under its answer when it differs. One model offered: one reader. No agent tool: the host alone. The seats cannot open a link.
+The crew is two fresh readers, never the assistant you talk to: the first on your own session's model, the other on the second most capable model the agent tool offers, never by the order of the list; the model each fresh reader started on is measured, from the start call, and shown under its answer when it differs. One model offered: one reader. No agent tool: the host alone. The seats cannot open a link.
 
 ## Commands
 
