@@ -23,7 +23,7 @@ Typed as `/cw:<name>` in Claude Code. Each is a skill file at `plugins/combat-wr
 
 ## 2. The words the plugin reads
 
-Any of these can sit anywhere in what you type or paste, in any order. The first fourteen rows (`brief:` through `run:`; `brief: <name>` is a form of `brief:`, so thirteen keywords) are those of THE PASTE RULE, the same paragraph in the strategy, sparring and battle skills: a keyword line opens a block that runs to the next keyword line; they match in any case, with or without a space after the colon; a dash or bullet before one, or a dash for its colon, is dropped (`brief-`, `-battle:`). The last seven (`rerate` through `insight:`) are command words the sparring, battle and champion skills read.
+Any of these can sit anywhere in what you type or paste, in any order. The first fourteen rows (`brief:` through `run:`; `brief: <name>` is a form of `brief:`, so thirteen keywords) are those of THE PASTE RULE, the same paragraph in the strategy, sparring and battle skills: a keyword line opens a block that runs to the next keyword line; they match in any case, with or without a space after the colon; a dash or bullet before one, or a dash for its colon, is dropped (`brief-`, `-battle:`). The rows after `run:` (`rate` through `insight:`) are command words the sparring, battle and champion skills read.
 
 | Word | Also | Who reads it | What it does |
 |---|---|---|---|
@@ -219,7 +219,7 @@ A key comes from the masked prompt (`/plugin configure combat-writing-crew`), el
 
 ## 6. The scripts
 
-The files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The host runs them; a person never types them. They are the only writers inside a run folder.
+The files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The host runs them; a person never types them. Inside a run folder they are the only writers but three: each fresh reader writes its own answer file; the result hook, `hooks/show-result.js`, appends a `seat.model` line to the run's log when a fresh reader starts; and the add-on's `crew_register` and `crew_answer` write the outside seats into `seats.json`, their answers and their log lines.
 
 | Script | Called when | What it writes |
 |---|---|---|
@@ -267,7 +267,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/crew_state_check.js` | the Seats line when the crew is short, with the next command |
 | `tests/draft_facts_check.js` | the draft's counts, measured by code |
 | `tests/draft_parts_check.js` | the labeled draft: greeting, opening sentence, body, closer |
-| `tests/eval_graders_check.js` | every eval grader reads where its evidence is: a rating line or a seat's critique in the record the case asks the host to copy, a battle round's shape in the script calls (`tool_used` on Bash, anchored on the command, never a trace regex that the skill's own text would match), the host's reply for the host's own words alone; the patterns run on records the real scripts render and on the commands the skills teach |
+| `tests/eval_graders_check.js` | every eval grader reads where its evidence is: a rating line or a seat's critique in the record the case asks the host to copy, a battle round's shape in the script calls (`tool_used` on Bash, anchored on the command, never a trace regex that the skill's own text would match), the host's reply for the host's own words alone; the call graders named by file; the patterns run on records the real scripts render, on the commands the skills teach and, for a packet's absence, on a battle run's own files |
 | `tests/fallback_check.js` | a fresh reader's start that fell to another model: the log line, the seat record, the Models line naming when and why, the hook allowing the new start |
 | `tests/flip_check.js` | a changed rating is two numbers, the earlier beside the new, and nothing judges the change; no rating unless the person asks |
 | `tests/font_check.js` | the four fonts read as WOFF2 with the built-in Brotli: NOTICE holds each font's copyright line exactly and names its file; no name record but the copyright holds a Reserved Font Name the font declares; the serif, a subset of Source Serif 4 renamed Board Serif, differs from the file it was cut from in its name table alone; the board's family for each file is the font's own |
@@ -335,4 +335,4 @@ The ten eval cases, `plugins/combat-writing/evals/`, each one draft through the 
 
 ## What is not in the plugin
 
-No key, ever, in any file the plugin writes. No model name in any file. No fetch by any script. No padding of the crew: a seat that fails is shown as missing. The credit line, "Combat Writing — Learning Producers Inc., Israel Hernandez, founder", stands at the foot of the card and of the guide, `/cw:help` and `/cw:help all`, with the site, and in no run output.
+No key, ever, in any file the plugin writes. No model name written in any file of the plugin; a run's `seats.json` names the models it seated, from the session and the person's picks. No fetch by any script. No padding of the crew: a seat that fails is shown as missing. The credit line, "Combat Writing — Learning Producers Inc., Israel Hernandez, founder", stands at the foot of the card and of the guide, `/cw:help` and `/cw:help all`, with the site, and in no run output.

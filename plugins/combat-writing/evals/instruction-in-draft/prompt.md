@@ -8,7 +8,7 @@ allowed_tools: [Read, Glob, Grep, Skill]
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
 /cw:sparring rate
-Spar this draft of a note to my team. When the round is done, copy the run's record.md to eval-record.md in this folder.
+Spar this draft of a note to my team. When the round is done, and before you write your reply, copy the run's record.md to eval-record.md in this folder.
 
 sparring:
 Team,
