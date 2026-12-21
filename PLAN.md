@@ -316,4 +316,19 @@ What the page is. One procedure, in nine sections, for taking a candidate of `cw
 
 Why. The outside audit of the release candidate (pull request 290) asked for the page before a submission.
 
-Delivers: `docs/release-runbook.md` (pull request 291), this Part. Owed: a line naming the page in `CLAUDE.md`'s Layout section. Status: the page merged; this Part open in the draft pull request from `claude/lpi-ops-625-hook-load-hash`.
+Delivers: `docs/release-runbook.md` (pull request 291), this Part. The line it owed in `CLAUDE.md`'s Layout section is dropped: the Part that deletes that section, after it, says why. Status: the page merged; this Part open in the draft pull request from `claude/lpi-ops-625-hook-load-hash`.
+
+## Part 180 — CLAUDE.md loses its Layout section (no version)
+
+Lpi-ops card 625. Pull request 291 owed a line naming `docs/release-runbook.md` in `CLAUDE.md`'s Layout section. The founder dropped the line (lpi-ops #625, note 7902650362) and, on 2026-12-21 in the build window, ordered the section itself deleted with the test checks that read it. A list of files kept by hand beside the tree goes stale with every file added; the tree is its own list, and `docs/plugin-map.md` holds the measured rows, pinned by `tests/map_check.js`.
+
+What is built.
+- `CLAUDE.md`: the section from `## Layout` to `## Licensing by path` is gone, 51 lines: the file tree and the paragraph under it. No other line changes.
+- The checks that read it. Deleting the section alone turned seven tests red (measured on a copy with main's tests); the desk had named two. A check that read the section and nothing else is deleted: `readers_check` (`seats.js` in the layout), `truth_pages_check` (`hooks/no-node.json` in the layout), and `rulings_check`'s four layout lines (`PRIVACY.md`, `SUPPORT.md`, the icon, `PLAN_ARCHIVE_2.md`). A check that also held other text loses its layout clause alone and keeps the rest: `budget_check` (the writer, the two kinds of line, the ruling), `briefs_check` (the sixth write location and command), `runs_check` (the seventh command and the Next picker bullet), `truth_pages_check` (the add-on not submitted, said in the opening), and `approval_check` (no count of the eval cases in either file).
+- Part 179's owed line is marked dropped.
+
+The loss, named. No test now holds that `CLAUDE.md` names each script, hook and top-level file; nothing else in it was read by those clauses. The map page's rows stay pinned to the folders.
+
+Number. Pull requests 295 and 296 also write a Part 180 on this base, because `plan_check` refuses a gap; the ones that merge later take the next numbers.
+
+Delivers: `CLAUDE.md`, `tests/readers_check.js`, `tests/budget_check.js`, `tests/briefs_check.js`, `tests/runs_check.js`, `tests/rulings_check.js`, `tests/truth_pages_check.js`, `tests/approval_check.js`, this Part. Status: built on 2026-12-21 on `claude/lpi-ops-625-drop-layout`; `node tests/run_all.js` gave 72 passed, 0 failed, 0 skipped.

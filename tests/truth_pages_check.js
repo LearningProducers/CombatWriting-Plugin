@@ -339,13 +339,12 @@ check(/Git for Windows/.test(read(PLUGINS[0]+'/README.md').split('\n').filter(fu
 });
 var wall=read('CLAUDE.md');
 check(!/measured from the seat's own transcript/.test(wall)&&!/on every tool call it holds a fresh reader/.test(wall)&&!/to find a seat's transcript/.test(wall),'CLAUDE.md: still says the model is measured from a seat\'s transcript, or that the fence runs on every tool call; the result hook opens no transcript and the fence is matched (issue 255)');
-check(/not submitted to the Claude plugin directory/.test(wall)&&/on LPI's own marketplace, not submitted to the directory/.test(wall)&&!/second bundle (?:to be )?submitted/.test(wall)&&!/submitted to the Claude plugin directory as a second bundle/.test(wall),'CLAUDE.md: must say the add-on is not submitted to the Claude plugin directory, in its opening and in its layout');
+check(/not submitted to the Claude plugin directory/.test(wall)&&!/second bundle (?:to be )?submitted/.test(wall)&&!/submitted to the Claude plugin directory as a second bundle/.test(wall),'CLAUDE.md: must say the add-on is not submitted to the Claude plugin directory, in its opening');
 // The wall's new sentences on the hooks, each held by its own words (they stood on the head when these pins were
-// written, so these did not fail first): when the fence runs, where the model is read, the file printed with no Node,
+// written, so these did not fail first): when the fence runs, where the model is read,
 // and the five live proofs, each a file that exists.
 check(/before every Read, every Write and every start of an agent it holds a fresh reader/.test(wall)&&/each tool hook's command opens with a filter, behind which it asks whether `node` runs/.test(wall),'CLAUDE.md: must say the fence runs before every Read, every Write and every start of an agent, and that each tool hook\'s command opens with a filter, behind which it asks whether `node` runs');
 check(/measured from the start call, with no transcript read/.test(wall)&&/`tool_response\.resolvedModel`/.test(wall)&&/it opens no transcript and no file the host keeps of a session/.test(wall),'CLAUDE.md: must say the model a fresh reader started on is read from the start call, and that the hook opens no transcript');
-check(/hooks\/no-node\.json/.test(wall)&&exists(PLUGINS[0]+'/hooks/no-node.json'),'CLAUDE.md: its layout must name hooks/no-node.json, a file that exists');
 var liveNamed=((/\((\w+) exceptions: `tests\/live_all\.js`, which runs the other five, the live proofs[^)]*\)/.exec(wall)||[])[0]||'').match(/tests\/[a-z_]+_live\.js/g)||[];
 var liveOnDisk=fs.readdirSync(path.join(root,'tests')).filter(function(f){ return /_live\.js$/.test(f); }).map(function(f){ return 'tests/'+f; }).sort();
 check(/\(six exceptions: `tests\/live_all\.js`, which runs the other five, the live proofs/.test(wall)&&liveNamed.slice().sort().join()===liveOnDisk.join(),'CLAUDE.md: the test style must name the runner `tests/live_all.js` and the live proofs, five, each a file under tests/ and every one there; named '+liveNamed.join(', ')+'; on disk '+liveOnDisk.join(', '));

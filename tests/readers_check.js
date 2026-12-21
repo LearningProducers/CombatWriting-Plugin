@@ -273,7 +273,6 @@ Object.keys(docs).forEach(function(k){
 });
 check(!/one fresh reader plus/.test(rulings),'RULINGS.md: the one-reader sentence survives');
 check(/reversing the one-reader ruling of 2026-10-09/.test(rulings)&&/seventh write location/.test(rulings)&&/scripts\/seats\.js --set/.test(docs['CLAUDE.md']),'CLAUDE.md: seats.js --set; RULINGS.md (issues 224 and 226): the ruling and the seventh write location');
-check(/seats\.js/.test(docs['CLAUDE.md'].split('## Layout')[1]||''),'CLAUDE.md: seats.js in the layout');
 check(docs.method.split('## Where the plugin departs')[1]===docs['docs mirror'].split('## Where the plugin departs')[1],'method: the departures match the docs mirror');
 docs['plugin map']=read(path.join(root,'docs','plugin-map.md'));
 ['README.md','plugin README','method','docs mirror','plugin map'].forEach(function(k){
