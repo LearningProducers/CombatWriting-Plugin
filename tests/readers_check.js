@@ -240,9 +240,14 @@ check(/The crew is the two fresh readers\. Next:/.test(help),'help: the not-inst
   check(skill.indexOf('the first model your agent tool lists')<0,s+': the old seat-1 default is gone');
 });
 // Seat-2's default (issue 194): the sentence in every skill that states it; the list's order gone from every surface.
-var BY_RANK=/the second most capable model (?:your|the host's) agent tool offers, ranked by (?:you from what you know|the host from what it knows) of the models and never by the order of the list/;
+var BY_RANK=/the second most capable model (?:your|the host's) agent tool offers, ranked by (?:you from what you know|the host from what it knows) of the models(?:,| and) never by the order of the list/;
 var NO_MODEL=/when that is (?:this|the|your) session's own model, no model is passed/;
 var BY_LIST=/second model (?:your|the|your host's|the host's)(?: own)? (?:agent tool|host) lists|the second model your agent tool lists|in the (?:tool's|host's)(?: own)? order|returns it to the host's list|starts on the host's list|on the list's model/;
+// The rank is the model's capability alone: the four skills that seat a run say its cost never decides (the 12-19
+// eval run, start-at-battle: a host kept seat-2 on the session's model because the other "costs more").
+['battle','sparring','strategy','combat-writing'].forEach(function(s){
+  check(/never by the order of the list and never by its cost/.test(read(path.join(plugin,'skills',s,'SKILL.md'))),s+': seat-2\'s rank must say a model\'s cost never decides it');
+});
 ['battle','sparring','strategy','combat-writing','help'].forEach(function(s){
   var skill=read(path.join(plugin,'skills',s,'SKILL.md'));
   check(BY_RANK.test(skill)&&NO_MODEL.test(skill),s+': seat-2\'s default should be the second most capable model the tool offers, ranked and never by the list\'s order, with no model passed when that is the session\'s own');
