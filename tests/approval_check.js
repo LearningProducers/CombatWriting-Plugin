@@ -129,6 +129,7 @@ check(!/yes or no for rerate/i.test(map)&&/then one line for your text, shown ba
 // 6. What stands.
 // `rerate` is read among the option words that open the arguments (lib.rerateAsked); no skill may say it counts anywhere.
 check(/`rerate` among the option words that open the arguments/.test(battle),'battle: `rerate` counts among the option words that open the arguments');
+check(/^\| `rerate` \| among the option words that open the line, before any keyword \| battle \|/m.test(map),'docs/plugin-map.md: the `rerate` row says it counts among the opening option words alone');
 ['battle','combat-writing','help'].forEach(function(n){
   var t=read('plugins/combat-writing/skills/'+n+'/SKILL.md');
   check(!/`rerate` counts (?:wherever|anywhere)/.test(t)&&/`rerate` counts (?:among the option words that open the arguments|only at the start), before any keyword/.test(t),n+': says where `rerate` counts, the opening option words alone, as lib.rerateAsked reads it');
