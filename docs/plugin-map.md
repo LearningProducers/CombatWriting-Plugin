@@ -249,7 +249,7 @@ Beside the scripts: `skills/combat-writing/SKILL.md`, the method as the host run
 
 ## 7. The checks
 
-One command runs everything CI runs: `node tests/run_all.js` from the repository root (the plugin's tests, then the screen's through uv, then `claude plugin validate --strict` on three folders). Exit 0 is a pass. CI runs the same on every pull request and adds the version-bump gate; `pr-body.yml` holds every pull request to the four sections and to the publish wall: a quote of the owner's words or a reader's answer only with a `Publish: lpi-ops #<N>` line.
+One command runs everything CI runs: `node tests/run_all.js` from the repository root (the plugin's tests, then the screen's through uv, then `claude plugin validate --strict` on three folders). Exit 0 is a pass. CI runs the same on every pull request and adds the version-bump gate; `pr-body.yml` holds every pull request to the four sections and to the publish wall: a quote of the owner's words or a reader's answer only with `Publish: lpi-ops #<N>` as the body's first line.
 
 | Check | What it pins |
 |---|---|

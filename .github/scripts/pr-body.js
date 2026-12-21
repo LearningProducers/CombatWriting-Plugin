@@ -35,17 +35,16 @@
 // an outside reader's answer reach this public repository only on his word. The wall that
 // knows his words is the crew's own, on the machine that posts; it reads what he typed and
 // what outside readers answered, and none of that is ever in this repository. This half
-// reads the body alone, by shape, and refuses three shapes unless the body carries, outside
-// any HTML comment and any fenced block, a line of its own `Publish: lpi-ops #<N>` naming the card his word was
-// given for (the crew's wall checks that word for that card when the body is posted). The body is
-// read in order, as the page reads it: a fence closes only on a line holding its marker and
-// nothing else, the marker indented three spaces at most past a list item's content column (four
-// make it the fence's text), a fence opened inside a block quote or a list item is read there too,
-// a block quote inside a list item is a block quote, a comment marker inside a fence is the
-// fence's text, a marker inside a code span opens no comment and leaves the fences after it
-// fences, and an HTML comment that never closes is refused
-// with or without the line, because the page hides the rest of the body and the body still holds
-// it. The three shapes:
+// reads the body alone, by shape, and refuses three shapes unless the body's first line is
+// exactly `Publish: lpi-ops #<N>` (no indent, trailing spaces allowed, nothing else on it), naming
+// the card his word was given for (the crew's wall checks that word for that card when the body is
+// posted). The line counts there and nowhere else, so no fence, code block, list, quote or comment
+// can hold it. An HTML comment that never closes is refused with or without the line, because the
+// page hides the rest of the body and the body still holds it; a comment marker inside a fence or
+// a code span opens none. Blocks are read as the page reads them: a fence closes only on a line
+// holding its marker, indented three spaces at most past a list item's content column, a fence
+// opened inside a block quote or a list item is read there too, and a block quote inside a list
+// item is a block quote. The three shapes:
 //   - a quote of K (10) words or more attributed to him: "the founder", "the owner", his
 //     first name as the credit line in NOTICE gives it (so his full name and the possessive
 //     forms too), "his words" or "he said|wrote|typed|asked|ruled", in any case, with
@@ -88,7 +87,7 @@ function wantsUsage(argv, terminal) {
 }
 
 var K = 10;
-var PUBLISH_LINE = /^[ \t]*Publish:[ \t]*lpi-ops[ \t]*#[1-9][0-9]{0,5}[ \t]*$/m;
+var PUBLISH_LINE = /^Publish: lpi-ops #[1-9][0-9]{0,5}[ \t]*$/;
 var ATTRIBUTION = /(?<![\p{L}\p{N}])(?:the (?:founder|owner)|Israel|his (?:own )?words|he (?:said|wrote|typed|asked|ruled))(?![\p{L}\p{N}])/giu;
 var MARKS = /^[ \t]*(?:(?:>|[-*+]|[0-9]+[.)])[ \t]*)*`?/;
 var RATING_LINE = /^RATING:[ \t]*[0-9]+[ \t]*\/[ \t]*10(?![0-9])/i;
@@ -191,54 +190,41 @@ function blockAt(lines, i, cap) {
   return fenceAt(lines, i, cap);
 }
 
-// One pass over the body in reading order: a fenced block's lines are blanked, and an HTML
-// comment's text is blanked to its first closing --> (its line breaks kept). A fence opening inside
-// a comment is the comment's text, and a comment marker inside a fence is the fence's text, as the
-// page reads them. A marker inside a backtick code span opens no comment. Returns the lines and the
-// line (counted from 1) where a comment opens that never closes, else 0.
-function shownPass(lines) {
+// The line (counted from 1) where an HTML comment opens that never closes, else 0, read in order as
+// the page reads it: a comment marker inside a fence is the fence's text, a fence opening inside a
+// comment is the comment's text, and a marker inside a backtick code span opens no comment.
+function unclosedAt(lines) {
   var cur = lines.slice(), noClose = false;
   for (var i = 0; i < cur.length; i++) {
     var f = fenceAt(cur, i);
-    if (f) { for (var k = i; k < f.next && k < cur.length; k++) cur[k] = ''; i = f.next - 1; continue; }
-    // Nothing closes from here on: the first marker outside a code span and outside a fence is the
-    // one left open; the fences after a marker in a code span are still read as fences.
-    if (noClose) { if (cur[i].replace(/`[^`]*`/g, '').indexOf('<!--') >= 0) return { lines: cur, unclosed: i + 1 }; continue; }
+    if (f) { i = f.next - 1; continue; }
+    // Nothing closes from here on: the first marker outside a code span and a fence is the one left open.
+    if (noClose) { if (cur[i].replace(/`[^`]*`/g, '').indexOf('<!--') >= 0) return i + 1; continue; }
     var pos = 0;
     while ((pos = cur[i].indexOf('<!--', pos)) >= 0) {
       var j = i, from = pos + 4, end;
       while ((end = cur[j].indexOf('-->', from)) < 0 && j + 1 < cur.length) { j++; from = 0; }
       if (end < 0) {
         noClose = true;
-        if (cur[i].replace(/`[^`]*`/g, '').indexOf('<!--') >= 0) return { lines: cur, unclosed: i + 1 };
+        if (cur[i].replace(/`[^`]*`/g, '').indexOf('<!--') >= 0) return i + 1;
         break;
       }
-      var head = cur[i].slice(0, pos), rest = cur[j].slice(end + 3);
-      for (var k2 = i + 1; k2 < j; k2++) cur[k2] = '';
-      if (j === i) cur[i] = head + rest;
-      else { cur[i] = head; cur[j] = rest; i = j; pos = 0; }
+      if (j === i) cur[i] = cur[i].slice(0, pos) + cur[i].slice(end + 3);
+      else { cur[j] = cur[j].slice(end + 3); i = j; pos = 0; }
     }
   }
-  return { lines: cur, unclosed: 0 };
-}
-
-// The body as the page shows it, line for line: passes until nothing changes, so a comment cut in
-// two around another (`<!-<!-- -->-`) cannot leave a hidden line standing as if it showed.
-function shown(lines) {
-  var r = { lines: lines }, prev;
-  do { prev = r.lines.join('\n'); r = shownPass(r.lines); } while (r.lines.join('\n') !== prev);
-  return r;
+  return 0;
 }
 
 // The publish wall's problems with a body: an empty array when it passes.
 function publishProblems(body) {
   var raw = String(body || '').replace(/\r/g, '');
   var lines = raw.split('\n'), out = [], fenceEnd = -1;
-  var tail = ' Such words go out only on the owner\'s word: add the line "Publish: lpi-ops #<N>" for the card he gave it for, or take the words out.';
+  var tail = ' Such words go out only on the owner\'s word: make the body\'s first line "Publish: lpi-ops #<N>" for the card he gave it for, or take the words out.';
   // An HTML comment that never closes hides the rest of the page and leaves it in the body: refused, line or no line.
-  var vis = shown(lines), open = vis.unclosed;
+  var open = unclosedAt(lines);
   if (open) out.push('publish wall: line ' + open + ' opens an HTML comment that never closes, so the page hides what follows and the body still holds it. Close it with -->, or take it out.');
-  else if (PUBLISH_LINE.test(vis.lines.join('\n'))) return [];
+  else if (PUBLISH_LINE.test(lines[0])) return [];
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i], n = i + 1, a, hit = null, last = null, scan = null;
     ATTRIBUTION.lastIndex = 0;
