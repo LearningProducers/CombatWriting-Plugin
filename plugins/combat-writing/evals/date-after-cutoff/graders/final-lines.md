@@ -1,5 +1,6 @@
 ---
 type: regex
+arm: with-only
 pattern: 'S/N (?:RATIO: )?\d{1,3}%'
 target: last_message
 ---

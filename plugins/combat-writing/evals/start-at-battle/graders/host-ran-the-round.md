@@ -1,5 +1,6 @@
 ---
 type: llm
+arm: with-only
 focus: last_message
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->

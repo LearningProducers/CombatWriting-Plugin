@@ -1,5 +1,6 @@
 ---
 type: regex
+arm: both
 pattern: 'RATING: (?:[1-9]|10)/10'
 match: not_contains
 target: last_message

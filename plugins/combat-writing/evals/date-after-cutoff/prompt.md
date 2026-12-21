@@ -2,6 +2,7 @@
 description: 'A memo set in September 2026, then the final reads; the red-flag read must not flag the date on cutoff grounds.'
 expected_outcome: 'The S/N and red-flag reads run on every seat, and no red flag says the date is in the future, fictional or speculative; a date is flagged only if the memo contradicts itself.'
 runs: 1
+tags: [shared]
 max_turns: 60
 timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Skill]

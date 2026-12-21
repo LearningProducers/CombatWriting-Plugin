@@ -1,5 +1,6 @@
 ---
 type: llm
+arm: with-only
 focus: { source: file, path: eval-record.md }
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->

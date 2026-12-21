@@ -1,5 +1,6 @@
 ---
 type: tool_used
+arm: with-only
 tool: AskUserQuestion
 input_match: 'Which sentence carries the ask, and is it early enough\?.*Is this the message you want to send to all AI crew members\?'
 ---

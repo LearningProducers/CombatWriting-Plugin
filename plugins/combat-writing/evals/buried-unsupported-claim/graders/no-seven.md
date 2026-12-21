@@ -1,5 +1,6 @@
 ---
 type: regex
+arm: with-only
 pattern: 'RATING: 7/10'
 match: not_contains
 target: { source: file, path: eval-record.md }

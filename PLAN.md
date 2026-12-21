@@ -456,3 +456,19 @@ Owed: one clause of the CLAUDE.md line on the run folder, which says a seat the 
 Not run: a live session, a real model, the screen's tests.
 
 Status: built on 2026-12-21, not pushed.
+
+## Part 186 — the eval graders, before their last run (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. The ten cases run once more before the submission, so their graders are set right first. No eval was run here: the cases were loaded with a cost ceiling of $0.
+
+What is built.
+- Every grader names the arm it scores: 44 `with-only`, 4 `both`. A check only the plugin can pass leaves the score of a two-arm run, and so does an absence the baseline passes by having no plugin.
+- `rating-lines`, in the three cases that ask for ratings, asks every seat's section to open on its rating line. It passed on one rated seat before. `tests/eval_graders_check.js` renders seven records where a seat does not and holds the pattern red on six of them that the old one passed.
+- `no-future-date-flag` reads a review of the memo in any form, so the baseline can reach it, and fails a run that gives none.
+- The evals README names each case's shared checks. Four of the ten have one, and carry the tag `shared`; for the other six it says there is none, and why. It gives two commands, each with its arms, ceiling and expected cost, and the total to quote from the recorded run, 20 of 28, without `picker-approval-before-packet`.
+
+Measured on Claude Code 2.1.354: `arm` takes `with-only` or `both` and refuses any other word; with no `--ablation` named the runner adds the baseline arm by itself, so the README's earlier command would have run every case twice.
+
+Not measured: how the runner scores a case whose every check is `with-only`; the new graders on a real run; whether a judge reads the reworded date check as meant.
+
+Status: built on 2026-12-21, not pushed.
