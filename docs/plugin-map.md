@@ -78,7 +78,7 @@ Everything a run produces lands in your project, under `combat-writing/`, never 
 | Place | What | Written by |
 |---|---|---|
 | `combat-writing/runs/<date-time-slug>/` | one run: `draft.md` and any `draft-2.md`, `canon.md` once shipped, `brief.md`, `reader.md`, `seats.json`, `log.jsonl` (the source of truth), `record.md`, `board.html`, `state.json`, and `rounds/<nn>-<kind>/` with each seat's question, packet and answer | the scripts in section 6, and the add-on's two writing tools |
-| `combat-writing/inbox/` | every paste, whole, then cut into the draft, the brief, the reader, the questions and the champion entries | the host, before any script runs |
+| `combat-writing/inbox/` | every paste, whole, then cut into the draft, the brief, the reader, the questions and the champion entries; and one empty `<slug>.held` for each paste, which keeps its name from another paste and stays until you delete it | the host; the `.held` file, `inbox.js` before it |
 | `combat-writing/insight-vault.md` | every `insight:` across all runs, one file | `champion.js` |
 | `combat-writing/.gitignore` | the ignore file, by the rule under this table | `new-run.js`, once, inside a git repository |
 | `combat-writing/brief.md` | the project's unnamed brief and its dated updates | `new-run.js` from a `brief:`, `brief.js --update` |
@@ -219,7 +219,7 @@ The files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The
 |---|---|---|
 | `lib.js` | by every other script | nothing; the shared rules (the contract lines, the paste keywords, the draft's counts, the word caps, the bands) |
 | `markdown.js` | by `lib.js` | nothing; the Markdown reader: each line of an answer as the seat's own, a quote, code or a rewrite, and the emphasis and code-span rules the board and the spoken read use |
-| `inbox.js` | before the first file of a paste is written (THE INBOX STEP) | `combat-writing/.gitignore` inside a git repository, the `combat-writing/inbox/` folder; prints the free slug |
+| `inbox.js` | before the first file of a paste is written (THE INBOX STEP) | `combat-writing/.gitignore` inside a git repository, the `combat-writing/inbox/` folder and in it one empty `<slug>.held`; prints the free slug it holds |
 | `new-run.js` | a run starts | the run folder, `draft.md`, `brief.md`, `reader.md`, `seats.json`; the project's brief; the gitignore on the first run; nothing at all for a draft with no words, which it refuses |
 | `add-draft.js` | `draft:` or `reader:` on an existing run | `draft-N.md`, `reader.md`; nothing for a draft with no words, which it refuses |
 | `brief.js` | `brief update:` | one dated line on the project's or the named brief, and on the run's |
@@ -268,7 +268,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/gitignore_check.js` | the gitignore on the first run in a git repository: the folder out, one line to share each thing |
 | `tests/help_check.js` | the card, the bare rule with no tool call, the guide's opening and its one live line, the picker, the README's copy of the card |
 | `tests/hook_check.js` | the four hooks are declared as ruled, each command asking first whether `node` runs |
-| `tests/inbox_check.js` | THE INBOX STEP: the ignore file before the first inbox file, a free slug before the first save, the same words in the four skills |
+| `tests/inbox_check.js` | THE INBOX STEP: the ignore file before the first inbox file, a free slug before the first save, held so that calls made at once get one each, the same words in the four skills |
 | `tests/key_route_check.js` | where a key comes from, as the shipped files and the public pages say it: a provider's key name stands beside the key file or a word that it is not read, a sentence on an environment variable names one the code reads, and the configure command is the bare one the add-on prints |
 | `tests/known_limits_check.js` | `docs/known-limits.md`: the bug bar, the scope, and every limit naming the test that pins it by id or the PLAN.md Part that records its decision |
 | `tests/license_check.js` | the right license header on every file by path |
