@@ -29,9 +29,10 @@
 //   - THE PUBLISH WALL (lpi-ops card 1201): a body carrying a quote of 10 words or more
 //     attributed to the owner (in straight or curly quotes, under a colon in a block quote or
 //     a fence, inside an HTML comment, in bold or italics, after a dash, after an abbreviation,
-//     of exactly ten words), a rating line (bare, in a block quote, in a fence, on a block's
+//     of exactly ten words, the attribution itself in italics or bold), a rating line (bare, in a block quote, in a fence, on a block's
 //     second line, after a list number or bullet) or a block opened by a reader's head over an
-//     answer (in a fence inside a block quote, first or lower, or inside a list item) fails
+//     answer (in a fence inside a block quote, first or lower, or inside a list item, or in a
+//     block quote inside a list item) fails
 //     naming the wall and the line the shape stands on, never a section and never three words
 //     in a row of the quote; each passes with a line Publish: lpi-ops #<N>. An HTML comment
 //     left open is refused, the line or none. A crew verdict line, the crew's own reader's head
@@ -41,8 +42,10 @@
 //     marker in a code span or a fence pass. A publish line with no card, card 0, other words on
 //     it, another repository, inside a comment (one cut in two around another, and one left
 //     open, included) or inside a fenced block (one whose inner opener carries a label, one in a
-//     block quote, one in a list) does not count; one between two fenced examples, or after a
-//     comment that holds a fence, does. A 60,000-character line, and seven bodies built to make
+//     block quote, one in a list, one after a marker indented four spaces, at the top or past a
+//     list item's column, one after a comment marker in a code span) does not count; one between
+//     two fenced examples, after a comment that holds a fence, after a closing marker indented
+//     three spaces, or after a comment marker in a code span, does. A 60,000-character line, and seven bodies built to make
 //     a reader go back over the text, are each read in under a second.
 //   - Every child process started here is stopped after CHILD_MS, so a script that waits
 //     for input fails the test and never hangs it.
@@ -201,6 +204,12 @@ expectWall('a reader\'s answer in a fence in a numbered list', at(filled, '1. ``
 expectWall('a reader\'s answer in a fence in a bullet list', at(filled, '- ~~~\n  ORBIT READ abc1234\n  A copper bell rang twice.\n  ~~~'), 'opens a block with a reader\'s head');
 expectWall('a rating line after a number', at(filled, '1. RATING: 4/10\n2. The close asks for nothing.'), 'is a rating line');
 expectWall('a rating line after a bullet', at(filled, '- RATING: 4/10'), 'is a rating line');
+// The mailbox read of 28133a7 (lpi-ops card 625): each shape below passed there.
+expectWall('a reader\'s answer in a block quote inside a list item', at(filled, '- > ORBIT READ abc1234\n  > A copper bell rang twice.'), 'opens a block with a reader\'s head');
+expectWall('his words after emphasis on the attribution', at(filled, '_The founder_ said ' + DQ + EXACT + DQ), 'carries a quote');
+expectWall('his words after bold on the attribution', at(filled, '__The owner__ wrote ' + DQ + EXACT + DQ), 'carries a quote');
+expectPass('a closing fence indented three spaces closes', at(filled, 'RATING: 4/10\n```\nx\n   ```\n' + PUB));
+expectPass('a comment marker in a code span, then the publish line', at(filled, 'RATING: 4/10\nThe opening marker is `<!--`.\n' + PUB));
 // An HTML comment that never closes hides the rest of the page and leaves it in the body: refused, with the publish line too.
 (function () {
   var body = at(filled, 'The close.\n<!--\nRATING: 4/10');
@@ -230,7 +239,7 @@ expectPass('a block quote not under his words', at(filled, 'The skill reads:\n\n
 // The publish line counts only whole, with a card number, outside a comment.
 (function () {
   var body = at(filled, 'The founder\'s words: ' + DQ + TEN + DQ + '.');
-  ['Publish: lpi-ops #0', 'Publish: lpi-ops #', 'Publish lpi-ops #1201', 'Publish: lpi-ops #1201 and more', 'Publish: other #1201', '<!-- Publish: lpi-ops #1201 -->', '<!--\nPublish: lpi-ops #1201\n-->', '<!-<!-- -->-\nPublish: lpi-ops #1201\n-->', '```\nPublish: lpi-ops #1201\n```', '~~~~\nPublish: lpi-ops #1201\n~~~~', '```md\n```js\nPublish: lpi-ops #1201\n```', '~~~md\n~~~js\nPublish: lpi-ops #1201\n~~~', '<!--\nPublish: lpi-ops #1201', '> ```\n> Publish: lpi-ops #1201\n> ```', '- ```\n  Publish: lpi-ops #1201\n  ```']
+  ['Publish: lpi-ops #0', 'Publish: lpi-ops #', 'Publish lpi-ops #1201', 'Publish: lpi-ops #1201 and more', 'Publish: other #1201', '<!-- Publish: lpi-ops #1201 -->', '<!--\nPublish: lpi-ops #1201\n-->', '<!-<!-- -->-\nPublish: lpi-ops #1201\n-->', '```\nPublish: lpi-ops #1201\n```', '~~~~\nPublish: lpi-ops #1201\n~~~~', '```md\n```js\nPublish: lpi-ops #1201\n```', '~~~md\n~~~js\nPublish: lpi-ops #1201\n~~~', '<!--\nPublish: lpi-ops #1201', '> ```\n> Publish: lpi-ops #1201\n> ```', '- ```\n  Publish: lpi-ops #1201\n  ```', 'The opening marker is `<!--`.\n```\nPublish: lpi-ops #1201\n```', '~~~\n    ~~~\nPublish: lpi-ops #1201\n~~~', '- ```\n      ```\n  Publish: lpi-ops #1201\n  ```']
     .forEach(function (l) { var r = run(body.replace(footer, l + '\n\n' + footer)); check(r.code === 1 && /publish wall/.test(r.out), 'the publish line "' + l + '" must not count\n' + r.out); });
   var mod2 = require(SCRIPT);
   check(typeof mod2.publishProblems === 'function' && mod2.K === 10, 'the script exports publishProblems and K = 10, the run the crew\'s wall counts');

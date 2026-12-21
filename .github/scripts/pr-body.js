@@ -39,14 +39,17 @@
 // any HTML comment and any fenced block, a line of its own `Publish: lpi-ops #<N>` naming the card his word was
 // given for (the crew's wall checks that word for that card when the body is posted). The body is
 // read in order, as the page reads it: a fence closes only on a line holding its marker and
-// nothing else, a fence opened inside a block quote or a list item is read there too, a comment
-// marker inside a fence is the fence's text, and an HTML comment that never closes is refused
+// nothing else, the marker indented three spaces at most past a list item's content column (four
+// make it the fence's text), a fence opened inside a block quote or a list item is read there too,
+// a block quote inside a list item is a block quote, a comment marker inside a fence is the
+// fence's text, a marker inside a code span opens no comment and leaves the fences after it
+// fences, and an HTML comment that never closes is refused
 // with or without the line, because the page hides the rest of the body and the body still holds
 // it. The three shapes:
 //   - a quote of K (10) words or more attributed to him: "the founder", "the owner", his
 //     first name as the credit line in NOTICE gives it (so his full name and the possessive
-//     forms too), "his words" or "he said|wrote|typed|asked|ruled", in any case,
-//     then, in the same sentence on the same
+//     forms too), "his words" or "he said|wrote|typed|asked|ruled", in any case, with
+//     emphasis marks (* or _) around it or not, then, in the same sentence on the same
 //     line, a span in double quotes (straight or curly) of K words or more, its opening mark
 //     after a space, a colon, a bracket, emphasis (* or _) or a dash; or the same
 //     attribution ending its line with a colon, and under it a block quote or a fenced
@@ -86,15 +89,17 @@ function wantsUsage(argv, terminal) {
 
 var K = 10;
 var PUBLISH_LINE = /^[ \t]*Publish:[ \t]*lpi-ops[ \t]*#[1-9][0-9]{0,5}[ \t]*$/m;
-var ATTRIBUTION = /\b(?:the (?:founder|owner)|Israel|his (?:own )?words|he (?:said|wrote|typed|asked|ruled))(?![\p{L}\p{N}])/giu;
+var ATTRIBUTION = /(?<![\p{L}\p{N}])(?:the (?:founder|owner)|Israel|his (?:own )?words|he (?:said|wrote|typed|asked|ruled))(?![\p{L}\p{N}])/giu;
 var MARKS = /^[ \t]*(?:(?:>|[-*+]|[0-9]+[.)])[ \t]*)*`?/;
 var RATING_LINE = /^RATING:[ \t]*[0-9]+[ \t]*\/[ \t]*10(?![0-9])/i;
 var HEAD = /^([A-Z][A-Z0-9-]*(?: [A-Z][A-Z0-9-]*)?) (?:READ|PASS|STOP) [0-9a-f]{7,40}(?![0-9A-Za-z])/;
 var CREW_HEADS = ['CROSS-READ', 'FABLE'];
 // Quote marks and list markers before a line's text: the containers a fence may open inside.
 var LEAD = /^(?:[ \t]*(?:>|[-*+](?=[ \t])|[0-9]{1,9}[.)](?=[ \t])))*[ \t]*/;
+// A block quote's line: a quote mark among its leading marks, after a list marker too.
+function quoteLine(l) { return LEAD.exec(l)[0].indexOf('>') >= 0; }
 var FENCE_OPEN = /^(`{3,}|~{3,})/;
-var FENCE_CLOSE = /^(`{3,}|~{3,})$/;
+var FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 // What may stand right before an opening quote mark: the line's start, a space, a colon, a bracket,
 // emphasis (`*`, `_`) or a dash (hyphen, en dash, em dash).
 var OPEN_BEFORE = /[\s:(\[*_\u2013\u2014-]/;
@@ -155,12 +160,14 @@ function fenceAt(lines, i, cap) {
   var lead = LEAD.exec(lines[i])[0], f = FENCE_OPEN.exec(lines[i].slice(lead.length));
   if (!f) return null;
   var quoted = lead.indexOf('>') >= 0, listed = /(?:[-*+]|[0-9][.)])[ \t]/.test(lead);
+  // A list item's content column: its lines lose that much indent before the closing marker is read.
+  var indent = new RegExp('^ {0,' + (listed ? lead.replace(/^[ \t]*(?:>[ \t]?)+/, '').length : 0) + '}');
   var c = [], j, words = 0;
   for (j = i + 1; j < lines.length && !(cap && words >= cap); j++) {
     var l = lines[j];
     if (quoted) { if (!/^[ \t]*>/.test(l)) break; l = l.replace(/^[ \t]*(?:>[ \t]?)+/, ''); }
     else if (listed && l.trim() && !/^[ \t]/.test(l)) break;
-    var cl = FENCE_CLOSE.exec(l.trim());
+    var cl = FENCE_CLOSE.exec(l.replace(indent, ''));
     if (cl && cl[1][0] === f[1][0] && cl[1].length >= f[1].length) return { lines: c, next: j + 1 };
     c.push(l);
     if (cap) words += wordCount(l);
@@ -172,10 +179,10 @@ function fenceAt(lines, i, cap) {
 // A block quote whose first line opens a fence is read as that fence's content. With `cap`, as
 // in fenceAt.
 function blockAt(lines, i, cap) {
-  if (/^[ \t]*>/.test(lines[i]) && !FENCE_OPEN.test(lines[i].slice(LEAD.exec(lines[i])[0].length))) {
+  if (quoteLine(lines[i]) && !FENCE_OPEN.test(lines[i].slice(LEAD.exec(lines[i])[0].length))) {
     var q = [], words = 0;
-    while (i < lines.length && /^[ \t]*>/.test(lines[i]) && !(cap && words >= cap)) {
-      q.push(lines[i].replace(/^[ \t]*(?:>[ \t]?)+/, ''));
+    while (i < lines.length && quoteLine(lines[i]) && !(cap && words >= cap)) {
+      q.push(lines[i].slice(LEAD.exec(lines[i])[0].length));
       if (cap) words += wordCount(q[q.length - 1]);
       i++;
     }
@@ -190,18 +197,21 @@ function blockAt(lines, i, cap) {
 // page reads them. A marker inside a backtick code span opens no comment. Returns the lines and the
 // line (counted from 1) where a comment opens that never closes, else 0.
 function shownPass(lines) {
-  var cur = lines.slice();
+  var cur = lines.slice(), noClose = false;
   for (var i = 0; i < cur.length; i++) {
     var f = fenceAt(cur, i);
     if (f) { for (var k = i; k < f.next && k < cur.length; k++) cur[k] = ''; i = f.next - 1; continue; }
+    // Nothing closes from here on: the first marker outside a code span and outside a fence is the
+    // one left open; the fences after a marker in a code span are still read as fences.
+    if (noClose) { if (cur[i].replace(/`[^`]*`/g, '').indexOf('<!--') >= 0) return { lines: cur, unclosed: i + 1 }; continue; }
     var pos = 0;
     while ((pos = cur[i].indexOf('<!--', pos)) >= 0) {
       var j = i, from = pos + 4, end;
       while ((end = cur[j].indexOf('-->', from)) < 0 && j + 1 < cur.length) { j++; from = 0; }
       if (end < 0) {
-        // Nothing closes from here on: the first marker outside a code span is the one left open.
-        for (var u = i; u < cur.length; u++) if (cur[u].replace(/`[^`]*`/g, '').indexOf('<!--') >= 0) return { lines: cur, unclosed: u + 1 };
-        return { lines: cur, unclosed: 0 };
+        noClose = true;
+        if (cur[i].replace(/`[^`]*`/g, '').indexOf('<!--') >= 0) return { lines: cur, unclosed: i + 1 };
+        break;
       }
       var head = cur[i].slice(0, pos), rest = cur[j].slice(end + 3);
       for (var k2 = i + 1; k2 < j; k2++) cur[k2] = '';
@@ -252,7 +262,7 @@ function publishProblems(body) {
     var blk = null;
     if (i >= fenceEnd) {
       var opensFence = FENCE_OPEN.test(line.slice(LEAD.exec(line)[0].length));
-      var quoteUnder = /^[ \t]*>/.test(line) && i > 0 && /^[ \t]*>/.test(lines[i - 1]) && !opensFence;
+      var quoteUnder = quoteLine(line) && i > 0 && quoteLine(lines[i - 1]) && !opensFence;
       if (!quoteUnder) blk = blockAt(lines, i);
     }
     if (blk) {
