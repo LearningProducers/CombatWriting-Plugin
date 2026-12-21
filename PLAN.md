@@ -457,13 +457,14 @@ Not run: a live session, a real model, the screen's tests.
 
 Status: built on 2026-12-21, not pushed.
 
-## Part 186 — a slow pattern, and logged paths on Windows (cw 0.9.50, combat-writing-crew 0.5.38)
+## Part 186 — a slow pattern, logged paths, a leak and an empty brief (cw 0.9.50, combat-writing-crew 0.5.38)
 
-Card 625, two findings of the outside ratings of 2026-12-21.
+Card 625, findings of the outside ratings of 2026-12-21, and one of the reads that followed.
 
 What is built.
 - The hook that judges a reader's start (`hooks/seat-scope.js`) read the task's two lines with a pattern whose time grew with the square of the spaces inside one: 40,000 spaces took 3.3 seconds here, the host stops the hook at five, and a stopped hook lets the start through unjudged. The lines are read a character at a time (`taskLine`); a million spaces in each take under a millisecond. The old reading and the new gave the same answer on two million random inputs. `tests/seat_scope_check.js` runs 200,000 spaces inside the five seconds.
 - A path in a run's log is written with forward slashes on every system, by one function (`lib.loggedPath`, and its copy in the add-on's `crew-lib.js`). `packet.js` and the add-on's `server.js` logged what `path.relative` gave, and every reader compares it with forward slashes: under Windows' paths no packet matched its own line, and a seat's rating was gone from the scoreboard once its packet was built again. The answer's path in `state.json` follows the same rule. `tests/logged_path_check.js` makes one run twice, as it is and under Node's `path.win32`, and holds the two logs and records equal.
+- A second-pass packet built again carries first passes alone. Once a second pass was in, the answer it belongs to held both, and the packet handed a reader its own second pass and its peers'. The usual order builds every packet before any reader starts, so only a round returned to or built again met it. Later rounds still carry both passes. `tests/two_pass_check.js` covered peers with no sound first pass; it now holds two sound first and second passes, and a packet built again equal to the one first sent.
 
 Not run: anything on Windows. The pages still say it is not tested. A run made on Windows by an earlier version keeps its old lines, which still match nothing.
 

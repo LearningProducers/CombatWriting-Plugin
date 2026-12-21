@@ -236,6 +236,31 @@ check(mtask.text==='Who is the reader?'&&lib.taskLine(mtask)==='SFQ: “Who is t
   node('packet.js',['--run',r,'--round',R1,'--seat','seat-1','--crew']);
   check(read(path.join(d1,'seat-1.crew.packet.md')).indexOf(BURIED)<0,'alone: a second-pass packet built again carries no other seat\'s second pass');
 })();
+// A second-pass packet built again after both second passes came (an outside rating of 64ea6bd, N1): the test above gives the
+// other seats a missing or a failed first pass. Here both first passes are sound, and each packet still carries first passes
+// alone, the reader's own and its peer's. The round after carries both passes of each.
+(function(){
+  var r=node('new-run.js',['--readers','2','--draft','draft.md','--no-brief','--stage','battle','--name','sound','--model','Model One','--model-2','Model Two']).stdout.trim();
+  var R1='01-battle', d1=path.join(r,'rounds',R1), both=['seat-1','seat-2'];
+  var first={'seat-1':'The price stands alone in the third line.','seat-2':'The greeting runs two lines too long.'}, second={'seat-1':'I agree with Model Two on the greeting.','seat-2':'I differ with Model One on the price.'};
+  function crewPacket(s){ var c=node('packet.js',['--run',r,'--round',R1,'--seat',s,'--crew']); return c.status===0?read(path.join(d1,s+'.crew.packet.md')):'(exit '+c.status+': '+c.stderr+')'; }
+  both.forEach(function(s){ node('packet.js',['--run',r,'--round',R1,'--seat',s,'--sn','sn.md']); fs.writeFileSync(path.join(d1,s+'.answer.md'),first[s]+'\n'); var c=node('check-answer.js',[path.join(d1,s+'.answer.md'),'--run',r]); check(c.status===0,'sound, the ground: '+s+'\'s first pass checks OK, got '+c.stdout.split('\n')[0]); });
+  var before={}; both.forEach(function(s){ before[s]=crewPacket(s); });
+  function unmarked(x){ return x.replace(/\b[0-9a-f]{12}\b/g,'MARK'); }
+  both.forEach(function(s,i){
+    fs.writeFileSync(path.join(d1,s+'.crew.answer.md'),second[s]+'\n');
+    var c=node('check-answer.js',[path.join(d1,s+'.crew.answer.md'),'--run',r]); check(c.status===0,'sound, the ground: '+s+'\'s second pass checks OK, got '+c.stdout.split('\n')[0]);
+    both.forEach(function(q){
+      var p=crewPacket(q), when=(i?'both second passes are':'seat-1\'s second pass is')+' in';
+      check(p.indexOf(first['seat-1'])>=0&&p.indexOf(first['seat-2'])>=0,'sound: '+q+'\'s second-pass packet carries both first passes when '+when);
+      check(p.indexOf(second['seat-1'])<0&&p.indexOf(second['seat-2'])<0&&p.indexOf(lib.CREW_PASS_HEADING)<0,'sound: '+q+'\'s second-pass packet built again when '+when+' must carry no second pass, its own or its peer\'s');
+      check(unmarked(p)===unmarked(before[q]),'sound: '+q+'\'s second-pass packet built again when '+when+' is the packet it was first sent');
+    });
+  });
+  node('packet.js',['--run',r,'--round','02-battle','--seat','seat-1','--sfq','sn.md']);
+  var next=read(path.join(r,'rounds','02-battle','seat-1.packet.md'));
+  check([first['seat-1'],first['seat-2'],second['seat-1'],second['seat-2']].every(function(w){ return next.split(w).length===2; }),'sound: the next round carries both passes of both seats, each once');
+})();
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'two_pass_check: '+failures.length+' failure(s), ':'two_pass_check: all passed, ')+passes+' checks');

@@ -157,6 +157,9 @@ var prevAnswers=shares?lib.roundAnswers(runDir,prev,seats):[];
 // A seat that round was not put to (a question to one seat alone) is carried by its latest answer, labeled with its
 // own round (lib.latestAskedAnswer). Never in a second pass, which carries this round's first passes alone.
 if(!crewPass)prevAnswers=prevAnswers.map(function(a){ return a.notAsked?lib.latestAskedAnswer(runDir,a.seat,prev)||a:a; });
+// In a second pass each answer is its first pass, the seat's own among them: `text` holds the second pass too once one is in,
+// and a packet built again would hand a seat words its peers wrote after reading it.
+else prevAnswers=prevAnswers.map(function(a){ return a.missing?a:Object.assign({},a,{text:a.answer_text,crew_pass:null}); });
 // The second pass reads this round's own first-pass answer, not an earlier round's.
 var own=crewPass?(prevAnswers.filter(function(a){return a.seat.id===seat.id&&!a.missing;})[0]||null):prev?lib.latestOwnAnswer(runDir,seat,args.round):null;
 var ownRated=(prev&&!crewPass)?lib.latestOwnRating(runDir,seat,args.round):null;
@@ -358,7 +361,7 @@ if(shares){
     olderLine(o);
     // A second-pass packet carries first passes alone; every other packet carries the second pass under the
     // answer, named by the model that wrote it when that is another (a fallback between the two passes).
-    var second=o.crew_pass&&!crewPass;
+    var second=!!o.crew_pass;
     passage(o.seat.id,'answer',second?o.answer_text:o.text,null);
     if(second){
       var wroteCrew=lib.seatAt(runDir,o.round,o.seat,o.seat.id+'.crew.answer.md',builtLog);
