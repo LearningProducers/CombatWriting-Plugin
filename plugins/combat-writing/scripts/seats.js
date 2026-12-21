@@ -11,8 +11,8 @@
 // the seats move with the host and no model name lives in the plugin. A
 // pick written here wins over that default for the seat it names: the host reads this file before
 // new-run.js and starts the reader on the model picked when its tool offers it, else on the
-// seat's default, saying so in one line. The file is <root>/combat-writing/seats.json, the seventh write location beside
-// voices.json, which it mirrors: the person's own data, kept with the project, never a key, never
+// seat's default, saying so in one line. The file is <root>/combat-writing/seats.json, the seventh write location: the
+// person's own data, kept with the project, never a key, never
 // read by any seat. Shape: {"readers": {"seat-2": "<model>"}}. Nothing is validated against a
 // model list here, because the models are the host's and change with it; the name is kept as typed.
 // Nothing is logged: there is no run; the run's seats.json records what the host passed.

@@ -116,11 +116,9 @@ check(lib.SCOREBOARD_LEGEND.indexOf('No rewrite means the task asked for a rewri
 check(node('render-record.js',['--run',run]).status===0&&/\| critique · no rewrite \|/.test(read(path.join(run,'record.md')))&&(read(path.join(run,'record.md')).match(/no rewrite/g)||[]).length===1,'record: the scoreboard cell of the seat with no rewrite says no rewrite, once');
 // The phrase the badge and the round line carried is gone from the page (issue 189).
 check(html.indexOf('no rating asked')<0,'board: no "no rating asked" anywhere on the page');
-// The fence lines leave the page (issue 108): not in the fold, not in the spoken text; the spoken text opens on the seat's words.
+// The fence lines leave the page (issue 108): not in the fold.
 var fold2=(/<div class="full"><div class="read">[^]*?<button type="button" class="fold" aria-expanded="false">\+ The full[^]*?<\/button><\/div>/.exec(fr2[1])||[''])[0];
 check(fold2.length>0&&fold2.indexOf('REWRITE BEGIN')<0&&fold2.indexOf('REWRITE END')<0&&!/Vote yes before Friday/.test(fold2),'board: the read on the card carries the critique without the rewrite\'s lines or its fences; the rewrite block above is the one copy (Part 118)');
-var spoken2=(/<div class="seat-text" hidden>([^]*?)<\/div>/.exec(fr2[1])||['',''])[1];
-check(spoken2.indexOf('REWRITE')<0&&/^Dana,/.test(spoken2.trim()),'board: the spoken text drops the fence lines and opens on the rewrite; got '+JSON.stringify(spoken2.slice(0,60)));
 var fa=read(path.join(run,'rounds','01-battle','seat-2.answer.md'));
 check(fa.indexOf(lib.REWRITE_BEGIN)>=0&&fa.indexOf(lib.REWRITE_END)>=0,'the file keeps the fence lines for the checker');
 

@@ -89,6 +89,7 @@ if(child){
   setTimeout(function(){
     try{child.stderr.destroy();}catch(e){}
     child.unref();
-    opened('still running after '+EXIT_WAIT_MS+' ms; released');
+    // Still running: the browser was asked and may hold the process, so the line says asked, never opened (the outside rating of 23bf809).
+    finish(true,'still running after '+EXIT_WAIT_MS+' ms; released','Board: '+board+' (asked the browser to open it; the opener had not finished after '+EXIT_WAIT_MS+' ms)');
   },EXIT_WAIT_MS);
 }

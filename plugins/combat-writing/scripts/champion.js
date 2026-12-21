@@ -4,7 +4,7 @@
 // only writer of canon, results and the vault.
 //
 //   node champion.js --run <run folder> --kind shipped|result|insight --file <inbox file>
-//                    [--page <inbox file> [--digest]] [--live no|unreached] [--at <time>]
+//                    [--page <inbox file>] [--at <time>]
 //   node champion.js --run <run folder> --next
 //
 // Everything the person typed reaches this script as a file cut from the inbox, never as inline
@@ -17,15 +17,13 @@
 //   draft came after the canon and canon-2.md is written, numbered like the drafts. The files
 //   decide. The text: the first address in it (lib.URL_RE) is the link, the host name cut from
 //   it by string; the rest of the words are the channel ("LinkedIn post", "email to Dana Ruiz").
-//   The page: the host opens the address once, by its own route (a shell fetch, or its web tool
-//   when it has no shell), and saves what came back whole; --page hands that file here and is
-//   the proof the link was live, and its source is searched for the canon sentence by sentence
-//   (lib.canonMatch: N of M in the page's source, or cannot tell); --page with --digest says the
-//   host's tool returned a digest, not the page, which is recorded and never measured (issue 40);
-//   --live no says the host opened the address and got a response that was no page; --live unreached
-//   says no response came at all, which is recorded as not checked (reached: false), never as
-//   not live; neither flag, with an address, is recorded as not checked. This script never fetches. Logs champion.shipped with page_kind
-//   (text, html or digest); prints the Shipped line (lib.shippedLine).
+//   The link is recorded as typed and opened by nobody: not by this script, not by the host
+//   (opened: false on the log line). The page: when the person pasted the published page with
+//   the link, the host cut it to an inbox file, and --page hands that file here; its source is
+//   searched for canon's sentences (lib.canonMatch: N of M in the page's source, or cannot tell).
+//   A pasted page proves nothing about whether the address is live, and the line says so. Logs
+//   champion.shipped with page_kind (text or html); prints the Shipped line (lib.shippedLine).
+//   The flags of the fetch this stage once made (--live, --status, --digest) are refused.
 // result: one dated line in the person's words, silence included (steps 16 to 18 all land here;
 //   the plugin computes and fetches no metric). Logs champion.result; prints "Result recorded
 //   <date>: <text>". No gate on a prior `shipped`: a piece shipped by hand still has results.
@@ -41,13 +39,13 @@
 //
 // Refusals, exit 2 with one line on stderr: a missing --run, --kind or --file; a kind not among
 // the three; a missing or empty file; an --at that is not a date; shipped on a run with no draft;
-// --page or --live with no address in the text; --live not "no" or "unreached"; --live with --page; --live unreached with --status; a missing
-// or empty page file; --page or --live on result or insight; insight on a run not under
+// --page with no address in the text; --live, --status or --digest; a missing or empty page file;
+// --page on result or insight; insight on a run not under
 // combat-writing/runs/; --next with any flag but --run, or with a value. No network module, no fetch, no address literal of its own.
 
 var fs=require('fs'), path=require('path');
 var lib=require('./lib.js');
-// A flag and its value are two words: "--status=404" would be read as a flag named "status=404" and its
+// A flag and its value are two words: "--at=2026-10-28" would be read as a flag named "at=2026-10-28" and its
 // value dropped, so the equals form is refused before anything is read or written.
 process.argv.slice(2).forEach(function(a){
   var m=/^--([^=\s]+)=(.*)$/.exec(a);
@@ -81,25 +79,10 @@ if(args.at!==undefined){
 var source=path.basename(args.file);
 function oneLine(s){ return s.replace(/\s+/g,' ').trim(); }
 
-if(kind!=='shipped'){
-  if(args.page!==undefined)lib.die('--page belongs to shipped; '+kind+' checks no page');
-  if(args.live!==undefined)lib.die('--live belongs to shipped; '+kind+' checks no page');
-  if(args.digest!==undefined)lib.die('--digest belongs to shipped; '+kind+' checks no page');
-  if(args.status!==undefined)lib.die('--status belongs to shipped; '+kind+' checks no page');
-}
-// The HTTP status the host's fetch ended on, when its route reports one: three digits, 100 to 599,
-// with --page or --live no. It rides on the log line and the shipped line; a page is live only for a
-// status with content (lib.statusLive: 200 to 299 but 204 and 205), and a 206 is live and not measured.
-var status=null;
-if(args.status!==undefined){
-  // curl prints 000 when no response came at all: that is no status, and no page.
-  if(String(args.status).trim()==='000')lib.die('--status 000 is the fetch\'s code for no response at all: pass --live unreached without --status; nothing was recorded');
-  if(!/^[1-5][0-9][0-9]$/.test(String(args.status).trim()))lib.die('--status takes the HTTP status the fetch ended on, three digits from 100 to 599; got '+args.status);
-  status=parseInt(String(args.status).trim(),10);
-  if(args.page===undefined&&args.live===undefined)lib.die('--status goes with --page or --live no: it is the status of the fetch that gave the page, or gave none');
-}
-if(args.digest!==undefined&&args.digest!==true)lib.die('--digest takes no value: it says the page file holds a digest the host\'s tool returned, not the page');
-if(args.digest===true&&args.page===undefined)lib.die('--digest goes with --page: the digest the tool returned is the page file');
+['live','status','digest'].forEach(function(k){
+  if(args[k]!==undefined)lib.die('--'+k+' is refused: the plugin opens no link, so there is no fetch to report; a page the person pasted goes in --page; nothing was recorded');
+});
+if(kind!=='shipped'&&args.page!==undefined)lib.die('--page belongs to shipped; '+kind+' checks no page');
 
 if(kind==='shipped'){
   var draft=lib.latestDraft(runDir);
@@ -109,21 +92,14 @@ if(kind==='shipped'){
   var url=m?m[0].replace(/[.,;:!?]+$/,''):null;
   var host=url?lib.hostOf(url):null;
   var channel=oneLine(m?text.slice(0,m.index)+' '+text.slice(m.index+m[0].length).replace(/^[.,;:!?]+/,''):text)||null;
-  if(!url&&(args.page!==undefined||args.live!==undefined))lib.die('--page and --live need an address in the text; without a link there is no page to check');
-  // --live no: a response came and it was no page. --live unreached: no response came at all (a timeout, a
-  // refused or failed connection, a certificate that did not verify, a fetch the sandbox or the tool refused),
-  // which proves nothing about the page, so it is recorded as not checked and never as not live.
-  var liveArg=args.live!==undefined?String(args.live).trim().toLowerCase():null;
-  if(liveArg!==null&&liveArg!=='no'&&liveArg!=='unreached')lib.die('--live takes "no" (the address answered and gave no page) or "unreached" (no response came at all); a page that came back goes in --page');
-  if(liveArg!==null&&args.page!==undefined)lib.die('--live '+liveArg+' and --page together say two things; give one');
-  if(liveArg==='unreached'&&status!==null)lib.die('--live unreached says no response came, and a status is a response: pass --live no with the status; nothing was recorded');
+  if(!url&&args.page!==undefined)lib.die('--page needs an address in the text; without a link there is no page to check');
   var page=null, pageText=null;
   if(args.page!==undefined){
     if(args.page===true)lib.die('--page needs a file');
     if(!fs.existsSync(args.page))lib.die('page file not found: '+args.page);
     lib.refuseFolder(args.page,'--page','nothing was recorded');
     pageText=lib.readText(args.page).replace(/^﻿/,'');
-    if(!pageText.trim())lib.die('the page file is empty: '+args.page+'; if the address gave nothing, say so with --live no');
+    if(!pageText.trim())lib.die('the page file is empty: '+args.page+'; ship with no --page when no page was pasted');
     page=path.basename(args.page);
   }
   var draftBuf=fs.readFileSync(path.join(runDir,draft));
@@ -149,13 +125,9 @@ if(kind==='shipped'){
     while((got=claim(canon))==='taken')canon='canon-'+(++n)+'.md';
     canonNew=got==='new';
   }
-  var live=page?lib.statusLive(status):liveArg==='no'?false:null;
-  var digest=args.digest===true;
-  // The page's source is searched for canon's sentences (lib.canonMatch); a digest is recorded, never measured, and so
-  // is a page the fetch ended on a redirect or an error for.
-  var measured=page&&!digest;
-  var match=measured&&live&&status!==206?lib.canonMatch(draftBuf.toString('utf8'),pageText):null;
-  var e={event:'champion.shipped',at:at,canon:canon,canon_new:canonNew,draft:draft,sha256:sha,url:url,host:host,channel:channel,page:page,page_kind:page?(digest?'digest':match&&match.source||null):null,digest:page?digest:null,live:live,reached:liveArg==='unreached'?false:undefined,status:status,match:match,source:source};
+  // The page the person pasted is searched for canon's sentences (lib.canonMatch); nothing says the address is live.
+  var match=page?lib.canonMatch(draftBuf.toString('utf8'),pageText):null;
+  var e={event:'champion.shipped',at:at,canon:canon,canon_new:canonNew,draft:draft,sha256:sha,url:url,host:host,channel:channel,page:page,page_kind:page?(match&&match.source||null):null,opened:url?false:undefined,live:null,match:match,source:source};
   lib.appendLog(runDir,e);
   process.stdout.write(lib.shippedLine(e)+'\n');
 }else if(kind==='result'){

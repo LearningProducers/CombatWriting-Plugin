@@ -23,10 +23,10 @@
 // and the answer files are the truth.
 //
 // --short prints what the person sees in the terminal after a round (the board is
-// the result, the terminal is short): the crew line, the Seats line when the crew is short, the
-// scoreboard legend the first time this run prints it and never again (the log line
-// legend.printed), the ignore-file line once when this run wrote combat-writing/.gitignore (the
-// log line gitignore.printed), the scoreboard, the board's path, and last the seat key (one line, every
+// the result, the terminal is short): the scoreboard first, then the crew line, the Seats line when
+// the crew is short, the scoreboard legend the first time this run prints it and never again (the log
+// line legend.printed), the ignore-file line once when this run wrote combat-writing/.gitignore (the
+// log line gitignore.printed), the brief line, the board's path, and last the seat key (one line, every
 // seat by id and short name, from the live crew). On a run with no round it prints the no-rounds
 // line and the Started-at line instead of the scoreboard. It still writes record.md. With --print
 // beside --short it writes nothing: no record.md and no log line, the lines said once printed as
@@ -93,10 +93,14 @@ var out=[];
 out.push('# Combat Writing record — '+path.basename(runDir));
 out.push('');
 var companies=seats.map(function(s){return s.company;}).filter(function(v,i,a){return a.indexOf(v)===i;});
-out.push('**Crew:** '+seats.map(lib.seatLabel).join('; ')+'. '+(companies.length===1?'One company\'s models ('+companies[0]+').':companies.length+' companies: '+companies.join(', ')+'.')+' '+lib.nameSources(seats));
+// The short form's own lines are kept as they are made, from the seats and the log, and never found again by
+// searching the record, whose answers are the seats' own words (the outside rating of 23bf809).
+var crewLine='**Crew:** '+seats.map(lib.seatLabel).join('; ')+'. '+(companies.length===1?'One company\'s models ('+companies[0]+').':companies.length+' companies: '+companies.join(', ')+'.')+' '+lib.nameSources(seats);
+out.push(crewLine);
 out.push('');
 // Fewer seats than expected: the reason and the next command, from the log.
-lib.crewStateLines(runDir,seats,log).forEach(function(l){ out.push('**Seats:** '+l); out.push(''); });
+var seatsLines=lib.crewStateLines(runDir,seats,log).map(function(l){ return '**Seats:** '+l; });
+seatsLines.forEach(function(l){ out.push(l); out.push(''); });
 // A fresh reader on a model other than the session's own is named, in one line (issue 189).
 var modelsLine=lib.modelsLine(seats,log);
 if(modelsLine){ out.push('**Models:** '+modelsLine); out.push(''); }
@@ -132,6 +136,7 @@ if(readerText!==null){
   out.push(readerText);
 }
 out.push('');
+var tableStart=out.length;
 out.push('## Scoreboard');
 out.push('');
 out.push(lib.SCOREBOARD_LEGEND);
@@ -155,7 +160,7 @@ if(champ.length){
   out.push('');
   out.push('## Champion');
   out.push('');
-  out.push('What was shipped, what came back, and what the run taught. The live and match marks are measured by code against the page text the host saved, never by a seat.');
+  out.push('What was shipped, what came back, and what the run taught. The match marks are measured by code against the page you pasted, never by a seat.');
   if(!champ.some(function(e){return e.event==='champion.shipped';})){ out.push(''); out.push('**Shipped:** not recorded.'); }
   champ.forEach(function(e){
     out.push('');
@@ -165,6 +170,7 @@ if(champ.length){
   });
 }
 out.push('');
+var tableEnd=out.length;
 out.push('## Answers');
 rounds.forEach(function(r){
   out.push('');
@@ -187,6 +193,8 @@ rounds.forEach(function(r){
       var p=path.join(runDir,'rounds',r,f);
       out.push('');
       out.push('#### '+lib.seatLabel(lib.seatAt(runDir,r,s,f,log))+(f.indexOf('.sn.')>=0?' — S/N ratio':f.indexOf('.redflag.')>=0?' — red flags':''));
+      var mism=lib.startMismatch(lib.seatAt(runDir,r,s,f,log),r,log);
+      if(mism){out.push('');out.push('*'+mism+'*');}
       out.push('');
       var readName=f.indexOf('.sn.')>=0?'sn':f.indexOf('.redflag.')>=0?'redflag':'rating';
       // A missing seat says why when the add-on logged a reason for it (lib.missingReason).
@@ -246,11 +254,14 @@ if(args.next===true){
   // The Next line names the run and the line that leaves it (Part 85), on a run with rounds and on one without.
   process.stdout.write((rounds.length?lib.nextLine(seats,path.basename(runDir)):noRoundsLine+lib.thisRunLine(path.basename(runDir)))+'\n');
 }else if(args.short===true){
-  var s=[out.filter(function(l){return l.indexOf('**Crew:**')===0;})[0],''];
+  // The scoreboard first (the outside rating of 23bf809): on a run with rounds the person reads the ratings before
+  // the crew lines; on a run with none the crew line leads.
+  var table=rounds.length?out.slice(tableStart+1,tableEnd).filter(function(l){return l.indexOf('|')===0;}):[];
+  var s=(table.length?table.concat(['']):[]).concat([crewLine,'']);
   var createdLine=log.filter(function(e){return e.event==='run.created';})[0]||null;
   var briefText=fs.existsSync(path.join(runDir,'brief.md'))?lib.readText(path.join(runDir,'brief.md')):null;
-  out.filter(function(l){return l.indexOf('**Seats:**')===0;}).forEach(function(l){ s.push(l,''); });
-  // Under the crew line and the Seats line, above the scoreboard, where it is read first (issue 189).
+  seatsLines.forEach(function(l){ s.push(l,''); });
+  // Under the crew line and the Seats line (issue 189); the scoreboard now stands above them.
   if(modelsLine)s.push('**Models:** '+modelsLine,'');
   if(damageLine)s.push('**Log:** '+damageLine,'');
   // The ignore file, said once (issue 36): the run that wrote combat-writing/.gitignore says so in
@@ -267,11 +278,8 @@ if(args.next===true){
     // with the legend, so one time among the results that follow a round. A run that began at strategy said both there too (below).
     var firstNotes=legendShown?[]:[lib.rankLine(seats),lib.linksNote(newestText,briefText)].filter(Boolean);
     firstNotes.forEach(function(l){ s.push(l,''); });
-    var tableStart=out.indexOf('## Scoreboard');
-    var tableEnd=out.indexOf('## Answers');
-    s=s.concat(out.slice(tableStart+1,tableEnd).filter(function(l){return l.indexOf('|')===0;}));
     // Which brief the run has, on every round (issue 72): the source and the newest dated update, so the hook's message names it.
-    s.push('',lib.briefLine(createdLine,briefText,log));
+    s.push(lib.briefLine(createdLine,briefText,log));
     s.push('','Board: '+path.join(runDir,lib.BOARD_FILE));
   }else{
     s.push(noRoundsLine,'','Started at: '+lib.startedAtLine(runDir,log,rounds));

@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 // seat_id_check.js: A SEAT'S ID IS seat-N, AND ONLY A ROUND'S OWN FILES ARE READ. A seat's id
-// becomes a file's name in the round folders (its packet, its answer, its recording), so the
+// becomes a file's name in the round folders (its packet, its answer), so the
 // seats file's reader keeps only the seats whose id is seat-N, the form packet.js demands of
 // --seat and the only form new-run.js and the add-on write. The log names each packet's file;
 // the reader of a round's task takes only that file's base name, and only when it is a seat's
 // packet name, joined to the round's own folder.
 //
-// Runs the REAL new-run.js, render-record.js, render-board.js and speak.js against a fixture run
-// in a temporary project, with a stand-in speech engine first on the child's PATH (the shape of
-// tests/speak_check.js) and the child started as a Mac by a file node loads before the script.
+// Runs the REAL new-run.js, render-record.js and render-board.js against a fixture run in a
+// temporary project.
 //
 // What it pins:
 //   1. Both copies of holdSeats (scripts/lib.js and the add-on's crew-lib.js) drop a seat whose
@@ -16,7 +15,6 @@
 //   2. lib.readSeats on a run whose seats.json holds such a seat returns the crew without it.
 //   3. render-record.js and render-board.js on that run hold no word of a file outside the run
 //      folder that such an id would name.
-//   4. speak.js on that run writes no recording outside the round folder.
 //   5. lib.roundTask reads the round's task from the round's own packet: a packet.built line whose
 //      file names a path outside the round is read by its base name in the round folder, and a
 //      name that is no seat's packet name falls back to the round folder's first packet.
@@ -71,25 +69,6 @@ check(fs.existsSync(path.join(run,'record.md'))&&read(path.join(run,'record.md')
 var brd=node('render-board.js',['--run',run]);
 check(brd.status===0,'render-board.js should render the run: '+brd.stderr.slice(0,200));
 check(fs.existsSync(path.join(run,'board.html'))&&read(path.join(run,'board.html')).indexOf(MARK)<0,'the board holds the text of a file outside the run folder');
-
-// ---- 4. The voices ---------------------------------------------------------------------------
-var asPlatform=path.join(tmp,'as-platform.js');
-write(asPlatform,'Object.defineProperty(process,"platform",{value:"darwin"});\n');
-var bin=path.join(tmp,'bin'), say=path.join(bin,'say');
-write(say,'#!/bin/bash\n'
- +'if [ "$1" = "-v" ] && [ "$2" = "?" ]; then printf "Ava (Premium)       en_US    # Hello! My name is Ava.\\nZoe (Premium)       en_US    # Hello! My name is Zoe.\\n"; exit 0; fi\n'
- +'if [ "$1" = "--file-format=m4af" ]; then printf "lpcm  Linear PCM\\n"; exit 0; fi\n'
- +'out=""\n'
- +'while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -v) shift 2;; *) shift;; esac; done\n'
- +'cat > "$out"\n');
-fs.chmodSync(say,0o755);
-// Voices are off until a project turns them on; this leg measures a render, so the fixture's project turns them on.
-write(path.join(run,'..','..','voices.json'),JSON.stringify({on:true})+'\n');
-var spk=node('speak.js',['--run',run,'--round','01-battle'],{PATH:bin+path.delimiter+(process.env.PATH||''),NODE_OPTIONS:'--require '+J(asPlatform)});
-check(spk.status===0,'speak.js should run on the fixture: '+spk.stderr.slice(0,200));
-check(fs.existsSync(path.join(rd,'seat-1.m4a')),'speak.js should voice seat-1 (the stand-in engine ran): '+J(fs.existsSync(rd)?fs.readdirSync(rd):[]));
-var strays=fs.readdirSync(outside).filter(function(n){ return /\.m4a$/.test(n); });
-check(strays.length===0,'speak.js wrote a recording outside the round folder: '+J(strays));
 
 // ---- 5. The round's task is read from the round's own packet ---------------------------------
 var r2=path.join(run,'rounds','02-battle');

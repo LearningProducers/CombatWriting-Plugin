@@ -112,7 +112,8 @@ if(question&&finalMode)lib.die('--question has no place in a final read');
 // is refused.
 if(args.args===true)lib.die('--args takes a file path');
 if(args.args!==undefined&&(!fs.existsSync(args.args)||!fs.statSync(args.args).isFile()))lib.die('--args file not found: '+args.args);
-var rateByWord=args.args!==undefined&&['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args));
+var rateByWord=args.args!==undefined&&(['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args))
+  ||lib.roundKind(args.round)==='battle'&&lib.rerateAsked(lib.readText(args.args)));   // battle's `rerate`, among its option words alone
 var rerate=args.rerate===true||args.rate===true||rateByWord;
 if(rerate&&finalMode)lib.die('--rate has no place in a final read');
 // The second pass of a first round (issue 88): --crew builds <seat>.crew.packet.md carrying this same

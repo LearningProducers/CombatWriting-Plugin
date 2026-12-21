@@ -46,11 +46,11 @@ check(pos.every(function(p,i){return p>=0&&(i===0||p>pos[i-1]);}),'method: the f
 check(/\n1\. \*\*/.test(text.slice(b)),'method: no numbered departure under the departures heading');
 check(!/v\d+\.\d+/.test(text.slice(0,a>=0?a:text.length)),'method: the intro pins an app version number');
 
-// Item 18a (Astra's report on 10d4ea3): the departures said "The plugin has no such button" while every board carries
-// a Read aloud control on each seat's read and on the canon. The departure now names the board's control.
+// Item 18a (Astra's report on 10d4ea3), then the outside rating of 23bf809: the board plays no sound, and the
+// departure on the app's speaker button says so and names the computer's own read-aloud, never a board control.
 var dep=b>=0?text.slice(b):'';
 var boardSrc=fs.readFileSync(path.join(__dirname,'..','plugins','combat-writing','scripts','render-board.js'),'utf8');
-check(/Read aloud/.test(boardSrc)&&dep.indexOf('The plugin has no such button')<0&&/board[^.]*reads? [^.]*aloud/i.test(dep),'item 18a: the departures must name the board\'s read-aloud control, never say the plugin has no such button');
+check(!/Read aloud|speechSynthesis/.test(boardSrc)&&dep.indexOf('The plugin has no such button')<0&&/board plays no sound/.test(dep)&&/computer's own read-aloud/.test(dep),'item 18a: the departures must say the board plays no sound and name the computer\'s own read-aloud');
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'method_check: '+failures.length+' failure(s), ':'method_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);

@@ -119,16 +119,16 @@ check(/model each reader runs on/.test(privacy),'PRIVACY.md: must say that a rea
 // What the hooks are handed (issue 255): the fence is matched to a Read, a Write and the start of an agent, and no longer
 // to every tool call; the result hook is handed every shell command with its output and every start of an agent.
 check(/every Read and Write call/.test(privacy)&&/every start of an agent/.test(privacy)&&/every (?:shell|Bash) command/i.test(privacy)&&!/every tool call/.test(privacy),'PRIVACY.md: must say what the two hooks are handed: every Read and Write call and every start of an agent, and every shell command with its output; the fence is no longer handed every tool call');
-check(/browser['’]s own (?:speech )?voices?/i.test(privacy)&&/browser['’]s storage/i.test(privacy),'PRIVACY.md: must speak of the board\'s read-aloud through the browser\'s own voices and of the voice pick kept in the browser\'s storage');
+check(/plays no sound \(its page policy allows no media\)/.test(privacy)&&/has no read-aloud control and keeps nothing in your browser's storage/.test(privacy)&&!/browser['’]s own (?:speech )?voices?/i.test(privacy),'PRIVACY.md: must say the board plays no sound, has no read-aloud control and keeps nothing in the browser\'s storage, and no longer speak of the browser\'s own voices');
 check(/plain HTTP/.test(privacy)&&/needs no key/.test(privacy),'PRIVACY.md: must say the local Ollama seat is called over plain HTTP and needs no key');
 check(!/calls no one else|is no party/.test(privacy)&&!/until the system clears/.test(privacy)&&!/neither asks you to make an account/.test(privacy)&&!/reads two environment variables/.test(privacy),'PRIVACY.md: a sentence the read found too wide or unproved stands in it');
-check(/redirect/.test(privacy),'PRIVACY.md: the shipped link is fetched with its redirects followed; the page must say so');
+check(/keeps the address as you typed it and opens nothing/.test(privacy)&&/tell Claude Code not to fetch it/.test(privacy)&&!/redirect/.test(privacy),'PRIVACY.md: the shipped link is kept as typed and opened by nobody, the host told not to fetch it; the page must say so, and no longer speak of a fetch\'s redirects');
 check(/temporary folder/.test(privacy)&&/absolute/.test(privacy)&&/twenty/.test(privacy),'PRIVACY.md: must name the temporary folder, that the records\' paths are absolute, and the twenty sessions a start clears at the most');
 // Two older pages said the plugin writes nowhere but the project folder; the hooks' data folder is
 // outside it, and until issue 261 the speech script's temporary files were (it writes none now).
 var listing=read(PLUGINS[0]+'/README.md'), helpSkill=read(PLUGINS[0]+'/skills/help/SKILL.md'), rules=read(PLUGINS[0]+'/skills/combat-writing/SKILL.md');
 [['the listing README',listing],['the help skill',helpSkill]].forEach(function(p){
-  check(/Nothing is written anywhere else in your project\. Outside it/.test(p[1])&&/temporary folder/.test(p[1])&&/data folder/.test(p[1]),p[0]+': its list of what is written must end on the project and then name the data folder, the one place outside it, and say what becomes of the temporary folder');
+  check(/Nothing is written anywhere else in your project\. Outside it/.test(p[1])&&/data folder/.test(p[1])&&!/cw-speak-|a voice step/.test(p[1]),p[0]+': its list of what is written must end on the project and then name the data folder, the one place outside it, and name no voice step (the plugin renders no voice)');
 });
 check(!/the scripts write only inside/.test(listing)&&!/They write only inside/.test(rules),'the listing README and the rules skill: "write only inside combat-writing/" leaves out the hooks\' data folder, outside the project');
 check(!/Nothing is sent anywhere to speak\./.test(listing),'the listing README: "Nothing is sent anywhere to speak." speaks for every browser\'s voices; say what the plugin\'s own code does');
@@ -315,9 +315,10 @@ check(lineKeys.join(',')==='at,by,event,meta,model,passed,round,seat,ts','the te
 check(/the line's kind/.test(privacy)&&/that the hook wrote it/.test(privacy)&&/a mark that the choice could not be read/.test(privacy),'PRIVACY.md: the fields of the line the result hook writes must be named whole: the time, the line\'s kind, the seat, the round, the model\'s id, the choice passed, that it was read at the start, that the hook wrote it, and the mark for a choice that could not be read');
 // Issue 270: the listing README was cut to a short page; it says there are two exceptions and that the map page names
 // them, and the map names them, each in a row of its own.
-check(/nothing of your own work is stopped, with two exceptions \[the map page\]\([^)]*docs\/plugin-map\.md\) names/.test(read(PLUGINS[0]+'/README.md'))&&/nothing of your own work is stopped, with two exceptions \[the map page\]\(docs\/plugin-map\.md\) names/.test(read('README.md')),'the two READMEs: where they say nothing of your own work is stopped with no Node, they must say there are two exceptions and that the map page names them');
-[['PRIVACY.md',privacy],['docs/plugin-map.md',read('docs/plugin-map.md')]].forEach(function(pg){
-  check(/one of whose values is exactly the reader's name, `cw:seat`, or ends with that name right after a double quote/.test(pg[1])&&/no `grep`/.test(pg[1]),pg[0]+': where it says nothing of your own work is stopped with no Node, it must name the two cases where a call of yours is: one of whose values is exactly the reader\'s name, or ends with it right after a double quote, and a machine with no `grep`');
+// Rule B (the crew's decision on the outside rating of 23bf809): each hook command is one plain `node` line with no
+// onFailure, so with no Node no call of the person's is stopped, with no exception; no page names the old two.
+['README.md',PLUGINS[0]+'/README.md','PRIVACY.md','docs/plugin-map.md'].forEach(function(rel){
+  check(!/with two exceptions/.test(read(rel))&&!/one of whose values is exactly the reader's name/.test(read(rel))&&!/a machine with no `grep`|also has no `grep`/.test(read(rel)),rel+': names an exception to "nothing of your own work is stopped" with no Node; under rule B there is none');
 });
 check(/Git for Windows/.test(read(PLUGINS[0]+'/README.md').split('\n').filter(function(l){ return /Node must be on your PATH/.test(l); })[0]||''),PLUGINS[0]+'/README.md: the install paragraph that names Node must name Git for Windows beside it, for a Windows machine');
 
@@ -343,7 +344,7 @@ check(/not submitted to the Claude plugin directory/.test(wall)&&!/second bundle
 // The wall's new sentences on the hooks, each held by its own words (they stood on the head when these pins were
 // written, so these did not fail first): when the fence runs, where the model is read,
 // and the five live proofs, each a file that exists.
-check(/before every Read, every Write and every start of an agent it holds a fresh reader/.test(wall)&&/each tool hook's command opens with a filter, behind which it asks whether `node` runs/.test(wall),'CLAUDE.md: must say the fence runs before every Read, every Write and every start of an agent, and that each tool hook\'s command opens with a filter, behind which it asks whether `node` runs');
+check(/before every Read, every Write and every start of an agent it holds a fresh reader/.test(wall)&&/each hook's command is one plain `node` line with no `onFailure`, the filtering done inside Node/.test(wall),'CLAUDE.md: must say the fence runs before every Read, every Write and every start of an agent, and that each hook\'s command is one plain `node` line with no `onFailure`, the filtering done inside Node');
 check(/measured from the start call, with no transcript read/.test(wall)&&/`tool_response\.resolvedModel`/.test(wall)&&/it opens no transcript and no file the host keeps of a session/.test(wall),'CLAUDE.md: must say the model a fresh reader started on is read from the start call, and that the hook opens no transcript');
 var liveNamed=((/\((\w+) exceptions: `tests\/live_all\.js`, which runs the other five, the live proofs[^)]*\)/.exec(wall)||[])[0]||'').match(/tests\/[a-z_]+_live\.js/g)||[];
 var liveOnDisk=fs.readdirSync(path.join(root,'tests')).filter(function(f){ return /_live\.js$/.test(f); }).map(function(f){ return 'tests/'+f; }).sort();
@@ -399,15 +400,15 @@ check(!/add-on|other companies/i.test(faceDesc),PLUGINS[0]+'/.claude-plugin/plug
 // Issue 270: the two READMEs were cut to short pages, and what they said of the two stands on the map page: whose line
 // gives a reader its two tools, in the fence's own table, and what the board loads, under "What is written where".
 check(/\| A fresh reader's tools \| Read and Write and no other tool, by its agent file, `agents\/seat\.md`, its `tools:` line, which the host applies\./.test(mapPage)&&!/holds every fresh reader to Read and Write only/.test(mapPage),'docs/plugin-map.md: must say a reader has Read and Write by the agent file\'s `tools:` line (`agents/seat.md`), and not that the hook holds a reader to Read and Write only');
-check(!/loads nothing from anywhere/.test(mapPage)&&/`board\.html` loads nothing from the network, its canon controls included: it links the run's own `record\.md`, and where the Mac rendered voices it plays the run's own audio files\./.test(mapPage),'docs/plugin-map.md: must say the board loads nothing from the network, and name what it does use: the link to the run\'s own record.md and the run\'s own audio files');
+check(!/loads nothing from anywhere/.test(mapPage)&&/`board\.html` loads nothing from the network, its canon controls included: it links the run's own `record\.md`\. It plays no sound/.test(mapPage),'docs/plugin-map.md: must say the board loads nothing from the network, name the link to the run\'s own record.md, and say it plays no sound');
 check(/^tools: Read, Write$/m.test(read(PLUGINS[0]+'/agents/seat.md')),'the test\'s own ground: agents/seat.md gives a reader Read and Write and no other tool');
-check(/new Audio\(/.test(read(PLUGINS[0]+'/scripts/render-board.js'))&&/href="record\.md"/.test(read(PLUGINS[0]+'/scripts/render-board.js')),'the test\'s own ground: the board plays audio files and links record.md');
+check(!/new Audio\(|speechSynthesis/.test(read(PLUGINS[0]+'/scripts/render-board.js'))&&/href="record\.md"/.test(read(PLUGINS[0]+'/scripts/render-board.js')),'the test\'s own ground: the board plays no sound and links record.md');
 // The reader's one name (issue 261): the two hooks hold the plugin's reader by `cw:seat` alone, so the pages no longer say an
 // agent of the person's own named `seat` is taken for it; they say it is the person's.
 [PLUGINS[0]+'/hooks/seat-scope.js',PLUGINS[0]+'/hooks/show-result.js'].forEach(function(rel){
   check(/^var SEAT_TYPE='cw:seat';$/m.test(read(rel))&&!/SEAT_TYPES/.test(read(rel))&&!/\(\?:cw:\)\?seat/.test(read(rel)),rel+': the test\'s own ground: the hook holds the plugin\'s reader by one name, cw:seat, and by no pattern that also takes the bare name');
 });
-['README.md',PLUGINS[0]+'/README.md','PRIVACY.md','docs/plugin-map.md',PLUGINS[0]+'/skills/combat-writing/SKILL.md',PLUGINS[0]+'/hooks/no-node.json'].forEach(function(rel){
+['README.md',PLUGINS[0]+'/README.md','PRIVACY.md','docs/plugin-map.md',PLUGINS[0]+'/skills/combat-writing/SKILL.md'].forEach(function(rel){
   check(!/named exactly `?seat`? is taken/.test(read(rel))&&!/named exactly `?seat`?/.test(read(rel)),rel+': must no longer say an agent of your own named exactly `seat` is taken for the plugin\'s reader; the reader\'s one name is cw:seat');
 });
 ['README.md',PLUGINS[0]+'/README.md','PRIVACY.md','docs/plugin-map.md'].forEach(function(rel){
@@ -415,7 +416,7 @@ check(/new Audio\(/.test(read(PLUGINS[0]+'/scripts/render-board.js'))&&/href="re
 });
 // The root README's first screen: after the motto, three lines of what the plugin is, then the install line, then a
 // table of the hook entries, one row an entry of hooks/hooks.json in its order: the event, what it is matched to,
-// what it does, and what happens when it fails (a call is stopped only where the entry sets onFailure "block"). The
+// what it does, and what happens when it fails (a call is stopped only where an entry sets onFailure "block"; none does). The
 // cell on what a hook does is held by its length alone: its words are a reader's to judge.
 var faceLines=read('README.md').split('\n'), faceMotto=faceLines.indexOf('**Reading is Peace. Writing is War.**'), faceH2=faceLines.map(function(l,i){ return /^## /.test(l)?i:-1; }).filter(function(i){ return i>=0; });
 var faceOpen=faceMotto>=0&&faceH2.length?faceLines.slice(faceMotto+1,faceH2[0]).filter(function(l){ return l.trim(); }):[];
@@ -443,10 +444,8 @@ check(!/uses Read and Write only, reads two files/.test(fenceSrc)&&/no other too
   var d=(/^description: (.+)$/m.exec(read(PLUGINS[0]+'/skills/'+n+'/SKILL.md'))||[])[1]||'';
   check(/ends with a picker for the next round, unless you switched it off\./.test(d)&&!/ends with a picker for the next round\./.test(d),PLUGINS[0]+'/skills/'+n+'/SKILL.md: its description must not say every result ends with a picker without the off switch');
 });
-// The wait (issue 261): a shell call shows no line before it ends, so the two round skills hand the host one line for the shell
-// call that runs the four result scripts, the same words in both. It is the host's writing; this holds only that the skills ask.
-var WAIT_LINE='give the shell call that runs these four scripts the description "Combat Writing: showing the result (with voices on, a Mac can take up to a minute)"';
-['battle','sparring'].forEach(function(n){ check(read(PLUGINS[0]+'/skills/'+n+'/SKILL.md').split(WAIT_LINE).length===2,PLUGINS[0]+'/skills/'+n+'/SKILL.md: must ask the host once for the one line the person reads while the shell renders the voices'); });
+// The wait (issue 261) was the voices' minute; with no voice rendered, the round skills ask for no wait line.
+['battle','sparring'].forEach(function(n){ check(!/a Mac can take up to a minute|renders the voices/.test(read(PLUGINS[0]+'/skills/'+n+'/SKILL.md')),PLUGINS[0]+'/skills/'+n+'/SKILL.md: still asks for the wait line of the voices, which the plugin no longer renders'); });
 // A fence that cannot load (issue 261, and the first fresh read of it: the listing README lagged the root README here).
 // Both READMEs say whose call is stopped when the fence's script is reached and fails: a reader's, or one of the person's
 // that holds the reader's name in double quotes; neither says "yours included" of every matched call.
@@ -457,7 +456,7 @@ var WAIT_LINE='give the shell call that runs these four scripts the description 
 });
 ['docs/plugin-map.md'].forEach(function(rel){
   var t=read(rel);
-  check(/when the fence's script is reached and then fails \(it cannot be read, or it stops on an error\) Claude Code stops the call it was asked about, where it would have let it through, and a hook that runs past its five seconds stops that one call: a reader's call, or a call of yours that holds the reader's name in double quotes/.test(t)&&!/a Read, a Write or a start of an agent, yours included, where it would have let it through/.test(t),rel+': must say a fence that is reached and fails stops a reader\'s call or a call of yours that holds the reader\'s name in double quotes, and no longer that it stops every Read, Write and start of an agent, yours included');
+  check(/A fault inside the fence's own code is caught by the fence and answered there: a refusal for a reader's call and for the start of a reader, silence for every other call\. The entry carries no `onFailure`, so a command that cannot start \(no Node\) or a hook that runs past its five seconds lets the call through/.test(t)&&!/a Read, a Write or a start of an agent, yours included, where it would have let it through/.test(t),rel+': must say a fault inside the fence refuses a reader\'s call, and that with no onFailure a command that cannot start or a timeout lets the call through (rule B)');
 });
 // The table's own heading (issue 261: no check held it): the four columns the rows above are read by, then the rule line.
 var faceHead=faceH2.length>2?faceLines.slice(faceH2[1],faceH2[2]).filter(function(l){ return /^\|/.test(l); }).slice(0,2):[];
@@ -491,72 +490,16 @@ check(fullSeatName==='cw:seat'&&hookSeatType===fullSeatName,'the test\'s own gro
 check(read(PLUGINS[0]+'/skills/battle/SKILL.md').split('A fresh reader starts as the `'+fullSeatName+'` agent with the crew packet').length===2,PLUGINS[0]+'/skills/battle/SKILL.md: the second pass must start a fresh reader as the `'+fullSeatName+'` agent, by that name');
 check(read(PLUGINS[0]+'/skills/combat-writing/SKILL.md').split('the fresh reader is the `seat` agent from this plugin, started by its full name, `'+fullSeatName+'`,').length===2,PLUGINS[0]+'/skills/combat-writing/SKILL.md: where it says what the fresh reader is, it must give the name it is started by, `'+fullSeatName+'`');
 
-// THE ROW ON WHAT A HOOK COMMAND HOLDS (issue 261, found by the same read). The checklist stops a hook command that holds
-// another variable, a substitution or an inline program. The row read `pass` while its own text said the directory's reading
-// of the filter is not known here, and said no command holds another variable beside `LC_ALL=C` and `read -r first`. By the
-// page's own legend a thing only the portal can confirm reads `portal`. The row says so, says what the `sed` is, and names
-// the two names that are not ${CLAUDE_PLUGIN_ROOT}. The ground is read from hooks.json: each filter is `sed -n -E`, one
-// quoted expression of two commands on one pattern, `=` and `p`, and then the pipe, so no file is named.
-var cmdRow=row(read('docs/directory-checklist.md'),/^\| Hook and MCP commands with full `\$\{CLAUDE_PLUGIN_ROOT\}` paths /);
-var toolCmds=[]; ['PreToolUse','PostToolUse'].forEach(function(ev){ (hooksDecl[ev]||[]).forEach(function(en){ (en.hooks||[]).forEach(function(h){ toolCmds.push(String(h.command)); }); }); });
-// A sed call is the word `sed` that `command -v` does not stand before, with all that follows it up to the pipe after its quoted expression.
-var sedCalls=[]; toolCmds.forEach(function(c){ var re=/(command -v )?\bsed\b([^';|&]*'[^']*'.{0,3})?/g, m; while((m=re.exec(c))){ if(!m[1])sedCalls.push('sed'+(m[2]||'')); } });
-check(toolCmds.length===3&&sedCalls.length===3&&sedCalls.every(function(s){ return /^sed -n -E '\/([^'\/]+)\/=;\/\1\/p' \| $/.test(s); }),'the test\'s own ground: each of the three tool hooks\' commands runs one sed, `sed -n -E` on one quoted expression of two commands on one pattern, `=` and `p`, with no file after it; found '+JSON.stringify(sedCalls));
-check(toolCmds.every(function(c){ return c.split('LC_ALL=C ').length>=2&&/\bread -r first;/.test(c)&&c.split('first').length===2; }),'the test\'s own ground: each tool hook\'s command sets LC_ALL=C before a program and gives the shell\'s read the name `first`, which stands nowhere else in the command');
-check(result(cmdRow)==='portal','docs/directory-checklist.md: the row on what a hook command holds must read `portal`: whether the directory counts the filter as an inline program, or `LC_ALL=C` and the name given to `read` as another variable, only the portal\'s Validate answers; it reads "'+result(cmdRow)+'"');
-check(/`-n`/.test(cmdRow)&&/two commands on one pattern/.test(cmdRow)&&/`=`/.test(cmdRow)&&/`p`/.test(cmdRow)&&/standard input/.test(cmdRow)&&/names no file/.test(cmdRow)&&/no `w`, `r` or `e` command/.test(cmdRow),'docs/directory-checklist.md: the row must say what the `sed` is: `-n`, two commands on one pattern, `=` and `p`, standard input alone, no file named, and no `w`, `r` or `e` command');
-check(!/No command holds another variable/.test(cmdRow)&&/`LC_ALL=C`, an environment setting/.test(cmdRow)&&/`first`, the name the shell's `read` is given/.test(cmdRow)&&/a reviewer can fairly call an inline program/.test(cmdRow),'docs/directory-checklist.md: the row must not say no command holds another variable; it must name the two names that are not ${CLAUDE_PLUGIN_ROOT}, `LC_ALL=C` and `first`, and say a reviewer can fairly call the `sed` expression an inline program');
-
-// A FILTER THAT FAILS (issue 261, found by the same read). A tool hook's command asks whether `sed` is on the PATH and not
-// whether it runs. A `sed` that is found and then fails, printing nothing, ends the command as a call that names no reader
-// does, so a reader's start and a reader's own calls pass unjudged. The fence's header, PLAN.md and RULINGS.md said so; the
-// pages a person reads said only what happens with no `sed`. Each page that says the one now says the other right after
-// it, in the same words, the root README's table says it where it says what happens when the hook fails, and the checklist's
-// row and the rules skill say it. tests/no_node_check.js holds that this is what the commands do.
-var NO_SED='there is no filter and the command runs as it did before)';
-var FAILED_SED=' (a `sed` that is found and then fails, printing nothing, is another case, and there the fence holds no reader: the command asks whether `sed` is on the PATH and not whether it runs, so it ends as it does for a call that names no reader, and a reader\'s start and a reader\'s own Read and Write pass unjudged, with Node or with none; the session\'s own permission rules still apply to them, and the two result hooks do nothing, so no result is shown by them and no model is recorded)';
-// Issue 270: the two READMEs were cut to short pages and the map's long paragraph into a table, one case a row. The privacy
-// page keeps the two sentences in their one wording, the one right after the other. The map holds the same facts in three
-// rows that stand one right after the other, in this order: no `sed`, a `sed` that fails, a `grep` that fails; each fact of
-// the two sentences is held in its row. And a README that says what a machine with no `sed` does says half of it: neither
-// does, and each points at the map.
-var caseRows=read('docs/plugin-map.md').split('\n'), noSedAt=caseRows.indexOf('| No `sed` on the PATH, or for the fence no `grep` | There is no filter and the command runs as it did before. |');
-var sedRow=noSedAt>=0?caseRows[noSedAt+1]:'', grepRow=noSedAt>=0?caseRows[noSedAt+2]:'';
-check(noSedAt>=0,'docs/plugin-map.md: the table of what happens when a program is missing or fails must hold the row for a machine with no `sed`: there is no filter and the command runs as it did before');
-check(/^\| A `sed` that is found and then fails, printing nothing \| The fence holds no reader\. The command asks whether `sed` is on the PATH and not whether it runs, so it ends as it does for a call that names no reader\. A reader's start and a reader's own Read and Write pass unjudged, with Node or with none\. The session's own permission rules still apply to them\. The two result hooks do nothing, so no result is shown by them and no model is recorded\. \|$/.test(sedRow),'docs/plugin-map.md: right after the row for a machine with no `sed`, a row must say what a `sed` that is found and then fails does: the fence holds no reader, the command asks whether `sed` is on the PATH and not whether it runs, a reader\'s start and a reader\'s own Read and Write pass unjudged with Node or with none, the session\'s own permission rules still apply, and the two result hooks do nothing; the row reads: '+sedRow.slice(0,200));
-['README.md',PLUGINS[0]+'/README.md'].forEach(function(rel){
-  var t=read(rel);
-  check(!/there is no filter/.test(t)&&t.indexOf(FAILED_SED)<0&&/docs\/plugin-map\.md/.test(t),rel+': says what a machine with no `sed` does, which is half of it; the cases stand on the map page, and the README points there');
+// THE COMMANDS (the outside rating of 23bf809, rule B): each hook command is one plain node line on the plugin's own
+// script, with no filter, no other program and no onFailure. The sed filter, the grep road and their pages went with it.
+var allCmds=[]; Object.keys(hooksDecl).forEach(function(ev){ (hooksDecl[ev]||[]).forEach(function(en){ (en.hooks||[]).forEach(function(h){ allCmds.push(h); }); }); });
+check(allCmds.length===5&&allCmds.every(function(h){ return /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/[a-z-]+\.js"$/.test(String(h.command))&&h.onFailure===undefined; }),'the test\'s own ground: each of the five hook commands is one plain node line on a script under hooks/, with no onFailure; found '+JSON.stringify(allCmds.map(function(h){ return h.command; })));
+var cmdRow=row(read('docs/directory-checklist.md'),/^\| Hook and MCP commands with full `\$\{CLAUDE_PLUGIN_ROOT\}` paths /), noNodeRow=row(read('docs/directory-checklist.md'),/^\| No launchers, installs, other variables, substitutions or calls to other files in scripts /);
+check(/^pass\b/.test(result(cmdRow))&&/each exactly `node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/<file>\.js"` and nothing else/.test(cmdRow)&&/No entry carries `onFailure`/.test(cmdRow),'docs/directory-checklist.md: the row on hook commands must read pass, name the one plain node command and say no entry carries onFailure');
+check(/carries no `onFailure`/.test(noNodeRow)&&!/no-node\.json|`grep`|`sed`/.test(noNodeRow),'docs/directory-checklist.md: the row on scripts that hooks run must say the fence carries no onFailure and name no grep, sed or no-node.json');
+['README.md',PLUGINS[0]+'/README.md','docs/plugin-map.md',PLUGINS[0]+'/skills/combat-writing/SKILL.md'].forEach(function(rel){
+  check(!/\bsed\b|grep -Fq|LC_ALL=C|read -r first/.test(read(rel)),rel+': still speaks of the sed filter or the grep road, which no hook command holds');
 });
-[['PRIVACY.md',1]].forEach(function(pg){
-  var t=read(pg[0]), said=t.split(NO_SED+FAILED_SED).length-1;
-  check(said===pg[1]&&t.split(FAILED_SED).length-1===said,pg[0]+': where it says what a machine with no `sed` does, it must say right after it, '+pg[1]+' time(s), what a `sed` that is found and then fails does: a reader\'s start and a reader\'s own Read and Write pass unjudged; found '+said);
-});
-var fenceRowFail=(faceRows.filter(function(r){ return r.ev==='PreToolUse'; })[0]||{fail:''}).fail;
-check(/When it is the filter that fails \(a `sed` that is found and then fails, printing nothing\), no call is stopped and a reader's passes unjudged\./.test(fenceRowFail),'README.md: the fence\'s row of the hooks table must say, where it says what happens when the hook fails, that a filter that fails stops no call and lets a reader\'s pass unjudged; the cell reads: '+fenceRowFail.slice(-260));
-check(/A `sed` that is found and then fails, printing nothing, is another case, and there the fence holds no reader/.test(cmdRow)&&/a reader's start and a reader's own Read and Write pass unjudged, with Node or with none/.test(cmdRow)&&/`tests\/no_node_check\.js` holds that this is what the commands do/.test(cmdRow),'docs/directory-checklist.md: the row on hook commands must say what a `sed` that is found and then fails does, and name the test that holds it');
-check(/When it is the command's filter that fails \(a `sed` that is found and then fails, printing nothing\), nothing is stopped and the fence prints no line of its own: a seat's start and its own Read and Write pass unjudged/.test(read(PLUGINS[0]+'/skills/combat-writing/SKILL.md')),PLUGINS[0]+'/skills/combat-writing/SKILL.md: where it lists what happens when the fence fails, it must say what a filter that fails does: nothing is stopped, the fence prints no line of its own, and a seat\'s calls pass unjudged');
-check(/A SED THAT FAILS/.test(read('tests/no_node_check.js'))&&/passes unjudged and no Node process starts/.test(read('tests/no_node_check.js')),'the test\'s own ground: tests/no_node_check.js runs the hook commands with a `sed` that is found and fails, and holds that a reader\'s call passes unjudged');
-
-// A GREP THAT FAILS (a second reader's finding on the release of issue 261). With no Node that runs, the fence's command
-// asks whether `grep` is on the PATH and then lets a call through when `grep` does not find the reader's quoted name: any
-// answer of `grep` but a find reads as no reader's name. So a `grep` that is found and then fails lets a reader's start and
-// a reader's own calls pass unjudged there, while the pages said that with no Node no reader of the plugin is started, and
-// named only the `sed` that fails and the `grep` that is absent. Each page that says the one case now says the other right
-// after it, in the same words; the root README's table, the checklist's row on what the commands do with no Node and the
-// rules skill say it too. The ground is read from the command itself; tests/no_node_check.js runs it.
-var FAILED_GREP=' (a `grep` that is found and then fails is the same kind of case where Node is missing or does not run: the fence\'s command asks whether `grep` is on the PATH and not whether it runs, and it reads any answer of `grep` but a find as no reader\'s name, so a reader\'s start and a reader\'s own Read and Write pass unjudged there, and the session\'s own permission rules still apply to them)';
-var fenceCmd=String((((hooksDecl.PreToolUse||[])[0]||{}).hooks||[{}])[0].command||'');
-check(fenceCmd.split('command -v grep >/dev/null 2>&1 && ! LC_ALL=C grep -Fq \'"cw:seat"\' && exit 0;').length===3&&fenceCmd.split('grep -Fq').length===3,'the test\'s own ground: with no Node that runs, the fence\'s command asks whether grep is found and then lets the call through when `! grep -Fq` holds, on both of its roads (behind the filter and with no sed), and grep is run nowhere else; the command reads: '+fenceCmd);
-check(/^\| A `grep` that is found and then fails, where Node is missing or does not run \| The fence's command asks whether `grep` is on the PATH and not whether it runs\. It reads any answer of `grep` but a find as no reader's name\. So a reader's start and a reader's own Read and Write pass unjudged there\. The session's own permission rules still apply to them\. \|$/.test(grepRow),'docs/plugin-map.md: right after the row for a `sed` that is found and then fails, a row must say what a `grep` that is found and then fails does where Node is missing or does not run: the command asks whether `grep` is on the PATH and not whether it runs, reads any answer but a find as no reader\'s name, a reader\'s start and a reader\'s own Read and Write pass unjudged there, and the session\'s own permission rules still apply; the row reads: '+grepRow.slice(0,200));
-[['PRIVACY.md',1]].forEach(function(pg){
-  var t=read(pg[0]), said=t.split(FAILED_SED+FAILED_GREP).length-1;
-  check(said===pg[1]&&t.split(FAILED_GREP).length-1===said,pg[0]+': where it says what a `sed` that is found and then fails does, it must say right after it, '+pg[1]+' time(s), what a `grep` that is found and then fails does where Node is missing or does not run: a reader\'s start and a reader\'s own Read and Write pass unjudged; found '+said);
-});
-check(/The same holds where Node is missing or does not run and it is `grep` that is found and then fails\./.test(fenceRowFail),'README.md: the fence\'s row of the hooks table must say, where it says what a filter that fails does, that the same holds with no Node when it is `grep` that is found and then fails; the cell reads: '+fenceRowFail.slice(-300));
-var noNodeRow=row(read('docs/directory-checklist.md'),/^\| No launchers, installs, other variables, substitutions or calls to other files in scripts /);
-check(/with a `grep` that is found and then fails, it lets every call through, the reader's start and the reader's own calls among them/.test(noNodeRow)&&/reads any answer of `grep` but a find as no reader's name/.test(noNodeRow)&&/`tests\/no_node_check\.js` holds that this is what the command does/.test(noNodeRow),'docs/directory-checklist.md: the row that says what the fence\'s command does with no Node must say what a `grep` that is found and then fails does there, and name the test that holds it');
-check(/The same holds where Node is missing or does not run and it is `grep` that is found and then fails: the fence's command reads any answer of `grep` but a find as no reader's name, so a seat's start and its own Read and Write pass unjudged and the fence prints no line of its own\./.test(read(PLUGINS[0]+'/skills/combat-writing/SKILL.md')),PLUGINS[0]+'/skills/combat-writing/SKILL.md: where it says what a filter that fails does, it must say the same of a `grep` that is found and then fails with no Node');
 
 // A SENTENCE THAT IS TRUE WHEN READ ALONE (the first read of this change). Four sentences still said flatly what the fence
 // does with no Node: no reader of the plugin is started, no fresh reader is started, the fence refuses the plugin's reader, a
@@ -566,19 +509,15 @@ check(/The same holds where Node is missing or does not run and it is `grep` tha
 // `grep` fails: "no error is shown" and "the fence says nothing". The command redirects neither stream of `sed` or of `grep`,
 // so what a broken program prints is that program's; what holds is that the fence prints no line of its own, and
 // tests/no_node_check.js holds that.
-var rulesNow=read(PLUGINS[0]+'/skills/combat-writing/SKILL.md'), listingNow=read(PLUGINS[0]+'/README.md'), privacyNow=read('PRIVACY.md'), mapNow=read('docs/plugin-map.md');
-check(/no reader of the plugin is started, except in the two cases above where `sed` or `grep` is found and then fails, and the session start says in one line that Node is missing\./.test(privacyNow)&&!/no reader of the plugin is started, and the session start/.test(privacyNow),'PRIVACY.md: "no reader of the plugin is started" must carry its exception in the same sentence: the two cases above where `sed` or `grep` is found and then fails');
+var rulesNow=read(PLUGINS[0]+'/skills/combat-writing/SKILL.md'), mapNow=read('docs/plugin-map.md');
 // Issue 270: the listing README's install paragraph was cut and says nothing of a reader's start with no Node; neither
 // README may say it flatly, and the map's row for a machine with no Node carries what the sentence carried: no command
 // of the plugin runs, and the fence refuses the reader but in the two cases (the line under this one holds that half).
 [PLUGINS[0]+'/README.md','README.md'].forEach(function(rel){
   check(!/no fresh reader is started/.test(read(rel))&&!/no reader of the plugin is started/.test(read(rel)),rel+': says no fresh reader is started with no Node, which does not hold where `sed` or `grep` is found and then fails; the cases stand on the map page');
 });
-check(/^\| No Node on the PATH, or a `node` that does not run \| None of the four hooks runs, and no command of the plugin runs\./m.test(mapNow),'docs/plugin-map.md: the row for a machine with no Node must say that none of the four hooks runs and no command of the plugin runs');
-check(/^\| No Node, on a machine that also has no `grep` \| A Read, a Write and a start of an agent are refused\. \|$/m.test(mapNow),'docs/plugin-map.md: the second exception with no Node must stand in a row of its own: on a machine that also has no `grep`, a Read, a Write and a start of an agent are refused');
-check(/the fence refuses the plugin's reader \(except in the two cases above, where `sed` or `grep` is found and then fails\), and nothing of the person's own work is stopped/.test(mapNow)&&!/the fence refuses the plugin's reader, and nothing of the person's own work/.test(mapNow),'docs/plugin-map.md: "the fence refuses the plugin\'s reader" must carry its exception in the same sentence: the two cases above, where `sed` or `grep` is found and then fails');
-check(/a start of a fresh reader is refused with a line that names Node \(but in the two cases just named, where `sed` or `grep` is found and then fails\), and the session start has said so/.test(rulesNow)&&!/refused with a line that names Node, and the session start has said so/.test(rulesNow),PLUGINS[0]+'/skills/combat-writing/SKILL.md: "a start of a fresh reader is refused with a line that names Node" must carry its exception in the same sentence');
-check(!/the fence says nothing/.test(rulesNow)&&!/no error is shown/.test(rulesNow)&&rulesNow.split('the fence prints no line of its own').length===3,PLUGINS[0]+'/skills/combat-writing/SKILL.md: must not say that no error is shown, or that the fence says nothing, when `sed` or `grep` fails (the command redirects neither program\'s output); it says, once for each, that the fence prints no line of its own');
+check(/^\| No Node on the PATH, or a `node` that does not run \| No command of the plugin runs and no hook runs\./m.test(mapNow)&&/nothing of the person's own work is stopped/.test(mapNow),'docs/plugin-map.md: the row for a machine with no Node must say no command of the plugin runs and no hook runs, and that nothing of the person\'s own work is stopped');
+check(!/the fence prints no line of its own/.test(rulesNow)&&!/refused with a line that names Node/.test(rulesNow)&&/When Node is not on the PATH, or does not run, no command of the plugin runs and nothing of the person's own work is stopped/.test(rulesNow),PLUGINS[0]+'/skills/combat-writing/SKILL.md: must say that with no Node no command of the plugin runs and nothing of the person\'s own work is stopped, and no longer that a reader\'s start is refused with a line that names Node');
 
 // WHAT THE RECORD IS (issue 261, found by the same read; words alone). tests/live-proofs.json holds a hash anyone can compute
 // from the files with no proof run, so the record cannot show by itself that the five ran. The hash covers the hooks folder's
@@ -588,7 +527,7 @@ check(!/the fence says nothing/.test(rulesNow)&&!/no error is shown/.test(rulesN
 // from the runner and the hooks.
 var liveSection=(read('docs/directory-checklist.md').split(/^## The live proofs[^\n]*\n/m)[1]||'').split(/^\| Item \|/m)[0];
 var provedFiles=require('./live_all.js').PROVED_FILES;
-check(provedFiles.length===10&&provedFiles.slice(7).join(',')==='scripts/lib.js,scripts/markdown.js,scripts/render-record.js'&&provedFiles.slice(0,7).every(function(f){ return /^(?:hooks\/[a-z.-]+|agents\/seat\.md)$/.test(f); })&&/require\('\.\.\/scripts\/lib\.js'\)/.test(read(PLUGINS[0]+'/hooks/session-start.js'))&&/require\('\.\.\/scripts\/lib\.js'\)/.test(read(PLUGINS[0]+'/hooks/seat-stop.js'))&&read(PLUGINS[0]+'/hooks/show-result.js').indexOf("path.join(scripts,'render-record.js')")>=0&&!/speak\.js'|render-board\.js'/.test(read(PLUGINS[0]+'/hooks/show-result.js')),'the test\'s own ground: the record\'s hash is over ten files, six under hooks/, agents/seat.md, and the three under scripts/ the hooks use (session-start.js and seat-stop.js load lib.js, which loads markdown.js; show-result.js starts render-record.js, and neither speak.js nor render-board.js); the hash is over '+JSON.stringify(provedFiles));
+check(provedFiles.length===9&&provedFiles.slice(6).join(',')==='scripts/lib.js,scripts/markdown.js,scripts/render-record.js'&&provedFiles.slice(0,6).every(function(f){ return /^(?:hooks\/[a-z.-]+|agents\/seat\.md)$/.test(f); })&&!/require\('\.\.\/scripts\/lib\.js'\)/.test(read(PLUGINS[0]+'/hooks/session-start.js'))&&/require\('\.\.\/scripts\/lib\.js'\)/.test(read(PLUGINS[0]+'/hooks/seat-stop.js'))&&read(PLUGINS[0]+'/hooks/show-result.js').indexOf("path.join(scripts,'render-record.js')")>=0&&!/speak\.js'|render-board\.js'/.test(read(PLUGINS[0]+'/hooks/show-result.js')),'the test\'s own ground: the record\'s hash is over nine files, five under hooks/, agents/seat.md, and the three under scripts/ the hooks use (seat-stop.js loads lib.js, which loads markdown.js, and session-start.js no longer does; show-result.js starts render-record.js, and neither speak.js nor render-board.js); the hash is over '+JSON.stringify(provedFiles));
 // The page names the files the hash covers: its list holds exactly PROVED_FILES, every path read whatever its shape
 // (in backticks or not, digits, dots, _), the hook scripts named as "the four hook scripts"; and every path under
 // scripts/ named anywhere in the section is one of them.
@@ -597,7 +536,7 @@ var hookScripts=provedFiles.filter(function(f){ return /^hooks\/.*\.js$/.test(f)
 var hashList=(/a hash of the hook files the pass ran on \(([^)]*)\)/.exec(liveSection)||[])[1]||'';
 function underScripts(t){ return pathsIn(t).filter(function(p){ return /(?:^|\/)scripts\//.test(p); }).map(function(p){ return p.slice(p.search(/(?:^|\/)scripts\//)).replace(/^\//,''); }); }
 check(pathsIn(hashList).join(',')===provedFiles.filter(function(f){ return hookScripts.indexOf(f)<0; }).join(',')&&hookScripts.length===4&&/the four hook scripts/.test(hashList)&&underScripts(liveSection).every(function(n){ return provedFiles.indexOf(n)>=0; }),'docs/directory-checklist.md: the live proofs section\'s hash list must hold exactly the files tests/live_all.js PROVED_FILES names, the four hook scripts by that phrase, and the section must name no other file under `scripts/`; the list names '+JSON.stringify(pathsIn(hashList))+', the section names under scripts/ '+JSON.stringify(underScripts(liveSection)));
-check(/anyone can compute from those ten files with no proof run/.test(liveSection)&&/cannot tell a line written after a pass from one written with none/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say what the record is: a hash anyone can compute from the ten files with no proof run, so the check cannot tell a line written after a pass from one written with none');
+check(/anyone can compute from those nine files with no proof run/.test(liveSection)&&/cannot tell a line written after a pass from one written with none/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say what the record is: a hash anyone can compute from the nine files with no proof run, so the check cannot tell a line written after a pass from one written with none');
 check(/the three files under `scripts\/` the hooks load at run time/.test(liveSection)&&/a change to any of them fails the release run of the check/.test(liveSection)&&!/and not `scripts\/`/.test(liveSection)&&!/does not fail the check/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say the hash covers the three files under `scripts/` the hooks load at run time, so a change to any of them fails the release run of the check, and must no longer say a change under `scripts/` does not');
 // THE RELEASE RUN (card 625, the pick of 2026-12-20): the stale record fails a run before a release and not every merge.
 check(/`node tests\/proved_check\.js --release`/.test(liveSection)&&/prints a NOTE line and fails nothing/.test(liveSection)&&/still makes a GitHub Release on every merge that moves a version/.test(liveSection)&&!/`tests\/proved_check\.js`, which CI runs, holds/.test(liveSection),'docs/directory-checklist.md: the section on the live proofs must say the stale record fails `node tests/proved_check.js --release`, the run before a release, that CI\'s run with no flag prints a NOTE line and fails nothing, and that CI\'s tag job still makes a GitHub Release on every merge that moves a version');

@@ -20,7 +20,7 @@
 //     the script prints "Board: <path> (the opener failed: <first stderr line> (exit N); open it
 //     yourself: <the command>)", still exits 0, and logs ok false with that reason; the opened
 //     line is never printed over a failure.
-//   - An opener still running at the deadline (a browser holding the process): the opened line,
+//   - An opener still running at the deadline (a browser holding the process): the asked line, never the opened one,
 //     exit 0 within the deadline plus a margin, and the log's reason says it was released.
 //   - The Windows opener: cmd reads & | < > ^ % and a double quote in a path as its own, and
 //     may split an unquoted path on , ; and =, so a board whose path holds one is never handed to it: with the platform named win32 and a
@@ -34,8 +34,7 @@
 //     opener, so it keeps no copy of either.
 //   - The opener gets the local path and nothing else: no URL, no publish, no network.
 //   - A run with no board.html exits 2 and names render-board.js; a missing --run exits 2.
-//   - The listed plugin's scripts require child_process in open-board.js and speak.js only (the
-//     speech engine, Part 81), and open-board.js spawns
+//   - The listed plugin's scripts require child_process in open-board.js only, and open-board.js spawns
 //     no command but the three openers or the --opener given.
 //
 // Run from the repo root:   node tests/open_board_check.js
@@ -109,7 +108,7 @@ fs.writeFileSync(hanging,'setTimeout(function(){},8000);\n');
 var t0=Date.now();
 var held=node('open-board.js',['--run',run,'--opener',process.execPath+' '+hanging]);
 var took=Date.now()-t0;
-check(held.status===0&&held.stdout.trim()==='Board opened in your browser: '+board,'hanging opener: expected the opened line, got '+held.status+' '+JSON.stringify(held.stdout.trim()));
+check(held.status===0&&held.stdout.trim()==='Board: '+board+' (asked the browser to open it; the opener had not finished after 3000 ms)','hanging opener: expected the asked line, never the opened one, got '+held.status+' '+JSON.stringify(held.stdout.trim()));
 check(took>=2500&&took<6000,'hanging opener: should return at the deadline (about 3 s), took '+took+' ms');
 var e5=readLog(run).filter(function(e){return e.event==='board.opened';}).pop();
 check(e5&&e5.ok===true&&/still running after 3000 ms; released/.test(String(e5.reason)),'hanging opener: board.opened should log ok true with the released reason, got '+JSON.stringify(e5));
@@ -158,15 +157,11 @@ else{
 var src=fs.readFileSync(path.join(scripts,'open-board.js'),'utf8');
 check(!/\b(https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(src)&&!/require\(['"](https?|net|dgram)['"]\)/.test(src)&&!/\bfetch\(/.test(src),'open-board.js: must make no network call');
 check(/cmd='open'/.test(src)&&/cmd='xdg-open'/.test(src)&&/cmd='cmd'/.test(src),'open-board.js: the three openers must be named');
-// Part 81 (issue 121): speak.js is the second ruled exception, for the Mac's speech engine alone; it
-// too makes no network call and names no address.
-fs.readdirSync(scripts).filter(function(n){return /\.js$/.test(n)&&n!=='open-board.js'&&n!=='speak.js';}).forEach(function(n){
-  check(!/require\(['"]child_process['"]\)/.test(fs.readFileSync(path.join(scripts,n),'utf8')),n+': only open-board.js and speak.js may require child_process');
+// The board's speech is gone (the outside rating of 23bf809): open-board.js is the one script that may start a program.
+fs.readdirSync(scripts).filter(function(n){return /\.js$/.test(n)&&n!=='open-board.js';}).forEach(function(n){
+  check(!/require\(['"]child_process['"]\)/.test(fs.readFileSync(path.join(scripts,n),'utf8')),n+': only open-board.js may require child_process');
 });
-var speakSrc=fs.readFileSync(path.join(scripts,'speak.js'),'utf8');
-check(!/\b(https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(speakSrc)&&!/require\(['"](https?|net|dgram)['"]\)/.test(speakSrc)&&!/\bfetch\(/.test(speakSrc),'speak.js: must make no network call');
-var speakCode=speakSrc.replace(/\/\/[^\n]*/g,'');
-check((speakCode.match(/\bcp\.[A-Za-z]+\(/g)||[]).join()==='cp.spawnSync('&&/cp\.spawnSync\('say',/.test(speakCode),'speak.js: runs the speech engine by its name, `say`, in one place, and nothing else (issue 239: no command given by a flag or a variable)');
+check(!fs.existsSync(path.join(scripts,'speak.js')),'speak.js is gone with the board\'s speech');
 
 failures.forEach(function(f){ process.stdout.write('FAIL '+f+'\n'); });
 process.stdout.write('open_board_check: '+(failures.length?failures.length+' failure(s), ':'all passed, ')+(passes+failures.length)+' checks\n');

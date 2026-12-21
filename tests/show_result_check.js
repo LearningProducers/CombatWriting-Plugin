@@ -19,7 +19,7 @@
 //   - Silent (no output, exit 0): another event, another tool, a command that ran neither script,
 //     stdin that does not parse. A --short result with no short form in it is re-rendered by the
 //     hook from the command's literal --run path (Part 116, THE SILENCED COMMAND below).
-//   - The short form: systemMessage is exactly the Crew line through the Seat key line of the
+//   - The short form: systemMessage is exactly the scoreboard and the Crew line through the Seat key line of the
 //     script's stdout, nothing before it (an "Exit code 1" line, another script's output) and
 //     nothing after; the tool_response as an object with stdout and as a string both read.
 //   - The opener: a failed line, a no-opener line and an opened line are each shown as printed;
@@ -111,7 +111,7 @@ node('render-board.js',['--run',run]);
 var expected=shortForm.replace(/\n+$/,'');
 // The short form as the run stands now (the crew tests below add seats): what a re-render by the hook must equal.
 function freshShort(){ return node('render-record.js',['--run',run,'--short']).stdout.replace(/\n+$/,''); }
-check(/^\*\*Crew:\*\*/.test(expected)&&/\nSeat key: seat-1 [^\n]+$/.test(expected),'the real short form opens with the Crew line and ends with the Seat key line');
+check(/^\| Seat \|/.test(expected)&&/\n\n\*\*Crew:\*\*/.test(expected)&&/\nSeat key: seat-1 [^\n]+$/.test(expected),'the real short form opens with the scoreboard, carries the Crew line under it and ends with the Seat key line');
 var failer=path.join(tmp,'fail.js'); fs.writeFileSync(failer,'process.stderr.write("kLSNoExecutableErr: The executable is missing\\n");process.exit(1);\n');
 var failedLine=node('open-board.js',['--run',run,'--opener',process.execPath+' '+failer]).stdout.trim();
 var noOpenerLine=node('open-board.js',['--run',run,'--opener',path.join(tmp,'no-such-opener')]).stdout.trim();
@@ -178,16 +178,16 @@ var recordFile=path.join(run,'record.md'), recordAside=path.join(tmp,'record.md.
 fs.renameSync(recordFile,recordAside);
 var logBefore=fs.readFileSync(path.join(run,'log.jsonl'),'utf8');
 var mW=shown('a --short render the shell could not write',call(post(S,'',{tool_response:{stdout:'',stderr:"Error: EPERM: operation not permitted, open '"+recordFile+"'"}})));
-check(/^\*\*Crew:\*\*/.test(mW)&&/\nSeat key: /.test(mW),'a --short render the shell could not write: the short form shown again, got '+JSON.stringify(mW.slice(0,120)));
+check(/^\| Seat \|/.test(mW)&&/\n\*\*Crew:\*\*/.test(mW)&&/\nSeat key: /.test(mW),'a --short render the shell could not write: the short form shown again, got '+JSON.stringify(mW.slice(0,120)));
 check(!fs.existsSync(recordFile),'the hook\'s re-render must write no record.md (render-record.js --short --print); it wrote one');
 check(fs.readFileSync(path.join(run,'log.jsonl'),'utf8')===logBefore,'the hook\'s re-render must append no log line; the log changed');
 fs.renameSync(recordAside,recordFile);
 var pr=node('render-record.js',['--run',run,'--short','--print']), logAfterPrint=fs.readFileSync(path.join(run,'log.jsonl'),'utf8');
-check(pr.status===0&&/^\*\*Crew:\*\*/.test(pr.stdout)&&logAfterPrint===logBefore,'render-record.js --short --print: the short form on stdout, exit 0, no log line; got exit '+pr.status);
+check(pr.status===0&&/^\| Seat \|/.test(pr.stdout)&&logAfterPrint===logBefore,'render-record.js --short --print: the short form on stdout, exit 0, no log line; got exit '+pr.status);
 
 // The short form.
 var m1=shown('the short form',call(post(S,shortForm)));
-check(m1===expected,'the short form: systemMessage must be the Crew line through the Seat key line, got '+JSON.stringify(m1.slice(0,120))+' ... '+JSON.stringify(m1.slice(-60)));
+check(m1===expected,'the short form: systemMessage must be the scoreboard and the Crew line through the Seat key line, got '+JSON.stringify(m1.slice(0,120))+' ... '+JSON.stringify(m1.slice(-60)));
 var m2=shown('the short form behind a pipe',call(post('cd '+proj+' && '+S+' 2>&1 | cat',shortForm)));
 check(m2===expected,'the short form behind a pipe: same message');
 var m3=shown('tool_response as a string',call(post(S,shortForm,{tool_response:shortForm})));
@@ -199,6 +199,9 @@ check(m4===expected+'\n\n'+openedLine,'the combined command: the short form then
 function hookOpened(){ return logOf().filter(function(e){ return e.event==='board.opened'&&e.by==='hook'; }); }
 var m5=shown('the opener failed',call(post(O,failedLine+'\n'),okOpener));
 check(m5===failedLine,'the opener failed: the line as printed, its path and the command to open it by hand, got '+JSON.stringify(m5));
+var askedLine='Board: '+board+' (asked the browser to open it; the opener had not finished after 3000 ms)';
+var mA=shown('an opener still running',call(post(O,askedLine+'\n'),okOpener));
+check(mA===askedLine,'an opener still running: the asked line as printed, got '+JSON.stringify(mA));
 var m7=shown('no opener in the shell',call(post(O,noOpenerLine+'\n'),okOpener));
 check(m7===noOpenerLine,'no opener in the shell: the line as printed, got '+JSON.stringify(m7));
 var m8=shown('the shell opened it',call(post(O,openedLine+'\n'),okOpener));
@@ -227,41 +230,11 @@ check(mD4===failedLine,'a run named by a shell variable: the opener\'s own line 
 silent('a run named by a shell variable and a decoy alone',call(post('R='+run+'; node '+scripts+'/open-board.js --run $R; echo "'+decoyOther+'"',decoyOther+'\n'),okOpener));
 check(opens().length===0&&hookOpened().length===0,'the opener: the hook opens nothing and logs no board.opened of its own, got '+JSON.stringify(opens())+' and '+JSON.stringify(hookOpened()));
 
-// The voices: a fake speech command that lists one quality voice, writes an MPEG-4 container with
-// FAKE_M4A_SECONDS of sound (0: a silent one, the sandbox's output) and marks every call, so a hook
-// that started it is caught. Voices are turned on for the project first (they are off until then).
-var fakeSay=path.join(tmp,'fakesay.js'), sayMarker=path.join(tmp,'said.txt');
-fs.writeFileSync(fakeSay,'var fs=require("fs");var a=process.argv.slice(2);fs.appendFileSync('+JSON.stringify(sayMarker)+',a.join(" ")+"\\n");\n'
- +'if(a[0]==="-v"&&a[1]==="?"){process.stdout.write("Samantha            en_US    # Hello! My name is Samantha.\\nAva (Premium)       en_US    # Hello! My name is Ava.\\n");process.exit(0);}\n'
- +'if(a.indexOf("-o")<0){process.stdout.write("lpcm  Linear PCM\\n");process.exit(0);}\n'
- +'var out=a[a.indexOf("-o")+1],sec=parseFloat(process.env.FAKE_M4A_SECONDS||"0");\n'
- +'function atom(t,b){var h=Buffer.alloc(8);h.writeUInt32BE(8+b.length,0);h.write(t,4,"latin1");return Buffer.concat([h,b]);}\n'
- +'var mv=Buffer.alloc(100);mv.writeUInt32BE(1000,12);mv.writeUInt32BE(Math.round(sec*1000),16);\n'
- +'var parts=[atom("ftyp",Buffer.from("M4A \\0\\0\\0\\0M4A mp42isom","latin1")),atom("moov",atom("mvhd",mv))];\n'
- +'if(sec>0)parts.push(atom("mdat",Buffer.alloc(256,1)));\n'
- +'fs.writeFileSync(out,Buffer.concat(parts));\n');
-function said(){ return fs.existsSync(sayMarker)?fs.readFileSync(sayMarker,'utf8').split('\n').filter(Boolean).length:0; }
-var sayEnv={WITH_FAKE_SAY:'1',FAKE_M4A_SECONDS:'12.5'};
+// The voices are gone (the outside rating of 23bf809): a command that names a speech script the plugin no longer
+// ships gets nothing from the hook, and the hook starts no engine.
 var speakCmd='node '+path.join(scripts,'speak.js')+' --run '+run+' --round 01-sparring';
-var voiceFile=path.join(run,'rounds','01-sparring','seat-1.m4a');
-var offOut=cp.spawnSync(process.execPath,[path.join(scripts,'speak.js'),'--run',run,'--round','01-sparring'],{cwd:proj,encoding:'utf8',env:fakeEnv(null,{WITH_FAKE_SAY:'1'})});
-check(offOut.stdout===''&&said()===0&&!fs.existsSync(path.join(run,'rounds','01-sparring','voices.json')),'the voices, off by default: the real speak.js prints nothing, starts no engine and writes no file, got '+JSON.stringify(offOut.stdout)+' and '+said()+' call(s)');
-var onOut=cp.spawnSync(process.execPath,[path.join(scripts,'speak.js'),'--run',run,'--on'],{cwd:proj,encoding:'utf8'});
-check(onOut.status===0&&/^Voices on for this project/.test(onOut.stdout),'the voices: speak.js --on turns them on, got '+JSON.stringify(onOut.stdout+onOut.stderr));
-var silencedLine='Voices: the speech engine wrote no sound in this shell (a sandbox); no recording for seat-1 in round 01-sparring of '+run+'; the board reads that seat with the browser.';
-var realSilenced=cp.spawnSync(process.execPath,[path.join(scripts,'speak.js'),'--run',run,'--round','01-sparring'],{cwd:proj,encoding:'utf8',env:fakeEnv(null,{WITH_FAKE_SAY:'1'})}).stdout;
-check(realSilenced===silencedLine+'\n','the real speak.js, voices on and the engine silenced, prints the line naming the seat, the round and the run folder: '+JSON.stringify(realSilenced));
-var saidBefore=said(), logBefore=logOf().length;
-var v1=shown('the voices: silenced in the shell',call(post(speakCmd,silencedLine+'\n'),okOpener,sayEnv));
-check(v1===silencedLine,'the voices: the hook shows the script\'s line as printed, got '+JSON.stringify(v1));
-var v5=shown('the short form then the voices',call(post('node '+path.join(scripts,'render-record.js')+' --run '+run+' --short; '+speakCmd,shortForm+silencedLine+'\n'),okOpener,sayEnv));
-check(v5===expected+'\n\n'+silencedLine,'the short form then the voices: the order, got '+JSON.stringify(v5.slice(-200)));
-var v9=bare('the voices with a shell variable for the run',call(post('R='+run+'; node '+path.join(scripts,'speak.js')+' --run $R --round 01-sparring',silencedLine+'\n'),okOpener,sayEnv));
-check(v9===silencedLine,'the voices with a shell variable: the line as printed and no context, got '+JSON.stringify(v9));
-silent('speak.js that printed nothing',call(post(speakCmd,''),okOpener,sayEnv));
-silent('speak.js whose output was hidden',call(post(speakCmd+' >/dev/null 2>&1; echo done','done\n'),okOpener,sayEnv));
-check(said()===saidBefore&&!fs.existsSync(voiceFile)&&logOf().length===logBefore&&opens().length===0,'the voices: the hook starts no speech engine, writes no file and no log line, and opens nothing; engine calls '+(said()-saidBefore)+', log lines '+(logOf().length-logBefore));
-fs.rmSync(path.join(run,'rounds','01-sparring','voices.json'),{force:true});
+silent('a command naming a speech script the plugin no longer ships',call(post(speakCmd,'Voices: a line\n'),okOpener));
+check(!fs.existsSync(path.join(scripts,'speak.js')),'speak.js is gone from the plugin');
 
 // The hook wrote nothing; the run folder is as the scripts left it.
 check(fs.readdirSync(run).sort().join(',')==='board.html,brief.md,draft.md,log.jsonl,record.md,rounds,seats.json','run folder changed by the hook: '+fs.readdirSync(run).sort().join(','));
@@ -272,16 +245,11 @@ var postEntries=hooks.hooks.PostToolUse||[];
 var srcForWait=fs.readFileSync(hook,'utf8');
 var recordWait=parseInt((/var RECORD_WAIT_MS=(\d+)/.exec(srcForWait)||[])[1],10);
 check(recordWait===15000&&!/RENDER_WAIT_MS|BOARD_WAIT_MS|EXIT_WAIT_MS/.test(srcForWait),'show-result.js: one window, the short form rendered again, 15 s; the render and opener windows are gone, got '+recordWait);
-// Each command opens with its filter (issue 261; tests/no_node_check.js runs them): one sed that prints the hook input
-// only when it names a result script (after a shell command) or the plugin's reader (after a start of an agent), so no
-// Node process starts on any other call; behind the filter, and with no sed, the judge as it was.
-var RESULT_JUDGE='if node --version >/dev/null 2>&1; then node "${CLAUDE_PLUGIN_ROOT}/hooks/show-result.js"; fi';
-function behind(re){ return 'if command -v sed >/dev/null 2>&1; then LC_ALL=C sed -n -E \'/'+re+'/=;/'+re+'/p\' | if read -r first; then '+RESULT_JUDGE+'; fi; else '+RESULT_JUDGE+'; fi'; }
-// The names in the filter after a shell command are the scripts the hook acts on, read from the hook's own patterns,
-// each dot escaped so it matches a dot alone.
-var hookSrc=fs.readFileSync(hook,'utf8'), acted=['SHORT_RE','OPENER_RE','SPEAK_RE'].map(function(n){ return ((new RegExp('\\b'+n+'=/([a-z-]+)\\\\\\.js')).exec(hookSrc)||[])[1]; });
-check(acted.join(',')==='render-record,open-board,speak','the test\'s own ground: the three scripts the hook acts on, read from its patterns, got '+JSON.stringify(acted));
-var RESULT_CMD=behind(acted.map(function(n){ return n+'\\.js'; }).join('|')), START_CMD=behind('"cw:seat"');
+// Each command is one plain node line (the outside rating of 23bf809; tests/no_node_check.js runs them): the filtering
+// is the script's own, in Node.
+var RESULT_CMD='node "${CLAUDE_PLUGIN_ROOT}/hooks/show-result.js"', START_CMD=RESULT_CMD;
+var hookSrc=fs.readFileSync(hook,'utf8');
+check(!/SPEAK_RE|speak\\\.js/.test(hookSrc),'show-result.js: the hook acts on no speech script');
 check(postEntries.length===2&&postEntries[0].matcher==='Bash'&&postEntries[0].hooks.length===1&&postEntries[0].hooks[0].type==='command'&&postEntries[0].hooks[0].command===RESULT_CMD&&typeof postEntries[0].hooks[0].timeout==='number'&&postEntries[0].hooks[0].timeout*1000>=recordWait+2000&&postEntries[0].hooks[0].timeout<=30,'hooks.json: the first PostToolUse entry is on Bash, runs show-result.js when node is there, and its timeout covers the record\'s render window and no more than 30 s: '+JSON.stringify(postEntries[0]));
 // THE MEASURED MODEL (issue 255): the second entry, on the tool that starts an agent by its two names, the same script, a short timeout.
 check(postEntries.length===2&&postEntries[1].matcher==='Agent|Task'&&postEntries[1].hooks.length===1&&postEntries[1].hooks[0].type==='command'&&postEntries[1].hooks[0].command===START_CMD&&typeof postEntries[1].hooks[0].timeout==='number'&&postEntries[1].hooks[0].timeout<=10,'hooks.json: the second PostToolUse entry is on Agent|Task, runs show-result.js when node is there, with a short timeout: '+JSON.stringify(postEntries[1]));
@@ -291,11 +259,10 @@ check(!(hooks.hooks.PreToolUse||[]).some(function(e){return e.matcher==='AskUser
 // which names the board's path once; it opens nothing and renders no voice. A silenced opener alone
 // gets the board's path; a shell variable for the run names the miss.
 fs.rmSync(marker,{force:true});
-var quiet=S+' 2>&1 >/dev/null\n'+speakCmd+' >/dev/null 2>&1\n'+B+' >/dev/null 2>&1\n'+O+' >/dev/null 2>&1; echo done';
-var saidQ=said();
-var q1=shown('the silenced command',call(post(quiet,'done\n'),okOpener,sayEnv));
+var quiet=S+' 2>&1 >/dev/null\n'+B+' >/dev/null 2>&1\n'+O+' >/dev/null 2>&1; echo done';
+var q1=shown('the silenced command',call(post(quiet,'done\n'),okOpener));
 check(q1===freshShort()&&q1.split('Board: '+board).length===2,'the silenced command: the short form rendered again, the board\'s path on it once and nothing else, got '+JSON.stringify(q1.slice(-160)));
-check(opens().length===0&&said()===saidQ&&!fs.existsSync(voiceFile),'the silenced command: nothing opened and no voice rendered, got '+opens().length+' open(s) and '+(said()-saidQ)+' engine call(s)');
+check(opens().length===0,'the silenced command: nothing opened, got '+opens().length+' open(s)');
 var q2=shown('the silenced opener alone',call(post(O+' >/dev/null 2>&1; echo done','done\n'),okOpener));
 check(q2==='Board: '+board&&opens().length===0,'the silenced opener alone: the board\'s path, nothing opened, got '+JSON.stringify(q2));
 var q3=bare('the silenced command with a shell variable for the run',call(post('S='+scripts+'; R='+run+'; node $S/render-record.js --run $R --short >/dev/null 2>&1; node $S/open-board.js --run $R >/dev/null 2>&1; echo done','done\n'),okOpener));
@@ -558,6 +525,14 @@ check(fs.existsSync(pickerFile)&&fs.readFileSync(pickerFile,'utf8')===keptBytes,
 fs.rmSync(pickerFile,{force:true}); fs.mkdirSync(pickerFile);
 check(libP.readPicker(proj).off===false&&isOn(call(post(S,freshShort()+'\n'))),'the switch, a folder in the file\'s place: the hook must read it as lib.readPicker does (on)');
 fs.rmSync(pickerFile,{recursive:true,force:true});
+// A run where no round has run (the outside rating of 23bf809): strategy stored the draft and the brief, and the
+// short form after it is no round's result. The context names no round and opens no picker; the skill's text Next line closes.
+var stRun=node('new-run.js',['--draft','draft.md','--brief','brief.md','--name','strategy-only','--model','Test Model','--stage','strategy']).stdout.trim();
+var stShort=node('render-record.js',['--run',stRun,'--short']).stdout.replace(/\n+$/,'');
+var stR=call(post('node '+scripts+'/render-record.js --run '+stRun+' --short',stShort+'\n'));
+var stC=ctxOf(stR);
+check(stR.json&&stR.json.systemMessage===stShort&&/No round has run on this run yet/.test(stC)&&/open no picker/.test(stC)&&!/round just run/.test(stC)&&!/open the Next picker/.test(stC),'a run with no round: the short form on the screen, and a context that names no round and opens no picker; got '+JSON.stringify(stC.slice(-220)));
+check(isOn(call(post(S,freshShort()+'\n'))),'a run with a round: the context still names the round and opens the Next picker');
 // A pipe in the file's place is passed over, never waited on.
 if(haveFifo&&fifo(pickerFile)){
   var tF=Date.now(), rF=cp.spawnSync(process.execPath,[hook],{input:JSON.stringify(post(S,freshShort()+'\n')),encoding:'utf8',cwd:proj,timeout:8000,killSignal:'SIGKILL'});

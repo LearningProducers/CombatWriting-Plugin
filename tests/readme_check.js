@@ -38,7 +38,7 @@
 //     page that names the Claude Code version the one-step install line needs (a version has a
 //     home, second_copy_check.js: the root README points, the add-on's README carries it beside
 //     its install line, and the plugin's README names the later version the plugin needs, the one
-//     floor: equal to the version the fence's header names for onFailure, with its reason, and no
+//     floor: equal to the floor the manifest's `engines` holds, and no
 //     Markdown file in the plugin's folder names another "or later" version; issue 260); the
 //     manifest's `engines` holds that floor, and the Install section says from which version
 //     Claude Code reads the field and which versions refuse a manifest that holds it; every `--flag` the section names is one tests/run_all.js reads, and
@@ -172,20 +172,17 @@ crewReadme.split('\n').forEach(function(l,i){
   var missing=commandSkills.filter(function(n){ return l.indexOf('/cw:'+n)<0; });
   check(missing.length===0,'plugins/combat-writing-crew/README.md:'+(i+1)+': lists the cw commands and leaves out /cw:'+missing.join(', /cw:'));
 });
-// One floor (issue 260). The plugin README named the version its one-step install line needs, and the seat fence
-// stops a call on a failed hook through a setting, onFailure, that Claude Code reads from a later version: between
-// the two the fence fails open. The Install section names one version, the one the plugin needs, equal to the version
-// the fence's own header names for that setting; every "Claude Code X or later" in the file is that version; and the
-// add-on's install line needs no later one.
+// One floor (issue 260). The Install section names one version, the one the plugin needs, equal to the floor the
+// manifest's `engines` holds (its one home since the hooks carry no onFailure: the outside rating of 23bf809); every
+// "Claude Code X or later" in the file is that version; and the add-on's install line needs no later one.
 var cwInstall=sectionOf(p,'Install');
 var need=function(t){ return (/Claude Code (\d+\.\d+\.\d+) or later/.exec(t)||[])[1]; };
-var floor=(/the field is read by Claude Code\s*(?:\/\/\s*)?(\d+\.\d+\.\d+) and later/.exec(read('plugins/combat-writing/hooks/seat-scope.js'))||[])[1];
+var floor=(/^>=(\d+\.\d+\.\d+)$/.exec(((JSON.parse(read('plugins/combat-writing/.claude-plugin/plugin.json')).engines)||{})['claude-code']||'')||[])[1];
 var newer=function(a,b){ var x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(var i=0;i<3;i++){ if(x[i]!==y[i])return x[i]>y[i]; } return false; };
-check(!!floor,'hooks/seat-scope.js: its header must name the Claude Code version that reads onFailure ("the field is read by Claude Code X and later")');
-check(/--marketplace/.test(cwInstall)&&/The plugin needs Claude Code \d+\.\d+\.\d+ or later/.test(cwInstall)&&need(cwInstall)===floor,'plugins/combat-writing/README.md: the Install section must say "The plugin needs Claude Code '+floor+' or later", the version from which the seat fence stops a call when its hook fails; it names '+need(cwInstall));
+check(!!floor,'plugins/combat-writing/.claude-plugin/plugin.json: engines must hold the floor as {"claude-code": ">=X.Y.Z"}');
+check(/--marketplace/.test(cwInstall)&&/The plugin needs Claude Code \d+\.\d+\.\d+ or later/.test(cwInstall)&&need(cwInstall)===floor,'plugins/combat-writing/README.md: the Install section must say "The plugin needs Claude Code '+floor+' or later", the manifest\'s floor; it names '+need(cwInstall));
 var laters=(p.match(/Claude Code \d+\.\d+\.\d+ or later/g)||[]).map(need).filter(function(v,i,a){ return a.indexOf(v)===i; });
 check(laters.length===1&&laters[0]===floor,'plugins/combat-writing/README.md: names more than one "Claude Code X or later", or one that is not the plugin\'s floor: '+laters.join(', '));
-check(/onFailure/.test(cwInstall)&&/lets the call through/.test(cwInstall)&&/cannot start, exits with an error or runs past/.test(cwInstall)&&!/when its hook cannot run/.test(cwInstall),'plugins/combat-writing/README.md: the Install section must give the floor\'s reason in a sentence: the setting, onFailure, that an earlier Claude Code lets the call through, and when the fence stops a call in the fence\'s own words (its hook cannot start, exits with an error or runs past its time), never "cannot run", which the same page says of a machine with no Node, where nothing is stopped');
 // No second floor inside the plugin's folder: every Markdown file there that says "Claude Code X or later" names the floor.
 var pluginMd=[]; (function walk(d){ fs.readdirSync(d).forEach(function(n){ var q=path.join(d,n), st=fs.statSync(q); if(st.isDirectory()){ if(n!=='results'&&n!=='node_modules'&&n.charAt(0)!=='.')walk(q); } else if(/\.md$/.test(n))pluginMd.push(q); }); })(path.join(root,'plugins','combat-writing'));
 check(pluginMd.length>5,'the test\'s own ground: the Markdown files of the plugin\'s folder were not found');
@@ -306,9 +303,9 @@ Object.keys(files).forEach(function(rel){
   check(Object.keys(decl).join(',')==='SessionStart,PreToolUse,SubagentStop,PostToolUse'&&decl.PreToolUse[0].matcher==='Read|Write|Agent|Task'&&decl.SubagentStop[0].matcher==='^cw:seat$'&&decl.PostToolUse.map(function(e){ return e.matcher; }).join(',')==='Bash,Agent|Task','the test\'s own ground: the hooks are declared on the session start, before Read, Write and the tool that starts an agent, when a fresh reader ends its turn, and after a shell command and that tool');
   check(/when a fresh reader ends its turn/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say a hook runs when a fresh reader ends its turn');
   check(/at session start/.test(sec)&&/before every Read, Write and start of an agent/.test(sec)&&/after every shell command and start of an agent/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say when each hook runs: at session start, before every Read, Write and start of an agent, after every shell command and start of an agent');
-  check(/`claude plugin list`/.test(sec)&&/`say`/.test(sec)&&/file opener/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must name the programs it starts besides Node: `claude plugin list`, on a Mac `say`, and the system\'s file opener');
-  // The filter every tool hook runs on each call it is handed, before any Node: `sed`, named on the page the directory reads.
-  check(/filters it through `sed`/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say each tool hook filters its call through `sed`');
+  check(/`claude plugin list`/.test(sec)&&!/`say`/.test(sec)&&/file opener/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must name the programs it starts besides Node, `claude plugin list` and the system\'s file opener, and no `say`');
+  // Each hook is one `node` line (the outside rating of 23bf809): no `sed` filter, named on the page the directory reads.
+  check(/Each is one `node` command/.test(sec)&&!/`sed`/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say each hook is one `node` command, and name no `sed`');
 })();
 
 // THE SANDBOX (card 625, HIGH 1): no page the directory or a reader of the repository reads first says the plugin acts

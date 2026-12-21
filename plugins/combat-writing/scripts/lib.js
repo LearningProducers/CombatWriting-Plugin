@@ -139,7 +139,7 @@ function vaultPath(runDir){
 // points at nothing included, is kept and nothing is written through it; outside a git repository nothing is written. A repository is found by walking up
 // from the project root to a .git entry (a folder or a file); no command is run.
 var GITIGNORE_FILE='.gitignore';
-var GITIGNORE_SHARES=[['brief.md','the project\'s brief'],['briefs/','the briefs saved by name'],['insight-vault.md','the Insight Vault'],['seats.json','your model picks for the readers'],['voices.json','your voice picks for the seats'],['picker.json','the Next picker\'s off switch']];
+var GITIGNORE_SHARES=[['brief.md','the project\'s brief'],['briefs/','the briefs saved by name'],['insight-vault.md','the Insight Vault'],['seats.json','your model picks for the readers'],['picker.json','the Next picker\'s off switch']];
 var GITIGNORE_LINES=['# Written by Combat Writing: git leaves out this whole folder but this file.','/*','!/.gitignore','# To share one thing, take the # off the start of its line.'].concat([].concat.apply([],GITIGNORE_SHARES.map(function(s){ return ['# Shares '+s[1]+':','#!/'+s[0]]; })));
 var GITIGNORE_LINE='Wrote combat-writing/.gitignore: git now leaves out the whole combat-writing/ folder, the runs, the inbox, your briefs, the vault and your settings. To share one of them, take the # off its line in that file; a file git already tracks stays tracked.';
 function inGitRepo(dir){
@@ -289,7 +289,7 @@ function briefLine(created,text,log){
 // which shows an address as text and never as a link.
 function stripScheme(url){ return String(url||'').replace(/^https?:\/\//i,''); }
 function hostOf(url){ return stripScheme(url).replace(/^www\./i,'').split(/[\/?#]/)[0]; }
-// THE SHIPPED CHECK: canon's sentences searched in the source of the page the host saved, and nothing more. Each
+// THE SHIPPED CHECK: canon's sentences searched in the source of the page the person pasted, and nothing more. Each
 // sentence of the canon (Intl.Segmenter, the runtime's own sentence rules) is looked for in the page's bytes as they
 // came back: in an HTML page with its &, < and > written as the page must write them (&amp;, &lt;, &gt;), with every
 // run of ASCII whitespace read as one space on both sides. A hit counts only where it stands alone: after the page's
@@ -327,7 +327,7 @@ function canonMatch(canon,page){
   }).length;
   return {found:found,of:sentences.length,status:found&&found===sentences.length?'matches':found?'partial':'not-found',source:html?'html':'text'};
 }
-// The words say what code measured: canon's sentences in the page's source, as the host saved it. Whether a reader
+// The words say what code measured: canon's sentences in the page's source, as the person pasted it. Whether a reader
 // sees them is not checked, and the words say so.
 var VISIBILITY_NOT_CHECKED=' (visibility not checked)';
 // Why the check cannot tell, in the checker's words (the log holds a code, never a word of the page).
@@ -370,6 +370,9 @@ function shippedLine(e){
   var st=typeof e.status==='number'?e.status:null;
   var mark=liveMark(e);
   var gone=st===304?'the address said not modified and gave no page':st!==null&&st>=300&&st<400?'the address gave a redirect, not the page':'the address gave no page';
+  // A line written since the plugin stopped opening links (opened: false): the link is recorded, and a page the
+  // person pasted is measured; nothing is said of whether the address is live. Older lines read as they were logged.
+  if(e.opened===false)return 'Shipped '+whenUtc(e.at)+' · '+channel+' · '+canon+' · '+(e.page?'the link not opened; the page you pasted: '+matchWords(e.match):'the link recorded, not opened');
   var live=!e.url?'no page to check':e.digest&&mark!==false?'live'+(st!==null?' (HTTP '+st+')':'')+': a digest came back, not the page; not measured':mark===true&&st===206?'live (HTTP 206): part of the page came back; not measured':mark===true?'live'+(st!==null?' (HTTP '+st+')':'')+': '+matchWords(e.match):mark===false?'not live: '+(st!==null?'HTTP '+st+', ':'')+gone:e.reached===false?'not checked: no response came from the address':'not checked: no page text reached the script';
   return 'Shipped '+whenUtc(e.at)+' · '+channel+' · '+canon+' · '+live;
 }
@@ -625,6 +628,17 @@ function rateAsked(text){
   if(rateKeywordNext(words.slice(k).join(' ')))return true;
   if(!RATE_PATH.test(words[k]))return false;
   return k===words.length-1||rateKeywordNext(words.slice(k+1).join(' '));
+}
+// Battle's own word, `rerate`, read the same way (the outside rating of 23bf809): only among battle's mode words that
+// open the arguments' first line (`final`, `rerate`), and then only when nothing but a keyword follows them, so a draft or a
+// prompt that holds the word asks for nothing.
+var RERATE_MODE_WORDS={final:true,rerate:true};
+function rerateAsked(text){
+  var lines=String(text==null?'':text).replace(/^\uFEFF/,'').split(/\r?\n/), first='';
+  for(var i=0;i<lines.length;i++){ if(lines[i].trim()){ first=lines[i]; break; } }
+  var words=first.trim().split(/\s+/).filter(Boolean), k=0, re=false;
+  while(k<words.length&&RERATE_MODE_WORDS[words[k].toLowerCase()]===true){ if(words[k].toLowerCase()==='rerate')re=true; k++; }
+  return re&&(k===words.length||rateKeywordNext(words.slice(k).join(' ')));
 }
 // `rate` opens the first line among the mode words, and the words after it make it text: the forming line says so.
 function rateAsText(text){ return rateLine(text).rate&&!rateAsked(text); }
@@ -1048,6 +1062,24 @@ function measuredVerb(e){ return e&&e.at==='start'?'started on':'answered on'; }
 // each id said in its own line's word. A time that is no date is left out, as fallbackWords leaves it out: the sentence is said without it.
 function modelChangeWords(c){
   return c.seat+' '+(c.verb||'answered on')+' '+c.model+' from round '+c.round+(c.ts&&!isNaN(new Date(c.ts))?' ('+whenUtc(c.ts)+')':'')+', where it '+(c.beforeVerb||'answered on')+' '+c.before+' before.';
+}
+// THE MEASURED MISMATCH: one line beside a fresh reader's rating and answer in a round, on the record and the
+// board, when the model the host resolved at that reader's start (the round's seat.model line read at the start)
+// is not the model the seat is shown under (seat, as seatAt gives it). The two are compared by their letters and
+// digits alone, case aside, a bracketed tail of the id (a context size) dropped, and one ending with the other
+// counts as the same, so a recorded display name ("Name 5.5") agrees with its id ("maker-name-5-5"). It names the
+// three: the model recorded (intended), the choice passed at the start, and the model the host resolved. Null when
+// nothing was measured at the start for that seat and round, or the two agree.
+function modelKey(v){ return String(v||'').replace(/\[[^\]]*\]\s*$/,'').toLowerCase().replace(/[^a-z0-9]+/g,''); }
+function startMismatch(seat,round,log){
+  if(!seat||seat.provider)return null;
+  var e=(seatModels(log)[seat.id]||{})[round];
+  if(!e||e.at!=='start'||!isModelId(e.model))return null;
+  var shown=modelKey(seat.model), got=modelKey(e.model);
+  if(shown&&got&&(shown===got||got.slice(-shown.length)===shown||shown.slice(-got.length)===got))return null;
+  var was=!seat.model||seat.model===MODEL_UNREPORTED?'; the run recorded no model name for it':', not '+seat.model+' as recorded';
+  return 'Measured at its start: '+seat.id+' started on '+e.model+was+'; '
+    +(isModelId(e.passed)?'passed at start: '+e.passed:'none passed at start')+'.';
 }
 // The measured lines for the record and the board's Run details: one per fresh reader per round
 // with a measured model, in round order. A line read at the reader's start: the id it started
@@ -2005,38 +2037,6 @@ function draftFactsFull(f){
 }
 var FACTS_HEADING='Measured by code (facts, not a judgment)';
 
-// THE VOICE FLOOR, shared (Part 76, 76.1, 81): a voice is good when its name or identifier carries
-// Premium or Enhanced; Premium ranks above Enhanced, then VOICE_ORDER, then the name. The
-// board's page and speak.js (the Mac's own engine writing files) read the same rule.
-var VOICE_ORDER=["Ava","Nathan","Allison","Zoe","Samantha","Evan","Joelle","Noelle","Tom","Susan","Nicky","Aaron"];
-function voiceTier(nameOrId){ var n=String(nameOrId||''); return /\(Premium\)|\.premium\./i.test(n)?2:(/\(Enhanced\)|\.enhanced\./i.test(n)?1:0); }
-function voiceBase(name){ var n=String(name||''); var p=n.indexOf(' ('); return (p>0?n.slice(0,p):n).trim(); }
-function voiceRank(name){ var i=VOICE_ORDER.indexOf(voiceBase(name)); return i<0?VOICE_ORDER.length:i; }
-// The answer as the words a voice should read (issue 82; Part 81 moved it here from the board):
-// the rewrite fence lines and the bare Answer label dropped, then the markdown marks (bold, italic,
-// code, headings, list bullets, quote marks); the second pass appended under its heading.
-function isFenceLine(l){ var s=bareLine(l); return s===REWRITE_BEGIN||s===REWRITE_END; }
-function plainSpoken(text){
-  var out=String(text||'').replace(/\r\n/g,'\n').replace(/^﻿/,'').split('\n').map(function(l){
-    return l.replace(/^\s*#{1,6}\s+/,'').replace(/^\s*>\s?/,'').replace(/^\s*(?:[*\-•]|\d+[.)])\s+/,'');
-  }).join('\n');
-  // Emphasis goes by the quote match's one rule (dropEmphasis: a balanced pair in a formatting place), so a
-  // literal run such as "2**10" or "seat__total" is read as written; a code span is read whole, its backticks
-  // dropped and its marks kept. A backtick left over is dropped.
-  var held=[];
-  if(out.indexOf(CODE_HOLD)<0){ out=holdCodeSpans(out,held); held=held.map(codeBody); }
-  out=dropEmphasis(out).replace(/`/g,'');
-  var k=0;
-  if(held.length)out=out.replace(/\uE000/g,function(){ return held[k++]; });
-  return out.replace(/\n{3,}/g,'\n\n').trim();
-}
-function spokenPlain(answer,crewText){
-  var seen=false;
-  var body=String(answer||'').split(/\r?\n/).filter(function(l){ if(isFenceLine(l))return false; if(!seen&&sectionLabelOf(l)==='answer'){seen=true;return false;} return true; }).join('\n');
-  var out=plainSpoken(body);
-  if(crewText)out+='\n\n'+CREW_PASS_HEADING+'.\n\n'+plainSpoken(crewText);
-  return out;
-}
 
 // THE LABELED DRAFT (Part 79, issue 116). The parts: greeting, opening
 // sentence, body, closer (the signature is the mail client's, never in the draft). On the run of
@@ -2600,7 +2600,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
   SIGNAL_LINE:SIGNAL_LINE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,
   seatStart:seatStart,sessionModelOf:sessionModelOf,modelsLine:modelsLine,SOURCE_NAMED:SOURCE_NAMED,SOURCE_SESSION:SOURCE_SESSION,seatFallbacks:seatFallbacks,fallbackWords:fallbackWords,FALLBACK_REASON_SHOWN:FALLBACK_REASON_SHOWN,
-  MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,
+  MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,startMismatch:startMismatch,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,
   MAX_FRESH_READERS:MAX_FRESH_READERS,READERS_FILE:READERS_FILE,READERS_REL:READERS_REL,freshReaders:freshReaders,crewAloneWords:crewAloneWords,readersPicksPath:readersPicksPath,readReaderPicks:readReaderPicks,
   PICKER_FILE:PICKER_FILE,PICKER_REL:PICKER_REL,PICKER_OPTION:PICKER_OPTION,PICKER_ON_CMD:PICKER_ON_CMD,pickerPath:pickerPath,readPicker:readPicker,projectOfRun:projectOfRun,
   parseArgs:parseArgs,die:die,sha256:sha256,readText:readText,holdSeats:holdSeats,isSeatName:isSeatName,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,appendLog:appendLog,readLog:readLog,logDamage:logDamage,logDamageLine:logDamageLine,readSeats:readSeats,isFreshReader:isFreshReader,isPaddedSeat:isPaddedSeat,seatLabel:seatLabel,seatShortName:seatShortName,seatKey:seatKey,askedIn:askedIn,wasAsked:wasAsked,nameSources:nameSources,
@@ -2611,7 +2611,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   READER_FILE:READER_FILE,READER_HEADING:READER_HEADING,READER_SHOWN:READER_SHOWN,readerPath:readerPath,readReader:readReader,readerWords:readerWords,
   BRIEF_UPDATE_RE:BRIEF_UPDATE_RE,BRIEF_UPDATE_SHOWN:BRIEF_UPDATE_SHOWN,briefUpdateParagraph:briefUpdateParagraph,newestBriefUpdate:newestBriefUpdate,briefUpdateWords:briefUpdateWords,
   URL_RE:URL_RE,liveCheck:liveCheck,crewPassRead:crewPassRead,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,canonSentences:canonSentences,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
-  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rateAsText:rateAsText,RATE_AS_TEXT_LINE:RATE_AS_TEXT_LINE,rateAsked:rateAsked,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipOf:flipOf,packetPathOf:packetPathOf,fileAsked:fileAsked,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetBuildOf:packetBuildOf,statedRating:statedRating,packetFor:packetFor,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,VOICE_ORDER:VOICE_ORDER,voiceTier:voiceTier,voiceBase:voiceBase,voiceRank:voiceRank,isFenceLine:isFenceLine,plainSpoken:plainSpoken,spokenPlain:spokenPlain,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,cutWhen:cutWhen,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
+  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rateAsText:rateAsText,RATE_AS_TEXT_LINE:RATE_AS_TEXT_LINE,rateAsked:rateAsked,rerateAsked:rerateAsked,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipOf:flipOf,packetPathOf:packetPathOf,fileAsked:fileAsked,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetBuildOf:packetBuildOf,statedRating:statedRating,packetFor:packetFor,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,cutWhen:cutWhen,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
   verdictFrame:verdictFrame,cardRead:cardRead,NO_FRAME_QUOTED:NO_FRAME_QUOTED,NO_FRAME_EMPTY:NO_FRAME_EMPTY,bareLine:bareLine,readAnswer:readAnswer,holdCodeSpans:holdCodeSpans,codeBody:codeBody,
   earlierDraftMark:earlierDraftMark,finalRoundDraft:finalRoundDraft,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,finalAsked:finalAsked,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
 };

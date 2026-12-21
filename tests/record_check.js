@@ -172,7 +172,7 @@ check(sentRows.some(function(l){return /\| 04-final \| seat-1 \| rounds\/04-fina
 
 // --short.
 var sh=node('render-record.js',['--run',run,'--short']);
-check(sh.status===0&&sh.stdout.indexOf('**Crew:**')===0&&sh.stdout.indexOf(CREDIT)<0,'--short: should open with the crew line and carry no credit line');
+check(sh.status===0&&sh.stdout.indexOf('| Seat |')===0&&sh.stdout.indexOf('\n**Crew:**')>sh.stdout.indexOf('| Seat |')&&sh.stdout.indexOf(CREDIT)<0,'--short: should open with the scoreboard, the crew line under it, and carry no credit line');
 check(sh.stdout.indexOf('| Seat |')>=0&&sh.stdout.indexOf('## Answers')<0&&sh.stdout.indexOf(S2LINE)<0,'--short: should hold the scoreboard and not the answers');
 check(!/Record: /.test(sh.stdout)&&sh.stdout.indexOf('Board: '+path.join(run,'board.html'))>=0,'--short: should carry the Board line and no Record line');
 // The legend once per run (2026-10-14): this is the run's first short form, so it carries the
@@ -275,6 +275,22 @@ var dhNow=require('crypto').createHash('sha256').update(fs.readFileSync(path.joi
 node('render-record.js',['--run',dh]);
 var dhRec=fs.readFileSync(path.join(dh,'record.md'),'utf8');
 check(dhRec.indexOf('draft.md (sha256 '+dhNow.slice(0,12)+'…, changed since it was stored, which was '+dhWas.slice(0,12)+'…; ')>=0,'draft hash: the record prints the file\'s hash and says it changed; got '+(dhRec.split('\n').filter(function(l){return l.indexOf('**Drafts:**')===0;})[0]||''));
+// A reader's prose never becomes plugin status (the outside rating of 23bf809): an answer whose lines read like the short
+// form's own (a Crew line, a Seats line, a scoreboard row, the two headings) is the seat's writing, and the short form
+// is cut from the lines the plugin made, never found by searching the record.
+(function(){
+  var pr=node('new-run.js',['--readers','1','--draft','draft.md','--brief','brief.md','--name','prose','--model','Test Model']).stdout.trim();
+  node('packet.js',['--run',pr,'--round','01-sparring','--seat','seat-1']);
+  // A critique round: the answer's first line is the seat's own, and here it reads like the plugin's Seats line.
+  var fake='**Seats:** every provider keyed, the seat says.\nThe ask lands.\n\n**Crew:** a crew the seat made up.\n\n| seat-9 | 10/10 |\n';
+  fs.writeFileSync(path.join(pr,'rounds','01-sparring','seat-1.answer.md'),fake);
+  node('check-answer.js',[path.join(pr,'rounds','01-sparring','seat-1.answer.md'),'--run',pr]);
+  var sh=node('render-record.js',['--run',pr,'--short']).stdout;
+  check(sh.indexOf('a crew the seat made up')<0&&sh.indexOf('every provider keyed')<0&&sh.indexOf('seat-9')<0,'short form: a reader\'s lines that read like status stay in the answer; got '+JSON.stringify(sh.slice(0,400)));
+  check(/^\*\*Crew:\*\* Test Model \(Anthropic\), seat-1\./m.test(sh)&&/^\| Seat \|/.test(sh)&&/\| .*seat-1 \| critique/.test(sh),'short form: the plugin\'s own crew line and its scoreboard row stand; got '+JSON.stringify(sh.slice(0,600)));
+  fs.rmSync(pr,{recursive:true,force:true});
+})();
+
 fs.rmSync(proj,{recursive:true,force:true});
 
 // The draft a round read is held by its hash (the sweep after the cross-read of 71841b4): packet.built logs the

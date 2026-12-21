@@ -126,7 +126,7 @@ refuses('after a fallback to the session\'s model, the start with a model',start
 // The four surfaces.
 var short=node('render-record.js',['--run',run,'--short']).stdout.split('\n');
 var iCrew=short.findIndex(function(l){return l.indexOf('**Crew:**')===0;}), iMod=short.indexOf('**Models:** '+W2), iKey=short.findIndex(function(l){return l.indexOf('Seat key:')===0;});
-check(iCrew===0&&iMod>iCrew&&iMod<iKey,'short form: the Models line carries the fallback between the crew line and the seat key, got '+JSON.stringify({crew:iCrew,models:iMod,key:iKey}));
+check(short[0].indexOf('| Seat |')===0&&iCrew>0&&iMod>iCrew&&iMod<iKey,'short form: the Models line carries the fallback between the crew line and the seat key, got '+JSON.stringify({crew:iCrew,models:iMod,key:iKey}));
 check(read(path.join(run,'record.md')).indexOf('**Models:** '+W2)>=0,'record: carries the fallback on the Models line');
 node('render-board.js',['--run',run]);
 var board=read(path.join(run,'board.html'));

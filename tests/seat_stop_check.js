@@ -11,7 +11,7 @@
 //
 // What it pins:
 //   - hooks.json: one SubagentStop entry, matcher `^cw:seat$`, a command that starts
-//     hooks/seat-stop.js only when node runs, a short timeout, and no onFailure block.
+//     hooks/seat-stop.js as one plain node line, a short timeout, and no onFailure block.
 //   - A rated packet: no answer file, an empty first line, a first line that is no rating line,
 //     a lower-case one, 7, 11, a rating line with words after it: each blocks once, the reason
 //     the checker's own first-line words plus the answer file's path and the line to write,
@@ -38,7 +38,7 @@ var hooks=JSON.parse(fs.readFileSync(path.join(plugin,'hooks','hooks.json'),'utf
 var ss=hooks.SubagentStop||[];
 check(ss.length===1&&ss[0].matcher==='^cw:seat$','hooks.json: one SubagentStop entry matched to ^cw:seat$; got '+JSON.stringify(ss.map(function(e){ return e.matcher; })));
 var h=ss[0]&&ss[0].hooks&&ss[0].hooks[0]||{};
-check(h.type==='command'&&/^if node --version >\/dev\/null 2>&1; then node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/seat-stop\.js"; fi$/.test(h.command||''),'hooks.json: the SubagentStop command starts seat-stop.js only when node runs; got '+h.command);
+check(h.type==='command'&&h.command==='node "${CLAUDE_PLUGIN_ROOT}/hooks/seat-stop.js"','hooks.json: the SubagentStop command is node "${CLAUDE_PLUGIN_ROOT}/hooks/seat-stop.js" alone; got '+h.command);
 check(typeof h.timeout==='number'&&h.timeout<=10,'hooks.json: the SubagentStop hook has a short timeout');
 check(!('onFailure' in h),'hooks.json: a failed stop hook must never hold the seat (no onFailure)');
 

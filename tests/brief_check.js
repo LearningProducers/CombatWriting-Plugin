@@ -106,7 +106,7 @@ fs.writeFileSync(path.join(runB,'rounds','01-battle','seat-1.answer.md'),'Not re
 node('check-answer.js',[path.join(runB,'rounds','01-battle','seat-1.answer.md'),'--run',runB]);
 var sB2=short(runB).stdout.split('\n');
 var briefAt=sB2.findIndex(function(l){return /^Brief: /.test(l);}), boardAt=sB2.findIndex(function(l){return /^Board: /.test(l);}), tableAt=sB2.findIndex(function(l){return l.indexOf('|')===0;});
-check(briefAt>0&&boardAt>briefAt&&tableAt>0&&tableAt<briefAt&&sB2[briefAt]==='Brief: stored, pasted with the draft.','run B with a round: the short form must print the Brief line after the scoreboard and before the Board line, got\n'+sB2.join('\n'));
+check(briefAt>0&&boardAt>briefAt&&tableAt===0&&tableAt<briefAt&&sB2[briefAt]==='Brief: stored, pasted with the draft.','run B with a round: the short form must open with the scoreboard and print the Brief line after it and before the Board line, got\n'+sB2.join('\n'));
 
 // 3. brief update: appended to the project's brief and to run B's, dated; the next packet carries it; the Brief line names it.
 var rU=node('brief.js',['--update',path.join('combat-writing','inbox','examplehub.brief-update.md'),'--run',runB,'--at','2026-10-27T09:00:00Z']);

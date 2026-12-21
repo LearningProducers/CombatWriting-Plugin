@@ -8,6 +8,8 @@ Run the Strategy stage of Combat Writing on `$ARGUMENTS` (every stage in the hel
 
 ## 1. Record the paste, then read the arguments
 
+THE INBOX STEP (the same words in sparring, battle, strategy and champion): before the first file of a paste is written, run `node ${CLAUDE_PLUGIN_ROOT}/scripts/inbox.js --slug '<slug>'` from the project root, show every line after its first as printed, and write every inbox file of this paste under the slug its first line names (`Slug: <slug>`): the step keeps the inbox out of git from its first byte, inside a git repository, and gives the paste a name no earlier paste holds.
+
 If `$ARGUMENTS` carries pasted text rather than only a path and options, write the whole of `$ARGUMENTS` first, unchanged, to `combat-writing/inbox/<slug>.paste.md` in the project (the folder created if missing; the slug from the first words of the draft, or of the brief when there is no draft). Parse only after that file exists, and cut the pieces from it: the draft to `combat-writing/inbox/<slug>.md`, the brief to `<slug>.brief.md`, the reader to `<slug>.reader.md`. The same cut as sparring's. Nothing the person pasted is dropped before it is on disk. Write it byte for byte: every line break and every blank line as pasted; never join lines or reflow a paragraph, because the seats read the draft as stored and a lost break changes what they judge.
 
 THE SLUG (the same words in sparring, battle, strategy and champion): `<slug>` is lower case letters a to z, digits and dashes alone, 40 characters at most, made by you from those words before any shell line holds it; on a shell line, the slug and every path given to a script's flag stand in single quotes.

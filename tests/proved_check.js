@@ -11,7 +11,7 @@
 //   - tests/live-proofs.json is there and whole: the Claude Code version, the hash of the hook
 //     files the pass ran on, the five proofs by name, the date.
 //   - The hash in the record is the hash of the hook files as they stand (hooksHash in
-//     tests/live_all.js: hooks.json, no-node.json, the four hook scripts, agents/seat.md, and
+//     tests/live_all.js: hooks.json, the four hook scripts, agents/seat.md, and
 //     scripts/lib.js, scripts/markdown.js and scripts/render-record.js, which the hooks load).
 //     Run with --release, before a release, a hook file changed since the recorded pass fails
 //     this check, with the command to run. Run with no argument, as CI runs it on every pull
@@ -137,9 +137,9 @@ live.PROVED_FILES.forEach(function(file){
   check(now!==live.hooksHash(reader(function(rel,t){ return rel===file?t+' ':t; })),'hooksHash: one byte added to '+file+' must change the hash');
 });
 check(now!==live.hooksHash(reader(function(rel,t){ return rel==='hooks/seat-scope.js'?t.replace("var SEAT_TYPE='cw:seat';","var SEAT_TYPE='cw:seat' ;"):t; })),'hooksHash: a change on a line that holds no version constant must change the hash');
-var a=live.PROVED_FILES[2], b=live.PROVED_FILES[4];
+var a=live.PROVED_FILES[1], b=live.PROVED_FILES[3];
 check(now!==live.hooksHash(reader(function(rel,t){ return rel===a?fs.readFileSync(path.join(plugin,b),'utf8'):rel===b?fs.readFileSync(path.join(plugin,a),'utf8'):t; })),'hooksHash: two files\' text swapped must change the hash');
-check(live.PROVED_FILES.slice(0,7).join(',')==='hooks/hooks.json,hooks/no-node.json,hooks/seat-scope.js,hooks/seat-stop.js,hooks/session-start.js,hooks/show-result.js,agents/seat.md'&&fs.readdirSync(path.join(plugin,'hooks')).sort().join(',')==='hooks.json,no-node.json,seat-scope.js,seat-stop.js,session-start.js,show-result.js','hooksHash: the files hashed are every file of the hooks folder and the agent file; the folder holds '+fs.readdirSync(path.join(plugin,'hooks')).sort().join(','));
+check(live.PROVED_FILES.slice(0,6).join(',')==='hooks/hooks.json,hooks/seat-scope.js,hooks/seat-stop.js,hooks/session-start.js,hooks/show-result.js,agents/seat.md'&&fs.readdirSync(path.join(plugin,'hooks')).sort().join(',')==='hooks.json,seat-scope.js,seat-stop.js,session-start.js,show-result.js','hooksHash: the files hashed are every file of the hooks folder and the agent file; the folder holds '+fs.readdirSync(path.join(plugin,'hooks')).sort().join(','));
 
 // THE RELEASE LEG (card 625, the pick of 2026-12-20): a stale record fails a --release run and is a NOTE on any
 // other. `stale` is the verdict on two hashes; the test tries it on values of its own.

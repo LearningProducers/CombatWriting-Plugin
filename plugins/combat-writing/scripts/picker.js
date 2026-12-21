@@ -16,7 +16,7 @@
 // host has no picker tool.
 //
 // The file is the eighth write location: the person's own data, kept with the project like
-// seats.json and voices.json, never a key, never read by a seat. Shape:
+// seats.json, never a key, never read by a seat. Shape:
 // {"picker":"off","at":"<time>","run":"<run id>"}. --on removes it, so the default holds by there
 // being nothing to read; a file that is not JSON, or that says anything but off, reads as on.
 // The project is read from the run folder (<project>/combat-writing/runs/<run-id>/), else from

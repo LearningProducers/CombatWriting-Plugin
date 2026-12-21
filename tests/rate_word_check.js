@@ -194,5 +194,17 @@ var ownWords=(/in their own words \(([^)]*)\)/.exec(spar)||[])[1];
 check(typeof ownWords==='string'&&/"/.test(ownWords),'skills/sparring: the seat\'s contract gives the person\'s own words as quoted examples');
 (ownWords||'').split(',').forEach(function(q){ var w=q.trim().replace(/^"|"$/g,''); if(w)check(!/^rate\b/i.test(w),'skills/sparring: the own-words example "'+w+'" opens with `rate`, which the rule above reads as text'); });
 
+// 3. Battle's `rerate` (the outside rating of 23bf809): read only among battle's option words, as sparring reads `rate`.
+['rerate','RERATE','rerate sn: tighten the close','final rerate','rerate\nsn: tighten the close','rerate seat-2: the close'].forEach(function(t){ check(lib.rerateAsked(t)===true,'rerateAsked: '+JSON.stringify(t)+' asks for a rating'); });
+['sn: please rerate the close','n: do not rerate','Hi Dana, we rerate vendors yearly.','rerate the close please','fq: rerate?','rate'].forEach(function(t){ check(lib.rerateAsked(t)===false,'rerateAsked: '+JSON.stringify(t)+' asks for no rating'); });
+fs.writeFileSync(path.join(proj,'b-text.paste.md'),'sn: tighten the close, then rerate it\n');
+fs.writeFileSync(path.join(proj,'b-opt.paste.md'),'rerate sn: tighten the close\n');
+fs.writeFileSync(path.join(proj,'b-sn.md'),'tighten the close\n');
+var b1=node('packet.js',['--run',run,'--round','02-battle','--seat','seat-1','--sn','b-sn.md','--args','b-text.paste.md']);
+var be1=packetLine(run,'02-battle','seat-1');
+check(b1.status===0&&!!be1&&be1.contract==='critique','packet.js --args, battle: `rerate` inside the prompt builds a critique packet ('+b1.status+', '+(be1&&be1.contract)+')');
+var b2=node('packet.js',['--run',run,'--round','02-battle','--seat','seat-1','--sn','b-sn.md','--args','b-opt.paste.md']);
+var be2=packetLine(run,'02-battle','seat-1');
+check(b2.status===0&&!!be2&&be2.contract==='rating','packet.js --args, battle: `rerate` among the option words builds a rating packet ('+(be2&&be2.contract)+')');
 if(failures.length){ failures.forEach(function(f){ console.log('FAIL '+f); }); console.log('rate_word_check: '+failures.length+' failed, '+passes+' passed'); process.exit(1); }
 console.log('rate_word_check: all passed, '+passes+' checks');

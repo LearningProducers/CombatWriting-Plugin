@@ -393,3 +393,29 @@ The loss, named. No test now holds that `CLAUDE.md` names each script, hook and 
 Number. Pull requests 295 and 296 merged first as Parts 180 and 181, so this is Part 182.
 
 Delivers: `CLAUDE.md`, `tests/readers_check.js`, `tests/budget_check.js`, `tests/briefs_check.js`, `tests/runs_check.js`, `tests/rulings_check.js`, `tests/truth_pages_check.js`, `tests/approval_check.js`, this Part. Status: built on 2026-12-21 on `claude/lpi-ops-625-drop-layout`; `node tests/run_all.js` gave 72 passed, 0 failed, 0 skipped.
+
+## Part 183 — the cure of the outside rating of 23bf809 (cw 0.9.50)
+
+Lpi-ops card 625. Astra rated plugin main `23bf809` 5/10 with one BLOCKER and Fable 6/10 with one HIGH (lpi-ops #625, comment 7918595787). The founder asked at 10:22 CST on 2026-12-21 that every finding of both reviews be cured, and the desk ordered one pull request, the dumbest form of each cure. The docs half (the listing README, PRIVACY.md, the checklist, the evals README, the known limits) is built by a second plugin window on `claude/lpi-ops-625-cure-docs` and merged into this branch before it is read.
+
+What is built.
+- The BLOCKER. `hooks/seat-scope.js` derives a reader's answer file from its packet's path (`answerOf`) and refuses a start whose `Answer file:` line names another seat's; a record whose two paths disagree places no reader. `tests/seat_scope_check.js` adds the crossed legs.
+- The HIGH. A fresh reader's measured start model that differs from its seat's label is shown beside its rating and its answer, on the record and the board (`lib.startMismatch`). `tests/measured_check.js` adds the legs.
+- A run strategy made gives the host no "round just run" instruction (`hooks/show-result.js`, `CONTEXT_NO_ROUND`).
+- The short form is built from the crew state the record already holds, never found again in the record's text, and opens with the scoreboard, the crew line under it; the result hook cuts it from the scoreboard's head.
+- `scripts/inbox.js`, THE INBOX STEP in four skills: the ignore file before the first inbox file, and a free slug.
+- Battle reads `rerate` only among the option words that open the arguments (`lib.rerateAsked`, `--args` on `announce.js` and `packet.js`). The founder ruled it at 11:09 CST on 2026-12-21: "Best move: yes, the same rule for rerate.---yes"; it widens his "Only `rate`" of 2026-12-18 (RULINGS.md, its last entry).
+- The opener says it asked the browser to open the board until its process exits 0.
+- Speech removed from the build: `speak.js`, `tests/speak_check.js`, `voices.json`, the board's Read aloud controls, the voice menu and the session start's voice check; the board's policy carries `media-src 'none'`. The help, the skills and the method's departures name the computer's own read-aloud.
+- `/cw:champion shipped` records a link and opens nothing; `champion.js` refuses `--live`, `--status` and `--digest`; a page pasted under `page:` is still checked for canon; a line an earlier version logged reads as it was logged.
+- The combat-writing skill's trigger words are tied to writing.
+- `tests/seat_scope_live.js` copies the repository's plugin into a throwaway folder and runs each child with `--setting-sources project --plugin-dir <copy>`; its second leg measures rule B's cost. `tests/no_node_live.js` asserts what a host does with no Node under rule B.
+- The hooks, rule B (the crew's decision): each of the five commands is one plain `node` line and no entry carries `onFailure`; `hooks/no-node.json` is deleted. Measured on one Mac, best of 30: 5.1 to 5.3 ms a call with the shell filter, 29.6 to 30.1 ms with plain node. The fence on 1,000 seat calls: median 30.2 ms, slowest 35.7 ms, against its 5 s limit.
+
+The loss, named (NO NERFING). The board's read-aloud, the Mac's rendered voices and the voice menu are gone; the person uses the computer's own read-aloud. The champion check of a live page is gone; the person pastes the page to have it checked. Every matched call now costs about 25 ms more. With no Node, the fence no longer refuses a reader's start; no packet can be built without Node, and a fence timeout lets one reader call through unjudged.
+
+The live proofs' record goes stale: the hook files changed, so `node tests/proved_check.js --release` fails until the founder reruns `node tests/live_all.js` in a plain Terminal.
+
+Delivers: the hooks, `hooks.json`, the scripts named above, `scripts/inbox.js`, the skills, the method text and its mirror, the root README, `docs/plugin-map.md`, RULINGS.md (a new last entry), `CLAUDE.md` (on the founder's typed line), this Part, the version in two places, and the tests named above.
+
+Status: built on 2026-12-21 on `claude/lpi-ops-625-audit-23bf809`.

@@ -233,7 +233,7 @@ var DIFF_E2E='Not on this session\'s model ('+SM+'): seat-2 on Test Model B.';
 check(lib.modelsLine(seatsOf(run),logOf(run))===DIFF_E2E,'end to end: with lines read at the start the Models line is the records\' sentence, got '+lib.modelsLine(seatsOf(run),logOf(run)));
 var short=node('render-record.js',['--run',run,'--short']).stdout.split('\n');
 var iCrew=short.findIndex(function(l){return l.indexOf('**Crew:**')===0;}), iMod=short.indexOf('**Models:** '+DIFF_E2E), iKey=short.findIndex(function(l){return l.indexOf('Seat key:')===0;});
-check(iCrew===0&&iMod>iCrew&&iMod<iKey,'short form: the Models line sits between the crew line and the seat key, got '+JSON.stringify({crew:iCrew,models:iMod,key:iKey}));
+check(short[0].indexOf('| Seat |')===0&&iCrew>0&&iMod>iCrew&&iMod<iKey,'short form: the scoreboard first, then the Models line between the crew line and the seat key, got '+JSON.stringify({crew:iCrew,models:iMod,key:iKey}));
 check(short.join('\n').indexOf(HEADING)<0,'short form: the measured lines stay in the record and on the board, never on the terminal');
 var E1='seat-1, round 01-sparring: started on test-id-1; none passed at start; '+SOURCE_START+'.';
 var E2='seat-2, round 01-sparring: started on test-id-2; passed at start: test-b; '+SOURCE_START+'.';
@@ -246,6 +246,18 @@ var board=read(path.join(run,'board.html'));
 var iPanel=board.indexOf('id="panel-details"'), iLines=board.indexOf('<p class="meta"><strong>'+lib.escapeHtml(HEADING)+':</strong> '+lib.escapeHtml(NOTE)+'<br>'+lib.escapeHtml(E1)+'<br>'+lib.escapeHtml(E2)+'</p>');
 check(iPanel>0&&iLines>iPanel,'board: Run details carries the record\'s measured lines, got '+JSON.stringify(board.slice(board.indexOf(lib.escapeHtml(HEADING))-40,board.indexOf(lib.escapeHtml(HEADING))+200)));
 check(board.indexOf('<p class="round models"><b>Models</b> · '+lib.escapeHtml(DIFF_E2E)+'</p>')>=0&&board.indexOf('<strong>Models:</strong> '+lib.escapeHtml(DIFF_E2E))>iPanel,'board: the strip and Run details carry the Models line');
+// THE MEASURED MISMATCH (the outside rating of 23bf809, its HIGH): a reader that started on another model than the one it
+// is shown under carries one line beside its rating and answer, on the record and on the board, naming the three.
+var MM2='Measured at its start: seat-2 started on test-id-2, not Test Model B as recorded; passed at start: test-b.';
+var iSeat2=record.indexOf('#### Test Model B (Anthropic), seat-2');
+check(iSeat2>=0&&record.indexOf('*'+MM2+'*',iSeat2)>iSeat2&&record.indexOf('*'+MM2+'*',iSeat2)<record.indexOf('The close asks for a vote',iSeat2),'record: the mismatch line sits under seat-2\'s heading, before its answer, got '+JSON.stringify(record.slice(iSeat2,iSeat2+300)));
+check(board.indexOf('<p class="final mismatch">'+lib.escapeHtml(MM2)+'</p>')>0,'board: seat-2\'s card carries the mismatch line');
+function mm(shown,got,passed){ return lib.startMismatch({id:'seat-1',model:shown,company:'Anthropic'},R1,[{event:'seat.model',seat:'seat-1',round:R1,model:got,passed:passed||null,at:'start'}]); }
+check(mm('Test Name 5.5','maker-test-name-5-5')===null&&mm('maker-test-name-5-5','maker-test-name-5-5[1m]')===null&&mm('test-id-1','test-id-1')===null,'startMismatch: a display name and its id, an id and its id with a bracketed tail, and two equal ids agree');
+check(mm('test-a','test-b','test-a')==='Measured at its start: seat-1 started on test-b, not test-a as recorded; passed at start: test-a.','startMismatch: another model names the recorded, the passed and the resolved, got '+mm('test-a','test-b','test-a'));
+var noName=lib.startMismatch({id:'seat-2',model:null},'03-battle',[{event:'seat.model',seat:'seat-2',round:'03-battle',model:'test-b',passed:null,at:'start'}]);
+check(noName==='Measured at its start: seat-2 started on test-b; the run recorded no model name for it; none passed at start.','startMismatch: a seat with no recorded name says the run recorded none, got '+noName);
+check(lib.startMismatch({id:'seat-1',model:'test-a',company:'Anthropic'},R1,[sm('seat-1',R1,'test-b')])===null,'startMismatch: a line read from a transcript, not at the start, carries no mismatch line');
 var state=JSON.parse(node('render-state.js',['--run',run]).stdout);
 check(state.models_line===DIFF_E2E&&state.session_model===SM,'state: models_line is the Models line and session_model stays the recorded name, got '+JSON.stringify({l:state.models_line,m:state.session_model}));
 // The label is never rewritten.

@@ -135,11 +135,11 @@ node('render-record.js',['--run',run]); node('render-board.js',['--run',run]);
 var rec=read(path.join(run,'record.md')), board=read(path.join(run,'board.html'));
 check(/#### Test Model \(Anthropic\), seat-1\n\nNot ready: the ask is buried\.\n\nThe close never asks for the vote\.\n\n\*To the crew \(second pass\):\*\n\nI agree with Model Two/.test(rec),'record: the second pass stands under seat-1\'s answer');
 // Item 15 (Astra's report on 10d4ea3): the record prints every answer in full, a failed second pass with its status
-// (the board and the spoken text still leave it out, as they do any failed read).
+// (the board still leaves it out, as it does any failed read).
 check(/#### Model Two \(Two Inc\.\), seat-2\n\nShips as is[^#]*\*To the crew \(second pass\), a failed read: 32\d words, over the cap of 300[^*]*\*\n\nRATING: 8\/10\nI disagree with Test Model\./.test(rec.split('### Round 02-battle')[0]),'item 15: the record prints seat-2\'s failed second pass with its status');
 var f1=/<figure class="frame critique co-[a-z]+" data-seat="seat-1">([\s\S]*?)<\/figure>/.exec(board);
 check(!!f1&&/<div class="read"><p>Not ready: the ask is buried\.<\/p><p>The close never asks for the vote\.<\/p><p><strong>To the crew \(second pass\)<\/strong><\/p><p>I agree with Model Two[^]*?<button type="button" class="fold" aria-expanded="false">\+ The full critique \(13 words, then 24 to the crew\)<\/button>/.test(f1[1]),'board: the fold shows the second pass under the read with its count; got '+(f1?f1[1].slice(0,600):''));
-check(!!f1&&/<div class="seat-text" hidden>Not ready: the ask is buried\.\n\nThe close never asks for the vote\.\n\nTo the crew \(second pass\)\.\n\nI agree with Model Two/.test(f1[1]),'board: the spoken text carries the second pass');
+check(!!f1&&f1[1].indexOf('seat-text')<0,'board: the card carries no spoken copy (the board plays no sound)');
 check(/<blockquote>Not ready: the ask is buried\.<\/blockquote>/.test(f1[1]),'board: the framed line is still the answer\'s first sentence');
 var f2=/<figure class="frame[^"]*" data-seat="seat-2">([\s\S]*?)<\/figure>/.exec(board);
 check(!!f2&&f2[1].indexOf('To the crew (second pass)')<0,'board: a failed second pass is not shown');

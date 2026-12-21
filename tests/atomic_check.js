@@ -34,7 +34,7 @@
 //     - new-run.js and add-draft.js with a draft emptied just after its first read (a preload): the
 //       bytes saved are the bytes the word check read (9);
 //     - outside the six direct cases, a folder where a file belongs and a file given as --root, in
-//       brief.js, new-run.js, picker.js, seats.js, briefs.js, runs.js, speak.js, champion.js and
+//       brief.js, new-run.js, picker.js, seats.js, briefs.js, runs.js, champion.js and
 //       check-answer.js: exit 2, one line saying which it is, nothing written (16).
 //
 // Run from the repo root:   node tests/atomic_check.js
@@ -124,7 +124,6 @@ async function main(){
    ['seats.js',['--set','seat-2','Some Model','--root','a-file'],/file, not a folder/],
    ['briefs.js',['--root','a-file'],/file, not a folder/],
    ['runs.js',['--root','a-file'],/file, not a folder/],
-   ['speak.js',['--list','--root','a-file'],/file, not a folder/],
    ['champion.js',['--run',run,'--kind','result','--file','a-folder'],/folder, not a file/],
    ['champion.js',['--run',run,'--kind','shipped','--file','shiplink.md','--page','a-folder'],/folder, not a file/],
    ['check-answer.js',[aFolder,'--run',run],/folder, not a file/]].forEach(function(c){
