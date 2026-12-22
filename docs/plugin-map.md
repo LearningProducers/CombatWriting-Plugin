@@ -15,7 +15,7 @@ Typed as `/cw:<name>` in Claude Code. Each is a skill file at `plugins/combat-wr
 |---|---|---|---|
 | `/cw:strategy` | your draft, your brief (`brief:`), who the piece is for (`reader:`), together or in two messages; a brief alone is enough | stores them in a new run folder; reads nothing; a brief typed becomes the project's | one line naming the next move: `/cw:sparring` or `/cw:battle` |
 | `/cw:sparring` | a draft (or nothing after strategy), optional `question:` for every seat or `seat-2:` for one, `cold` for no brief, `debate` to share the answers (with `rate`, to rerate), `rate` for a rating | every seat reads the draft alone and gives its critique; with `rate`, `RATING: X/10` first, 7 forbidden | the scoreboard, the board in your browser, a picker for the next round |
-| `/cw:battle` | a draft, or one of the round words below with your text; `rerate` for a new rating; `draft:` for a revision; `final` for the two final reads | the seats discuss structure and content; they read each other only when you share (`sn:`, `sfq:`); no rating unless `rerate` | the scoreboard, the board, a picker |
+| `/cw:battle` | a draft, or one of the round words below with your text; `rerate` for a new rating; `draft:` for a revision; `final` for the two final reads (`final s/n` or `final flags` for one) | the seats discuss structure and content; they read each other only when you share (`sn:`, `sfq:`); no rating unless `rerate` | the scoreboard, the board, a picker |
 | `/cw:champion` | `shipped <link or channel>`, `result: <what came back>`, `insight: <what you learned>` | freezes the shipped draft as canon; records each result; appends each insight to the project's vault | the script's line, the board's path, the text Next line |
 | `/cw:briefs` | nothing | lists the unnamed default brief and every brief saved by name, with its first line and the runs on it | the list |
 | `/cw:runs` | nothing, or a word of a run id | lists every run newest first (brief, reader, last round, drafts, OPEN or SHIPPED), then a picker of the four open runs touched last, any stage; the word finds one run | the list and the picker, or the one run |
@@ -45,7 +45,7 @@ Any of these can sit anywhere in what you type or paste, in any order. The first
 | `rerate` | among the option words that open the line, before any keyword | battle | this round asks for a new rating, the rating line first |
 | `cold` | | sparring | a read with no brief |
 | `debate` | | sparring | the seats read each other's answers; with `rate`, they rate again |
-| `final` | | battle | the two final reads on the draft alone: S/N ratio and red flags; not ratings |
+| `final` | `final s/n`, `final flags`: one read alone | battle | the two final reads on the draft alone: S/N ratio and red flags; not ratings |
 | `picker on` | | battle, sparring | turns the picker that ends every round back on for this project; runs no round |
 | `shipped` | | champion | the piece went out: a link, `email to <whom>`, or any channel in words |
 | `result:` | | champion | one dated line in your words; silence is a result; `at:` dates it |

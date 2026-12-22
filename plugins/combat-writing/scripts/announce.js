@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 // announce.js: the line the person sees when a round is chosen, before any packet is built.
 //
-//   node announce.js --run <run folder> --round <nn-kind> --kind FQ|N|SN|SFQ|seat|plain|cold|debate|final --to <seat ids, comma-separated> [--rate | --rerate] [--args <file>] [--prompt <prompt files, comma-separated>]
+//   node announce.js --run <run folder> --round <nn-kind> --kind FQ|N|SN|SFQ|seat|plain|cold|debate|final --to <seat ids, comma-separated> [--rate | --rerate] [--args <file>] [--prompt <prompt files, comma-separated>] [--read sn|redflag]
 //
 // Issue 33: nothing showed between a picker selection and the board. Now the host
 // prints this line as soon as the kind and the seats are known ("Round 03 forming: N to 3 seats
@@ -12,6 +12,7 @@
 // lines): when one asks for a rewrite (lib.asksRewrite, the rule packet.js builds by), the line ends
 // ", a rewrite asked" and the log line carries rewrite true, so the person reads what the round will
 // ask before any seat starts (issue 228). A prompt file that is not there is refused.
+// --read names the one read a final round runs alone (`final s/n`, `final flags`); without it a final round is both.
 // Prints the line. Writes nothing but the log line. Exit 2 on misuse.
 
 var fs=require('fs'), path=require('path');
@@ -25,6 +26,9 @@ if(!/^\d\d-(sparring|debate|battle|final)$/.test(round))lib.die('--round must be
 var KINDS={FQ:'FQ',N:'N',SN:'SN',SFQ:'SFQ',seat:'seat lines',plain:'the default prompt',cold:'a cold read',debate:'debate',final:'the final reads',crew:'the second pass, to the crew'};
 var kindKey=Object.keys(KINDS).filter(function(k){return k.toLowerCase()===String(args.kind).trim().toLowerCase();})[0];
 if(!kindKey)lib.die('--kind must be one of '+Object.keys(KINDS).join(', ')+'; got '+args.kind);
+// One final read alone, by the name packet.js --final takes.
+var READS={sn:'the S/N read',redflag:'the red-flag read'};
+if(args.read!==undefined&&(kindKey!=='final'||!Object.prototype.hasOwnProperty.call(READS,args.read)))lib.die('--read is sn or redflag, and only with --kind final');
 var ids=String(args.to).split(',').map(function(s){return s.trim();}).filter(Boolean);
 if(!ids.length)lib.die('--to names no seat');
 var byId={}; seats.forEach(function(s){byId[s.id]=s;});
@@ -48,11 +52,11 @@ var rewrite=['final','crew','cold'].indexOf(kindKey)<0&&promptFiles.some(functio
 // The kind with its count in the run (issue 99): the second SFQ of a run forms as SFQ2, read from
 // the rounds announced before this one (lib.announcedOrdinal); the record counts from the packets.
 var ordinal=lib.announcedOrdinal(lib.readLog(runDir),kindKey,round);
-var kindWord=kindKey==='seat'?(ids.length===1?'a seat line':'seat lines'):KINDS[kindKey]+(ordinal>1?String(ordinal):'');
+var kindWord=kindKey==='seat'?(ids.length===1?'a seat line':'seat lines'):args.read?READS[args.read]:KINDS[kindKey]+(ordinal>1?String(ordinal):'');
 // The second pass of a first round (issue 88) has its own line, so the person sees the crew turn to each other.
 // A rating is said by the word the stage takes: `rate` in sparring, `rerate` in battle.
 var line=kindKey==='crew'
   ?'Round '+round.slice(0,2)+', second pass: to the crew, '+ids.length+' seat'+(ids.length===1?'':'s')+' ('+ids.map(function(id){return id+' '+lib.seatShortName(byId[id]);}).join(', ')+')'
   :'Round '+round.slice(0,2)+' forming: '+kindWord+' to '+ids.length+' seat'+(ids.length===1?'':'s')+' ('+ids.map(function(id){return id+' '+lib.seatShortName(byId[id]);}).join(', ')+')'+(rerate?(lib.roundKind(round)==='battle'?', rerate':', rate'):'')+(rewrite?', a rewrite asked':'');
-lib.appendLog(runDir,{event:'round.announced',round:round,kind:kindKey,to:ids,rerate:rerate,rewrite:rewrite,line:line,rate_as_text:rateAsText||undefined});
+lib.appendLog(runDir,{event:'round.announced',round:round,kind:kindKey,to:ids,rerate:rerate,rewrite:rewrite,read:args.read,line:line,rate_as_text:rateAsText||undefined});
 process.stdout.write(line+'\n'+(rateAsText?lib.RATE_AS_TEXT_LINE+'\n':''));
