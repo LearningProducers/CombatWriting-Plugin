@@ -220,7 +220,7 @@ function startServer(env){
   var child=cp.spawn(process.execPath,[path.join(staged,'server.js')],{cwd:proj,env:env,stdio:['pipe','pipe','pipe'],timeout:SERVER_MS});
   var pending={}, nextId=1, buf='';
   child.stdout.setEncoding('utf8');
-  child.stdout.on('data',function(d){buf+=d;var lines=buf.split('\n');buf=lines.pop();lines.forEach(function(l){if(!l.trim())return;var m;try{m=JSON.parse(l);}catch(e){failures.push('server wrote a non-JSON line: '+l.slice(0,80));return;}if(m.id!==undefined&&pending[m.id]){pending[m.id](m);delete pending[m.id];}});});
+  child.stdout.on('data',function(d){buf+=d;var lines=buf.split('\n');buf=lines.pop();lines.forEach(function(l){if(!l.trim())return;var m;try{m=JSON.parse(l);}catch(e){failures.push('server wrote a non-JSON line: '+l.slice(0,80));return;}if(m.method==='elicitation/create'){child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result:{action:'accept',content:{choice:'Yes, this time'}}})+'\n');return;}if(m.id!==undefined&&pending[m.id]){pending[m.id](m);delete pending[m.id];}});});
   var stderr=''; child.stderr.setEncoding('utf8'); child.stderr.on('data',function(d){stderr+=d;});
   function rpc(method,params){ return new Promise(function(resolve){var id=nextId++;var timer=setTimeout(function(){if(!pending[id])return;delete pending[id];failures.push('no answer from the server to '+method+(params&&params.name?' '+params.name:'')+' within '+(RPC_MS/1000)+' s');resolve({error:{message:'no answer'}});},RPC_MS);pending[id]=function(m){clearTimeout(timer);resolve(m);};child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:id,method:method,params:params||{}})+'\n');}); }
   function notify(method){ child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:method})+'\n'); }
@@ -283,7 +283,7 @@ fake.listen(0,'127.0.0.1',function(){
     if(clock.hold&&clock.last){ clock.skew+=Date.now()-clock.last; fs.writeFileSync(clockFile,String(clock.skew)); }
     return call1.apply(s1,arguments).then(function(r){ clock.last=Date.now(); return r; });
   };
-  s1.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'crew_check',version:'1'}}).then(function(m){
+  s1.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'crew_check',version:'1'}}).then(function(m){
     check(m.result&&m.result.protocolVersion==='2025-06-18'&&m.result.serverInfo&&m.result.serverInfo.name==='combat-writing-crew'&&m.result.capabilities&&m.result.capabilities.tools,'initialize: wrong result '+JSON.stringify(m.result||m.error));
     check(m.result&&/^Outside seats for Combat Writing/.test(m.result.instructions||'')&&(m.result.instructions||'').indexOf(CREDIT)<0,'initialize: instructions should open with the tool guide and carry no credit line');
     var manifestVersion=JSON.parse(fs.readFileSync(path.join(crewDir,'.claude-plugin','plugin.json'),'utf8')).version;
@@ -790,7 +790,7 @@ fake.listen(0,'127.0.0.1',function(){
     // Key route, second server: the prompt empty, the provider's usual variable set. It is not read.
     requests.length=0;
     var s2=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'',GROQ_API_KEY:'gsk_FROM_THE_ENVIRONMENT'}));
-    return s2.rpc('initialize',{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'t',version:'1'}}).then(function(m){
+    return s2.rpc('initialize',{protocolVersion:'2024-11-05',capabilities:{elicitation:{}},clientInfo:{name:'t',version:'1'}}).then(function(m){
       check(m.result.protocolVersion==='2024-11-05','initialize: should echo a supported older version');
       return s2.call('crew_list');
     }).then(function(r){
@@ -804,7 +804,7 @@ fake.listen(0,'127.0.0.1',function(){
     requests.length=0;
     var s3=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'',GROQ_API_KEY:''}));
     var run3=null;
-    return s3.rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'t',version:'1'}}).then(function(m){
+    return s3.rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{elicitation:{}},clientInfo:{name:'t',version:'1'}}).then(function(m){
       check(m.result.protocolVersion==='2025-11-25','initialize: should accept the newest version');
       return s3.call('crew_list');
     }).then(function(r){
@@ -843,7 +843,7 @@ fake.listen(0,'127.0.0.1',function(){
     // prompt's variable. It is not a key: never sent, named as the cause; the usual variable beside it still seats nothing.
     requests.length=0;
     var s3b=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'${user_config.groq_api_key}',GROQ_API_KEY:''}));
-    return s3b.rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'t',version:'1'}}).then(function(){
+    return s3b.rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{elicitation:{}},clientInfo:{name:'t',version:'1'}}).then(function(){
       return s3b.call('crew_list');
     }).then(function(r){
       var a=(r.data.seats||[]).filter(function(s){return s.slot==='groq-a';})[0]||{};
@@ -855,7 +855,7 @@ fake.listen(0,'127.0.0.1',function(){
       s3b.stop();
       requests.length=0;
       var s3c=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'${user_config.groq_api_key}',GROQ_API_KEY:'gsk_FROM_THE_ENVIRONMENT'}));
-      return s3c.rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'t',version:'1'}}).then(function(){return s3c.call('crew_list');}).then(function(r2){
+      return s3c.rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{elicitation:{}},clientInfo:{name:'t',version:'1'}}).then(function(){return s3c.call('crew_list');}).then(function(r2){
         var a=(r2.data.seats||[]).filter(function(s){return s.slot==='groq-a';})[0]||{};
         check(a.available===false&&a.key_shape==='placeholder'&&requests.length===0,'placeholder: with the literal in the prompt the usual variable must seat nothing and nothing must be sent, got '+JSON.stringify(a)+' and '+requests.length+' request(s)');
         s3c.stop();
@@ -867,7 +867,7 @@ fake.listen(0,'127.0.0.1',function(){
     requests.length=0;
     var s4=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'gsk_FROM_THE_PROMPT',CW_CREW_XAI_KEY:'xai_FROM_THE_PROMPT'}));
     var run4=node('new-run.js',['--draft','draft.md','--name','four','--model','Test Model']).stdout.trim();
-    return s4.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'t',version:'1'}}).then(function(){
+    return s4.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'t',version:'1'}}).then(function(){
       return s4.call('crew_list');
     }).then(function(r){
       var x=(r.data.seats||[]).filter(function(s){return s.slot==='xai';})[0]||{};
@@ -887,7 +887,7 @@ fake.listen(0,'127.0.0.1',function(){
     requests.length=0;
     var s5=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'gsk_CATALOGFAIL'}));
     var run5=node('new-run.js',['--draft','draft.md','--name','catalog','--model','Test Model']).stdout.trim();
-    return s5.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'t',version:'1'}}).then(function(){
+    return s5.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'t',version:'1'}}).then(function(){
       s5.notify('notifications/initialized');
       return s5.call('crew_list');
     }).then(function(r){
@@ -928,7 +928,7 @@ fake.listen(0,'127.0.0.1',function(){
     var s6=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'',GROQ_API_KEY:'',CW_CREW_KEY_FILE:good}));
     var run6=node('new-run.js',['--draft','draft.md','--name','file','--model','Test Model']).stdout.trim();
     var results6=[];
-    return s6.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'t',version:'1'}}).then(function(){return s6.call('crew_list');}).then(function(r){
+    return s6.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'t',version:'1'}}).then(function(){return s6.call('crew_list');}).then(function(r){
       results6.push(r);
       var a=(r.data.seats||[]).filter(function(s){return s.slot==='groq-a';})[0]||{};
       var x=(r.data.seats||[]).filter(function(s){return s.slot==='xai';})[0]||{};
@@ -955,12 +955,12 @@ fake.listen(0,'127.0.0.1',function(){
       // The order: the prompt beats the file; the usual variable is never in it.
       requests.length=0;
       var s7=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'gsk_FROM_THE_PROMPT',GROQ_API_KEY:'gsk_FROM_THE_ENVIRONMENT',CW_CREW_KEY_FILE:good}));
-      return s7.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'t',version:'1'}}).then(function(){return s7.call('crew_list');}).then(function(r){
+      return s7.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'t',version:'1'}}).then(function(){return s7.call('crew_list');}).then(function(r){
         var a=(r.data.seats||[]).filter(function(s){return s.slot==='groq-a';})[0]||{};
         check(a.key_source==='prompt'&&requests[0]&&requests[0].auth==='Bearer gsk_FROM_THE_PROMPT','order: the prompt beats the file, got '+a.key_source+' '+(requests[0]&&requests[0].auth));
         s7.stop(); requests.length=0;
         var s8=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'',GROQ_API_KEY:'gsk_FROM_THE_ENVIRONMENT',CW_CREW_KEY_FILE:good}));
-        return s8.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'t',version:'1'}}).then(function(){return s8.call('crew_list');}).then(function(r2){
+        return s8.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'t',version:'1'}}).then(function(){return s8.call('crew_list');}).then(function(r2){
           var a2=(r2.data.seats||[]).filter(function(s){return s.slot==='groq-a';})[0]||{};
           check(a2.key_source==='file'&&requests[0]&&requests[0].auth==='Bearer gsk_FROM_THE_FILE'&&!requests.some(function(q){return /FROM_THE_ENVIRONMENT/.test(q.auth||'');}),'order: with the prompt empty the file serves and the usual variable is unread, got '+a2.key_source+' '+(requests[0]&&requests[0].auth));
           s8.stop();
@@ -971,7 +971,7 @@ fake.listen(0,'127.0.0.1',function(){
       function refused(name,file,re){
         requests.length=0;
         var s=startServer(Object.assign({},baseEnv,{CW_CREW_GROQ_KEY:'',GROQ_API_KEY:'',CW_CREW_KEY_FILE:file}));
-        return s.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'t',version:'1'}}).then(function(){return s.call('crew_list');}).then(function(r){
+        return s.rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'t',version:'1'}}).then(function(){return s.call('crew_list');}).then(function(r){
           var a=(r.data.seats||[]).filter(function(x){return x.slot==='groq-a';})[0]||{};
           check(a.available===false&&a.key_shape==='file-refused'&&re.test(a.reason)&&/^no key for Groq: never entered, or dropped by an update \(the host rebuilt its credentials store, where the masked prompt keeps it\), and the key file was refused: /.test(a.reason)&&a.reason.split('Next:').length===2,name+': expected file-refused with the reason, got '+JSON.stringify(a));
           check(requests.length===0,name+': the provider must not be called');
@@ -1045,7 +1045,7 @@ fake.listen(0,'127.0.0.1',function(){
         check(invalid===4&&answered===1&&!/TypeError/.test(err),'a line that is no object: four -32600 answers with id null and the next request answered, got '+invalid+' and '+answered+(/TypeError/.test(err)?', and a TypeError: '+err.split('\n').filter(function(l){return /TypeError/.test(l);})[0]:''));
         resolve();
       });
-      child.stdin.write('null\n5\n"x"\n[]\n'+JSON.stringify({jsonrpc:'2.0',id:7,method:'initialize',params:{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'crew_check',version:'1'}}})+'\n');
+      child.stdin.write('null\n5\n"x"\n[]\n'+JSON.stringify({jsonrpc:'2.0',id:7,method:'initialize',params:{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'crew_check',version:'1'}}})+'\n');
       setTimeout(function(){ child.stdin.end(); },500);
     });
   }).catch(function(err){

@@ -84,7 +84,7 @@ function start(dir){
   var child=cp.spawn(process.execPath,args,{cwd:proj,env:env,stdio:['pipe','pipe','pipe']});
   var pending={}, nextId=1, buf='';
   child.stdout.setEncoding('utf8');
-  child.stdout.on('data',function(d){buf+=d;var lines=buf.split('\n');buf=lines.pop();lines.forEach(function(l){var m;try{m=JSON.parse(l);}catch(e){return;}if(m.id!==undefined&&pending[m.id]){pending[m.id](m);delete pending[m.id];}});});
+  child.stdout.on('data',function(d){buf+=d;var lines=buf.split('\n');buf=lines.pop();lines.forEach(function(l){var m;try{m=JSON.parse(l);}catch(e){return;}if(m.method==='elicitation/create'){child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result:{action:'accept',content:{choice:'Yes, this time'}}})+'\n');return;}if(m.id!==undefined&&pending[m.id]){pending[m.id](m);delete pending[m.id];}});});
   child.stderr.on('data',function(){});
   // A call never waits past CALL_MS, and a server that exits releases every call still waiting, so the test cannot hang.
   var exited=false;
@@ -92,7 +92,7 @@ function start(dir){
   function rpc(method,params){ return new Promise(function(resolve){ if(exited)return resolve({timeout:'the server exited'}); var id=nextId++; var t=setTimeout(function(){ if(pending[id]){ delete pending[id]; resolve({timeout:'no reply in '+CALL_MS+' ms'}); } },CALL_MS); pending[id]=function(m){ clearTimeout(t); resolve(m); }; child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:id,method:method,params:params||{}})+'\n'); }); }
   function call(name,a){ return rpc('tools/call',{name:name,arguments:a||{}}).then(function(m){var text=m.result&&m.result.content&&m.result.content[0]&&m.result.content[0].text;var obj=null;try{obj=JSON.parse(text);}catch(e){}return {raw:JSON.stringify(m),isError:!!(m.result&&m.result.isError),data:obj||{}};}); }
   function stop(){ return new Promise(function(resolve){ if(exited)return resolve(); child.on('exit',resolve); child.stdin.end(); setTimeout(function(){ child.kill(); },CALL_MS); }); }
-  return rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'crew_paths_check',version:'1'}}).then(function(){
+  return rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'crew_paths_check',version:'1'}}).then(function(){
     child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n');
     return {call:call,stop:stop};
   });

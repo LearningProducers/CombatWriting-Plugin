@@ -85,7 +85,7 @@ check(a9.status===0&&a10.status===0&&/^Round 10, second pass: to the crew/.test(
 });
 var a5=node('announce.js',['--run',run,'--round','06-final','--kind','final','--to','seat-1,seat-2,seat-3','--rerate']);
 check(a5.status===0&&a5.stdout==='Round 06 forming: the final reads to 3 seats (seat-1 Test Model, seat-2 gpt-oss, seat-3 qwen)\n','final reads never say rerate, got '+JSON.stringify(a5.stdout));
-check(logOf(run).filter(function(e){return e.event==='round.announced';}).length===17,'every accepted announce logs one line');
+check(logOf(run).filter(function(e){return e.event==='round.announced';}).length===19,'every accepted announce logs one line');
 
 // Refusals: exit 2, nothing logged.
 var count=logOf(run).length;

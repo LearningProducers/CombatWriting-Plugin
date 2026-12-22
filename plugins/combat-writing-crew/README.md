@@ -8,10 +8,14 @@ The Combat Writing plugin, `cw`, seats two fresh readers from one company. This 
 ## What it does
 
 - `crew_list` says which outside seats are available with the keys you set, each named by the model id resolved from the provider's live catalog and by the model's maker, with the serving provider stated.
-- `crew_register` adds those seats to a run's `seats.json`, so the `cw` plugin builds their packets like any seat's, and writes on each seat the wall it spends from (`budget`: per_minute, reply_floor, reply_ceiling, the add-on's own budget for that provider, below), which the `cw` plugin's `budget.js` reads to measure, before any seat starts, the room a round's packets leave, and to warn when a seat will be refused.
-- `crew_answer` sends one seat's packet for one round to its provider, with the packet's word cap and first-line contract stated in the system line, waits out the per-minute window, writes the answer file beside the packet, and logs the model id the API returned, when it has the shape of one. The `cw` plugin's checks, battle, final reads, record and board then work across companies with nothing copied by hand.
+- `crew_register` asks you first, in a dialog, "Send this draft to Groq and xAI?", naming the companies you hold a key for: "Yes, this time" (every round of this run) or "No, Claude only" (nothing is sent, and the run goes on with the `cw` plugin's two fresh readers). Then it adds the seats you said yes to to a run's `seats.json`, so the `cw` plugin builds their packets like any seat's, and writes on each seat the wall it spends from (`budget`: per_minute, reply_floor, reply_ceiling, the add-on's own budget for that provider, below), which the `cw` plugin's `budget.js` reads to measure, before any seat starts, the room a round's packets leave, and to warn when a seat will be refused.
+- `crew_answer` refuses to send when the run holds no yes from you for that company. With one, it sends one seat's packet for one round to its provider, with the packet's word cap and first-line contract stated in the system line, waits out the per-minute window, writes the answer file beside the packet, and logs the model id the API returned, when it has the shape of one. The `cw` plugin's checks, battle, final reads, record and board then work across companies with nothing copied by hand.
 
 A seat that fails, has no key, or whose packet is too long to send is shown as missing, never silently replaced. Nothing is faked.
+
+## The question before a draft goes out
+
+The add-on asks, not the model you talk to: Claude Code shows the dialog and hands your choice to the add-on. A yes covers every round of that run and the companies the question named; a key you add later is asked about on its own, and a new run asks again. The local Ollama seat is asked about too. A dialog closed with no choice, or a session with nobody at it (`claude -p`), is no yes: nothing is sent, the crew is the fresh readers, and the result says so in one line. A run an older version made holds no answer, so its next round asks. Your answer is one line in the run's `log.jsonl`. A hook of your own that answers Claude Code's dialogs answers this one too.
 
 ## The word cap
 

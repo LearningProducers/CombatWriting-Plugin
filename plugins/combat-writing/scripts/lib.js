@@ -112,6 +112,18 @@ var ADDON_STATE={
 };
 function addonStateLine(state,seats){ var t=ADDON_STATE[state]; return t?t.replace('{CREW}',crewAloneWords(seats||[])):null; }
 
+// The person was asked before a draft goes to an outside company and gave no yes: the add-on's not_sent field, read as
+// data. Null for any other shape. A seat of one of those companies already in the run read earlier packets.
+function notSentLine(n,seats){
+  if(!n||(n.answer!=='no'&&n.answer!=='none')||!Array.isArray(n.companies))return null;
+  var names=n.companies.map(function(c){return oneLine(c,120);}).filter(Boolean);
+  var outside=seats.filter(function(s){return !!s.provider;});
+  var seated=outside.some(function(s){return names.indexOf(oneLine(s.served_by,120))>=0;});
+  return 'Nothing '+(seated?'more ':'')+'of this run goes to '+(names.length<2?names[0]||'outside models':names.slice(0,-1).join(', ')+' and '+names[names.length-1])+': '
+    +(n.answer==='no'?'you chose not to send it.':'the question before sending got no answer.')
+    +(outside.length?'':' The crew is '+crewAloneWords(seats)+'.')+(n.answer==='no'?' A new run asks again.':' The next round asks again.');
+}
+
 // The commands, for the lines the record prints (the plugin is `cw`; the commands are /cw:<name>).
 var CMD={strategy:'/cw:strategy',sparring:'/cw:sparring',battle:'/cw:battle',champion:'/cw:champion',help:'/cw:help'};
 
@@ -1429,7 +1441,9 @@ function crewStateLines(runDir,seats,log){
     var un=last.unavailable||[];
     var noKey=un.filter(function(u){return /^no key/.test(u.reason||'');});
     var failed=un.filter(function(u){return !/^(no key|off:|not built)/.test(u.reason||'');});
-    if(!outside&&noKey.length){
+    var notSent=notSentLine(last.not_sent,seats);
+    if(notSent)lines.push(notSent);
+    else if(!outside&&noKey.length){
       var fields=[]; noKey.forEach(function(u){ var f=u.field||'the key field'; if(fields.indexOf(f)<0)fields.push(f); });
       var named=noKey.filter(function(u){return u.field;}).map(function(u){return u.field+' ('+(u.field_title||u.provider_name||u.provider)+')';}).filter(function(v,i,a){return a.indexOf(v)===i;});
       lines.push('The crew add-on is running and no provider has a key, so the crew is '+crewAloneWords(seats)+': a key was never entered, or an update dropped it (the host rebuilt its credentials store). Next: '+(noKey[0].next||ADDON_CONFIGURE)+', type the key into a key field and save: '+(named.length?named.join(', '):fields.join(', '))+'; a save with nothing typed says No configuration changes and keeps nothing; a free Groq key seats two. When the prompt is empty, one line in your own key file serves, ~/.combat-writing/keys (the add-on\'s README has the steps). A key that stands only in your shell is not read.');

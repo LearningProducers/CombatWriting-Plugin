@@ -128,12 +128,12 @@ function start(dir,options,extra){
   var child=cp.spawn(srv.command==='node'?process.execPath:srv.command,args,{cwd:proj,env:env,stdio:['pipe','pipe','pipe']});
   var pending={}, nextId=1, buf='', stderr='';
   child.stdout.setEncoding('utf8');
-  child.stdout.on('data',function(d){buf+=d;var lines=buf.split('\n');buf=lines.pop();lines.forEach(function(l){if(!l.trim())return;var m;try{m=JSON.parse(l);}catch(e){return;}if(m.id!==undefined&&pending[m.id]){pending[m.id](m);delete pending[m.id];}});});
+  child.stdout.on('data',function(d){buf+=d;var lines=buf.split('\n');buf=lines.pop();lines.forEach(function(l){if(!l.trim())return;var m;try{m=JSON.parse(l);}catch(e){return;}if(m.method==='elicitation/create'){child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result:{action:'accept',content:{choice:'Yes, this time'}}})+'\n');return;}if(m.id!==undefined&&pending[m.id]){pending[m.id](m);delete pending[m.id];}});});
   child.stderr.setEncoding('utf8'); child.stderr.on('data',function(d){stderr+=d;});
   function rpc(method,params){ return new Promise(function(resolve){var id=nextId++;pending[id]=resolve;child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:id,method:method,params:params||{}})+'\n');}); }
   function call(name,args){ return rpc('tools/call',{name:name,arguments:args||{}}).then(function(m){var text=m.result&&m.result.content&&m.result.content[0]&&m.result.content[0].text;var obj=null;try{obj=JSON.parse(text);}catch(e){}return {raw:JSON.stringify(m),isError:!!(m.result&&m.result.isError),data:obj||{}};}); }
   function stop(){ return new Promise(function(resolve){ child.on('exit',function(){ resolve(stderr); }); child.stdin.end(); }); }
-  return rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'crew_repairs_check',version:'1'}}).then(function(){
+  return rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'crew_repairs_check',version:'1'}}).then(function(){
     child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n');
     return {rpc:rpc,call:call,stop:stop,stderr:function(){return stderr;}};
   });

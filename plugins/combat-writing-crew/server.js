@@ -13,6 +13,8 @@
 //                  seat record carries the wall it spends from (`budget`: per_minute, reply_floor,
 //                  reply_ceiling, the add-on's budget for the provider; issue 95), which the listed plugin's
 //                  budget line reads.
+//                  Before a seat joins, it asks the person whether the draft may go to that company (THE
+//                  QUESTION, below); a company with no yes gets no seat, and the fresh seat-2 keeps its chair.
 //   crew_answer    takes a run folder, a round and a seat id (and `read`: rating, sn or
 //                  redflag; and on a retry `note`, the failed check's reasons, appended after
 //                  the packet); reads the packet file; checks it against the add-on's own budget
@@ -55,6 +57,13 @@
 // refusal when there is one, and the next step (the configure dialog, the field typed in and
 // saved; the file), names only, never a value. key_source on the answer log line names the place
 // that served: prompt or file.
+//
+// THE QUESTION. No draft goes to a provider the person has not said yes to. crew_register asks, in a dialog the
+// host's program shows the person (MCP elicitation), so the model that calls the tool neither sees the question
+// first nor answers it. "Yes, this time" holds for this run and the companies it named; "No, Claude only", or a
+// declined dialog, holds for this run. A dialog closed with no choice, a host that shows no dialog and a session with
+// nobody at it are no yes: nothing is sent, and the next crew_register asks again. The answer is a crew.consent line
+// in the run's log, and crew_answer reads it there before it sends, whatever seats.json holds.
 //
 // Transport: newline-delimited JSON-RPC 2.0 on stdin/stdout (the MCP stdio transport).
 // Diagnostics go to stderr only. Nothing it writes carries the credit line.
@@ -174,10 +183,27 @@ function freshSeatTwoUnread(runDir,seatsFile){
   });
   return read?null:s2;
 }
-function registerSeats(runDir){
-  var seatsFile=lib.readSeats(runDir);
+function registerSeats(runDir,requestId){
+  lib.readSeats(runDir);
   return listSeats().then(function(seats){
-    var avail=seats.filter(function(s){return s.available;});
+    var ready=seats.filter(function(s){return s.available;}), log=lib.readLog(runDir);
+    var open=onePerProvider(ready.filter(function(s){return !maySend(log,s.provider)&&answerFor(log,s.provider)!=='no';}));
+    if(!open.length)return seatThose(runDir,seats,ready);
+    return askPerson(open.map(function(s){return s.provider_name;}),requestId).then(function(a){
+      lib.appendLog(runDir,{event:'crew.consent',answer:a,providers:open.map(function(s){return s.provider;}),companies:open.map(function(s){return s.provider_name;})});
+      return seatThose(runDir,seats,ready);
+    });
+  });
+}
+function onePerProvider(list){ var seen={}; return list.filter(function(s){ if(seen[s.provider])return false; seen[s.provider]=1; return true; }); }
+// The run is read again here: the person may have taken minutes to answer.
+function seatThose(runDir,seats,ready){
+    var seatsFile=lib.readSeats(runDir), log=lib.readLog(runDir);
+    var avail=ready.filter(function(s){return maySend(log,s.provider);});
+    var held=onePerProvider(ready.filter(function(s){return !maySend(log,s.provider);}));
+    // The companies with no answer are named before those refused: a next call asks about them again.
+    var silent=held.filter(function(s){return answerFor(log,s.provider)!=='no';});
+    var notSent=held.length?{answer:silent.length?'none':'no',companies:(silent.length?silent:held).map(function(s){return s.provider_name;})}:undefined;
     var replaced=null;
     var newOnes=avail.filter(function(s){return !seatsFile.seats.some(function(e){return e.provider===s.provider&&e.slot===s.slot;});});
     if(newOnes.length){
@@ -207,11 +233,35 @@ function registerSeats(runDir){
     });
     lib.writeSeats(runDir,seatsFile);
     lib.appendLog(runDir,{event:'crew.registered',added:added.map(function(s){return {id:s.id,model:s.model,company:s.company,served_by:s.served_by,provider:s.provider};}),
-      replaced:replaced,
+      replaced:replaced,not_sent:notSent,
       unavailable:seats.filter(function(s){return !s.available;}).map(function(s){return {slot:s.slot,provider:s.provider,provider_name:s.provider_name,family:s.family,reason:s.reason,key_shape:s.key_shape,next:s.next,field:s.field,field_title:s.field_title,key_name:s.key_name,file:s.file};})});
-    return {added:added,replaced:replaced,unavailable:seats.filter(function(s){return !s.available;}),seats:seatsFile.seats};
+    return {added:added,replaced:replaced,not_sent:notSent,unavailable:seats.filter(function(s){return !s.available;}),seats:seatsFile.seats};
+}
+
+// ---- the question ---------------------------------------------------------------------------
+
+var YES_RUN='Yes, this time', NO='No, Claude only';
+var canAsk=false, asks={}, askCount=0;
+// Resolves to run, no or none. A cancelled tool call drops its question, so a late answer seats nobody.
+function askPerson(companies,requestId){
+  if(!canAsk)return Promise.resolve('none');
+  return new Promise(function(resolve){
+    var id='ask-'+(++askCount);
+    asks[id]={requestId:requestId,done:function(m){
+      var r=m.result||{}, choice=r.action==='accept'&&r.content?r.content.choice:null;
+      resolve(choice===YES_RUN?'run':choice===NO||r.action==='decline'?'no':'none');
+    }};
+    send({jsonrpc:'2.0',id:id,method:'elicitation/create',params:{message:'Send this draft to '+lib.listWords(companies)+'?',
+      requestedSchema:{type:'object',properties:{choice:{type:'string',title:'Your choice',description:'With the draft go your brief and, when a round shares them, the other seats\' answers.',enum:[YES_RUN,NO]}},required:['choice']}}});
   });
 }
+// The person's latest answer in this run for one provider: run, no, or null.
+function answerFor(log,providerId){
+  var a=null;
+  log.forEach(function(e){ if(e.event==='crew.consent'&&(e.answer==='run'||e.answer==='no')&&Array.isArray(e.providers)&&e.providers.indexOf(providerId)>=0)a=e.answer; });
+  return a;
+}
+function maySend(log,providerId){ return answerFor(log,providerId)==='run'; }
 
 // ---- the call -----------------------------------------------------------------------------
 
@@ -329,6 +379,14 @@ function answer(args){
     lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,reason:offReason});
     return Promise.resolve({ok:false,seat:seatId,missing:true,reason:offReason+'. The seat is missing this round.'});
   }
+  // THE QUESTION's wall: no yes from the person for this provider in this run, nothing sent.
+  var runLog=lib.readLog(runDir);
+  if(!maySend(runLog,provider.id)){
+    var saidNo=answerFor(runLog,provider.id)==='no';
+    var held=saidNo?'you chose not to send this run\'s draft to '+provider.name:'nobody has said yes to sending this run\'s draft to '+provider.name;
+    lib.appendLog(runDir,{event:'crew.refused',round:round,seat:seatId,read:read,provider:provider.id,model:seat.model,reason:held+'; nothing was sent'});
+    return Promise.resolve({ok:false,seat:seatId,missing:true,not_sent:saidNo?'no':'none',reason:held+'; nothing was sent. The seat is missing this round.'+(saidNo?'':' crew_register asks the person.')});
+  }
   // The run folder's wall, before anything is sent: the packet is read and the answer file's place is judged now.
   var packet=lib.readRunText(runDir,packetPath);
   lib.runFile(runDir,answerPath,true);
@@ -436,9 +494,9 @@ function annotated(title,readOnly,destructive,idempotent){
 var TOOLS=[
   {name:'crew_list',title:'List the outside seats',annotations:annotated('List the outside seats',true,false,true),description:'List the outside seats the Combat Writing crew add-on can seat with the keys present: provider, family, the model id resolved from the live catalog, and for a seat with no key, the exact next command (/plugin configure combat-writing-crew) and the key field to fill, names only, never a value. Call this first to learn whether any outside seat is available, and show the person the next command of every seat they expected and did not get.',
     inputSchema:{type:'object',properties:{},additionalProperties:false}},
-  {name:'crew_register',title:'Add the outside seats to a run',annotations:annotated('Add the outside seats to a run',false,true,false),description:'Add every available outside seat to a Combat Writing run: appends them to the run\'s seats.json (named by the model id and its maker, served by the provider) and logs it. Run it once per run after new-run.js and before building packets. Returns the seats added and the ones unavailable with the reason.',
+  {name:'crew_register',title:'Add the outside seats to a run',annotations:annotated('Add the outside seats to a run',false,true,false),description:'Ask the person, in the host\'s own dialog, whether this run\'s draft may go to each company with a key, then add the outside seats they said yes to: appends them to the run\'s seats.json (named by the model id and its maker, served by the provider) and logs it. Run it once per run after new-run.js and before building packets. Returns the seats added, the ones unavailable with the reason, and `not_sent` when the person said no or gave no answer: the run goes on with its fresh readers. Never answer the question for the person.',
     inputSchema:{type:'object',properties:{run:{type:'string',description:'the run folder, combat-writing/runs/<run-id>'}},required:['run'],additionalProperties:false}},
-  {name:'crew_answer',title:'Send a seat\'s packet to its provider',annotations:annotated('Send a seat\'s packet to its provider',false,true,false),description:'Send one outside seat\'s packet for one round to its provider on the person\'s own key and write the answer file beside the packet. Checks the packet against the add-on\'s own budget for that provider first (refuses with "Too long to send"), waits out the per-minute window, lowers max_tokens and resends once when the provider refuses on its per-minute output limit and that limit can still carry the reply, and records the model id the API returned, when it is a model id. Returns the answer path and the id, never the text; `stopped` is set when the provider ended the reply at max_tokens. A failed call leaves the seat missing for the round, with the reason logged for the record and the board.',
+  {name:'crew_answer',title:'Send a seat\'s packet to its provider',annotations:annotated('Send a seat\'s packet to its provider',false,true,false),description:'Send one outside seat\'s packet for one round to its provider on the person\'s own key, only when the person said yes to that company in this run, and write the answer file beside the packet. Checks the packet against the add-on\'s own budget for that provider first (refuses with "Too long to send"), waits out the per-minute window, lowers max_tokens and resends once when the provider refuses on its per-minute output limit and that limit can still carry the reply, and records the model id the API returned, when it is a model id. Returns the answer path and the id, never the text; `stopped` is set when the provider ended the reply at max_tokens. A failed call leaves the seat missing for the round, with the reason logged for the record and the board.',
     inputSchema:{type:'object',properties:{run:{type:'string',description:'the run folder'},round:{type:'string',description:'the round, such as 02-battle'},seat:{type:'string',description:'the seat id, such as seat-4'},read:{type:'string',enum:['rating','sn','redflag','crew'],description:'rating (default), sn / redflag for the final reads, or crew for the second pass of a first round (the <seat>.crew packet, issue 88)'},note:{type:'string',description:'on a retry only: the failed check\'s reasons, appended after the packet so the seat knows what to fix'}},required:['run','round','seat'],additionalProperties:false}}
 ];
 
@@ -447,8 +505,11 @@ function textResult(obj,isError){ return {content:[{type:'text',text:JSON.string
 function handle(msg){
   var id=msg.id, method=msg.method, params=msg.params||{};
   if(method==='initialize'){
+    // An empty elicitation capability is the form kind; a url kind alone shows no form.
+    var e=params.capabilities&&params.capabilities.elicitation;
+    canAsk=!!e&&typeof e==='object'&&(!!e.form||!e.url);
     var pv=SUPPORTED_PROTOCOLS.indexOf(params.protocolVersion)>=0?params.protocolVersion:SUPPORTED_PROTOCOLS[0];
-    return Promise.resolve({protocolVersion:pv,capabilities:{tools:{}},serverInfo:SERVER_INFO,instructions:'Outside seats for Combat Writing: call crew_list, then crew_register on the run, build packets with the listed plugin, then crew_answer per seat and round.'});
+    return Promise.resolve({protocolVersion:pv,capabilities:{tools:{}},serverInfo:SERVER_INFO,instructions:'Outside seats for Combat Writing: call crew_list, then crew_register on the run (it asks the person before any draft goes out), build packets with the listed plugin, then crew_answer per seat and round.'});
   }
   if(method==='ping')return Promise.resolve({});
   if(method==='tools/list')return Promise.resolve({tools:TOOLS});
@@ -456,7 +517,7 @@ function handle(msg){
     var name=params.name, args=params.arguments||{};
     var p;
     if(name==='crew_list')p=listSeats().then(function(seats){return textResult({seats:seats,available:seats.filter(function(s){return s.available;}).length});});
-    else if(name==='crew_register')p=Promise.resolve().then(function(){return registerSeats(path.resolve(String(args.run||'')));}).then(function(r){return textResult(r);});
+    else if(name==='crew_register')p=Promise.resolve().then(function(){return registerSeats(path.resolve(String(args.run||'')),id);}).then(function(r){return textResult(r);});
     else if(name==='crew_answer')p=Promise.resolve().then(function(){return answer(args);}).then(function(r){return textResult(r,!r.ok);});
     else p=Promise.reject(new Error('unknown tool '+name));
     return p.catch(function(err){return textResult({error:lib.scrubIds(err.message)},true);});
@@ -479,7 +540,12 @@ process.stdin.on('data',function(chunk){
     try{msg=JSON.parse(line);}catch(e){send({jsonrpc:'2.0',id:null,error:{code:-32700,message:'parse error'}});return;}
     // A line that parses to no request object (null, a number, a string, a list) is an invalid request, answered as one.
     if(!msg||typeof msg!=='object'||Array.isArray(msg)){send({jsonrpc:'2.0',id:null,error:{code:-32600,message:'invalid request: not a JSON object'}});return;}
+    if(msg.method===undefined){ // the person's answer to a question of ours; any other reply is nobody's
+      if(asks[msg.id]){ var ask=asks[msg.id]; delete asks[msg.id]; ask.done(msg); }
+      return;
+    }
     if(msg.id===undefined||msg.id===null){ // a notification: nothing to answer
+      if(msg.method==='notifications/cancelled')Object.keys(asks).forEach(function(k){ if(msg.params&&asks[k].requestId===msg.params.requestId)delete asks[k]; });
       if(msg.method==='notifications/initialized')log('ready');
       return;
     }

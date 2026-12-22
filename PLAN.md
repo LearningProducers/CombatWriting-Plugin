@@ -580,3 +580,21 @@ What is left. A restart whose host skips a write of identical words reads as one
 `tests/attribution_check.js`, `packet_check.js`, `rate_word_check.js`, `rating_contract_check.js` and `record_check.js` hold it.
 
 Status: built on 2026-12-22, not pushed.
+
+## Part 193 — no draft goes to an outside company without a yes (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, decided by the founder on 2026-12-22.
+
+What was wrong. With the add-on and a key, the outside seats joined every run and the draft went out with no question.
+
+What is built. `crew_register` asks the person in a dialog Claude Code shows (MCP elicitation), so the model that calls the tool cannot answer. "Yes, this time" covers the run and the companies named. "No, Claude only" keeps both fresh readers. No choice, or no dialog, is no yes. `crew_answer` sends nothing without a yes in the run's log, whatever `seats.json` holds. The Seats line says what was not sent.
+
+What a person loses: a run with the add-on now waits for one answer, and a headless run seats no outside model.
+
+Measured on Claude Code 2.1.355: a session with `claude -p` declares the form dialog to a plugin's server and answers it "cancel" at once, so nothing hangs and nothing is sent.
+
+`tests/send_question_check.js` and `tests/crew_state_check.js` hold it.
+
+Not run: the dialog on a real screen; a real provider.
+
+Status: built on 2026-12-22, not pushed.

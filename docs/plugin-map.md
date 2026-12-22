@@ -197,8 +197,8 @@ The plugin was named `combat-writing` until 2026-10-14, and the marketplace carr
 | Tool | What it does |
 |---|---|
 | `crew_list` | which outside seats the keys present can seat; for each missing key, the configure command and the field name |
-| `crew_register` | adds the available outside seats to a run's `seats.json`, numbered from 2 in the provider order below |
-| `crew_answer` | sends one seat's packet for one round to its provider on your own key, waits out the per-minute window, writes the answer file beside the packet |
+| `crew_register` | asks you whether the run's draft may go to the companies with a key, then adds the available outside seats to a run's `seats.json`, numbered from 2 in the provider order below |
+| `crew_answer` | refuses with no yes from you for that company in the run; else sends one seat's packet for one round to its provider on your own key, waits out the per-minute window, writes the answer file beside the packet |
 
 The seat each key gives, from `providers.json` (no model id is written anywhere; each seat resolves from the provider's live catalog when the run starts):
 
@@ -311,6 +311,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/runs_check.js` | open runs and the way back |
 | `tests/second_copy_check.js` | a fact with a home is never copied: no version string in the root README or docs/, the listing README's card equal to the skill's |
 | `tests/seat_id_check.js` | a seat's id is seat-N and only a round's own files are read: both copies of the seats file's reader drop a seat whose id is not seat-N; the record and the board on a run that holds one read and write nothing outside the run; the round's task read from the round's own packet whatever file the log names |
+| `tests/send_question_check.js` | no draft goes to an outside company before the person says yes to the add-on's question: what each answer, and no answer, lets it send |
 | `tests/seat_name_check.js` | a seat's name has one shape where it is stored and where it is read: the add-on against a stand-in provider whose list, maker, reply and error text hold line breaks and a heading; a seats file that already holds such a name; the add-on's copy of the model id pattern |
 | `tests/seat_scope_check.js` | the seat's reach and the start of a seat held to its record, the real hook on a real run; a seat placed by the hook's own record and by no transcript, one start placing one seat, a seat's two calls at once on its own two files both allowed, no data folder starting none, a link or a file standing in for a folder of records never written or read through, the record holding no text of the draft beyond what its paths carry, the records removed at a later start once a session has stood 30 days, twenty sessions at a start at the most, a record left half written removed, the last look after the wait; the sentences a fresh read corrected, searched for in every `.md` and `.js` file at the root, under `docs/`, `plugins/` and `tests/`, the plan's archive excepted; the run the live proof builds held to a start the hook allows |
 | `tests/seat_stop_check.js` | the seat's stop: a reader whose packet asked for a rating and whose answer file is missing or does not open with the rating line is sent back once, in its turn; every other stop is silence |
