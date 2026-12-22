@@ -278,7 +278,7 @@ Object.keys(files).forEach(function(rel){
   ceiling(rel,files[rel]);
 });
 // After the first run the listing page names the method's next steps in their order, the permission questions and the wait
-// (card 625, the first customer's walk): revise, the final reads, shipped. Each line is a command, never what to write.
+// (card 625, the simulated first-time user's walk): revise, the final reads, shipped. Each line is a command, never what to write.
 (function(){
   var run=sectionOf(files['plugins/combat-writing/README.md'],'Your first run'), at=['`/cw:battle draft: <your new draft>`','`/cw:battle final`','`/cw:champion shipped '].map(function(c){ return run.indexOf(c); });
   check(run.indexOf('(`rerate draft:` rates it too)')>0,'the first run says how a changed draft is rated again');

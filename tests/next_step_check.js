@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
-// next_step_check.js: the plain words that lead a person through a run (a first customer's read, 2026-12-22).
+// next_step_check.js: the plain words that lead a person through a run (a simulated first-time user's walk, 2026-12-22).
 //
 // Runs the REAL new-run.js, add-draft.js, packet.js, announce.js, champion.js, render-record.js and
 // picker.js from plugins/combat-writing/scripts as child processes in a temporary project.
