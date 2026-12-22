@@ -509,18 +509,18 @@ Card 625, findings of the outside ratings of 2026-12-21, each reproduced first.
 What was wrong. The log's measurement was read by seat and round, so the last start wrote over the others: an S/N read on one model and a red-flag read on another were both shown on the second. And a seat recorded on one model that started on another was shown under the recorded name alone on the terminal, on the checker's line and in the next packet; only the record and the board said more.
 
 What is built.
-- One read, one measurement. The hook's `seat.model` line names its read (`answer`, `crew`, `sn` or `redflag`) and is written once per read. `lib.seatModels` keeps every line. `lib.measuredFor` finds the start that gave one answer: the last for that read before the check that binds the answer on disk. A start logged after that check did not write it.
-- One set of words. `lib.startNote` says a measured model that is not the label's, and says so when nothing was measured. The checker's line, the record, the board, and the packet that carries the answer all print it; the Models line says the same, each thing once with the reads it is true of. The label stays the recorded name everywhere, and the packet's line stands outside every fence, so a packet read back gives the same label and answer as before.
+- One read, one measurement. The hook's `seat.model` line names its read (`answer`, `crew`, `sn` or `redflag`) and is written once per read. `lib.seatModels` keeps every line. `lib.measuredFor` finds the start that gave one answer among the starts for that read since the check before the one that binds the answer on disk. A start logged after that check did not write it. Two starts there on two models: both are named and neither is chosen, unless a fallback logged between them says which took over.
+- One set of words. `lib.startNote` says a measured model that is not the label's, and says so when this read alone was not measured. The checker's line, the record, the board, and the packet that carries the answer all print it; the Models line says the same, each thing once with the reads it is true of. The label stays the recorded name everywhere, and the packet's line stands outside every fence, so a packet read back gives the same label and answer as before.
 - A log from before reads were named: when one of a round's starts is on another model, the models are said and none is chosen.
+- A name and an id are one when one stands whole in the other, by whole words and numbers in order (`lib.sameModel`). A host's agent tool takes a short name, so the usual second reader is recorded by one; the comparison before called that a mismatch in every ordinary run.
+- A run that measured nothing (an older run, a host that runs no hooks) says so in one sentence on the Models line, the same for one round or ten, and nothing beside a label. The Models line stays one line: past three reads in one state it gives the count and points at the record.
 - `docs/known-limits.md` names KL-start: a reader is tied to its packet by the first file it asks for.
 
 The short form. Part 124 kept the list of measured starts off the terminal, a choice of that build. The list stays off; the Models line, on the terminal since Part 123, now carries what differs. RULINGS.md puts the measured model beside the label on that line.
 
-Seen in use: with no hook measuring (an older run, a host that runs no hooks), every read says that nothing was measured.
-
 `tests/attribution_check.js` holds it, red on the code before in every leg but the ones that hold what must not change. `tests/start_model_live.js` expects the new field.
 
-Owed: a clause in CLAUDE.md, where the line on seat names says the measured model is shown in the record and under Run details, and now also on the checker's line, the Models line and in the packet.
+Owed: a clause in CLAUDE.md, where the line on seat names says the measured model is shown in the record and under Run details; where it is not the label's it now stands on the checker's line, the Models line and in the packet too.
 
 Not run: a live session, a real model, the screen's tests.
 

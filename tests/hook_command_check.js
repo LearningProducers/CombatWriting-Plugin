@@ -46,6 +46,7 @@ silent('another script of the same name','node ./other/render-record.js --run pa
 silent('another opener of the same name','node ./other/open-board.js --run payroll');
 silent('another script, by its full path','node '+path.join(proj,'other','render-record.js')+' --run payroll --short');
 silent('another script in a loop','for m in jan feb; do node ./other/render-record.js --run $m --short; done');
+silent('a script in a folder whose name begins with the plugin\'s','node "'+plugin+'-other/scripts/render-record.js" --run payroll --short');
 silent('a search','grep -rn "node render-record.js --run x --short" .');
 silent('an echo','echo render-record.js --run payroll --short');
 silent('a commit message','git commit -m "node render-record.js --run x --short"');

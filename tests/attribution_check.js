@@ -12,7 +12,9 @@
 //     model gets no word.
 //   - An answer and its second pass, the two final reads, and a first and a second start of one read each keep
 //     their own model. A start logged after an answer's check did not write that answer.
-//   - A read with no measurement says so. A log line written before reads were named says it does not know which.
+//   - A name and an id are compared by whole words and numbers: the short name a host's agent tool takes is its id's.
+//   - Two starts before a check leave the answer's model unsaid, unless both ran on one or a fallback says which.
+//   - A run that measured nothing says so once; a read nobody measured in a run that did is named. A log line written before reads were named says it does not know which.
 //   - A copied rewrite is named by the label it was sent under, and the mismatch rides with it.
 // Run from the repository root:   node tests/attribution_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
@@ -105,7 +107,8 @@ check(sn.indexOf(D)>=0&&sn.indexOf('epsilon')<0&&rf.indexOf(E)>=0&&rf.indexOf('d
 ['01-sparring: started on gamma;','02-battle: started on gamma;','02-battle, second pass: started on delta;','04-final, S/N read: started on delta;','04-final, red-flag read: started on epsilon;'].forEach(function(l){ check(r3.indexOf('\n- seat-2, round '+l)>0,'record: one measured line per read, each named: "seat-2, round '+l+'"'); });
 var b3=board(a);
 check(b3.indexOf('<p class="mismatch">'+lib.escapeHtml(E)+'</p>')>0&&count(b3,'<p class="mismatch">'+lib.escapeHtml(D)+'</p>')===2,'board: each final read\'s fold says its own model');
-check(modelsOf(short(a)).indexOf('seat-2 started on delta, not beta as recorded ('+R2+' second pass, '+R3+' S/N read); seat-2 started on epsilon, not beta as recorded ('+R3+' red-flag read).')>0,'short form: every read under its own model, got '+modelsOf(short(a)));
+var M3='Not on this session\'s model (alpha): seat-2 on beta. Measured at the start: seat-2 started on gamma, not beta as recorded (2 reads); seat-2 started on delta, not beta as recorded (2 reads); seat-2 started on epsilon, not beta as recorded (1 read); record.md says it at each read.';
+check(modelsOf(short(a))===M3,'short form: more than three reads of a state are counted, each model named, nothing said twice, got '+modelsOf(short(a)));
 
 // 3. Two reads of a round on one model: two lines; one read started twice on it: one line.
 var b=newRun(); packet(b,RF,'seat-2',['--final','sn']); packet(b,RF,'seat-2',['--final','redflag']);
@@ -121,6 +124,47 @@ start(d,R1,'seat-2','epsilon','beta');
 var r4=record(d), u4=under(r4,'#### beta (Anthropic), seat-2');
 check(u4.indexOf(D)>=0&&u4.indexOf('epsilon')<0,'a start after the check that wrote nothing is not the answer\'s model, got '+u4.slice(0,300));
 check((r4.match(/^- seat-2, round 01-sparring: started on (gamma|delta|epsilon);/gm)||[]).length===3,'record: every start is listed, none written over');
+
+// 4b. Two starts between two checks: which one wrote the answer is not known, unless both ran on one model or a
+// fallback between them says which took over. A start on the same model after a check is a line of its own.
+var UN='Measured in this round: seat-2 started on gamma and on delta; which start gave this answer is not known, and beta is the name as recorded.';
+var e1=newRun(); packet(e1,R1,'seat-2',['--rate']); start(e1,R1,'seat-2','gamma','beta'); start(e1,R1,'seat-2','delta','beta');
+var ce=answer(e1,R1,'seat-2','RATING: 8/10\nThe ask lands.\n');
+check(ce.indexOf(UN)>0,'two starts before the first check: both named, neither chosen, got '+ce);
+check(modelsOf(short(e1))==='Not on this session\'s model (alpha): seat-2 on beta. Which start gave which read, the log does not say: seat-2 started on gamma and on delta (01-sparring).','two starts before the first check: the Models line says it once, got '+modelsOf(short(e1)));
+start(e1,R1,'seat-2','epsilon','beta');
+check(node('check-answer.js',[path.join(e1,'rounds',R1,'seat-2.answer.md'),'--run',e1]).stdout.indexOf(UN)>0,'the same words checked again after a third start: the first check still binds them');
+var e2=newRun(); packet(e2,R1,'seat-2',['--rate']); start(e2,R1,'seat-2','gamma','beta'); start(e2,R1,'seat-2','gamma[1m]','beta');
+check(answer(e2,R1,'seat-2','RATING: 8/10\nThe ask lands.\n').indexOf(G)>0,'two starts on one model: that model is the answer\'s');
+var e3=newRun(); packet(e3,R1,'seat-2',['--rate']); start(e3,R1,'seat-2','gamma','beta');
+check(node('seat-fallback.js',['--run',e3,'--seat','seat-2','--to','delta','--reason','gave no answer','--round',R1]).status===0,'seat-fallback.js: exit 0');
+start(e3,R1,'seat-2','delta','delta'); var c3b=answer(e3,R1,'seat-2','RATING: 8/10\nThe ask lands.\n');
+check(c3b.indexOf('seat-2 delta finished')===0&&!/easured/.test(c3b),'a fallback between two starts: the reader that took over is named, got '+c3b);
+var e4=newRun(); packet(e4,R1,'seat-2',['--rate']); start(e4,R1,'seat-2','gamma','beta'); answer(e4,R1,'seat-2','No rating.\n'); start(e4,R1,'seat-2','gamma','beta'); start(e4,R1,'seat-2','delta','beta');
+check(answer(e4,R1,'seat-2','RATING: 8/10\nThe ask lands.\n').indexOf(UN)>0,'a second start on the same model after a check is on the log, so a third on another leaves the answer\'s model unsaid');
+
+// 4c. One name and one id: the short names a host's agent tool takes, a display name, a date, a bracketed tail, a
+// provider's prefix. Another version, another word and a word's letters are another model.
+[['name','maker-name-5-6',1],['Name 5.6','maker-name-5-6',1],['Maker Name 5.6','maker-name-5-6',1],['name','maker-name-5-6[1m]',1],['Name 5.6 (1M context)','maker-name-5-6[1m]',1],['Name 4.5','maker-name-4-5-20251001',1],['name','maker-name-4-5-20251001',1],['maker-name-5-6','us.house.maker-name-5-6-v1:0',1],['us.house.maker-name-5-6-v1:0','maker-name-5-6',1],['House Maker Name 5.6','maker-name-5-6',1],
+ ['Name 5.5','maker-name-5-6',0],['Name 5','maker-name-5-6',0],['Name 5','maker-name-4-5',0],['other','maker-name-5-6',0],['nam','maker-name-5-6',0],['Name 5.6','maker-name-5-60',0],['Name 5.5','name',0]].forEach(function(p){
+  var log=[{event:'seat.model',seat:'seat-2',round:R1,read:'answer',model:p[1],passed:null,at:'start'}], note=lib.startNote(tmp,R1,{id:'seat-2',model:p[0],company:'Anthropic'},null,log);
+  check(p[2]?note===null:/ not .* as recorded; /.test(note||''),'"'+p[0]+'" and '+p[1]+': '+(p[2]?'one model, no word':'another model, said')+', got '+note);
+});
+var t0=Date.now(); lib.startNote(tmp,R1,{id:'seat-2',model:new Array(200001).join('[x]')+'y',company:'Anthropic'},null,[{event:'seat.model',seat:'seat-2',round:R1,read:'answer',model:'a',passed:null,at:'start'}]);
+check(Date.now()-t0<2000,'a very long name is compared in a moment, took '+(Date.now()-t0)+' ms');
+
+// 4d. A host that reports nothing: one sentence for the run, the same for one round or five, and nothing beside a label.
+var h=newRun(), NOTE='This host did not report which model each seat started on; the names are as recorded.';
+check(modelsOf(short(h)).indexOf('host')<0,'no answer yet: nothing is said of a measurement');
+var heard=[];
+['01-sparring','02-battle','03-battle','04-battle','05-battle'].forEach(function(r,i){
+  ['seat-1','seat-2'].forEach(function(s){ packet(h,r,s,i?['--sfq',path.join(tmp,'sn.txt')]:['--rate']); });
+  ['seat-1','seat-2'].forEach(function(s){ heard.push(answer(h,r,s,i?'Answer\n\nThe close is weak in '+r+'.\n\nTo the crew\n\nThe other is right.\n':'RATING: 6/10\nThe price is claimed.\n')); });
+  check(modelsOf(short(h))==='Not on this session\'s model (alpha): seat-2 on beta. '+NOTE,'nothing measured, '+r+': one sentence, got '+modelsOf(short(h)));
+});
+packet(h,'06-battle','seat-1',['--sn',path.join(tmp,'sn.txt')]);
+check(!/started on|host did not/.test(heard.join('\n')+read(path.join(h,'rounds','06-battle','seat-1.packet.md'))),'nothing measured: no word on the checker\'s lines and none in the packet');
+check(count(record(h),NOTE)===1&&!/Measured at its start/.test(record(h)+board(h)),'nothing measured: the record says it once, and nothing beside a label');
 
 // 5. A read with no measurement says so.
 var u=newRun(); packet(u,R1,'seat-1'); packet(u,R1,'seat-2'); start(u,R1,'seat-1','alpha');

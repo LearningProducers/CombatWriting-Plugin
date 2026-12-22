@@ -105,7 +105,7 @@
 // written in (MODEL_ID_RE: letters, digits, dot, dash, underscore, slash, colon, square
 // brackets, at most 120, no space and no line break): a resolved model that is anything else
 // means no line. Nothing is written twice: a log whose latest seat.model line for that seat,
-// round and read holds the same model is left as it is. The hook prints nothing for it and tells
+// round and read holds the same model, with no check of that read's answer after it, is left as it is. The hook prints nothing for it and tells
 // the host nothing. A start the hook cannot place (another agent, a task with no Packet line,
 // a folder that is no run) means no line and no word: the run keeps the recorded name.
 //
@@ -202,13 +202,14 @@ function segmentsOf(command){ return String(command||'').replace(/\\\r?\n/g,' ')
 function ran(command,re){ return segmentsOf(command).some(function(s){return re.test(s)&&RUN_ARG.test(s);}); }
 // THE PLUGIN'S OWN COMMAND: a command that names no real run folder is answered only when its text holds the plugin's own
 // folder, as this file's path or the host's command spells it: plain text, a backslash before a character dropped, a
-// leading ~ read as any home the path could sit in. The command is not parsed; what that gives up is KL-command in
+// leading ~ read as any home the path could sit in, and the folder's name ending there (a folder whose name begins with
+// the plugin's is another). The command is not parsed; what that gives up is KL-command in
 // docs/known-limits.md.
 function namesPlugin(command){
   var texts=[String(command||''),String(command||'').replace(/\\(.)/g,'$1')];
   return [path.dirname(__dirname),path.dirname(path.dirname(process.argv[1]||__filename))].some(function(own){
     var parts=own.split('/'), ways=[own].concat([2,3].filter(function(k){ return parts.length>k; }).map(function(k){ return '~/'+parts.slice(k).join('/'); }));
-    return texts.some(function(t){ return ways.some(function(w){ return t.indexOf(w)>=0; }); });
+    return texts.some(function(t){ return ways.some(function(w){ for(var at=t.indexOf(w);at>=0;at=t.indexOf(w,at+1))if(!/[A-Za-z0-9._-]/.test(t.charAt(at+w.length)))return true; return false; }); });
   });
 }
 // A path as written, placed: an absolute one as it is, a relative one under the working folder when that is a string, else none.
@@ -404,8 +405,10 @@ function measureStart(input){
   var model=tr.resolvedModel; if(!isModelId(model))return;
   var place=seatOfTask(ti.prompt.slice(0,TASK_CHARS),typeof input.cwd==='string'&&input.cwd?input.cwd:null); if(!place)return;
   var logFile=path.join(place.run,'log.jsonl'), log=bytesOf(logFile,LOG_BYTES,true); if(!log)return;
+  // Measured already means since the read's last check: a start after a check is another start, on the same model or not.
+  var file='rounds/'+place.round+'/'+place.seat+(place.read==='answer'?'':'.'+place.read)+'.answer.md';
   var last=null, logLines=log.text.split('\n'); if(log.partial)logLines.shift(); // the first line of a tail is a cut one
-  logLines.forEach(function(l){ if(l.indexOf('seat.model')<0)return; try{ var e=JSON.parse(l); if(e.event==='seat.model'&&e.seat===place.seat&&e.round===place.round&&e.read===place.read)last=e; }catch(x){} });
+  logLines.forEach(function(l){ if(l.indexOf('seat.model')<0&&l.indexOf('answer.checked')<0)return; try{ var e=JSON.parse(l); if(e.seat!==place.seat||e.round!==place.round)return; if(e.event==='seat.model'&&e.read===place.read)last=e; else if(e.event==='answer.checked'&&e.file===file)last=null; }catch(x){} });
   if(last&&last.model===model)return; // measured already: nothing is written twice
   var line={ts:new Date().toISOString(),event:'seat.model',seat:place.seat,round:place.round,read:place.read,model:model};
   var passed=typeof ti.model==='string'?ti.model.trim():'';

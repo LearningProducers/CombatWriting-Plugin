@@ -272,14 +272,14 @@ fs.writeFileSync(path.join(run,'rounds',R2,'seat-1.answer.md'),'The ask still la
 fs.writeFileSync(path.join(run,'rounds',R2,'seat-2.answer.md'),'The close still asks for a vote and never says on what.\n');
 started(R2,'seat-1','test-id-3'); started(R2,'seat-2','test-id-2','test-b');
 var line2=lib.modelsLine(seatsOf(run),logOf(run),run)||'';
-check(/^Not on this session's model \(Test Session Model\): seat-2 on Test Model B\. Measured at the start: [^.]*\. seat-1 started on test-id-3 from round 02-battle \(\d{4}-\d\d-\d\d \d\d:\d\d UTC\), where it started on test-id-1 before\.$/.test(line2),'end to end, round 02: the change between rounds is said with its round and time, got '+line2);
+check(/^Not on this session's model \(Test Session Model\): seat-2 on Test Model B\. Measured at the start: [^.]*\(1 read\)[^.]*\(2 reads\)[^.]*; record\.md says it at each read\. seat-1 started on test-id-3 from round 02-battle \(\d{4}-\d\d-\d\d \d\d:\d\d UTC\), where it started on test-id-1 before\.$/.test(line2),'end to end, round 02: the change between rounds is said with its round and time, got '+line2);
 node('render-record.js',['--run',run]);
 var record2=read(path.join(run,'record.md'));
 check((record2.match(/^- seat-\d, round \d\d-[a-z]+: started on /gm)||[]).length===4&&record2.indexOf('- seat-1, round 02-battle: started on test-id-3; none passed at start; '+SOURCE_START+'.')>0,'record, round 02: four lines, one per fresh reader per round');
 // A hand-edited time on the newest change: the record, the board and the state still render, the sentence without a time.
-fs.appendFileSync(path.join(run,'log.jsonl'),JSON.stringify({ts:'not a date',event:'seat.model',seat:'seat-2',round:R2,read:'answer',model:'test-id-9',passed:'test-b',at:'start',by:'hook'})+'\n');
+fs.appendFileSync(path.join(run,'log.jsonl'),JSON.stringify({ts:'not a date',event:'seat.model',seat:'seat-2',round:'03-battle',read:'answer',model:'test-id-9',passed:'test-b',at:'start',by:'hook'})+'\n');
 var rr=node('render-record.js',['--run',run]), rb=node('render-board.js',['--run',run]), rs=node('render-state.js',['--run',run]);
-var SAID='seat-2 started on test-id-9 from round 02-battle, where it started on test-id-2 before.';
+var SAID='seat-2 started on test-id-9 from round 03-battle, where it started on test-id-2 before.';
 check(rr.status===0&&rb.status===0&&rs.status===0&&read(path.join(run,'record.md')).indexOf(SAID)>0&&read(path.join(run,'board.html')).indexOf(lib.escapeHtml(SAID))>0,'a time that is no date: the record, the board and the state render and the change is said without it, got exits '+[rr.status,rb.status,rs.status].join(', ')+' '+String(rr.stderr||rb.stderr||rs.stderr).split('\n')[0].slice(0,160));
 
 // The words in the documents.

@@ -1071,7 +1071,7 @@ function measuredModels(seats,log){
     latest[s.id]=own[own.length-1];
     for(var i=own.length-1;i>0;i--){
       var now=own[i], before=own[i-1];
-      if(now.model!==before.model){ changes.push({seat:s.id,round:now.round,read:readWords(now),model:now.model,before:before.model,ts:now.ts||null,verb:measuredVerb(now),beforeVerb:measuredVerb(before)}); break; }
+      if(now.model!==before.model){ changes.push({seat:s.id,round:now.round,beforeRound:before.round,read:readWords(now),model:now.model,before:before.model,ts:now.ts||null,verb:measuredVerb(now),beforeVerb:measuredVerb(before)}); break; }
     }
   });
   return {round:round,session:session,latest:latest,changes:changes};
@@ -1088,37 +1088,61 @@ function modelChangeWords(c){
 // a fresh reader's label beside an answer takes its words from it: the checker's line, the Models line, the record,
 // the board and the packet that carries the answer. The label itself is the recorded name and is never rewritten.
 //
-// The start that gave a read is the last one its line names it for before the answer on disk was checked: a start
-// after that check did not write it, and a read started twice is named by the start whose answer stands. `state` is
+// The start that gave a read is found between two checks: the starts its line names it for since the check before the
+// one that binds the answer on disk. A start after that check did not write it; a start before an earlier check, or
+// before a fallback to another model, was answered for there, when another start follows. `state` is
 //   agrees   the model started on is the label's;
 //   differs  it is another;
-//   unsaid   the round's lines name no read, and one of them holds another model: which start gave this answer is not
-//            known, so the models are named and none is chosen;
-//   none     nothing was measured for this read.
-// Null for an outside seat, named by its own provider's API, and for a round measured from transcripts alone, which
-// the Models line and the measured lines speak for.
+//   unsaid   more than one model stands there, or a line names no read: which start gave this answer is not known,
+//            so the models are named and none is chosen;
+//   none     nothing was measured for this read, in a run where another start was.
+// Null for an outside seat, named by its own provider's API, for a round measured from transcripts alone, which the
+// Models line and the measured lines speak for, and for a run that holds no measured start at all, which the Models
+// line says once (UNREPORTED_NOTE).
 //
-// Two names are compared by their letters and digits alone, case aside, a bracketed tail of the id (a context size)
-// dropped, and one ending with the other counts as the same, so a recorded display name ("Name 5.5") agrees with its
-// id ("maker-name-5-5").
-function modelKey(v){ return String(v||'').replace(/\[[^\]]*\]\s*$/,'').toLowerCase().replace(/[^a-z0-9]+/g,''); }
-function sameModel(shown,got){ var a=modelKey(shown), b=modelKey(got); return !!a&&!!b&&(a===b||b.slice(-a.length)===a||a.slice(-b.length)===b); }
+// Two names are the same when one stands whole in the other, word by word and number by number, in order and with
+// nothing between: a host's agent tool takes a short name ("name") for the model whose id is "maker-name-5-6", and a
+// display name ("Name 5.6 (1M context)") is that id's too. Letters inside a word never count, and a number is read
+// whole: "Name 5" is not "maker-name-5-6". Dropped first: a bracketed tail (a context size) and a date at the end.
+var NAME_READ=300; // characters of a name compared: a model id is 120 at the most
+function modelWords(v){
+  var t=String(v||'').toLowerCase().slice(0,NAME_READ).trim(), at;
+  while((/\]$/.test(t)&&(at=t.lastIndexOf('['))>=0)||(/\)$/.test(t)&&(at=t.lastIndexOf('('))>=0))t=t.slice(0,at).trim();
+  var w=t.match(/[a-z]+|\d+/g)||[];
+  return w.length>1&&/^20\d{6}$/.test(w[w.length-1])?w.slice(0,-1):w;
+}
+function holdsWords(long,short){
+  var numbered=short.some(function(x){ return /^\d/.test(x); });
+  for(var i=0;short.length&&i+short.length<=long.length;i++){
+    if(short.every(function(x,k){ return long[i+k]===x; })&&!(numbered&&/^\d{1,2}$/.test(long[i+short.length]||'')))return true;
+  }
+  return false;
+}
+// The recorded name may be shorter than the id. An id shorter than the recorded name holds no version the name could be
+// checked by, unless the name ends with it.
+function sameModel(shown,got){ var a=modelWords(shown), b=modelWords(got); return holdsWords(b,a)||(b.length>0&&a.slice(-b.length).join(' ')===b.join(' '))||(b.length>1&&/^\d/.test(b[b.length-1])&&holdsWords(a,b)); }
 function measuredFor(runDir,round,seat,answerFile,log){
   if(!seat||!isFreshReader(seat))return null;
   log=log||readLog(runDir);
-  var file=answerFile||seat.id+'.answer.md', read=readOf(file), shown=seatAt(runDir,round,seat,file,log).model;
-  var until=answerCheckedAt(runDir,round,seat.id,file,log,0);
-  var lines=seatModels(log.slice(0,until)).filter(function(e){ return e.seat===seat.id&&e.round===round; });
-  var named=lines.filter(function(e){ return e.read===read; }), unnamed=lines.filter(function(e){ return READS.indexOf(e.read)<0; });
+  if(!seatModels(log).length)return null;
+  var file=answerFile||seat.id+'.answer.md', read=readOf(file), rel='rounds/'+round+'/'+path.basename(file), shown=seatAt(runDir,round,seat,file,log).model;
+  var before=log.slice(0,answerCheckedAt(runDir,round,seat.id,file,log,0));
+  var lines=seatModels(before).filter(function(e){ return e.seat===seat.id&&e.round===round; });
   var out={seat:seat.id,round:round,read:read,shown:!shown||shown===MODEL_UNREPORTED?null:shown,models:[],passed:null,state:'none'};
-  if(named.length){
-    var last=named[named.length-1];
-    return Object.assign(out,{models:[last.model],passed:isModelId(last.passed)?last.passed:null,state:sameModel(out.shown,last.model)?'agrees':'differs'});
+  var starts=[], closed=false;
+  before.forEach(function(e){
+    if(lines.indexOf(e)>=0&&e.read===read){ if(closed)starts=[]; closed=false; starts.push(e); }
+    else if(e.round===round&&e.seat===seat.id&&e.event==='answer.checked'&&e.file===rel)closed=true;
+    else if(e.event==='seat.fallback'&&e.seat===seat.id&&(e.round==null||e.round===round))closed=true;
+  });
+  var unnamed=lines.filter(function(e){ return READS.indexOf(e.read)<0; }), named=starts.length>0;
+  if(!named){
+    if(!unnamed.length)return out;
+    starts=unnamed.filter(function(e){ return e.at==='start'; }); if(!starts.length)return null;
   }
-  if(!unnamed.length)return out;
-  unnamed=unnamed.filter(function(e){ return e.at==='start'; }); if(!unnamed.length)return null;
-  unnamed.forEach(function(e){ if(out.models.indexOf(e.model)<0)out.models.push(e.model); });
-  return Object.assign(out,{state:out.models.every(function(m){ return sameModel(out.shown,m); })?'agrees':'unsaid'});
+  starts.forEach(function(e){ if(!out.models.some(function(m){ return modelWords(m).join(' ')===modelWords(e.model).join(' '); }))out.models.push(e.model); });
+  var last=starts[starts.length-1]; if(named&&isModelId(last.passed))out.passed=last.passed;
+  return Object.assign(out,{state:out.models.every(function(m){ return sameModel(out.shown,m); })?'agrees':named&&out.models.length===1?'differs':'unsaid'});
 }
 function startedWords(m){ return m.seat+' started on '+m.models.join(' and on '); }
 function differsWords(m){ return startedWords(m)+(m.shown?', not '+m.shown+' as recorded':'; the run recorded no model name for it'); }
@@ -1131,14 +1155,19 @@ function startNote(runDir,round,seat,answerFile,log){
   if(m.state==='unsaid')return 'Measured in this round: '+startedWords(m)+'; which start gave this answer'+stands;
   return 'Measured at its start: nothing; which model '+m.seat+' started on'+stands;
 }
-// The run's reads in the same words, for the Models line: each distinct thing said once, with the reads it is true of.
+// The run's reads in the same words, for the Models line, which stays one line however long the run: each distinct
+// thing said once with the reads it is true of, a count in their place when more than three reads share a state, and
+// three things of a state at the most. A run that holds an answer and no measured start says that once, and nothing else.
+var UNREPORTED_NOTE='This host did not report which model each seat started on; the names are as recorded.';
+var NOTE_READS=3;
 function startNotes(runDir,seats,log){
-  var groups={differs:[],unsaid:[],none:[]};
+  var groups={differs:[],unsaid:[],none:[]}, answers=0, measured=seatModels(log).length>0;
   listRounds(runDir).forEach(function(round){
     (seats||[]).filter(isFreshReader).forEach(function(seat){
       (isFinalRound(round)?['sn','redflag']:['answer','crew']).forEach(function(read){
         var file=seat.id+(read==='answer'?'':'.'+read)+'.answer.md';
         if(!fs.existsSync(path.join(runDir,'rounds',round,file))||!fileAsked(runDir,round,file,log))return;
+        answers++; if(!measured)return;
         var m=measuredFor(runDir,round,seat,file,log); if(!m||m.state==='agrees')return;
         var words=m.state==='differs'?differsWords(m):m.state==='unsaid'?startedWords(m):m.seat, list=groups[m.state];
         var one=list.filter(function(g){ return g.words===words; })[0]; if(!one)list.push(one={words:words,reads:[]});
@@ -1146,8 +1175,13 @@ function startNotes(runDir,seats,log){
       });
     });
   });
+  if(!measured)return answers?[UNREPORTED_NOTE]:[];
   return [['differs','Measured at the start: '],['unsaid','Which start gave which read, the log does not say: '],['none','Not measured at the start: ']].filter(function(k){ return groups[k[0]].length; })
-    .map(function(k){ return k[1]+groups[k[0]].map(function(g){ return g.words+' ('+g.reads.join(', ')+')'; }).join('; ')+'.'; });
+    .map(function(k){
+      var list=groups[k[0]], many=list.reduce(function(n,g){ return n+g.reads.length; },0)>NOTE_READS, more=list.length-NOTE_READS;
+      return k[1]+list.slice(0,NOTE_READS).map(function(g){ return g.words+' ('+(many?g.reads.length+(g.reads.length===1?' read':' reads'):g.reads.join(', '))+')'; }).join('; ')
+        +(more>0?'; and '+more+' more':'')+(many?'; record.md says it at each read':'')+'.';
+    });
 }
 // The measured lines for the record and the board's Run details: one per measured start of a
 // fresh reader, in round order and then by seat, naming its read when it is not the round's answer. A line read at the reader's start: the id it started
@@ -1190,8 +1224,8 @@ function measuredLines(seats,log){
 // "as recorded"; and a reader whose measured id changed between two rounds gets one sentence
 // naming the round, the time and the id before. When the measured lines hold no session id, the
 // first sentence speaks from the records and the change sentence still stands.
-// With the run folder, the line also says each read whose measured model is not its label's, and each read nobody
-// measured (startNotes): the words beside the labels in the record, on the board and in the packets.
+// With the run folder, the line also says the reads whose measured model is not their label's and those nobody
+// measured, or once that the run holds no measured start (startNotes).
 function modelsLine(seats,log,runDir){
   var sm=sessionModelOf(log);
   function same(a,b){ return String(a).trim().toLowerCase()===String(b).trim().toLowerCase(); }
@@ -1212,8 +1246,10 @@ function modelsLine(seats,log,runDir){
       parts.push(sm?'Not on this session\'s model ('+sm+'): '+names+'.':'Not left on the session\'s own model: '+names+', named at start.');
     }
   }
-  if(runDir)parts=parts.concat(startNotes(runDir,seats,log));
-  if(measured)measured.changes.forEach(function(c){ parts.push(modelChangeWords(c)); });
+  var notes=runDir?startNotes(runDir,seats,log):[]; parts=parts.concat(notes);
+  // A change inside one round is not said again when the reads' sentences already name both models.
+  function said(c){ return c.round===c.beforeRound&&[c.model,c.before].every(function(m){ return notes.some(function(n){ return n.indexOf(' on '+m+' ')>=0||n.indexOf(' on '+m+',')>=0; }); }); }
+  if(measured)measured.changes.forEach(function(c){ if(!said(c))parts.push(modelChangeWords(c)); });
   seatFallbacks(seats,log).forEach(function(e){ parts.push(fallbackWords(e)); });
   return parts.length?parts.join(' '):null;
 }
