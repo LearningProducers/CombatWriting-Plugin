@@ -51,9 +51,10 @@ function runOnce(win){
   [['sn','S/N RATIO: 70%\nSignal: the ask. Noise: the close.\n'],['redflag','NO RED FLAGS\nNothing stands out.\n']].forEach(function(f){ node('packet.js',['--run',run,'--round','04-final','--seat','seat-1','--final',f[0]]); fs.writeFileSync(rel('04-final','seat-1.'+f[0]+'.answer.md'),f[1]); node('check-answer.js',[rel('04-final','seat-1.'+f[0]+'.answer.md'),'--run',run]); });
   var short=node('render-record.js',['--run',run,'--short']).stdout; node('render-record.js',['--run',run]); var state=node('render-state.js',['--run',run]).stdout;
   var log=fs.readFileSync(path.join(run,'log.jsonl'),'utf8').trim().split('\n').map(function(l){ return JSON.parse(l); });
+  // The run's name holds the minute it was made in, and the two runs can fall in two minutes.
   // The run folder's own absolute path is said to the person as their system writes it: the same place, in either form.
   var native=made.replace(/\//g,'\\'), escaped=JSON.stringify(native).slice(1,-1);
-  function plain(t){ return t.split(escaped).join('RUN').split(native).join('RUN').replace(/RUN\\+/g,'RUN/').split(made).join('RUN').split(run).join('RUN').split(proj).join('PROJ').replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?Z?/g,'WHEN').replace(/\b[0-9a-f]{12,64}\b/g,'HASH'); }
+  function plain(t){ return t.split(escaped).join('RUN').split(native).join('RUN').replace(/RUN\\+/g,'RUN/').split(made).join('RUN').split(run).join('RUN').split(proj).join('PROJ').split(path.posix.basename(made)).join('RUN-ID').replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?Z?/g,'WHEN').replace(/\b[0-9a-f]{12,64}\b/g,'HASH'); }
   return {log:log,short:plain(short),record:plain(fs.readFileSync(path.join(run,'record.md'),'utf8')),state:plain(state)};
 }
 var posix=runOnce(false), win=runOnce(true);
