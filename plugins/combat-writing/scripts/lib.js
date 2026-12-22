@@ -1671,17 +1671,18 @@ function seatRowLabel(runDir,seat,rounds,log){
 // that line, a fallback or a start, did not write the answer.
 // The answer's own check is the last one that holds it: two starts can write the same words. A check that found the file as
 // the check before it left it (`unchanged`: the same bytes, written at the same instant) read an answer no start had
-// written since, so the walk goes back to the check of the answer that start did write. A log line from before
-// `unchanged` was logged cannot tell the two, and there the first check that holds the answer stands.
+// written since, so the walk goes back to the check of the answer that start did write. Among log lines from
+// before `unchanged` was logged the two cannot be told apart, and there the first check that holds that answer stands.
 function answerCheckedAt(runDir,round,seatId,answerFile,log,from){
   var rel='rounds/'+round+'/'+path.basename(answerFile), ap=path.join(runDir,rel);
   var sha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
-  var checks=[], first=-1, at=-1;
-  for(var i=from;i<log.length;i++){ var c=log[i]; if(c.event==='answer.checked'&&c.round===round&&c.seat===seatId&&c.file===rel){ checks.push(i); if(typeof c.answer_sha256!=='string'||c.answer_sha256===sha){ if(first<0)first=i; at=checks.length-1; } } }
+  var checks=[], at=-1;
+  for(var i=from;i<log.length;i++){ var c=log[i]; if(c.event==='answer.checked'&&c.round===round&&c.seat===seatId&&c.file===rel){ checks.push(i); if(typeof c.answer_sha256!=='string'||c.answer_sha256===sha)at=checks.length-1; } }
   if(at<0)return log.length;
-  if(typeof log[checks[at]].unchanged!=='boolean')return first;
   while(at>0&&log[checks[at]].unchanged===true)at--;
-  return checks[at];
+  var own=log[checks[at]];
+  if(typeof own.unchanged==='boolean')return checks[at];
+  return checks.filter(function(i){ var s=log[i].answer_sha256; return typeof s!=='string'||s===own.answer_sha256; })[0];
 }
 function seatAt(runDir,round,seat,answerFile,log){
   if(!seat||!round)return seat;

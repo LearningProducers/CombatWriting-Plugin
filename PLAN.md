@@ -575,7 +575,7 @@ What is built. `packet.js` holds every round to its first packet's draft and ref
 
 Decided. An answer the log cannot tie to a start is nobody's: no earlier number is shown beside it. Both seats stay when they are one model.
 
-What is left. A restart whose host skips a write of identical words reads as one that wrote nothing. A log from before `unchanged` cannot tell two starts with the same words, and keeps the first. A prompt corrected for one seat alone before any answer is named on that seat, not stopped. `docs/known-limits.md` names the first two (KL-writer) and `rerate` at the end of a prompt (KL-rerate).
+What is left. A restart whose host skips a write of identical words reads as one that wrote nothing. A log from before `unchanged` cannot tell two starts with the same words, and keeps the first. The first check after an update reads the older line's own time, so a restart that wrote nothing gets no credit there either. A prompt corrected for one seat alone before any answer is named on that seat, not stopped. `docs/known-limits.md` names the first two (KL-writer) and `rerate` at the end of a prompt (KL-rerate).
 
 `tests/attribution_check.js`, `packet_check.js`, `rate_word_check.js`, `rating_contract_check.js` and `record_check.js` hold it.
 

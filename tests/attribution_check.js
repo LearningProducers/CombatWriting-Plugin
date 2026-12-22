@@ -235,6 +235,20 @@ check(recheck(y,RF,'seat-2.redflag').indexOf(G)>0&&board(y).indexOf(lib.escapeHt
 // A log from before the write's instant was logged cannot tell the two starts: the first is named, as it was then.
 var yf=path.join(y,'log.jsonl'); fs.writeFileSync(yf,logOf(y).map(function(e){ delete e.unchanged; delete e.answer_mtime; return JSON.stringify(e)+'\n'; }).join(''));
 check(lib.measuredFor(y,RF,second(y),'seat-2.redflag.answer.md').models.join()==='beta','KL-writer: an older log, two starts with the same words: the first is named');
+// A round an older version began: its check carries no instant, so the next check reads the time of its line. A start that
+// wrote nothing gets no credit, on that check and on every one after it; one that wrote the same words again does.
+function aged(run){ fs.writeFileSync(path.join(run,'log.jsonl'),logOf(run).map(function(e){ delete e.unchanged; delete e.answer_mtime; return JSON.stringify(e)+'\n'; }).join('')); }
+var u1=newRun(); packet(u1,R1,'seat-2'); start(u1,R1,'seat-2','beta','beta'); answer(u1,R1,'seat-2',LONG); aged(u1); start(u1,R1,'seat-2','gamma','beta');
+var c1=recheck(u1,R1,'seat-2'); recheck(u1,R1,'seat-2');
+check(!/gamma|second overrun/.test(c1)&&lib.measuredFor(u1,R1,second(u1),null).models.join()==='beta','a round an older version began, a restart that wrote nothing: the answer stays the first start\'s, got '+c1);
+var u4=newRun(); packet(u4,R1,'seat-2'); start(u4,R1,'seat-2','beta','beta'); answer(u4,R1,'seat-2',LONG); aged(u4); start(u4,R1,'seat-2','gamma','beta'); answer(u4,R1,'seat-2',LONG);
+check(lib.measuredFor(u4,R1,second(u4),null).models.join()==='gamma','a round an older version began, a restart that wrote the same words again: it is named, got '+JSON.stringify(lib.measuredFor(u4,R1,second(u4),null)));
+var u2=newRun(); packet(u2,R1,'seat-2'); start(u2,R1,'seat-2','beta','beta'); answer(u2,R1,'seat-2','Short.\n'); aged(u2); start(u2,R1,'seat-2','gamma','beta'); recheck(u2,R1,'seat-2');
+answer(u2,R1,'seat-2','Other words.\n');
+check(lib.measuredFor(u2,R1,second(u2),null).state==='none','a round an older version began: a start that check closed is not named for a later answer, got '+JSON.stringify(lib.measuredFor(u2,R1,second(u2),null)));
+var u3=newRun(); fs.writeFileSync(path.join(tmp,'q1.txt'),'Is it short?'); fs.writeFileSync(path.join(tmp,'q2.txt'),'Is it true?');
+packet(u3,R1,'seat-2',['--question','q1.txt']); start(u3,R1,'seat-2','beta','beta'); answer(u3,R1,'seat-2','Short.\n'); aged(u3); packet(u3,R1,'seat-2',['--question','q2.txt']); recheck(u3,R1,'seat-2');
+check(lib.askedOf(u3,R1,'seat-2',lib.readLog(u3)).question==='Is it short?','a round an older version began: the question shown is the one the answer was given to, got '+JSON.stringify(lib.askedOf(u3,R1,'seat-2',lib.readLog(u3))));
 var z=newRun(); packet(z,R1,'seat-2'); start(z,R1,'seat-2','beta','beta'); answer(z,R1,'seat-2',LONG); start(z,R1,'seat-2','a name that is no id','beta');
 check(answer(z,R1,'seat-2','A short answer.\n').indexOf(none('seat-2'))>0,'a replacement no model was reported for: the answer is not the first model\'s, and the line says it is not known');
 

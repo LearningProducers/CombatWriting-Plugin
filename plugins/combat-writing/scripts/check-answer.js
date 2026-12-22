@@ -80,7 +80,8 @@ var rewrite=(runDir&&round)?lib.rewriteSent(runDir,round,path.resolve(file),unde
 if(runDir&&round){
   var relFile=rel.join('/');
   var before=lib.readLog(runDir).filter(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile;}).pop();
-  unchanged=!!before&&before.answer_sha256===readSha&&before.answer_mtime===mtime;
+  // An older version's check logged no instant: a file last written by the time of its line stands as it left it.
+  unchanged=!!before&&before.answer_sha256===readSha&&(typeof before.answer_mtime==='number'?before.answer_mtime===mtime:Math.floor(mtime)<=Date.parse(before.ts));
   if(unchanged)readPacket=lib.boundPacketSha(runDir,round,path.resolve(file),undefined,readSha);
   // A second answer: one whose first check failed, or one the add-on already cut on the seat's second
   // overrun (crew.answered with truncated), which is a second answer by definition.

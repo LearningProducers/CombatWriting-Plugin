@@ -96,7 +96,7 @@ Held by: `tests/attribution_check.js`
 
 Id: KL-writer
 
-An answer belongs to the start that wrote it, read from the log and from the instant the file was last written. Where the log cannot settle on one model, the answer is credited to none, and no earlier number stands beside the seat's next one. A second start whose host skips the write because the words are the same reads as a start that wrote nothing. An older log, whose checks carry no such instant, cannot tell two starts that gave the same words, and there the first is named.
+An answer belongs to the start that wrote it, read from the log and from the instant the file was last written. Where the log cannot settle on one model, the answer is credited to none, and no earlier number stands beside the seat's next one. A second start whose host skips the write because the words are the same reads as a start that wrote nothing. A start that wrote nothing is credited with the text when something else, a restore or a sync, moves the file's time before the check. In a round an older version checked, two starts that gave the same words are not told apart, and the first is named; a later start whose model the host did not report is named as the one before it.
 
 Held by: `tests/attribution_check.js`
 
