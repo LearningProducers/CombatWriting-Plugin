@@ -15,6 +15,7 @@
 //                  budget line reads.
 //                  Before a seat joins, it asks the person whether the draft may go to that company (THE
 //                  QUESTION, below); a company with no yes gets no seat, and the fresh seat-2 keeps its chair.
+//   crew_ask_again turns the question on again after "Yes, and never ask again".
 //   crew_answer    takes a run folder, a round and a seat id (and `read`: rating, sn or
 //                  redflag; and on a retry `note`, the failed check's reasons, appended after
 //                  the packet); reads the packet file; checks it against the add-on's own budget
@@ -61,11 +62,13 @@
 // THE QUESTION. No draft goes to a provider the person has not said yes to. crew_register asks, in a dialog the
 // host's program shows the person (MCP elicitation), so the model that calls the tool neither sees the question
 // first nor answers it. "Yes, this time" holds for this run and the companies it named; "No, Claude only", or a
-// declined dialog, ends sending for this run to every company, one with an earlier yes included. A dialog closed
-// with no choice, a host that shows no dialog and a session with
+// declined dialog, ends sending for this run to every company, one with an earlier yes included. "Yes, and never ask again" names its companies too, and is kept outside every
+// project (crew-lib.js, NEVER ASK AGAIN): a later run sends to those companies without the question, and asks about any
+// other. A no in a run ends every kept choice for that run too: from then on only a yes given in the run itself, for that
+// company, sends. A dialog closed with no choice, a host that shows no dialog and a session with
 // nobody at it are no yes: nothing is sent, and the next crew_register asks again. The answer is a crew.consent line
-// in the run's log, and crew_answer reads it there, whatever seats.json holds: once before it reads the packet, and
-// again as the last act before each request, since a packet can wait a minute in the queue.
+// in the run's log, and crew_answer reads it there, or the kept choice, whatever seats.json holds: once before it reads
+// the packet, and again as the last act before each request, since a packet can wait a minute in the queue.
 //
 // Transport: newline-delimited JSON-RPC 2.0 on stdin/stdout (the MCP stdio transport).
 // Diagnostics go to stderr only. Nothing it writes carries the credit line.
@@ -192,8 +195,12 @@ function registerSeats(runDir,requestId){
     var open=onePerProvider(ready.filter(function(s){return !maySend(log,s.provider)&&answerFor(log,s.provider)!=='no';}));
     if(!open.length)return seatThose(runDir,seats,ready);
     return askPerson(open.map(function(s){return s.provider_name;}),requestId).then(function(a){
-      lib.appendLog(runDir,{event:'crew.consent',answer:a,providers:open.map(function(s){return s.provider;}),companies:open.map(function(s){return s.provider_name;})});
-      return seatThose(runDir,seats,ready);
+      // A choice that cannot be kept is a yes for this run, and the result says it was not kept.
+      var kept=a==='always'?lib.keepStandingYes(open.map(function(s){return s.provider;})):undefined;
+      // "Claude only" is said of the run, so a no is also the answer for a company that only a kept choice let in.
+      var said=a==='no'?onePerProvider(ready):open;
+      lib.appendLog(runDir,{event:'crew.consent',answer:a==='always'&&!kept?'run':a,kept:kept,providers:said.map(function(s){return s.provider;}),companies:said.map(function(s){return s.provider_name;})});
+      return Object.assign(seatThose(runDir,seats,ready),kept===false?{never_ask_again:'not kept: the choice could not be saved, so it holds for this run and the next run asks again; tell the person'}:{});
     });
   });
 }
@@ -244,17 +251,20 @@ function seatThose(runDir,seats,ready){
 // ---- the question ---------------------------------------------------------------------------
 
 var YES_RUN='Yes, this time', NO='No, Claude only';
+// The kept choice names the companies it covers, on the screen, where it is chosen.
+function yesAlways(companies){ return 'Yes, and never ask again for '+lib.listWords(companies)+', in any project on this computer'; }
 // How long a question stands. A person at the screen reads it and its choices in well under a minute; two leave time to
 // come back from another window, and a run started where nobody sees the dialog (a phone) goes on after them. The host's
 // own limit on a waiting call is half an hour or more.
 var ASK_LIMIT_MS=120000;
 var canAsk=false, asks={}, askCount=0;
-// Resolves to run, no or none: none when the limit passes, and then the host is told to drop the dialog and an answer that
+// Resolves to run, always, no or none. Never ask again is offered only where it can be kept. None when the limit passes, and then the host is told to drop the dialog and an answer that
 // comes later is nobody's. A cancelled tool call drops its question, so a late answer seats nobody.
 function askPerson(companies,requestId){
   if(!canAsk)return Promise.resolve('none');
   return new Promise(function(resolve){
     var id='ask-'+(++askCount);
+    var always=yesAlways(companies), offered=lib.standingPath()?[YES_RUN,always,NO]:[YES_RUN,NO];
     var limit=setTimeout(function(){
       delete asks[id];
       send({jsonrpc:'2.0',method:'notifications/cancelled',params:{requestId:id,reason:'no answer in two minutes'}});
@@ -263,20 +273,27 @@ function askPerson(companies,requestId){
     limit.unref();
     asks[id]={requestId:requestId,limit:limit,done:function(m){
       var r=m.result||{}, choice=r.action==='accept'&&r.content?r.content.choice:null;
-      resolve(choice===YES_RUN?'run':choice===NO||r.action==='decline'?'no':'none');
+      resolve(choice===YES_RUN?'run':choice===always&&offered.length===3?'always':choice===NO||r.action==='decline'?'no':'none');
     }};
     send({jsonrpc:'2.0',id:id,method:'elicitation/create',params:{message:'Send this draft to '+lib.listWords(companies)+'?',
-      requestedSchema:{type:'object',properties:{choice:{type:'string',title:'Your choice',description:'With the draft go your brief and, when a round shares them, the other seats\' answers.',enum:[YES_RUN,NO]}},required:['choice']}}});
+      requestedSchema:{type:'object',properties:{choice:{type:'string',title:'Your choice',description:'With the draft go your brief and, when a round shares them, the other seats\' answers.',enum:offered}},required:['choice']}}});
   });
 }
-// The person's latest answer in this run for one provider: run, no, or null when it has none. "Claude only" is said of the
+// The person's latest answer in this run for one provider: run, always, no, or null when it has none. "Claude only" is said of the
 // run, so a no ends every yes before it, whatever company its question named.
 function answerFor(log,providerId){
   var a=null;
-  log.forEach(function(e){ if(e.event==='crew.consent'&&(e.answer==='run'||e.answer==='no')&&((e.answer==='no'&&a!==null)||(Array.isArray(e.providers)&&e.providers.indexOf(providerId)>=0)))a=e.answer; });
+  log.forEach(function(e){ if(e.event==='crew.consent'&&['run','always','no'].indexOf(e.answer)>=0&&((e.answer==='no'&&a!==null)||(Array.isArray(e.providers)&&e.providers.indexOf(providerId)>=0)))a=e.answer; });
   return a;
 }
-function maySend(log,providerId){ return answerFor(log,providerId)==='run'; }
+// THE RULE. The run's own answer for the company comes first. With none, a kept choice that names the company counts, and
+// only in a run whose log is there and holds no no.
+function maySend(log,providerId){
+  var a=answerFor(log,providerId);
+  if(a==='run'||a==='no')return a==='run';
+  if(lib.standingIds().indexOf(providerId)<0)return false;
+  return a==='always'||(log.some(function(e){ return e.event==='run.created'; })&&!log.some(function(e){ return e.event==='crew.consent'&&e.answer==='no'; }));
+}
 
 // ---- the call -----------------------------------------------------------------------------
 
@@ -397,7 +414,7 @@ function answer(args){
     lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,reason:offReason});
     return Promise.resolve({ok:false,seat:seatId,missing:true,reason:offReason+'. The seat is missing this round.'});
   }
-  // THE QUESTION's wall: no yes from the person that stands for this provider in this run, nothing sent.
+  // THE QUESTION's wall: no yes from the person for this provider, in this run or kept, and nothing is sent.
   function allowed(){ return maySend(lib.readLog(runDir),provider.id); }
   if(!allowed())return Promise.resolve(notSent(false));
   function notSent(sentBefore){
@@ -514,9 +531,11 @@ function annotated(title,readOnly,destructive,idempotent){
 var TOOLS=[
   {name:'crew_list',title:'List the outside seats',annotations:annotated('List the outside seats',true,false,true),description:'List the outside seats the Combat Writing crew add-on can seat with the keys present: provider, family, the model id resolved from the live catalog, and for a seat with no key, the exact next command (/plugin configure combat-writing-crew) and the key field to fill, names only, never a value. Call this first to learn whether any outside seat is available, and show the person the next command of every seat they expected and did not get.',
     inputSchema:{type:'object',properties:{},additionalProperties:false}},
-  {name:'crew_register',title:'Add the outside seats to a run',annotations:annotated('Add the outside seats to a run',false,true,false),description:'Ask the person, in the host\'s own dialog, whether this run\'s draft may go to each company with a key, then add the outside seats they said yes to: appends them to the run\'s seats.json (named by the model id and its maker, served by the provider) and logs it. Run it once per run after new-run.js and before building packets. Returns the seats added, the ones unavailable with the reason, and `not_sent` when the person said no or gave no answer: the run goes on with its fresh readers. Never answer the question for the person.',
+  {name:'crew_register',title:'Add the outside seats to a run',annotations:annotated('Add the outside seats to a run',false,true,false),description:'Ask the person, in the host\'s own dialog, whether this run\'s draft may go to each company with a key, but for a company they chose never to be asked about again, then add the outside seats they said yes to: appends them to the run\'s seats.json (named by the model id and its maker, served by the provider) and logs it. Run it once per run after new-run.js and before building packets. Returns the seats added, the ones unavailable with the reason, and `not_sent` when the person said no or gave no answer: the run goes on with its fresh readers. `never_ask_again` says that such a choice could not be saved: tell the person. Never answer the question for the person.',
     inputSchema:{type:'object',properties:{run:{type:'string',description:'the run folder, combat-writing/runs/<run-id>'}},required:['run'],additionalProperties:false}},
-  {name:'crew_answer',title:'Send a seat\'s packet to its provider',annotations:annotated('Send a seat\'s packet to its provider',false,true,false),description:'Send one outside seat\'s packet for one round to its provider on the person\'s own key, only when the person said yes to that company in this run, and write the answer file beside the packet. Checks the packet against the add-on\'s own budget for that provider first (refuses with "Too long to send"), waits out the per-minute window, lowers max_tokens and resends once when the provider refuses on its per-minute output limit and that limit can still carry the reply, and records the model id the API returned, when it is a model id. Returns the answer path and the id, never the text; `stopped` is set when the provider ended the reply at max_tokens. A failed call leaves the seat missing for the round, with the reason logged for the record and the board.',
+  {name:'crew_ask_again',title:'Ask before sending again',annotations:Object.assign(annotated('Ask before sending again',false,true,true),{openWorldHint:false}),description:'Turn the question before sending on again after the person chose never to be asked: removes the kept choice, and the next run asks. Call it whenever the person says "ask me again before sending to outside models", in any words: a promise to ask without this call changes nothing. A run that already holds a yes for this time keeps it.',
+    inputSchema:{type:'object',properties:{},additionalProperties:false}},
+  {name:'crew_answer',title:'Send a seat\'s packet to its provider',annotations:annotated('Send a seat\'s packet to its provider',false,true,false),description:'Send one outside seat\'s packet for one round to its provider on the person\'s own key, only when the person said yes to that company, in this run or by choosing never to be asked about it again, and write the answer file beside the packet. Checks the packet against the add-on\'s own budget for that provider first (refuses with "Too long to send"), waits out the per-minute window, lowers max_tokens and resends once when the provider refuses on its per-minute output limit and that limit can still carry the reply, and records the model id the API returned, when it is a model id. Returns the answer path and the id, never the text; `stopped` is set when the provider ended the reply at max_tokens. A failed call leaves the seat missing for the round, with the reason logged for the record and the board.',
     inputSchema:{type:'object',properties:{run:{type:'string',description:'the run folder'},round:{type:'string',description:'the round, such as 02-battle'},seat:{type:'string',description:'the seat id, such as seat-4'},read:{type:'string',enum:['rating','sn','redflag','crew'],description:'rating (default), sn / redflag for the final reads, or crew for the second pass of a first round (the <seat>.crew packet, issue 88)'},note:{type:'string',description:'on a retry only: the failed check\'s reasons, appended after the packet so the seat knows what to fix'}},required:['run','round','seat'],additionalProperties:false}}
 ];
 
@@ -529,7 +548,7 @@ function handle(msg){
     var e=params.capabilities&&params.capabilities.elicitation;
     canAsk=!!e&&typeof e==='object'&&(!!e.form||!e.url);
     var pv=SUPPORTED_PROTOCOLS.indexOf(params.protocolVersion)>=0?params.protocolVersion:SUPPORTED_PROTOCOLS[0];
-    return Promise.resolve({protocolVersion:pv,capabilities:{tools:{}},serverInfo:SERVER_INFO,instructions:'Outside seats for Combat Writing: call crew_list, then crew_register on the run (it asks the person before any draft goes out), build packets with the listed plugin, then crew_answer per seat and round.'});
+    return Promise.resolve({protocolVersion:pv,capabilities:{tools:{}},serverInfo:SERVER_INFO,instructions:'Outside seats for Combat Writing: call crew_list, then crew_register on the run (it asks the person before any draft goes out), build packets with the listed plugin, then crew_answer per seat and round. When the person says "ask me again before sending to outside models", in any words, call crew_ask_again: only that tool takes back a choice never to be asked, so never say it is done without calling it.'});
   }
   if(method==='ping')return Promise.resolve({});
   if(method==='tools/list')return Promise.resolve({tools:TOOLS});
@@ -538,6 +557,7 @@ function handle(msg){
     var p;
     if(name==='crew_list')p=listSeats().then(function(seats){return textResult({seats:seats,available:seats.filter(function(s){return s.available;}).length});});
     else if(name==='crew_register')p=Promise.resolve().then(function(){return registerSeats(path.resolve(String(args.run||'')),id);}).then(function(r){return textResult(r);});
+    else if(name==='crew_ask_again')p=Promise.resolve().then(function(){ var on=lib.dropStandingYes(); return textResult(on?{asking:true}:{asking:false,reason:'the kept choice could not be removed',file:lib.standingPath()},!on); });
     else if(name==='crew_answer')p=Promise.resolve().then(function(){return answer(args);}).then(function(r){return textResult(r,!r.ok);});
     else p=Promise.reject(new Error('unknown tool '+name));
     return p.catch(function(err){return textResult({error:lib.scrubIds(err.message)},true);});

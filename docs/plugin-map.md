@@ -197,8 +197,9 @@ The plugin was named `combat-writing` until 2026-10-14, and the marketplace carr
 | Tool | What it does |
 |---|---|
 | `crew_list` | which outside seats the keys present can seat; for each missing key, the configure command and the field name |
-| `crew_register` | asks you whether the run's draft may go to the companies with a key, then adds the available outside seats to a run's `seats.json`, numbered from 2 in the provider order below |
-| `crew_answer` | refuses with no yes from you for that company in the run; else sends one seat's packet for one round to its provider on your own key, waits out the per-minute window, writes the answer file beside the packet |
+| `crew_register` | asks you whether the run's draft may go to the companies with a key, but for those you chose never to be asked about again, then adds the available outside seats to a run's `seats.json`, numbered from 2 in the provider order below |
+| `crew_ask_again` | turns the question on again after you chose never to be asked about a company |
+| `crew_answer` | refuses with no yes from you for that company, in the run or kept from an earlier choice, which a no in the run ends; else sends one seat's packet for one round to its provider on your own key, waits out the per-minute window, writes the answer file beside the packet |
 
 The seat each key gives, from `providers.json` (no model id is written anywhere; each seat resolves from the provider's live catalog when the run starts):
 

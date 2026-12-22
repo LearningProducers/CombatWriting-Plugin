@@ -126,6 +126,50 @@ function readSeats(runDir){
 }
 function writeSeats(runDir,seatsFile){ writeRunText(runDir,path.join(runDir,'seats.json'),JSON.stringify(seatsFile,null,2)+'\n',false); }
 
+// NEVER ASK AGAIN. The one file the add-on writes outside a project: the companies the person chose never to be asked about
+// again, by their ids in providers.json, and the date of the last such choice. A company not in it is asked about. It stands in the data folder Claude Code gives the add-on
+// (CLAUDE_PLUGIN_DATA), one for every project; with no such folder nothing is kept and no other place is guessed. Only
+// the exact line written here is a yes: a file that is missing, empty, cut short, unreadable, a link, or holds anything
+// else asks. It is written beside its place and moved there, so a half-written file never stands in it.
+var STANDING_FILE='send-without-asking.json';
+var STANDING_RE=/^\{"never_ask_about":\["([a-z0-9-]+(?:","[a-z0-9-]+)*)"\],"since":"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)"\}\n$/;
+function standingText(ids,since){ return JSON.stringify({never_ask_about:ids,since:since})+'\n'; }
+// Each id once, in order.
+function idList(ids){ return ids.filter(function(id,i){ return ids.indexOf(id)===i; }).sort(); }
+function standingPath(){ var d=process.env.CLAUDE_PLUGIN_DATA; return typeof d==='string'&&path.isAbsolute(d)?path.join(d,STANDING_FILE):null; }
+// The ids kept; none when the file is not exactly as it was written.
+function standingIds(){
+  var p=standingPath(), fd=null;
+  if(!p)return [];
+  try{
+    if(!fs.lstatSync(p).isFile())return [];
+    fd=fs.openSync(p,fs.constants.O_RDONLY|NOFOLLOW|(fs.constants.O_NONBLOCK||0));
+    var st=fs.fstatSync(fd), m=st.isFile()&&st.nlink===1&&st.size<1000?STANDING_RE.exec(fs.readFileSync(fd,'utf8')):null;
+    var ids=m?m[1].split('","'):[];
+    return m&&new Date(m[2]).toISOString()===m[2]&&standingText(idList(ids),m[2])===m[0]?ids:[];
+  }catch(e){ return []; }
+  finally{ if(fd!==null)fs.closeSync(fd); }
+}
+// Adds the companies one question named to those kept. True when all of them read back.
+function keepStandingYes(ids){
+  var p=standingPath(), tmp=p&&p+'.'+process.pid+'.tmp';
+  if(!p||!ids.length)return false;
+  try{
+    fs.mkdirSync(path.dirname(p),{recursive:true});
+    fs.writeFileSync(tmp,standingText(idList(standingIds().concat(ids)),new Date().toISOString()),{flag:'wx',mode:0o600});
+    fs.renameSync(tmp,p);
+  }catch(e){ try{ fs.unlinkSync(tmp); }catch(e2){} return false; }
+  var now=standingIds();
+  return ids.every(function(id){ return now.indexOf(id)>=0; });
+}
+// Asking is on again when nothing stands in the file's place.
+function dropStandingYes(){
+  var p=standingPath();
+  if(!p)return true;
+  try{ fs.unlinkSync(p); }catch(e){ if(e.code!=='ENOENT'&&e.code!=='ENOTDIR')return !standingIds().length; }
+  return true;
+}
+
 // The provider table: providers.json beside this file and no other. It names the host each key
 // is sent to, so nothing outside the add-on's own folder can move it: no variable, no argument,
 // no file in the person's project or working directory. (It holds addresses and key NAMES, never
@@ -560,7 +604,7 @@ var ERROR_MAX=300;
 function errorLine(text){ return oneLine(scrubIds(text),ERROR_MAX); }
 
 module.exports={runFile:runFile,standsIn:standsIn,readRunText:readRunText,writeRunText:writeRunText,isModelId:isModelId,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,holdSeats:holdSeats,errorLine:errorLine,scrubKeys:scrubKeys,MODEL_ID_RE:MODEL_ID_RE,MODEL_UNREPORTED:MODEL_UNREPORTED,MAKER_UNREPORTED:MAKER_UNREPORTED,readText:readText,readManifest:readManifest,manifestVersion:manifestVersion,appendLog:appendLog,loggedPath:loggedPath,readLog:readLog,readSeats:readSeats,writeSeats:writeSeats,
-  loadProviders:loadProviders,listWords:listWords,keyFor:keyFor,keyShape:keyShape,keyHint:keyHint,keyNext:keyNext,keyField:keyField,keyFilePath:keyFilePath,keyFileShown:keyFileShown,readKeyFile:readKeyFile,KEY_FILE:KEY_FILE,CONFIGURE_COMMAND:CONFIGURE_COMMAND,CAUSES:CAUSES,request:request,vendorOf:vendorOf,makerOf:makerOf,sizeOf:sizeOf,
+  loadProviders:loadProviders,standingPath:standingPath,standingIds:standingIds,keepStandingYes:keepStandingYes,dropStandingYes:dropStandingYes,listWords:listWords,keyFor:keyFor,keyShape:keyShape,keyHint:keyHint,keyNext:keyNext,keyField:keyField,keyFilePath:keyFilePath,keyFileShown:keyFileShown,readKeyFile:readKeyFile,KEY_FILE:KEY_FILE,CONFIGURE_COMMAND:CONFIGURE_COMMAND,CAUSES:CAUSES,request:request,vendorOf:vendorOf,makerOf:makerOf,sizeOf:sizeOf,
   eligibleCatalog:eligibleCatalog,resolveSeat:resolveSeat,estimateTokens:estimateTokens,budgetFor:budgetFor,makeWindow:makeWindow,windowKey:windowKey,
   parseCapRefusal:parseCapRefusal,tokensForCap:tokensForCap,loweredMaxTokens:loweredMaxTokens,capRefusalReason:capRefusalReason,finishReason:finishReason,stoppedBy:stoppedBy,TOKENS_PER_WORD:TOKENS_PER_WORD,FIRST_LINE_TOKENS:FIRST_LINE_TOKENS,CAP_MARGIN:CAP_MARGIN,scrubIds:scrubIds,
   NO_RATING_LINE:NO_RATING_LINE,SECTIONS_LINE:SECTIONS_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,packetRules:packetRules,packetHead:packetHead,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,wordCount:wordCount,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer};

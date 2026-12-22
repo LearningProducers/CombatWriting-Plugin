@@ -123,7 +123,7 @@ function notSentLine(n,seats){
   var crew=left.length?'':seated&&freshReaders(seats).length===1?' One reader is left.':' The crew is '+crewAloneWords(seats)+'.';
   return 'Nothing '+(seated?'more ':'')+'of this run goes to '+(names.length<2?names[0]||'outside models':names.slice(0,-1).join(', ')+' and '+names[names.length-1])+': '
     +(n.answer==='no'?'you chose not to send it.':'the question before sending got no answer.')
-    +crew+(n.answer==='no'?' A new run asks again.':' The next round asks again.');
+    +crew+(n.answer==='no'?' That holds for this whole run.':' The next round asks again.');
 }
 
 // The commands, for the lines the record prints (the plugin is `cw`; the commands are /cw:<name>).

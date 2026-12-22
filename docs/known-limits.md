@@ -88,7 +88,7 @@ Held by: `tests/seat_scope_check.js` `tests/attribution_check.js`
 
 Id: KL-consent
 
-The add-on sends a draft to an outside company only when the run's log holds the person's yes for that company. Claude Code shows the question and hands the choice to the add-on, so the model that runs the command cannot answer it. That model can write files in the project all the same: one that wrote the yes into `log.jsonl` by hand would be believed. The wall stops a mistake. It does not stop a host that forges the log.
+The add-on sends a draft to an outside company only when it holds the person's yes for that company: in the run's log, or in the one file that keeps "never ask again". Claude Code shows the question and hands the choice to the add-on, so the model that runs the command cannot answer it. That model can write files in the project all the same: one that wrote the yes into `log.jsonl` by hand would be believed, and so would one that wrote the kept file, in the add-on's data folder, in the same form. The wall stops a mistake. It does not stop a host that forges the log or that file.
 
 Held by: `tests/send_question_check.js`
 

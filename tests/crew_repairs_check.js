@@ -341,6 +341,7 @@ async function main(){
   var tools={}; ((tl.result&&tl.result.tools)||[]).forEach(function(t){ tools[t.name]=t; });
   var WANT={crew_list:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:true},
     crew_register:{readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:true},
+    crew_ask_again:{readOnlyHint:false,destructiveHint:true,idempotentHint:true,openWorldHint:false},
     crew_answer:{readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:true}};
   Object.keys(WANT).forEach(function(n){
     var t=tools[n]||{}, a=t.annotations||{};
@@ -389,7 +390,7 @@ async function main(){
   check(5,requests.length===before+1&&requests[before].auth==='Bearer prompt-groq-key','the key should go to the host the table beside the server names, got '+(requests.length-before)+' requests there');
   check(5,server.indexOf('CW_CREW_PROVIDERS')<0&&libText.indexOf('CW_CREW_PROVIDERS')<0&&readme.indexOf('CW_CREW_PROVIDERS')<0,'a shipped file still names CW_CREW_PROVIDERS');
   // Every read of the environment in the shipped code, accounted for: the lines that read it.
-  var ENV_READS={'crew-lib.js':['process.env[name]','process.env.CW_CREW_KEY_FILE','process.env.CW_CREW_KEY_FILE'],'server.js':['process.env[provider.model_prompt_env]','process.env[provider.model_env]']};
+  var ENV_READS={'crew-lib.js':['process.env.CLAUDE_PLUGIN_DATA','process.env[name]','process.env.CW_CREW_KEY_FILE','process.env.CW_CREW_KEY_FILE'],'server.js':['process.env[provider.model_prompt_env]','process.env[provider.model_env]']};
   Object.keys(ENV_READS).forEach(function(f){
     var got=(read(path.join(crewDir,f)).match(/process\.env(?:\.[A-Za-z_]+|\[[^\]]+\])?/g)||[]);
     check(5,got.join(' ')===ENV_READS[f].join(' '),f+': the reads of the environment should be '+ENV_READS[f].join(' ')+', got '+got.join(' '));

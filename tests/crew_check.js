@@ -293,7 +293,7 @@ fake.listen(0,'127.0.0.1',function(){
     return s1.rpc('tools/list');
   }).then(function(m){
     var names=(m.result&&m.result.tools||[]).map(function(t){return t.name;}).sort();
-    check(names.join(',')==='crew_answer,crew_list,crew_register','tools/list: '+names.join(','));
+    check(names.join(',')==='crew_answer,crew_ask_again,crew_list,crew_register','tools/list: '+names.join(','));
     check((m.result.tools||[]).every(function(t){return t.description&&t.inputSchema&&t.inputSchema.type==='object';}),'tools/list: a tool lacks a description or schema');
     return s1.call('crew_list');
   }).then(function(r){

@@ -668,3 +668,21 @@ The listing README is written for a person who does not program: what it is, the
 Not run: a real terminal screen, a picker, a permission question.
 
 Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 197 — a company can be sent to without asking each time (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, decided by the founder, with one line of CLAUDE.md.
+
+What is built. The question before a draft goes out has a third choice, "Yes, and never ask again for Groq and xAI, in any project on this computer", naming the companies it asks about. Their ids and the date are kept in `send-without-asking.json` in the data folder Claude Code gives the add-on. A later run sends to those with no question and asks about any other. `crew_ask_again` turns the question on again.
+
+A no in a run ends every kept choice for that run. `maySend` in `server.js` is the one rule; it is asked before the packet is read and again as the last act before each request, because a packet can wait a minute.
+
+A reader of the first version found that a run holding a no for one company could send to another whose key came later, by a choice kept in another project. That version also covered every company at once. Neither went out.
+
+Measured on Claude Code 2.1.355, no outside company called. With a scripted model in place of a real one, in a settings folder of the try's own: the choice was written to the folder Claude Code gives the add-on, a second project read it and was not asked, and `crew_ask_again` removed it. Where that folder could not be written, the choice held for the run and the result said so. Asked in plain words to ask again, a real model called `crew_ask_again` in 0 of 6 sessions, promising it all the same; after the add-on's own words to the host named the tool, in 6 of 6.
+
+Not run: the choice made by a person on a real screen.
+
+`tests/send_question_check.js` holds it.
+
+Status: built on 2026-12-22, in draft pull request 299.
