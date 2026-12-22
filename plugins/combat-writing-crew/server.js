@@ -26,8 +26,8 @@
 //                  returned, when it is a model id; returns the path and that id. The answer text is never the thing
 //                  carried: the file is. A retry asks for the retry target, 80% of the cap.
 //                  On a retry whose reply is over the cap again (the
-//                  seat's second overrun), the reply is cut at the cap, at the
-//                  last sentence end before it, with its first line kept, and the log line and
+//                  seat's second overrun), the reply is cut at the cap, at a
+//                  sentence end when one is near, with its first line kept, and the log line and
 //                  the result say so; the record and the board mark the read "truncated at N words".
 //                  A 429 on the provider's per-minute output limit (Groq's OTPM, its forecast
 //                  of one request's output held against the limit; issue 56) is not waited

@@ -317,7 +317,7 @@ check(/\| 01-sparring \|/.test(soRec)&&/seat-1 \| 6\/10 · truncated at 500 word
 check(/\*Truncated at 500 words by the checker on the seat's second overrun; the seat returned 51\d words; cut at the last sentence end before the cap\.\*/.test(soRec),'record: the answer should carry the checker\'s cut line');
 check(/\*Truncated at 500 words by the checker on the seat's second overrun; the seat returned 52\d words\.\*/.test(soRec)&&soRec.indexOf('moved to the top')<0,'record: the rating-last cut should be marked and never say a line was moved');
 check(/6\/10<br><span class="mark"[^>]*>truncated at 500 words<\/span>/.test(soHtml),'board: the checker\'s cut should be marked with the rating shown');
-check(/Truncated means the seat's second answer was over the cap and was cut at the cap, at the last sentence end before it, with its first line kept\./.test(soRec),'record: the legend should state the one rule');
+check(/Truncated means the seat's second answer was over the cap and was cut at the cap, at a sentence end when one is near, with its first line kept\./.test(soRec),'record: the legend should state the one rule');
 // A second overrun whose first line is not the rating line (Astra round 10 on db26c63): the cut never moves a later
 // RATING line up to make it the seat's rating. The read fails, as the same shape under the cap fails.
 soPacket('06-sparring');

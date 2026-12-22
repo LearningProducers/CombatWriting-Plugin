@@ -30,7 +30,7 @@
 //
 // The second overrun (one rule for every seat): with --run, when the log already
 // holds a failed answer.checked line for this same file (so this is the retry's check) and the answer
-// is over the cap, the file is cut at the cap, at the last sentence end before it, with its
+// is over the cap, the file is cut at the cap, at a sentence end when one is near, with its
 // text cut as it stands, no line moved (lib.truncateAnswer, the add-on's rule for an outside seat), written back,
 // and checked as cut; the log line and the summary carry `truncated`, and the record marks the
 // read. Any other fault on the second answer still fails. A first check never writes the file.
