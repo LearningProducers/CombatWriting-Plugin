@@ -6,7 +6,7 @@
 // re-implementation).
 //
 // What it pins:
-//   - What prints ends with the wait, "Nothing to do now. The result comes by itself.", and a final round on a
+//   - What prints ends with the wait, "Nothing to type now. If Claude Code asks for permission, answer it. The result comes by itself.", and a final round on a
 //     run's first draft adds one line; the logged line carries neither (tests/next_step_check.js pins the words).
 //   - announce.js prints "Round <nn> forming: <kind> to <n> seat(s) (<id> <short>, ...)" with
 //     ", rerate" only when asked, singular for one seat, the kind in the round terms (FQ, N, SN,
