@@ -77,7 +77,7 @@ The reasons are on the board, one card for each reader. If none opens, open the 
 
 - `/cw:battle draft: <your new draft>`
 
-Then run the two final reads: the S/N, signal to noise: how much of the draft does work; and red flags, factual errors and contradictions.
+Then run the two final reads. S/N, signal to noise: how much of the draft does work. Red flags: factual errors and contradictions.
 
 - `/cw:battle final`
 
