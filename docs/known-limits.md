@@ -76,11 +76,11 @@ Two shapes go the other way. `rate` after a path (`letter.md rate`, `cold letter
 
 Held by: `tests/rate_word_check.js`
 
-### A reader started in the foreground can take another's packet
+### With background tasks off, a reader can take another's packet
 
 Id: KL-start
 
-Claude Code hands the fence a reader's id and its task together only in the result of the start. For a start in the background that comes before the reader's first call, and the reader is held to its own packet from then on (`hooks/seat-scope.js`; measured on the real host). For a start in the foreground it comes when the reader has ended. Until it comes, a reader is tied to a packet by the first file it asks for, so one that asks for a file its task does not name can write another seat's answer. The order of the calls alone never does this. When it happens, the result, the record, the board and the next packet say that which model wrote the answer is not known.
+Claude Code hands the fence a reader's id and its task together only in the result of the start. For a start in the background that comes before the reader's first call, and the reader is held to its own packet from then on (`hooks/seat-scope.js`; measured on the real host). The reader's agent file keeps every reader in the background (`background: true`), also when the host asks to wait. A person who sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` to `1` turns that off: the start is then in the foreground, and the result comes when the reader has ended. Until it comes, a reader is tied to a packet by the first file it asks for, so one that asks for a file its task does not name can write another seat's answer. The order of the calls alone never does this. When it happens, the result, the record, the board and the next packet say that which model wrote the answer is not known.
 
 Held by: `tests/seat_scope_check.js` `tests/attribution_check.js`
 

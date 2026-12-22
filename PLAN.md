@@ -609,9 +609,11 @@ Measured on Claude Code 2.1.355, two real starts at once, a local server in plac
 
 What is built. `hooks/seat-scope.js` also runs after a start and puts the reader on its own packet's record. A reader that had taken another's packet by then is one line in the run's log, `seat.crossed`, and `lib.measuredFor` names no model for that answer. The same six cases on the real host: a crossed background start is refused, a crossed foreground start is said.
 
+Which start a round uses, measured the same day. With no word from the host's model a reader starts in the background. When the model asks to wait, it starts in the foreground. `background: true` in `agents/seat.md` keeps it in the background then too: both crossed readers were refused. `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` still gives a foreground start.
+
 What it costs: one more Node process after each start of an agent. The result hook is as it was.
 
-What is left. KL-start, for a foreground start alone. KL-consent is new: a yes written into the log by hand is believed.
+What is left. KL-start, for a person who turned background tasks off. KL-consent is new: a yes written into the log by hand is believed.
 
 `tests/seat_scope_check.js`, `attribution_check.js` and `send_question_check.js` hold it. Three checks from the second reader join `packet_check.js`.
 
