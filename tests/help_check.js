@@ -174,7 +174,12 @@ var full=help.slice(ge+GE.length);
 check(/^## The four stages, and the command for each$/m.test(full)&&/^## Fewer seats than you expected$/m.test(full)&&/^## The record$/m.test(full),'full guide: the sections stand behind the topic words');
 check(full.split('[Right now').length===2,'full guide: one live line, under Where you are running');
 check(words(full)>guideWords*3,'full guide: the detail stands after the markers, longer than the guide');
-check(headerValue(help,'argument-hint')==='[all | topic]'&&/^Bare, the card and a picker to begin/.test(headerValue(help,'description')||'')&&/under 450 words/.test(help.split('\n---')[0]),'help: the frontmatter names all | topic, the card and the 450-word guide');
+// The host starts a skill from its description, so the four with common words for names say whose they are first.
+['strategy','sparring','battle','help'].forEach(function(n){
+  var d=headerValue(read(path.join(plugin,'skills',n,'SKILL.md')),'description')||'';
+  check(/^"?Combat Writing's /.test(d)&&d.indexOf('. Use when ')>0&&d.indexOf('. Use when ')<60&&d.indexOf('types /cw')>0&&/ is not one\./.test(d),n+': the description names Combat Writing first, then when to use it and when not; got '+d.slice(0,120));
+});
+check(headerValue(help,'argument-hint')==='[all | topic]'&&/\. Bare, the card and a picker to begin/.test(headerValue(help,'description')||'')&&/under 450 words/.test(help.split('\n---')[0]),'help: the frontmatter names all | topic, the card and the 450-word guide');
 check(/^- `\/cw:help` — bare, the card and a picker to begin \(the terminal's `\/cw` completes to it\); `help all` is the short guide; `help rounds` shows one section of this one\.$/m.test(help),'help: the commands section\'s own bullet');
 
 // The README: the card between its markers is the skill's card with its markdown stripped.

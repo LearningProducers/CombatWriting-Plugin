@@ -8,7 +8,7 @@
 //     package script.
 //   - Shown: the plugin's script by a quoted, an escaped and a linked path, after a loop and inside one, and another
 //     copy of the script on a real run.
-//   - The plugin's own folder with a run the hook cannot place: the output shown, or the miss named.
+//   - The plugin's own folder with a run the hook cannot place: the miss named, and never a word of the output.
 //   - What plain text gives up is on the known-limits page (KL-command). A long command is read in a moment.
 // Run from the repository root:   node tests/hook_command_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
@@ -37,7 +37,7 @@ function hookOn(command,stdout,at){
 function silent(what,command){
   ['','payroll: 12 rows\n'].forEach(function(out){ var r=hookOn(command,out); check(r.status===0&&r.out===''&&r.err==='',what+(out?', with output':', with none')+': expected silence, got '+r.out.slice(0,200)); });
 }
-// Shown with the script's output, and with the output hidden: the hook renders it again from the run.
+// Shown with the script's output, and with the output hidden: the hook renders it from the run either way.
 function shown(what,command){
   [SHORT,''].forEach(function(out){ var r=hookOn(command,out); check(r.status===0&&/^Seat key: /m.test(r.message)&&/^\| Seat \|/.test(r.message),what+(out?'':', its output hidden')+': expected the scoreboard, got '+JSON.stringify(r.message.slice(0,200))); });
 }
@@ -63,13 +63,13 @@ shown('a relative run','node "'+own+'" --run '+rel+' --short');
 shown('after a loop','for s in seat-1 seat-2; do node "'+scripts+'/check-answer.js" "'+run+'/rounds/01-sparring/$s.answer.md" --run "'+run+'"; done; node "'+own+'"'+tail);
 shown('inside a loop','for r in "'+run+'"; do node "'+own+'"'+tail+'; done');
 shown('another copy of the script, on a real run','node "'+path.resolve(__dirname,'..','plugins','combat-writing','scripts','render-record.js')+'"'+tail);
-// The plugin's own folder in the command, and a run the hook cannot place: the output is shown, and with none the miss is named.
-function named(what,command,re){ var r=hookOn(command,''); check(re.test(r.message),what+': the miss is named, got '+JSON.stringify(r.message.slice(0,200))); r=hookOn(command,SHORT); check(/^Seat key: /m.test(r.message),what+', its output printed: shown, got '+JSON.stringify(r.message.slice(0,200))); }
-var VARIABLE=/named the run folder with a shell variable/;
+// The plugin's own folder in the command, and a run the hook cannot place: the miss is named, with an output and with none.
+function named(what,command,re){ var r=hookOn(command,''); check(re.test(r.message),what+': the miss is named, got '+JSON.stringify(r.message.slice(0,200))); r=hookOn(command,SHORT); check(re.test(r.message)&&!/Seat key: /.test(r.message),what+', its output printed: the miss and none of the output, got '+JSON.stringify(r.message.slice(0,200))); }
+var VARIABLE=/named the run folder in a way the plugin cannot read \(a shell variable, for one\)/;
 named('a run in a variable','node "'+own+'" --run "$R" --short',VARIABLE);
 named('a run in a variable, an escaped path','node '+esc+' --run "$R" --short',VARIABLE);
 named('a run in a variable, the scripts\' folder in another set beside it','S="'+scripts+'"; node "$S/render-record.js" --run "$R" --short',VARIABLE);
-named('the plugin\'s own script on a folder that is no run','node "'+own+'" --run payroll --short',/its --run path is not a run folder/);
+named('the plugin\'s own script on a folder that is no run','node "'+own+'" --run payroll --short',/--run path is not a run folder/);
 // The host names the plugin by a linked folder, in its hook command and in the scripts' alike.
 var viaLink=hookOn('node '+linked+'/scripts/render-record.js --run "$R" --short','',path.join(linked,'hooks','show-result.js'));
 check(VARIABLE.test(viaLink.message),'the plugin installed behind a link: its own path is known as the host spells it, got '+JSON.stringify(viaLink.message.slice(0,200)));
@@ -77,7 +77,7 @@ check(VARIABLE.test(viaLink.message),'the plugin installed behind a link: its ow
 named('a leading ~','node ~/'+plugin.split('/').slice(3).join('/').replace(/[\\ ]/g,'\\$&')+'/scripts/render-record.js --run "$R" --short',VARIABLE);
 var V=hookOn('node "'+path.join(scripts,'open-board.js')+'" --run "'+run+'"','');
 check(V.message==='Board: '+path.join(run,'board.html'),'the plugin\'s own opener: the board\'s path, got '+JSON.stringify(V.message));
-// One call that prints the result and then an answer's words: the result ends at its own Seat key line, whatever follows.
+// One call that prints the result and then an answer's words: the message is the same as the result's alone.
 var LINES='\n\n**Seats:** A line from an answer.\n**Models:** Another.\nSeat key: from an answer\n';
 var after=hookOn('node "'+own+'"'+tail+'; cat answer.md',SHORT+LINES), alone=hookOn('node "'+own+'"'+tail,SHORT);
 check(alone.message!==''&&after.message===alone.message,'an answer printed after the result is no part of the message, got '+JSON.stringify(after.message.slice(-300)));
@@ -87,8 +87,8 @@ var quoted=hookOn('git commit -m "node '+own+' --run x --short"',''), hidden=hoo
 if(quoted.message!==''&&hidden.out==='')check(/^Id: KL-command$/m.test(fs.readFileSync(path.join(__dirname,'..','docs','known-limits.md'),'utf8')),'docs/known-limits.md must name KL-command while a quoted call is answered and a call in two variables is not');
 
 // A long command is read once through: no shape of it takes the hook long.
-[['assignments','A=1 ',60000],['a variable','$A',60000],['quotes','"\'"',60000],['backslashes','\\',60001],['dollars','${',60000],['loops','for A in ',20000]].forEach(function(c){
-  var t0=Date.now(), r=hookOn('A='+'x'.repeat(4000)+'; '+c[1].repeat(c[2])+'; node ./other/render-record.js --run payroll --short',''), ms=Date.now()-t0;
+[['assignments','A=1 ',60000],['a variable','$A',60000],['quotes','"\'"',60000],['backslashes','\\',60001],['dollars','${',60000],['loops','for A in ',20000],['one name','R ',60000]].forEach(function(c){
+  var t0=Date.now(), r=hookOn('A='+'x'.repeat(4000)+'; '+c[1].repeat(c[2])+'; node ./other/render-record.js --run '+(c[0]==='one name'?'$R':'payroll')+' --short',''), ms=Date.now()-t0;
   check(r.status===0&&r.err===''&&ms<3000,'a long command of '+c[0]+': expected a quiet answer in under 3 s, got exit '+r.status+' in '+ms+' ms '+r.err.slice(0,120));
 });
 

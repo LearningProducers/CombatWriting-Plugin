@@ -24,6 +24,7 @@
 //   - a host that is not signed in: each proof exits 2 on one line that names it, and no FAIL line;
 //     (a sign-in lost at a later session hides nothing the earlier one failed);
 //   - a session that fails for a reason the host only prints shows that reason in the FAIL line;
+//   - a hooks.json with the proof's own event left out: a FAIL line, never a stack trace alone;
 //   - live_all: all five pass and one record line; not signed in, exit 2 on one line with no session
 //     started; an update between two proofs, one version still; a file of the plugin missing, both
 //     proofs that need it named with the error and the file, and the other proofs still run.
@@ -156,6 +157,17 @@ try{
   var link=path.join(tmp,'link'), one=host(path.join(tmp,'one'),'9.9.1'), two=host(path.join(tmp,'two'),'9.9.2'); fs.symlinkSync(one,link);
   var moved=run('live_all',{relink:{link:link,to:two}},null,{CLAUDE_BIN:link});
   check(fs.realpathSync(link)===two&&moved.status===all.status&&moved.out.indexOf('9.9.2')<0,'live_all must prove one Claude Code from the first proof to the last, though an update moves the link; '+show(moved));
+
+  // hooks.json without the event a proof is about: said on a FAIL line.
+  var bareCopy=path.join(tmp,'bare-copy'); fs.mkdirSync(path.join(bareCopy,'tests'),{recursive:true});
+  fs.readdirSync(__dirname).filter(function(f){ return /_live\.js$|^live_all\.js$/.test(f); }).forEach(function(f){ fs.copyFileSync(path.join(__dirname,f),path.join(bareCopy,'tests',f)); });
+  fs.cpSync(path.join(repo,'plugins','combat-writing'),path.join(bareCopy,'plugins','combat-writing'),{recursive:true});
+  var table=path.join(bareCopy,'plugins','combat-writing','hooks','hooks.json'), wholeTable=fs.readFileSync(table,'utf8');
+  [['session_start_live','SessionStart'],['show_result_live','PostToolUse'],['start_model_live','PostToolUse']].forEach(function(c){
+    var t=JSON.parse(wholeTable); delete t.hooks[c[1]]; fs.writeFileSync(table,JSON.stringify(t));
+    var r=run(c[0],{},bareCopy);
+    check(r.status===1&&r.fails.length===1&&/hooks\.json/.test(r.fails[0])&&!/TypeError/.test(r.out)&&r.sessions===0,c[0]+' on a hooks.json with no '+c[1]+' entry must say so on one FAIL line; '+show(r));
+  });
 
   // A file of the plugin is missing: the proofs that need it stop on an error, each named with the file, and the others run.
   var copy=path.join(tmp,'copy'); fs.mkdirSync(path.join(copy,'tests'),{recursive:true});

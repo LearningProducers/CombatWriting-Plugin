@@ -64,9 +64,9 @@ The rehearsal host's agent tool offers two models or more. The check: after stag
 | 2 | `/cw:strategy` with the draft and the brief | the run folder, `draft.md`, `brief.md` |
 | 3 | `/cw:sparring rate` (asking for a rating in your own words does the same) | every seat rates, the rating line first, never 7; asked in no way, no seat rates |
 | 4 | `/cw:battle fq: <a question>` | the same question to every seat |
-| 5 | `/cw:battle n: <guidance asking for a rewrite of one part>, rerate` | a rewrite, and a rating again: a seat whose number changed says why in its own words, and the board shows the earlier number beside the new one |
+| 5 | `/cw:battle rerate n: <guidance asking for a rewrite of one part>` | a rewrite, and a rating again: a seat whose number changed says why in its own words, and the board shows the earlier number beside the new one |
 | 6 | `/cw:battle sn: <a prompt>` | each seat reads the others; the second pass |
-| 7 | `/cw:battle draft: <a revised draft>` then `sfq: <a question>`, `seat-2: <a note>`, `rerate` | a second draft, one seat's note, a rating against the new draft |
+| 7 | `/cw:battle rerate` with, under it, `draft: <a revised draft>`, `sfq: <a question>` and `seat-2: <a note>` | a second draft, one seat's note, a rating against the new draft |
 | 8 | `/cw:battle final` | the S/N read and the red-flag read |
 | 9 | `/cw:champion shipped email to <an invented reader>` | canon frozen with the time and the channel |
 | 10 | `/cw:champion result: <what came back>` | a dated line in the record |

@@ -548,3 +548,19 @@ What plain text gives up is KL-command in `docs/known-limits.md`. The skills wri
 Not run: a live session.
 
 Status: built on 2026-12-21, not pushed.
+
+## Part 191 — the result comes from the run, never from the shell (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, two outside ratings of 2026-12-22, each finding reproduced or read in the code first.
+
+What was wrong. A text printed before the short form still stood inside the plugin's own message. Four skills opened their descriptions on common words, so a plain request for help or a strategy could start them. The method text said the same model is never seated twice and that step 4's prompt goes out with no question; neither was true. The rewrite eval passed when one seat got the packet. A live proof stopped on a TypeError.
+
+What is built. `hooks/show-result.js` renders the short form from the run folder with `render-record.js --short --print` and reads no result out of the output; the code that cut it out is gone. A variable set once in the same command to a plain path is read; any other form gets one line on the screen and no context. The four descriptions name Combat Writing first. Departures 3, 5, 9, 11 and 14 are corrected and 18 is new; the 19 steps are untouched. `n-rewrite-to-every-seat` needs a packet for each seat, none without the guidance. `session_start_live.js` prints a FAIL line. After a fallback the seat's packet is built again. The seat file calls the earlier answer the seat's, not the reader's own.
+
+What is left: KL-command in `docs/known-limits.md`.
+
+`tests/show_result_check.js`, `hook_command_check.js`, `help_check.js`, `eval_graders_check.js`, `live_proofs_check.js` and `fallback_check.js` hold it.
+
+Not run: a live session, so the live proofs' record is of the hook before this part.
+
+Status: built on 2026-12-22, not pushed.

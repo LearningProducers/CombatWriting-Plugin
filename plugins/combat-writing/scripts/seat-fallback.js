@@ -14,7 +14,8 @@
 // the line's own timestamp, the one every log line carries, is the when. It then rewrites that
 // seat's record in the run's seats.json (model, start and the source note, in the wording
 // new-run.js writes, so lib.seatStart reads a fallen-back record like any other) and prints one
-// line for the host: the fallback in words and how to start the seat now. The seat-scope hook
+// line for the host: the fallback in words, the packet to build again (it names the model it was built for) and how to
+// start the seat now. The seat-scope hook
 // holds the next start to the rewritten record. lib.modelsLine reads the log line, so every
 // result names the fallback, its time and its reason, and the work after it can be reviewed.
 //
@@ -73,4 +74,4 @@ fs.writeFileSync(file,JSON.stringify(data,null,2)+'\n');
 
 // The line for the host, from the log line as written, so the time printed is the time recorded.
 var entry=lib.readLog(runDir).filter(function(e){ return e.event==='seat.fallback'&&e.seat===seatId; }).pop();
-process.stdout.write('Fallback recorded: '+lib.fallbackWords(entry)+' Start '+seatId+' again '+(toSession?'with no model choice':'and pass '+toModel+' as the agent tool\'s model choice')+'.\n');
+process.stdout.write('Fallback recorded: '+lib.fallbackWords(entry)+' Build '+seatId+'\'s packet again, then start it '+(toSession?'with no model choice':'with '+toModel+' as the agent tool\'s model choice')+'.\n');

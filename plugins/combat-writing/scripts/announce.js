@@ -36,10 +36,10 @@ if(unknown.length)lib.die('--to names a seat not in seats.json: '+unknown.join('
 if(args.args===true)lib.die('--args takes a file path');
 if(args.args!==undefined&&(!fs.existsSync(path.resolve(args.args))||!fs.statSync(path.resolve(args.args)).isFile()))lib.die('--args names a file that is not there: '+args.args);
 var argsText=args.args!==undefined&&['sparring','debate','battle'].indexOf(lib.roundKind(round))>=0?lib.readText(path.resolve(args.args)):null;
-var rateByWord=argsText!==null&&(lib.roundKind(round)==='battle'?lib.rerateAsked(argsText):lib.rateAsked(argsText));
+var rateByWord=argsText!==null&&(lib.roundKind(round)==='battle'?lib.rerateAsked(argsText,seats):lib.rateAsked(argsText,seats));
 var rerate=(!!args.rerate||!!args.rate||rateByWord)&&kindKey!=='final';
 // `rate` typed before the draft on one line asks nothing; the person hears it here, before any seat starts.
-var rateAsText=!rerate&&argsText!==null&&kindKey!=='final'&&lib.roundKind(round)!=='battle'&&lib.rateAsText(argsText);
+var rateAsText=!rerate&&argsText!==null&&kindKey!=='final'&&lib.roundKind(round)!=='battle'&&lib.rateAsText(argsText,seats);
 if(args.prompt===true)lib.die('--prompt takes one or more file paths, comma-separated');
 var promptFiles=args.prompt?String(args.prompt).split(',').map(function(s){return s.trim();}).filter(Boolean):[];
 promptFiles.forEach(function(f){ if(!fs.existsSync(path.resolve(f))||!fs.statSync(path.resolve(f)).isFile())lib.die('--prompt names a file that is not there: '+f); });

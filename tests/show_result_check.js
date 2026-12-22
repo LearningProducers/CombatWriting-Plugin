@@ -3,7 +3,7 @@
 // PostToolUse hook, hooks/show-result.js, on Bash puts the short form on the person's screen
 // through systemMessage when the command ran render-record.js --short, shows the opener's line and
 // the speech script's silenced line as printed, opens nothing and renders no voice (the hook does
-// not act for the sandbox), re-renders the short form of a silenced command from its --run path,
+// not act for the sandbox), renders the short form itself from the run and never from the output,
 // and is silent on a command that ran none of the three.
 // Every act is held to a real run folder (issue 235): the command's literal --run path names it,
 // and for the voices the script's own line.
@@ -17,11 +17,11 @@
 //
 // What it pins:
 //   - Silent (no output, exit 0): another event, another tool, a command that ran neither script,
-//     stdin that does not parse. A --short result with no short form in it is re-rendered by the
-//     hook from the command's literal --run path (Part 116, THE SILENCED COMMAND below).
-//   - The short form: systemMessage is exactly the scoreboard and the Crew line through the Seat key line of the
-//     script's stdout, nothing before it (an "Exit code 1" line, another script's output) and
-//     nothing after; the tool_response as an object with stdout and as a string both read.
+//     stdin that does not parse.
+//   - THE RESULT IS RENDERED HERE: systemMessage is exactly the script's last short form, whatever the
+//     output holds: nothing, an error, a text laid out as a result before or after the real one. A run
+//     in a variable is read from its one plain assignment in the command; any other run the hook cannot
+//     place, and a render that fails, get one line, no word of the output and no context.
 //   - The opener: a failed line, a no-opener line and an opened line are each shown as printed;
 //     no opener is run and no board.opened line is written by the hook.
 //   - One combined command (the three scripts in one Bash call, the 2026-10-26 shape) yields the
@@ -37,7 +37,7 @@
 //   - THE SWITCH (issue 216): the hook reads <project>/combat-writing/picker.json, the project read
 //     from the command's literal --run path, and never writes it. Off, the context says to print
 //     the text Next line and open no picker; on, absent, unreadable or a pipe, it ends as before;
-//     for a run the hook cannot place (a shell variable, a tilde, a working folder that is no
+//     for a run the hook cannot place (a variable it cannot read, a tilde, a working folder that is no
 //     string) no context is handed at all (issue 235). The reading equals lib.readPicker's on the same file.
 //   - THE MEASURED MODEL (issue 196, measured 2026-11-10: the name on every result was the host's
 //     word and nothing in the run measured it; issue 255: with no transcript read). After the
@@ -73,13 +73,12 @@
 //     the one bounded reader, which opens without blocking and reads a regular file alone, and
 //     the Packet line is read with no pattern.
 //   - THE REAL RUN (issue 235): a command that only mentions a script's name, with a line in its
-//     output shaped like the opener's failed line, gets silence; a run named by a shell variable
+//     output shaped like the opener's failed line, gets silence; a run in a variable the hook cannot read
 //     gets the script's line as printed and no context; a folder that is no run gets no context; a
 //     run whose seat answer is a link, symbolic or hard, has no short form rendered again; a
 //     silenced opener on a run whose board.html is a link gets no board line; a command continued
 //     over two lines with a backslash is one command.
-//   - THE SILENCED COMMAND (Part 116): the short form rendered again and the board's path shown
-//     once; nothing opened, nothing rendered; a shell variable for the run names the miss.
+//   - THE SILENCED COMMAND (Part 116): the short form and the board's path shown once; nothing opened.
 //   - hooks.json carries two PostToolUse entries, on Bash with a timeout that covers the record's
 //     render window and on the tool that starts an agent with a short one; the source has the
 //     Shield header, the PROVED_ON constant and the STARTED_READ_ON constant, each on one line of
@@ -109,8 +108,9 @@ var shortForm=node('render-record.js',['--run',run,'--short']).stdout;
 var board=path.join(run,'board.html');
 node('render-board.js',['--run',run]);
 var expected=shortForm.replace(/\n+$/,'');
-// The short form as the run stands now (the crew tests below add seats): what a re-render by the hook must equal.
+// The short form as the run stands now (the crew tests below add seats), printed before the hook is called.
 function freshShort(){ return node('render-record.js',['--run',run,'--short']).stdout.replace(/\n+$/,''); }
+var UNKNOWN='R=$(cat where.txt); '; // a run in a variable the hook cannot read
 check(/^\| Seat \|/.test(expected)&&/\n\n\*\*Crew:\*\*/.test(expected)&&/\nSeat key: seat-1 [^\n]+$/.test(expected),'the real short form opens with the scoreboard, carries the Crew line under it and ends with the Seat key line');
 var failer=path.join(tmp,'fail.js'); fs.writeFileSync(failer,'process.stderr.write("kLSNoExecutableErr: The executable is missing\\n");process.exit(1);\n');
 var failedLine=node('open-board.js',['--run',run,'--opener',process.execPath+' '+failer]).stdout.trim();
@@ -171,7 +171,7 @@ silent('stdin that does not parse',call('{not json'));
 var m0=shown('a --short result with no short form: re-rendered from the run path (Part 116)',call(post(S,'Error: no seats.json\n')));
 var m0b=bare('a --short result with no short form on a path that is not a run',call(post('node '+scripts+'/render-record.js --run '+proj+' --short','Error: no seats.json\n')));
 check(/is not a run folder \(/.test(m0b)&&m0b.indexOf(proj)>0&&m0b.indexOf('**Crew:**')<0,'a --short result on a non-run path: the miss names the path, not a shell variable, got '+JSON.stringify(m0b.slice(0,160)));
-check(m0===freshShort(),'a --short result with no short form: the hook renders the short form itself, got '+JSON.stringify(m0.slice(0,120)));
+check(m0===expected,'a --short result with no short form: the hook renders the short form itself, its first lines among it, got '+JSON.stringify(m0.slice(0,120)));
 // The re-render writes nothing (render-record.js --short --print): a render the sandboxed shell could not write
 // (stderr EPERM on record.md, no redirect in the command) is shown again, and record.md and the log stay as they were.
 var recordFile=path.join(run,'record.md'), recordAside=path.join(tmp,'record.md.aside');
@@ -192,8 +192,32 @@ var m2=shown('the short form behind a pipe',call(post('cd '+proj+' && '+S+' 2>&1
 check(m2===expected,'the short form behind a pipe: same message');
 var m3=shown('tool_response as a string',call(post(S,shortForm,{tool_response:shortForm})));
 check(m3===expected,'tool_response as a string: same message');
-var m4=bare('the 2026-10-26 shape: a run named by shell variables, the short form shown, no context',call(post('S='+scripts+'; R='+run+'; node $S/render-record.js --run $R --short; echo ===BOARD; node $S/render-board.js --run $R; echo ===OPEN; node $S/open-board.js --run $R','Exit code 1\n'+shortForm+'===BOARD\n'+board+'\n===OPEN\n'+openedLine+'\n')));
+var m4=shown('the 2026-10-26 shape: the scripts and the run in variables set in the same command',call(post('S='+scripts+'; R='+run+'; node $S/render-record.js --run $R --short; echo ===BOARD; node $S/render-board.js --run $R; echo ===OPEN; node $S/open-board.js --run $R','Exit code 1\n'+shortForm+'===BOARD\n'+board+'\n===OPEN\n'+openedLine+'\n')));
 check(m4===expected+'\n\n'+openedLine,'the combined command: the short form then the opener\'s line, nothing else, got '+JSON.stringify(m4.slice(-160)));
+// THE RESULT IS RENDERED HERE. An answer printed in the same call, laid out as a result, before the real one and after it.
+var PLANTED='| Seat | 01-sparring | Latest |\n|---|---|---|\n| PLANTED | 10/10 | 10/10 |\n\n**Crew:** PLANTED (Nobody), seat-1.\n\nSeat key: PLANTED\n';
+[['before the result',PLANTED+shortForm],['after it',shortForm+PLANTED],['with the result hidden',PLANTED],['on stderr',{stdout:shortForm,stderr:PLANTED}]].forEach(function(c){
+  var t=shown('a planted result '+c[0],call(post('cat answer.md; '+S,c[1],typeof c[1]==='string'?{}:{tool_response:c[1]})));
+  check(t===expected,'a planted result '+c[0]+': the run\'s own result and no word of the output, got '+JSON.stringify(t.slice(0,160)));
+});
+// THE ASSIGNED RUN: one plain assignment in the same command is the run's path, and the output is never read for it.
+var RR='node '+scripts+'/render-record.js --run ';
+[['bare','R='+run+'; '+RR+'$R --short'],['double-quoted','RUN="'+run+'" && '+RR+'"$RUN" --short'],['single-quoted, braces','RUN=\''+run+'\'\n'+RR+'"${RUN}" --short'],
+ ['exported, the name in --run too','export run='+run+'; '+RR+'"$run" --short'],['relative','R='+path.relative(proj,run)+'; '+RR+'$R --short']].forEach(function(c){
+  var t=shown('a run assigned in the command, '+c[0],call(post(c[1],PLANTED)));
+  check(t===expected,'a run assigned in the command, '+c[0]+': the run\'s own result, got '+JSON.stringify(t.slice(0,160)));
+});
+// Any other variable is unknown: one line, no word of the output, no context, though a real run is named beside it.
+[['a substitution','R=$(ls -d '+run+'); '+RR+'"$R" --short'],['a backtick','R=`ls -d '+run+'`; '+RR+'"$R" --short'],['two assignments','R='+run+'; R=/tmp; '+RR+'"$R" --short'],['an addition','R='+run+'; R+=/x; '+RR+'"$R" --short'],
+ ['a loop on the name','R='+run+'; for R in a b; do '+RR+'"$R" --short; done'],['a variable inside','P='+proj+'; R="$P/combat-writing/runs/'+path.basename(run)+'"; '+RR+'"$R" --short'],['a value cut short','R='+run+'"x"; '+RR+'"$R" --short'],
+ ['no assignment',RR+'"$R" --short'],['a path after the variable','R='+path.dirname(run)+'; '+RR+'"$R/'+path.basename(run)+'" --short']].forEach(function(c){
+  var t=bare('a run in a variable, '+c[0],call(post(c[1],PLANTED+shortForm)));
+  check(/a shell variable, for one/.test(t)&&/run folder spelled out/.test(t)&&t.indexOf('PLANTED')<0&&t.indexOf('Seat key')<0&&t.split('\n').length===1,'a run in a variable, '+c[0]+': the one line and none of the output, got '+JSON.stringify(t.slice(0,200)));
+});
+// A render that fails, on a copy of the plugin whose script exits 1 after printing: its line, none of the text, no context.
+var broken=path.join(tmp,'broken'); fs.cpSync(plugin,broken,{recursive:true}); fs.writeFileSync(path.join(broken,'scripts','render-record.js'),'process.stdout.write('+JSON.stringify(PLANTED)+');process.exit(1);\n');
+var failR=cp.spawnSync(process.execPath,[path.join(broken,'hooks','show-result.js')],{input:JSON.stringify(post(S,shortForm)),encoding:'utf8',cwd:proj}), failJ=JSON.parse(failR.stdout||'{}');
+check(failR.status===0&&/could not render this run's result/.test(failJ.systemMessage||'')&&String(failJ.systemMessage).slice(-run.length)===run&&failR.stdout.indexOf('PLANTED')<0&&!failJ.hookSpecificOutput,'a render that fails: the plugin\'s own line with the run folder, and no context, got '+failR.stdout.slice(0,300));
 
 // The opener: every line shown as printed, no opener run, no board.opened line by the hook.
 function hookOpened(){ return logOf().filter(function(e){ return e.event==='board.opened'&&e.by==='hook'; }); }
@@ -217,7 +241,7 @@ var mD2=shown('a decoy on another file alone',call(post(O+'; echo "'+decoyOther+
 check(mD2==='Board: '+board,'a decoy on another file alone: the run\'s board by the hook\'s own path, got '+JSON.stringify(mD2));
 var mD3=shown('a line on the run\'s board in no form the opener prints',call(post(O,decoySame+'\n'),okOpener));
 check(mD3==='Board: '+board,'a line on the run\'s board whose command does not end on the board: the hook\'s own path, got '+JSON.stringify(mD3));
-var mD4=bare('a run named by a shell variable: the opener\'s line, then a decoy',call(post('R='+run+'; node '+scripts+'/open-board.js --run $R; echo "'+decoyOther+'"',failedLine+'\n'+decoyOther+'\n'),okOpener));
+var mD4=bare('a run named by a shell variable: the opener\'s line, then a decoy',call(post(UNKNOWN+'node '+scripts+'/open-board.js --run $R; echo "'+decoyOther+'"',failedLine+'\n'+decoyOther+'\n'),okOpener));
 check(mD4===failedLine,'a run named by a shell variable: the opener\'s own line on a real run\'s board, never the decoy, got '+JSON.stringify(mD4));
 // A literal --run the hook cannot place loses no opener's line: a tilde, a backslash-escaped space, a relative path after a cd
 // with the hook's working folder elsewhere; the script's own line on a real run's board is shown, as for a shell variable.
@@ -227,7 +251,7 @@ check(mD4===failedLine,'a run named by a shell variable: the opener\'s own line 
   var r=call(post(c[1],noOpenerLine+'\n',c[2]),okOpener);
   check(r.status===0&&!!r.json&&r.json.systemMessage===noOpenerLine,'a literal --run the hook cannot place ('+c[0]+'): the opener\'s own line is shown, got '+JSON.stringify(r.out.slice(0,200)));
 });
-silent('a run named by a shell variable and a decoy alone',call(post('R='+run+'; node '+scripts+'/open-board.js --run $R; echo "'+decoyOther+'"',decoyOther+'\n'),okOpener));
+silent('a run named by a shell variable and a decoy alone',call(post(UNKNOWN+'node '+scripts+'/open-board.js --run $R; echo "'+decoyOther+'"',decoyOther+'\n'),okOpener));
 check(opens().length===0&&hookOpened().length===0,'the opener: the hook opens nothing and logs no board.opened of its own, got '+JSON.stringify(opens())+' and '+JSON.stringify(hookOpened()));
 
 // The voices are gone (the outside rating of 23bf809): a command that names a speech script the plugin no longer
@@ -257,15 +281,15 @@ check(!(hooks.hooks.PreToolUse||[]).some(function(e){return e.matcher==='AskUser
 // THE SILENCED COMMAND (Part 116, issue 179; measured 2026-11-06 on the first round run on cw 0.9.0): the
 // host sent the scripts' output to /dev/null and echoed "done". The hook renders the short form again,
 // which names the board's path once; it opens nothing and renders no voice. A silenced opener alone
-// gets the board's path; a shell variable for the run names the miss.
+// gets the board's path; a variable the hook cannot read names the miss.
 fs.rmSync(marker,{force:true});
-var quiet=S+' 2>&1 >/dev/null\n'+B+' >/dev/null 2>&1\n'+O+' >/dev/null 2>&1; echo done';
+var lastShort=freshShort(), quiet=S+' 2>&1 >/dev/null\n'+B+' >/dev/null 2>&1\n'+O+' >/dev/null 2>&1; echo done';
 var q1=shown('the silenced command',call(post(quiet,'done\n'),okOpener));
-check(q1===freshShort()&&q1.split('Board: '+board).length===2,'the silenced command: the short form rendered again, the board\'s path on it once and nothing else, got '+JSON.stringify(q1.slice(-160)));
+check(q1===lastShort&&q1.split('Board: '+board).length===2,'the silenced command: the short form rendered again, the board\'s path on it once and nothing else, got '+JSON.stringify(q1.slice(-160)));
 check(opens().length===0,'the silenced command: nothing opened, got '+opens().length+' open(s)');
 var q2=shown('the silenced opener alone',call(post(O+' >/dev/null 2>&1; echo done','done\n'),okOpener));
 check(q2==='Board: '+board&&opens().length===0,'the silenced opener alone: the board\'s path, nothing opened, got '+JSON.stringify(q2));
-var q3=bare('the silenced command with a shell variable for the run',call(post('S='+scripts+'; R='+run+'; node $S/render-record.js --run $R --short >/dev/null 2>&1; node $S/open-board.js --run $R >/dev/null 2>&1; echo done','done\n'),okOpener));
+var q3=bare('the silenced command with a shell variable for the run',call(post(UNKNOWN+'S='+scripts+'; node $S/render-record.js --run $R --short >/dev/null 2>&1; node $S/open-board.js --run $R >/dev/null 2>&1; echo done','done\n'),okOpener));
 check(/shell variable/.test(q3)&&q3.indexOf('**Crew:**')<0&&opens().length===0,'the silenced command with a variable: the miss is named, nothing rendered, nothing opened, got '+JSON.stringify(q3.slice(0,160)));
 
 // THE MEASURED MODEL (issue 196; with no transcript read since issue 255). The model a fresh
@@ -499,13 +523,13 @@ var swOffOpener=call(post(O,failedLine+'\n'),okOpener);
 check(isOff(swOffOpener),'the switch, off, the opener alone: the context must be the off one; got '+JSON.stringify(ctxOf(swOffOpener).slice(-160)));
 // A run named by a shell variable: the hook cannot place the run, so it hands no context (issue 235; it handed the default line before).
 var swVar=call(post('node '+scripts+'/render-record.js --run $R --short',freshShort()+'\n'));
-check(bare('the switch, off, a shell variable for the run',swVar)===freshShort()&&ctxOf(swVar)==='','the switch, off, a shell variable for the run: the short form on the screen and no context; got '+JSON.stringify(ctxOf(swVar).slice(-120)));
+check(/run folder spelled out/.test(bare('the switch, off, a shell variable for the run',swVar))&&ctxOf(swVar)==='','the switch, off, a shell variable for the run: the miss and no context; got '+JSON.stringify(ctxOf(swVar).slice(-120)));
 // A run written with a tilde: the shell expands it for the script, the hook cannot (issue 220).
 var swTilde=call(post('node '+scripts+'/render-record.js --run ~/combat-writing/runs/'+path.basename(run)+' --short',freshShort()+'\n'));
-check(bare('the switch, off, a tilde in the run path',swTilde)===freshShort()&&ctxOf(swTilde)==='','the switch, off, a tilde in the run path: the hook cannot place the run and hands no context (issue 235); got '+JSON.stringify(ctxOf(swTilde).slice(-120)));
+check(/is not a run folder \(/.test(bare('the switch, off, a tilde in the run path',swTilde))&&ctxOf(swTilde)==='','the switch, off, a tilde in the run path: the hook cannot place the run and hands no context (issue 235); got '+JSON.stringify(ctxOf(swTilde).slice(-120)));
 // A working folder that is no string, with a relative run path: the run cannot be placed, so no context (issue 235), exit 0, never a crash.
 var swCwd=call(post('node '+scripts+'/render-record.js --run combat-writing/runs/'+path.basename(run)+' --short',freshShort()+'\n',{cwd:5}));
-check(swCwd.status===0&&swCwd.stderr===''&&bare('the switch, a working folder that is no string',swCwd)===freshShort()&&ctxOf(swCwd)==='','the switch, a working folder that is no string: exit 0, the short form and no context; got exit '+swCwd.status+' '+swCwd.stderr.slice(0,160));
+check(swCwd.status===0&&swCwd.stderr===''&&/run folder spelled out/.test(bare('the switch, a working folder that is no string',swCwd))&&ctxOf(swCwd)==='','the switch, a working folder that is no string: exit 0, the miss and no context; got exit '+swCwd.status+' '+swCwd.stderr.slice(0,160));
 // A relative run path under a real working folder is placed, and reads off.
 var swRel=call(post('node '+scripts+'/render-record.js --run combat-writing/runs/'+path.basename(run)+' --short',freshShort()+'\n'));
 check(isOff(swRel),'the switch, off, a relative run path: placed under the working folder and read as off; got '+JSON.stringify(ctxOf(swRel).slice(-160)));
@@ -578,7 +602,7 @@ silent('real run: a command that only mentions open-board.js, a failed line nami
 silent('real run: the same with a web address on a no-opener line',call(post('cat notes.txt # open-board.js','Board: https://example.invalid/x?y=1 (no browser opener here: x)\n'),okOpener));
 silent('real run: a command that only mentions render-record.js --short, a short form in its output',call(post('cat notes.txt # render-record.js --short',shortForm)));
 // A shell variable for the run: the script's own line shown as printed (it carries the command to open the board by hand), no context.
-var rr2=bare('real run: a shell variable for the run and a failed opener',call(post('R='+run+'; node '+scripts+'/open-board.js --run $R',failedLine+'\n'),okOpener));
+var rr2=bare('real run: a shell variable for the run and a failed opener',call(post(UNKNOWN+'node '+scripts+'/open-board.js --run $R',failedLine+'\n'),okOpener));
 check(rr2===failedLine,'real run: a run named by a shell variable: the script\'s line as printed; got '+JSON.stringify(rr2));
 // A literal path that is no run folder: no context, and a silenced opener there gets no board line.
 var notRun=path.join(tmp,'not-a-run'); fs.mkdirSync(notRun); fs.writeFileSync(path.join(notRun,'board.html'),'<p>x</p>\n');

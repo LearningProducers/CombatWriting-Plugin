@@ -53,7 +53,8 @@ var failures=[], passes=0, facts=[];
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
 function tilde(p){ var h=os.homedir(); return p&&p.indexOf(h)===0?'~'+p.slice(h.length):p; }
 
-var entry=JSON.parse(fs.readFileSync(path.join(pluginSrc,'hooks','hooks.json'),'utf8')).hooks.SessionStart;
+var entry=JSON.parse(fs.readFileSync(path.join(pluginSrc,'hooks','hooks.json'),'utf8')).hooks.SessionStart||[];
+if(entry.length!==1||!entry[0].hooks||!/session-start\.js/.test((entry[0].hooks[0]||{}).command)){ console.log('FAIL hooks.json carries no single SessionStart entry running session-start.js, so there is nothing to load: '+JSON.stringify(entry)); process.exit(1); }
 var command=entry[0].hooks[0].command;
 if(/CLAUDE_PLUGIN_DATA/.test(command)){ console.log('FAIL the SessionStart command in hooks.json names CLAUDE_PLUGIN_DATA, so a pass would prove nothing about the environment: '+command); process.exit(1); }
 

@@ -96,7 +96,7 @@ Held by: `tests/attribution_check.js`
 
 Id: KL-command
 
-The hook that shows a result does not parse the shell command. A command that only quotes the plugin's own full path with a `--run` value, as a commit message can, may still bring up a Combat Writing message. A call written with both the scripts' folder and the run in shell variables set elsewhere shows nothing. The result is read from the call's output up to its first seat key line, so a text laid out as a result and printed ahead of the real one is shown in its place.
+The hook that shows a result does not parse the shell command. A command that only quotes the plugin's own full path with a `--run` value, as a commit message can, may still bring up a Combat Writing message. The hook renders the result from the run folder the call names, never from the call's output, so a call that holds the folder in a variable shows it only when the same call sets that variable once, to a plain path. With any other variable, a `$(...)` or a loop, one line asks for the call again with the folder written in full; with the scripts' folder in such a variable too, nothing is shown. The opener's line is the one line still taken from the output: a line in the opener's own form that names the run's board is shown as printed, whoever printed it.
 
 Held by: `tests/hook_command_check.js`
 

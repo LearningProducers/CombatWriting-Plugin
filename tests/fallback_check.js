@@ -103,7 +103,7 @@ check(lib.seatStart(s1[1])==='named'&&lib.seatStart({id:'seat-2',model:s1[1].mod
 var when1=lib.whenUtc(e1.ts||new Date().toISOString());
 check(/^\d{4}-\d\d-\d\d \d\d:\d\d UTC$/.test(when1),'the when is UTC to the minute, got '+when1);
 var W1='seat-2 fell back from Test Model B to Test Model C at '+when1+': the tool does not offer Test Model B.';
-check(f1.stdout==='Fallback recorded: '+W1+' Start seat-2 again and pass Test Model C as the agent tool\'s model choice.\n','--to a model: the printed line, got '+JSON.stringify(f1.stdout));
+check(f1.stdout==='Fallback recorded: '+W1+' Build seat-2\'s packet again, then start it with Test Model C as the agent tool\'s model choice.\n','--to a model: the printed line, got '+JSON.stringify(f1.stdout));
 var ML1='Not on this session\'s model ('+SM+'): seat-2 on Test Model C. '+W1;
 check(lib.modelsLine(s1,logOf(run))===ML1,'modelsLine after a fallback to a model: both sentences, got '+lib.modelsLine(s1,logOf(run)));
 passes('after a fallback to a model, the start with a model',startCall('seat-2','another-choice-string'));
@@ -118,7 +118,7 @@ var s2=seatsOf(run);
 check(s2[1].model===SM&&s2[1].start==='session'&&/^fell back from Test Model C /.test(src(s2[1]))&&src(s2[1]).indexOf(String(lib.SOURCE_SESSION))>0&&!/model named at start/.test(src(s2[1])),'--to session: the record is rewritten (the session\'s model, start session, the session wording), got '+JSON.stringify(s2[1]));
 check(lib.seatStart({id:'seat-2',model:SM,source:src(s2[1])})==='session','--to session: lib.seatStart reads the source note as session without the start field');
 var W2='seat-2 fell back from Test Model C to '+SM+' at '+lib.whenUtc(e2.ts||new Date().toISOString())+': a usage limit was hit.';
-check(f2.stdout==='Fallback recorded: '+W2+' Start seat-2 again with no model choice.\n','--to session: the printed line, got '+JSON.stringify(f2.stdout));
+check(f2.stdout==='Fallback recorded: '+W2+' Build seat-2\'s packet again, then start it with no model choice.\n','--to session: the printed line, got '+JSON.stringify(f2.stdout));
 check(lib.modelsLine(s2,logOf(run))===W2,'modelsLine: a fallback is named when every fresh reader is on the session\'s model, the latest alone, got '+lib.modelsLine(s2,logOf(run)));
 passes('after a fallback to the session\'s model, the start with no model',startCall('seat-2'));
 refuses('after a fallback to the session\'s model, the start with a model',startCall('seat-2','a-choice-string'),/seat-2's record says it runs on the session's own model; start seat-2 again with no model choice/);
