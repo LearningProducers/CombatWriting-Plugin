@@ -657,6 +657,8 @@ The cards. While the final round is the run's last, each card shows that reader'
 
 The Next line gives at most three choices in plain words, the one that fits the moment first, then `/cw:help all`. The moments (`lib.nextMoment`): a changed draft after a round; the final reads once a changed draft was read; shipped once both final reads stand on it, and the changed draft still first when a reader's red-flag read found one (step 14 asks for the adjustments before the piece goes out); a read once a draft was added that no round read; the result once the newest draft has shipped. The board's foot shows the same three in the same order, and debate after them. What left the line, and stands in the guide that `/cw:help all` prints: `n:`, `sn:`, `sfq:`, `seat-2:`, `rerate`, debate, and the note that a one-seat crew has nothing to share. The Next line no longer shows `rerate`; the guide does. The separate line "When it is out" left the result; shipped is now a choice on the Next line.
 
+A card's headline passes over a line that is only a heading and never stops inside a quotation; the board's Next items are plain text; the README says how a changed draft is rated again. `tests/headline_check.js` holds the headline.
+
 The checker's line. An answer that fails its check says what comes next: "the answer ran too long, so this reader is being asked again for a shorter one". The reason, with its target, stands in the JSON line under it, where the retry takes it, and in the log. RULINGS.md, "The packet and the run", carries the dated bracket.
 
 The listing README is written for a person who does not program: what it is, the first run, the changed draft, the final reads, shipped, and what a round cost when measured. Its picture is this version's board.
