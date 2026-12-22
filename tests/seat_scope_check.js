@@ -85,7 +85,7 @@
 //     the folder looked in, the `claude --version` step and the issues address; the source
 //     holds that version once.
 //   - The deny output is one JSON line in the documented shape, exit 0; the hook writes nothing
-//     in the run or the project, and in the data folder its records alone; it reads one
+//     in the project, one line in the run's log for a packet another reader took, and in the data folder its records alone; it reads one
 //     environment variable, CLAUDE_PLUGIN_DATA; hooks.json carries the PreToolUse entry matched to the seat's two tools and the agent tool's two names (issue 255) and a short timeout.
 //   - The fence's failures (issue 239, and the crew decision on the outside rating of 23bf809): the
 //     entry carries no onFailure, so a hook that cannot start or times out lets the call through
@@ -357,10 +357,40 @@ allowed('sent back: the new seat reads the answer file first and is placed by it
 allowed('sent back: the new seat rewrites the answer file',C('Write',answer));
 allowed('sent back: the new seat reads the packet',C('Read',packet));
 allowed('sent back: the first seat keeps its record',A('Read',packet));
-// THE FIRST CALL NAMES THE OTHER'S PACKET (issue 261). A reader with no record takes whichever
-// waiting start its first call names; the hook is handed nothing at the start that a reader's own
-// call carries (measured: the start has no agent id, and the reader's calls carry no id of the
-// start), so it cannot bind the two any other way. What both readers get when the first one
+// THE START'S RESULT PLACES THE READER. The host hands the hook after a start the task and the reader's id
+// together, before the reader's first call when the start is in the background: the reader is on its own record by then, and
+// one that asks for the other's packet is refused it. Where that result comes after the reader's calls (a start in the
+// foreground), the run's log says whose packet another reader took.
+function after(session,agent,pk,an,extra,env){
+  var input=Object.assign({session_id:session,cwd:proj,hook_event_name:'PostToolUse',tool_name:'Agent',tool_input:{description:'a seat reads',prompt:taskText(pk,an),subagent_type:'cw:seat'},tool_response:{status:'async_launched',agentId:agent,resolvedModel:'test-model-1'}},extra||{});
+  return shaped(cp.spawnSync(process.execPath,[hook],{input:JSON.stringify(input),encoding:'utf8',cwd:proj,env:hookEnv(env),timeout:20000}));
+}
+function crossings(){ return fs.readFileSync(path.join(run,'log.jsonl'),'utf8').split('\n').filter(function(l){ return l.indexOf('"seat.crossed"')>0; }).map(function(l){ var e=JSON.parse(l); return [e.seat,e.round,e.read].join(' '); }); }
+var told='sess-told', TX=as(told,'toldX'), TY=as(told,'toldY');
+start(taskText(packet,answer),'m',{session_id:told}); start(taskText(packet2,answer2),undefined,{session_id:told});
+allowed('placed by the start\'s result: the hook after it is silent, seat-1',after(told,'toldX',packet,answer));
+allowed('placed by the start\'s result: the hook after it is silent, seat-2',after(told,'toldY',packet2,answer2));
+check(placedSeats(told).join(',')==='agent-toldX.json,agent-toldY.json'&&waiting(told).length===0&&strays(told).length===0,'placed by the start\'s result: both readers must be on record before a call of theirs, got '+JSON.stringify(kept(told,/./)));
+denied('placed by the start\'s result: seat-1\'s reader that asks first for seat-2\'s packet is refused it',TX('Read',packet2),OWN);
+denied('placed by the start\'s result: it cannot write seat-2\'s answer file',TX('Write',answer2),/writes only its own answer file, /);
+allowed('placed by the start\'s result: it reads its own packet',TX('Read',packet)); allowed('placed by the start\'s result: it writes its own answer',TX('Write',answer));
+allowed('placed by the start\'s result: seat-2\'s reader reads its own packet',TY('Read',packet2));
+allowed('placed by the start\'s result: the same result again changes nothing',after(told,'toldX',packet,answer));
+check(crossings().length===0&&placedSeats(told).length===2,'placed by the start\'s result: no crossing is logged where there is none, got '+JSON.stringify(crossings()));
+var late='sess-late-told', LX=as(late,'lateX');
+start(taskText(packet,answer),'m',{session_id:late}); start(taskText(packet2,answer2),undefined,{session_id:late});
+allowed('a result that comes late: seat-1\'s reader has taken seat-2\'s packet',LX('Read',packet2));
+allowed('a result that comes late: the hook after it is silent',after(late,'lateX',packet,answer,{tool_response:{status:'completed',agentId:'lateX',resolvedModel:'test-model-1'}}));
+check(crossings().join('|')==='seat-2 01-sparring answer','a result that comes late: the log must say another reader took seat-2\'s packet, got '+JSON.stringify(crossings()));
+[['an id of another shape',{tool_response:{agentId:'../x',resolvedModel:'m'}}],['no id',{tool_response:{resolvedModel:'m'}}],['no session',{session_id:'../s'}],['another agent',{tool_input:{subagent_type:'Explore',prompt:taskText(packet,answer)}}]].forEach(function(c){
+  var s='sess-odd'; start(taskText(packet,answer),'m',{session_id:s});
+  allowed('a start\'s result with '+c[0]+': silence',after(s,'odd',packet,answer,c[1]));
+  check(placedSeats(s).length===0&&strays(s).length===0,'a start\'s result with '+c[0]+' must place nobody, got '+JSON.stringify(kept(s,/./)));
+});
+allowed('a start\'s result with no data folder: silence',after(told,'toldZ',packet,answer,{},{}));
+
+// THE FIRST CALL NAMES THE OTHER'S PACKET (issue 261), where no start's result came first. A reader with no record takes
+// whichever waiting start its first call names. What both readers get when the first one
 // names the other's packet: the first is held to that packet and that answer file and to nothing
 // of the seat it was started for; the second finds its own start taken and is refused it, and
 // may take the one start left, the first reader's. No reader is ever on two records, no packet
@@ -370,7 +400,7 @@ var cross='sess-cross', X=as(cross,'seatX'), Y=as(cross,'seatY');
 allowed('crossed: the start of seat-1',start(taskText(packet,answer),'m',{session_id:cross}));
 allowed('crossed: the start of seat-2',start(taskText(packet2,answer2),undefined,{session_id:cross}));
 allowed('crossed: the reader started for seat-1 names seat-2\'s packet first, and takes that start',X('Read',packet2));
-check(/^Id: KL-start$/m.test(fs.readFileSync(path.join(__dirname,'..','docs','known-limits.md'),'utf8')),'docs/known-limits.md must name KL-start while a reader takes the start whose file it asks for first');
+check(/^Id: KL-start$/m.test(fs.readFileSync(path.join(__dirname,'..','docs','known-limits.md'),'utf8')),'docs/known-limits.md must name KL-start while a reader started in the foreground takes the start whose file it asks for first');
 denied('crossed: that reader, placed on seat-2, is refused seat-1\'s packet, the one it was started for',X('Read',packet),OWN);
 denied('crossed: that reader is refused seat-1\'s answer file',X('Write',answer),/writes only its own answer file, /);
 allowed('crossed: that reader writes seat-2\'s answer file, the answer of the packet it read',X('Write',answer2));
@@ -751,7 +781,8 @@ if(Array.isArray(liveArgs)){
 
 var src=fs.readFileSync(hook,'utf8'), code=src.replace(/\/\/[^\n]*/g,'');
 check(src.split('\n')[0]==='// SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0','seat-scope.js: no Shield header on line 1');
-check(!/appendFileSync|child_process|\bfetch\(|https?:\/\/|process\.argv/.test(code),'seat-scope.js: must spawn nothing, fetch nothing and read no argument');
+check(!/child_process|\bfetch\(|https?:\/\/|process\.argv/.test(code),'seat-scope.js: must spawn nothing, fetch nothing and read no argument');
+check((code.match(/appendFileSync\([^;]*;/g)||[]).length===1&&/appendFileSync\(log,JSON\.stringify\(\{ts:[^;]*event:'seat\.crossed'/.test(code),'seat-scope.js: the one line it adds to a file is seat.crossed, in the run\'s log');
 check((code.match(/process\.env\.?[A-Za-z_\[]*/g)||[]).join(',')==='process.env.CLAUDE_PLUGIN_DATA','seat-scope.js: reads one environment variable, CLAUDE_PLUGIN_DATA, once: '+(code.match(/process\.env\.?[A-Za-z_\[]*/g)||[]).join(','));
 check((code.match(/require\('[^']+'\)/g)||[]).join(',')==="require('fs'),require('path')",'seat-scope.js: requires fs and path alone');
 // THE SENTENCES A FRESH READ CORRECTED. Each said more than the code does, in a comment, a

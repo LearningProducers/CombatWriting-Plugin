@@ -598,3 +598,21 @@ Measured on Claude Code 2.1.355: a session with `claude -p` declares the form di
 Not run: the dialog on a real screen, over Remote Control or on a phone; a real provider.
 
 Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 194 — a reader is placed on its own packet by the result of its start (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, the limit KL-start.
+
+What was wrong. The fence tied a reader to a packet by the first file it asked for. Of two readers started together, one that asked for the other's packet got it, wrote that seat's answer, and the record gave the answer to the wrong model with no word about it.
+
+Measured on Claude Code 2.1.355, two real starts at once, a local server in place of the model. The order of the calls alone never crosses two readers: one must ask for a file its task does not name. The result of a start carries the reader's id beside its task. In the background it came 40 ms or more before the reader's first call, with a model that answers at once; in the foreground it comes when the reader has ended.
+
+What is built. `hooks/seat-scope.js` also runs after a start and puts the reader on its own packet's record. A reader that had taken another's packet by then is one line in the run's log, `seat.crossed`, and `lib.measuredFor` names no model for that answer. The same six cases on the real host: a crossed background start is refused, a crossed foreground start is said.
+
+What it costs: one more Node process after each start of an agent. The result hook is as it was.
+
+What is left. KL-start, for a foreground start alone. KL-consent is new: a yes written into the log by hand is believed.
+
+`tests/seat_scope_check.js`, `attribution_check.js` and `send_question_check.js` hold it. Three checks from the second reader join `packet_check.js`.
+
+Status: built on 2026-12-22, not pushed.

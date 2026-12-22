@@ -249,6 +249,17 @@ check(lib.measuredFor(u2,R1,second(u2),null).state==='none','a round an older ve
 var u3=newRun(); fs.writeFileSync(path.join(tmp,'q1.txt'),'Is it short?'); fs.writeFileSync(path.join(tmp,'q2.txt'),'Is it true?');
 packet(u3,R1,'seat-2',['--question','q1.txt']); start(u3,R1,'seat-2','beta','beta'); answer(u3,R1,'seat-2','Short.\n'); aged(u3); packet(u3,R1,'seat-2',['--question','q2.txt']); recheck(u3,R1,'seat-2');
 check(lib.askedOf(u3,R1,'seat-2',lib.readLog(u3)).question==='Is it short?','a round an older version began: the question shown is the one the answer was given to, got '+JSON.stringify(lib.askedOf(u3,R1,'seat-2',lib.readLog(u3))));
+// Another reader took this seat's packet (seat.crossed, hooks/seat-scope.js): who wrote the answer is said not to be known,
+// whichever of the two lines came first, and the next start's answer is measured again.
+function crossed(run){ fs.appendFileSync(path.join(run,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'seat.crossed',seat:'seat-2',round:R1,read:'answer',by:'hook'})+'\n'); }
+[true,false].forEach(function(first){
+  var c=newRun(); packet(c,R1,'seat-2'); if(first)crossed(c); start(c,R1,'seat-2','beta','beta'); if(!first)crossed(c);
+  var line=answer(c,R1,'seat-2','Short.\n'), w=lib.writerOf(c,R1,second(c),null,lib.readLog(c));
+  check(/another seat's reader took this packet, so which model wrote the answer is not known, and beta is the name as recorded\./.test(line)&&w.known===false,'a packet another reader took, the crossing logged '+(first?'before':'after')+' the start: the result must say the writer is not known, got '+line);
+  check(record(c).indexOf('another seat\'s reader took this packet')>0&&board(c).indexOf(lib.escapeHtml('another seat\'s reader took this packet'))>0,'KL-start: a packet another reader took: the record and the board say it too');
+  start(c,R1,'seat-2','beta','beta');
+  check(!/not known/.test(answer(c,R1,'seat-2','Written again.\n')),'a packet another reader took: the next start of the seat is measured as any other');
+});
 var z=newRun(); packet(z,R1,'seat-2'); start(z,R1,'seat-2','beta','beta'); answer(z,R1,'seat-2',LONG); start(z,R1,'seat-2','a name that is no id','beta');
 check(answer(z,R1,'seat-2','A short answer.\n').indexOf(none('seat-2'))>0,'a replacement no model was reported for: the answer is not the first model\'s, and the line says it is not known');
 

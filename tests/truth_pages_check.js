@@ -174,7 +174,7 @@ var WIDE=[
   WIDE.forEach(function(w){ check(!w[0].test(p[1]),p[0]+': '+w[1]); });
 });
 // Issue 270: the root README was cut to a short page; the sentence stands on the map page, in the fence's own table.
-check(/A reader's first call that names its packet or its answer file binds it to that start's record; until then the hook trusts the reader to name its own among the starts still waiting in its session\./.test(mapPage),'docs/plugin-map.md: must say a fresh reader\'s first call names its packet or its answer file and binds it to that start\'s record');
+check(/The result of the start names the reader and its task, and binds the reader to that start's record\.[^|]*Until it comes, a reader's first call that names its packet or its answer file binds it to that start's record\./.test(mapPage),'docs/plugin-map.md: must say the result of the start binds a fresh reader to that start\'s record, and until it comes the reader\'s first call that names its packet or its answer file');
 check(/plain HTTP/.test(crewReadme),PLUGINS[1]+'/README.md: "over HTTPS" must name the exception, the local Ollama seat over plain HTTP');
 check(/temporary folder/.test(rootReadme)&&/data folder/.test(rootReadme),'README.md: what the plugin writes must name the data folder, the one place outside the project, and say what becomes of the temporary folder');
 
@@ -493,7 +493,7 @@ check(read(PLUGINS[0]+'/skills/combat-writing/SKILL.md').split('the fresh reader
 // THE COMMANDS (the outside rating of 23bf809, rule B): each hook command is one plain node line on the plugin's own
 // script, with no filter, no other program and no onFailure. The sed filter, the grep road and their pages went with it.
 var allCmds=[]; Object.keys(hooksDecl).forEach(function(ev){ (hooksDecl[ev]||[]).forEach(function(en){ (en.hooks||[]).forEach(function(h){ allCmds.push(h); }); }); });
-check(allCmds.length===5&&allCmds.every(function(h){ return /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/[a-z-]+\.js"$/.test(String(h.command))&&h.onFailure===undefined; }),'the test\'s own ground: each of the five hook commands is one plain node line on a script under hooks/, with no onFailure; found '+JSON.stringify(allCmds.map(function(h){ return h.command; })));
+check(allCmds.length===6&&allCmds.every(function(h){ return /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/[a-z-]+\.js"$/.test(String(h.command))&&h.onFailure===undefined; }),'the test\'s own ground: each of the six hook commands is one plain node line on a script under hooks/, with no onFailure; found '+JSON.stringify(allCmds.map(function(h){ return h.command; })));
 var cmdRow=row(read('docs/directory-checklist.md'),/^\| Hook and MCP commands with full `\$\{CLAUDE_PLUGIN_ROOT\}` paths /), noNodeRow=row(read('docs/directory-checklist.md'),/^\| No launchers, installs, other variables, substitutions or calls to other files in scripts /);
 check(/^pass\b/.test(result(cmdRow))&&/each exactly `node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/<file>\.js"` and nothing else/.test(cmdRow)&&/No entry carries `onFailure`/.test(cmdRow),'docs/directory-checklist.md: the row on hook commands must read pass, name the one plain node command and say no entry carries onFailure');
 check(/carries no `onFailure`/.test(noNodeRow)&&!/no-node\.json|`grep`|`sed`/.test(noNodeRow),'docs/directory-checklist.md: the row on scripts that hooks run must say the fence carries no onFailure and name no grep, sed or no-node.json');

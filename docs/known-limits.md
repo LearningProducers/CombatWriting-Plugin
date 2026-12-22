@@ -76,13 +76,21 @@ Two shapes go the other way. `rate` after a path (`letter.md rate`, `cold letter
 
 Held by: `tests/rate_word_check.js`
 
-### Two readers started together are told apart by what they ask for
+### A reader started in the foreground can take another's packet
 
 Id: KL-start
 
-The host tells one hook which packet a reader is started on, and another hook which reader is calling, and never both at once. So a reader is tied to its packet by the first file it asks for (`hooks/seat-scope.js`). When two readers wait and one asks first for the other's packet, it takes that packet and writes that seat's answer. The model said beside an answer is the one its packet was started with, so in that case it is the other reader's. No code tells the two apart.
+Claude Code hands the fence a reader's id and its task together only in the result of the start. For a start in the background that comes before the reader's first call, and the reader is held to its own packet from then on (`hooks/seat-scope.js`; measured on the real host). For a start in the foreground it comes when the reader has ended. Until it comes, a reader is tied to a packet by the first file it asks for, so one that asks for a file its task does not name can write another seat's answer. The order of the calls alone never does this. When it happens, the result, the record, the board and the next packet say that which model wrote the answer is not known.
 
-Held by: `tests/seat_scope_check.js`
+Held by: `tests/seat_scope_check.js` `tests/attribution_check.js`
+
+### The yes to an outside model is a line in the run's log
+
+Id: KL-consent
+
+The add-on sends a draft to an outside company only when the run's log holds the person's yes for that company. Claude Code shows the question and hands the choice to the add-on, so the model that runs the command cannot answer it. That model can write files in the project all the same: one that wrote the yes into `log.jsonl` by hand would be believed. The wall stops a mistake. It does not stop a host that forges the log.
+
+Held by: `tests/send_question_check.js`
 
 ### A short name is taken as its id's
 

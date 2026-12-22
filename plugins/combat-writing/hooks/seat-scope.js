@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
-// seat-scope.js: the seat's reach. A PreToolUse hook on four tools, the two a seat holds (Read
+// seat-scope.js: the seat's reach. It also runs after a start of an agent, to place the reader (THE START'S RESULT, at
+// placeStarted). A PreToolUse hook on four tools, the two a seat holds (Read
 // and Write, the tools agents/seat.md declares; the host gives a seat no other) and the two names
 // of the tool that starts an agent (hooks.json's matcher, issue 255). A fresh
 // reader (the `seat` agent, agent_type `cw:seat`, its one name: THE READER'S NAME, below) has
@@ -48,7 +49,9 @@
 // own calls carry its agent id and
 // no task (measured on the Claude Code version in PROVED_ON below, the one constant the reason
 // and the tests read; the live proof is tests/seat_scope_live.js), so the seat is bound to its
-// record by its first call that names one of its two files: a seat with no record of its own
+// record by the result of that start, which carries its id beside the task (THE START'S RESULT, at placeStarted; measured
+// on the real host: for a start in the background it comes before the seat's first call), and, where no such result has
+// come yet, by its first call that names one of its two files: a seat with no record of its own
 // that reads the packet, or reads or writes the answer file, of a start still waiting in its
 // session takes that start, which becomes its record, agent-<agent_id>.json, and every later
 // call of that seat is judged by it. One rename takes the start, so two seats never take one;
@@ -116,7 +119,8 @@
 // Output on deny: one JSON line, hookSpecificOutput.permissionDecision "deny" with the reason
 // (and, for a refusal of THE PLAIN LINE's kind, a systemMessage beside it), exit 0 (the documented form). On allow: nothing, exit 0, so the session's own permission
 // rules still apply. The hook reads the hook input, its own records and the file system, and
-// opens no transcript; it writes its records in the plugin's data folder and nowhere else, calls
+// opens no transcript; it writes its records in the plugin's data folder and, for a packet another reader took, one line in the
+// run's log (THE START'S RESULT), calls
 // nothing, reads one environment variable, CLAUDE_PLUGIN_DATA, and never prints a path from
 // inside the draft.
 // Input that does not parse is denied when it names the reader, as the caller or as the agent
@@ -309,6 +313,24 @@ function taskLine(task,key){
   }
   return null;
 }
+// THE START'S RESULT (PostToolUse on the tool that starts an agent): the task the host started a reader with, and that
+// reader's id, in one input. The reader is placed on that start's record here, before a call of its own when the host
+// answers a start at once, as it does for one in the background. A reader that holds another packet's record by then asked
+// for that packet before this result came (a start in the foreground answers when the reader has ended): one line goes to
+// the run's log on the read whose packet it took, seat.crossed {seat, round, read, by: "hook"}, and the results say which
+// model wrote that answer is not known (lib.measuredFor). It says nothing to the host and stops nothing.
+function placeStarted(input){
+  var ti=input.tool_input, aid=input.tool_response&&input.tool_response.agentId, where=recordsOf(input);
+  if(typeof ti.prompt!=='string'||typeof aid!=='string'||!ID.test(aid))return;
+  if(!where.dir||!plainDir(path.dirname(where.dir))||!plainDir(where.dir))return;
+  var paths=pathsOf(ti.prompt), packet=paths?placeExisting(paths.packet,typeof input.cwd==='string'&&input.cwd?input.cwd:process.cwd()):null;
+  if(!packet)return;
+  var held=readRecord(path.join(where.dir,'agent-'+aid+'.json'))||take(where.dir,aid,'Read',packet);
+  if(!held.packet||samePath(held.packet,packet))return;
+  var log=path.join(held.run,'log.jsonl'), st=fs.lstatSync(log), name=path.basename(held.packet);
+  if(!st.isFile()||st.nlink!==1)return; // the log of the run and no other file: a link is a file from anywhere
+  fs.appendFileSync(log,JSON.stringify({ts:new Date().toISOString(),event:'seat.crossed',seat:SEAT_PACKET.exec(name)[1],round:path.basename(path.dirname(held.packet)),read:(/^seat-\d+\.([a-z0-9-]+)\.packet\.md$/.exec(name)||[])[1]||'answer',by:'hook'})+'\n');
+}
 function pathsOf(task){
   var packet=taskLine(task,'Packet:'), answer=taskLine(task,'Answer file:');
   return packet&&answer?{packet:packet,answer:answer}:null;
@@ -385,6 +407,12 @@ process.stdin.on('end',function(){
     // Neither, and the reader's name stands in it between double quotes all the same (a byte the host never writes, standing
     // between a key and the name, hides the name from the two patterns above): what cannot be read and names the reader does not pass.
     if(raw.indexOf('"'+SEAT_TYPE+'"')>=0)return deny('the hook input could not be read and holds the reader\'s name; a call that cannot be read and names the reader does not pass',true);
+    return allow();
+  }
+  if(input&&input.hook_event_name==='PostToolUse'){
+    // After a start: silence whatever happens, a fault included. What it could not place is judged at the reader's first call.
+    who='after';
+    if(START_TOOLS.indexOf(input.tool_name)>=0&&input.tool_input&&input.tool_input.subagent_type===SEAT_TYPE){ try{ placeStarted(input); }catch(e){} }
     return allow();
   }
   if(!input||input.hook_event_name!=='PreToolUse')return allow();

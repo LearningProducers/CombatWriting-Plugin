@@ -72,7 +72,7 @@ if(hooks){
   // Every hook command of the plugin: node on one file under ${CLAUDE_PLUGIN_ROOT}/hooks/, nothing after it.
   var commands=[];
   Object.keys(hooks.hooks||{}).forEach(function(ev){ (hooks.hooks[ev]||[]).forEach(function(en){ (en.hooks||[]).forEach(function(x){ commands.push({event:ev,hook:x}); }); }); });
-  check(commands.length===5,'hooks.json: expected five hook commands (the session start, the fence, the seat\'s stop, and the result hook on Bash and on the tool that starts an agent), found '+commands.length);
+  check(commands.length===6,'hooks.json: expected six hook commands (the session start, the fence before a call and after a start, the seat\'s stop, and the result hook on Bash and on the tool that starts an agent), found '+commands.length);
   commands.forEach(function(c){
     // One plain line (the outside rating of 23bf809): node on one file under ${CLAUDE_PLUGIN_ROOT}/hooks/, nothing before or after it.
     var whole=String(c.hook.command);

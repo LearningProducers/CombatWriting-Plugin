@@ -29,7 +29,7 @@ The five entries of [hooks/hooks.json](plugins/combat-writing/hooks/hooks.json).
 | `PreToolUse` | `Read`, `Write`, `Agent`, `Task` | The seat fence: it holds a fresh reader to its own packet and answer file, and a reader's start to that seat's record. | Nothing is stopped: the entry sets no `onFailure`, so a command that cannot start (no Node) or runs past five seconds lets the call through, and a timeout leaves that one reader's call unjudged. A fault inside the script refuses a reader's call. |
 | `SubagentStop` | `^cw:seat$` | Sends a reader back once, in its turn, when a rated answer lacks the rating line; no live proof (KL-stop). | Nothing is stopped: the checker still sends it back once. |
 | `PostToolUse` | `Bash` | The result hook: after a round's scripts it shows the short result and the opener's line as printed; it opens nothing. | Nothing is stopped: the command has already run. |
-| `PostToolUse` | `Agent`, `Task` | The same script: the model each fresh reader started on is measured, from the start call, and logged. | Nothing is stopped: the reader has already started. |
+| `PostToolUse` | `Agent`, `Task` | Two scripts: the model each fresh reader started on is measured, from the start call, and logged; the fence places the reader on its own packet. | Nothing is stopped: the reader has already started. |
 
 The plugin's reader has one name, `cw:seat`: an agent of your own named `seat` is yours. What each hook reads, writes and stops is on [the map page](docs/plugin-map.md).
 

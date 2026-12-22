@@ -58,6 +58,8 @@ try{
   fs.mkdirSync(path.join(plugin,'.claude-plugin'),{recursive:true}); fs.mkdirSync(path.join(plugin,'hooks')); fs.mkdirSync(path.join(plugin,'agents')); fs.mkdirSync(proj);
   fs.writeFileSync(path.join(plugin,'.claude-plugin','plugin.json'),JSON.stringify({name:NAME,version:'0.0.0',description:'the live proof of the Combat Writing measured model: loads the repository hook and records what a PostToolUse hook is handed after an agent starts'}));
   fs.copyFileSync(hookSrc,path.join(plugin,'hooks','show-result.js'));
+  // The entry's second command, the fence, is no part of what this proves: copied when it is there.
+  var fence=path.join(pluginSrc,'hooks','seat-scope.js'); if(fs.existsSync(fence))fs.copyFileSync(fence,path.join(plugin,'hooks','seat-scope.js'));
   fs.copyFileSync(path.join(pluginSrc,'agents','seat.md'),path.join(plugin,'agents','seat.md'));
   // The dump keeps the fields the proof compares and no text of a reply.
   fs.writeFileSync(path.join(plugin,'hooks','dump.js'),"var fs=require('fs');var d='';process.stdin.on('data',function(c){d+=c;}).on('end',function(){try{var e=JSON.parse(d),ti=e.tool_input||{},tr=e.tool_response;fs.appendFileSync("+JSON.stringify(dump)+",JSON.stringify({event:e.hook_event_name,tool:e.tool_name,type:ti.subagent_type===undefined?null:ti.subagent_type,prompt:typeof ti.prompt==='string'?ti.prompt.slice(0,2000):null,passed:ti.model===undefined?null:ti.model,background:ti.run_in_background===true,response:tr&&typeof tr==='object'?Object.keys(tr):typeof tr,resolved:tr&&typeof tr==='object'?tr.resolvedModel:undefined,cwd:typeof e.cwd})+'\\n');}catch(x){}process.exit(0);});");

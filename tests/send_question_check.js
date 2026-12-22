@@ -94,6 +94,15 @@ async function older(){
   await h.call('crew_register',{run:run}); a=await h.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'});
   check(h.asked.length===1&&a.ok===false&&a.not_sent==='no'&&sentOf(run)===before,'the same seat after a no: nothing sent, got '+JSON.stringify(a)); h.stop();
 }
+// The limit docs/known-limits.md names: the wall reads the log, so a yes written there by hand is believed.
+async function forged(){
+  var run=newRun(), f=path.join(run,'seats.json'), sj=JSON.parse(fs.readFileSync(f,'utf8')), before;
+  sj.seats[1]={id:'seat-2',model:'qwen/qwen3-32b',company:'Alibaba',served_by:'Groq',provider:'groq',slot:'groq-b'}; fs.writeFileSync(f,JSON.stringify(sj));
+  fs.appendFileSync(path.join(run,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'crew.consent',answer:'run',providers:['groq'],companies:['Groq']})+'\n');
+  packet(run,'01-sparring','seat-2'); before=sentOf(run);
+  var h=await host([pick(NO)]), a=await h.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'});
+  check(a.ok&&h.asked.length===0&&sentOf(run)===before+1,'KL-consent: a yes written into the log by hand is believed; when this changes, the limit goes, got '+JSON.stringify(a)); h.stop();
+}
 async function cancelled(){
   var run=newRun(), h=await host([null]); h.call('crew_register',{run:run});
   for(var i=0;i<100&&!h.asked.length;i++)await new Promise(function(r){ setTimeout(r,30); });
@@ -117,7 +126,7 @@ async function limit(){
 fake.listen(0,'127.0.0.1',function(){
   var t=path.join(dir,'providers.json'), table=JSON.parse(fs.readFileSync(t,'utf8')), url='http://127.0.0.1:'+fake.address().port;
   table.providers.forEach(function(p){ p.base_url=url; }); fs.writeFileSync(t,JSON.stringify(table));
-  Promise.all([yes(),no('no',pick(NO),true),no('declined',{result:{action:'decline'}},true),no('closed',{result:{action:'cancel'}},false),no('other words',pick('yes'),false),no('an error',{error:{code:-1,message:'x'}},false),noDialog(),older(),cancelled(),limit()]).catch(function(e){ failures.push('stopped: '+e.stack); }).then(function(){
+  Promise.all([yes(),no('no',pick(NO),true),no('declined',{result:{action:'decline'}},true),no('closed',{result:{action:'cancel'}},false),no('other words',pick('yes'),false),no('an error',{error:{code:-1,message:'x'}},false),noDialog(),older(),forged(),cancelled(),limit()]).catch(function(e){ failures.push('stopped: '+e.stack); }).then(function(){
     fake.close(); fs.rmSync(tmp,{recursive:true,force:true});
     failures.forEach(function(f){ console.log('FAIL '+f); });
     console.log('send_question_check: '+(failures.length?failures.length+' failed, '+passes+' passed':'all passed, '+passes+' checks')); process.exit(failures.length?1:0);

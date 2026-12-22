@@ -617,6 +617,25 @@ write(path.join(one,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nTh
 var onep=node('packet.js',['--run',one,'--round','02-battle','--seat','seat-1','--rerate']);
 var onet=onep.status===0?read(onep.stdout.trim()):'';
 check(onep.status===0&&onet.indexOf('MOVED BY')<0&&onet.indexOf('Passage [')<0&&onet.indexOf('Quote the other seats')<0&&onet.indexOf(lib.CHANGED_RATING_LINE)>=0,'one reader: the packet asks for no other seat\'s quote and no credit, and asks why a changed number changed; got '+(onet.split('\n').filter(function(l){return /quote|differs/i.test(l);})[0]||onep.stderr));
+// A packet an older version built: its own-answer fence and its rating line are read as they were written.
+(function(){
+  var m='0123456789ab', own=['RATING: 6/10','Your latest rating was 9/10, in round 01-sparring.','## The other seats\' answers (round 01-sparring)','### gamma (Other), seat-9'];
+  var old=['# Packet for alpha (A), seat-1 — round 02-battle','## Your earlier turn (round 01-sparring)','=== YOUR EARLIER ANSWER BEGIN '+m+' ==='].concat(own,['=== YOUR EARLIER ANSWER END '+m+' ===','## The draft','=== DRAFT BEGIN '+m+' ===','Buy it.','=== DRAFT END '+m+' ===','## Contract','Your latest rating was 6/10, in round 01-sparring. If your new number differs, say why in your own words.','']).join('\n');
+  var c=lib.packetCarried(old,m)||{carried:[]};
+  check(!!c.earlier&&c.earlier.rating===6&&c.earlier.round==='01-sparring','an older packet: its rating line is read, got '+JSON.stringify(c.earlier));
+  check(c.shares===false&&c.carried.length===0,'an older packet: a heading inside its own-answer fence is text, got '+JSON.stringify([c.shares,c.carried]));
+})();
+// The record's line over a round comes from the packet that was answered, not from an earlier build of it.
+(function(){
+  var r=node('new-run.js',['--draft','draft.md','--no-brief','--name','rebuilt','--model','Test Model 1.0','--model-2','Test Model 1.1']).stdout.trim();
+  function ans(rd,s){ var p=path.join(r,'rounds',rd,s+'.answer.md'); write(p,'It holds.\n'); node('check-answer.js',[p,'--run',r]); }
+  write(path.join(proj,'np.txt'),'Look again.\n');
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',r,'--round','01-sparring','--seat',s]); ans('01-sparring',s); });
+  node('packet.js',['--run',r,'--round','02-battle','--seat','seat-1','--n','np.txt']); node('packet.js',['--run',r,'--round','02-battle','--seat','seat-1','--sn','np.txt']); ans('02-battle','seat-1');
+  node('render-record.js',['--run',r]); var line=(/### Round 02-battle\n+(Draft read:[^\n]*)/.exec(read(path.join(r,'record.md')))||[])[1]||'';
+  check(/Answers carried from round 01-sparring/.test(line)&&!/Navigation round/.test(line),'a packet built again before its answer: the record speaks of the one answered, got '+line);
+  fs.rmSync(r,{recursive:true,force:true});
+})();
 fs.rmSync(proj,{recursive:true,force:true});
 
 failures.forEach(function(f){console.log('FAIL '+f);});

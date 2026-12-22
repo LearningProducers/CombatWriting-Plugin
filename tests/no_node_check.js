@@ -38,7 +38,7 @@ var all=[]; Object.keys(hooks).forEach(function(ev){ (hooks[ev]||[]).forEach(fun
 function commandOf(ev,re){ return all.filter(function(c){ return c.event===ev&&re.test(String(c.hook.command)); })[0]||null; }
 var start=commandOf('SessionStart',/session-start\.js/), fence=commandOf('PreToolUse',/seat-scope\.js/);
 var results=all.filter(function(c){ return c.event==='PostToolUse'; });
-check(!!start&&!!fence&&results.length===2,'hooks.json: expected a SessionStart command on session-start.js, a PreToolUse command on seat-scope.js and two PostToolUse commands');
+check(!!start&&!!fence&&results.length===3,'hooks.json: expected a SessionStart command on session-start.js, a PreToolUse command on seat-scope.js and three PostToolUse commands (the result hook twice, the fence after a start)');
 
 var seatMd=fs.readFileSync(path.join(plugin,'agents','seat.md'),'utf8');
 var seatTools=((/^tools:\s*(.+)$/m.exec(seatMd)||[])[1]||'').split(',').map(function(s){ return s.trim(); }).filter(Boolean);

@@ -1149,12 +1149,16 @@ function measuredFor(runDir,round,seat,answerFile,log){
   // `closed` once a check or a fallback has answered for the starts before it. When nothing is logged after that, no start
   // is known to have written this answer: none is named for it. A check from before `unchanged` was logged closes as it
   // did, since the hook then wrote no second line for a second start on the same model.
-  var starts=[], closed=false, spent=false;
+  // `crossed`: another seat's reader took this read's packet since the last check (seat.crossed), so no start of this seat
+  // is known to have written the answer, whichever of the two lines came first.
+  var starts=[], closed=false, spent=false, crossed=false;
   before.forEach(function(e){
     if(lines.indexOf(e)>=0&&e.read===read){ if(closed)starts=[]; closed=spent=false; starts.push(e); }
-    else if(e.round===round&&e.seat===seat.id&&e.event==='answer.checked'&&e.file===rel){ closed=true; if(typeof e.unchanged==='boolean')spent=true; }
+    else if(e.round===round&&e.seat===seat.id&&e.event==='answer.checked'&&e.file===rel){ closed=true; crossed=false; if(typeof e.unchanged==='boolean')spent=true; }
+    else if(e.event==='seat.crossed'&&e.round===round&&e.seat===seat.id&&e.read===read)crossed=true;
     else if(e.event==='seat.fallback'&&e.seat===seat.id&&(e.round==null||e.round===round))closed=spent=true;
   });
+  if(crossed)return Object.assign(out,{crossed:true});
   if(spent&&starts.length)return out;
   var unnamed=lines.filter(function(e){ return READS.indexOf(e.read)<0; }), named=starts.length>0;
   if(!named){
@@ -1204,6 +1208,7 @@ function startNote(runDir,round,seat,answerFile,log){
   var stands=m.shown?' is not known, and '+m.shown+' is the name as recorded.':' is not known, and the run recorded no model name for it.';
   if(m.state==='differs')return 'Measured at its start: '+differsWords(m)+'; '+(m.passed?'passed at start: '+m.passed:'none passed at start')+'.';
   if(m.state==='unsaid')return 'Measured in this round: '+startedWords(m)+'; which start gave this answer'+stands;
+  if(m.crossed)return 'Measured at its start: nothing; another seat\'s reader took this packet, so which model wrote the answer'+stands;
   return 'Measured at its start: nothing; which model '+m.seat+' started on'+stands;
 }
 // The run's reads in the same words, for the Models line, which stays one line however long the run: each distinct
