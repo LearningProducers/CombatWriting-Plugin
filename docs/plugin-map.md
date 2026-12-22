@@ -270,7 +270,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/font_check.js` | the four fonts read as WOFF2 with the built-in Brotli: NOTICE holds each font's copyright line exactly and names its file; no name record but the copyright holds a Reserved Font Name the font declares; the serif, a subset of Source Serif 4 renamed Board Serif, differs from the file it was cut from in its name table alone; the board's family for each file is the font's own |
 | `tests/gitignore_check.js` | the gitignore on the first run in a git repository: the folder out, one line to share each thing |
 | `tests/help_check.js` | the card, the bare rule with no tool call, the guide's opening and its one live line, the picker, the README's copy of the card |
-| `tests/hook_check.js` | the four hooks are declared as ruled, each command asking first whether `node` runs |
+| `tests/hook_check.js` | the four hooks are declared as ruled, each command one plain `node` line on a hook's own file, with nothing before it |
 | `tests/inbox_check.js` | THE INBOX STEP: the ignore file before the first inbox file, a free slug before the first save, held so that calls made at once get one each, the same words in the four skills |
 | `tests/key_route_check.js` | where a key comes from, as the shipped files and the public pages say it: a provider's key name stands beside the key file or a word that it is not read, a sentence on an environment variable names one the code reads, and the configure command is the bare one the add-on prints |
 | `tests/known_limits_check.js` | `docs/known-limits.md`: the bug bar, the scope, and every limit naming the test that pins it by id or the PLAN.md Part that records its decision |

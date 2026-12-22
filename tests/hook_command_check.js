@@ -54,7 +54,7 @@ silent('a package script','npm run report -- render-record.js --run payroll --sh
 var F=hookOn('node ./other/render-record.js --run payroll --short',SHORT);
 check(F.status===0&&F.out==='','another script that prints a scoreboard of its own: silence, got '+F.out.slice(0,200));
 
-var own=path.join(scripts,'render-record.js'), esc=own.replace(/ /g,'\\ '), tail=' --run "'+run+'" --short';
+var own=path.join(scripts,'render-record.js'), esc=own.replace(/[\\ ]/g,'\\$&'), tail=' --run "'+run+'" --short';
 shown('a double-quoted path','node "'+own+'"'+tail);
 shown('a single-quoted path','node \''+own+'\''+tail);
 shown('an escaped path','node '+esc+tail);
@@ -74,7 +74,7 @@ named('the plugin\'s own script on a folder that is no run','node "'+own+'" --ru
 var viaLink=hookOn('node '+linked+'/scripts/render-record.js --run "$R" --short','',path.join(linked,'hooks','show-result.js'));
 check(VARIABLE.test(viaLink.message),'the plugin installed behind a link: its own path is known as the host spells it, got '+JSON.stringify(viaLink.message.slice(0,200)));
 // A leading ~: the hook is not told the home folder, so a plugin at /<a>/<b>/<rest> is known as ~/<rest>, and at /<a>/<rest>.
-named('a leading ~','node ~/'+plugin.split('/').slice(3).join('/').replace(/ /g,'\\ ')+'/scripts/render-record.js --run "$R" --short',VARIABLE);
+named('a leading ~','node ~/'+plugin.split('/').slice(3).join('/').replace(/[\\ ]/g,'\\$&')+'/scripts/render-record.js --run "$R" --short',VARIABLE);
 var V=hookOn('node "'+path.join(scripts,'open-board.js')+'" --run "'+run+'"','');
 check(V.message==='Board: '+path.join(run,'board.html'),'the plugin\'s own opener: the board\'s path, got '+JSON.stringify(V.message));
 // One call that prints the result and then an answer's words: the result ends at its own Seat key line, whatever follows.
