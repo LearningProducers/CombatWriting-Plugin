@@ -84,6 +84,14 @@ The host tells one hook which packet a reader is started on, and another hook wh
 
 Held by: `tests/seat_scope_check.js`
 
+### The result hook reads a command as plain text
+
+Id: KL-command
+
+The hook that shows a result does not parse the shell command. A command that only quotes the plugin's own full path with a `--run` value, as a commit message can, may still bring up a Combat Writing message. A call written with both the scripts' folder and the run in shell variables set elsewhere shows nothing.
+
+Held by: `tests/hook_command_check.js`
+
 ### The stop hook has no live proof
 
 Id: KL-stop

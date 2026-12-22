@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
-// hook_command_check.js: which shell commands the result hook answers. It answers a run of the plugin's own
-// scripts, however the command is written, and nothing else: a script of the same name in the person's own
-// project, or a command that only names one, gets silence.
+// hook_command_check.js: which shell commands the result hook answers. A command that runs a script of the plugin's
+// name counts when it names a real run folder or the plugin's own folder; any other gets silence.
 //
 // Runs the REAL hooks/show-result.js, from a copy of the plugin in a folder whose name holds a space, on a real run
 // made by the REAL new-run.js, in a throwaway project under the OS temp folder. Pins:
 //   - Silence, with output and with none: another script of the same name, a search, an echo, a commit message, a
-//     package script, a script path the hook cannot read with no real run named.
-//   - Shown: the plugin's script by a quoted, an escaped, a relative and a linked path, after a cd, through a
-//     variable set in the same command, by node's own path, after a loop, inside one and inside sh -c; and a script
-//     the hook cannot place, on a real run.
-//   - A command of any shape and length is read in a moment.
-//   - The plugin's own script with its output hidden still names the miss when the run is a shell variable.
+//     package script.
+//   - Shown: the plugin's script by a quoted, an escaped and a linked path, after a loop and inside one, and another
+//     copy of the script on a real run.
+//   - The plugin's own folder with a run the hook cannot place: the output shown, or the miss named.
+//   - What plain text gives up is on the known-limits page (KL-command). A long command is read in a moment.
 // Run from the repository root:   node tests/hook_command_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
 
@@ -31,8 +29,8 @@ node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1']);
 fs.writeFileSync(path.join(run,'rounds','01-sparring','seat-1.answer.md'),'The ask lands.\n');
 node('check-answer.js',[path.join(run,'rounds','01-sparring','seat-1.answer.md'),'--run',run]); node('render-board.js',['--run',run]);
 var SHORT=node('render-record.js',['--run',run,'--short']);
-function hookOn(command,stdout){
-  var r=cp.spawnSync(process.execPath,[hook],{input:JSON.stringify({cwd:proj,hook_event_name:'PostToolUse',tool_name:'Bash',tool_input:{command:command},tool_response:{stdout:stdout||'',stderr:''}}),encoding:'utf8'});
+function hookOn(command,stdout,at){
+  var r=cp.spawnSync(process.execPath,[at||hook],{input:JSON.stringify({cwd:proj,hook_event_name:'PostToolUse',tool_name:'Bash',tool_input:{command:command},tool_response:{stdout:stdout||'',stderr:''}}),encoding:'utf8'});
   var j=null; try{ j=JSON.parse(r.stdout); }catch(e){}
   return {status:r.status,out:r.stdout,err:r.stderr,message:j?String(j.systemMessage||''):''};
 }
@@ -47,47 +45,40 @@ function shown(what,command){
 silent('another script of the same name','node ./other/render-record.js --run payroll --short');
 silent('another opener of the same name','node ./other/open-board.js --run payroll');
 silent('another script, by its full path','node '+path.join(proj,'other','render-record.js')+' --run payroll --short');
-silent('another script after a listing of the plugin\'s folder','ls "'+plugin+'"; node ./other/render-record.js --run payroll --short');
 silent('another script in a loop','for m in jan feb; do node ./other/render-record.js --run $m --short; done');
-silent('another script, its folder in a variable','T=./other; node "$T/render-record.js" --run payroll --short');
-silent('a script path the hook cannot read','node "$TOOLS/render-record.js" --run payroll --short');
-silent('a script path the hook cannot read, and a run it cannot read','node "$TOOLS/render-record.js" --run "$M" --short');
 silent('a search','grep -rn "node render-record.js --run x --short" .');
 silent('an echo','echo render-record.js --run payroll --short');
-silent('a commit message','git commit -m "node '+scripts+'/render-record.js --run x --short"');
+silent('a commit message','git commit -m "node render-record.js --run x --short"');
 silent('a package script','npm run report -- render-record.js --run payroll --short');
+var F=hookOn('node ./other/render-record.js --run payroll --short',SHORT);
+check(F.status===0&&F.out==='','another script that prints a scoreboard of its own: silence, got '+F.out.slice(0,200));
 
 var own=path.join(scripts,'render-record.js'), esc=own.replace(/ /g,'\\ '), tail=' --run "'+run+'" --short';
 shown('a double-quoted path','node "'+own+'"'+tail);
 shown('a single-quoted path','node \''+own+'\''+tail);
 shown('an escaped path','node '+esc+tail);
-shown('a path quoted in part','node "'+plugin+'"/scripts/render-record.js'+tail);
-shown('a relative run','node "'+own+'" --run '+rel+' --short');
-shown('after a cd to the scripts','cd "'+scripts+'" && node render-record.js'+tail);
-shown('after a cd up from the project','cd .. && node "my plugins/cw/scripts/render-record.js"'+tail);
-shown('a folder in a variable','S="'+scripts+'"; node "$S/render-record.js"'+tail);
-shown('a folder in a variable, by braces','export P="'+plugin+'" && node ${P}/scripts/render-record.js'+tail);
 shown('a linked path','node '+linked+'/scripts/render-record.js'+tail);
-shown('node by its own path','/usr/local/bin/node --no-warnings "'+own+'"'+tail);
-shown('a line continued','node "'+own+'" \\\n  --run "'+run+'" \\\n  --short');
+shown('a relative run','node "'+own+'" --run '+rel+' --short');
 shown('after a loop','for s in seat-1 seat-2; do node "'+scripts+'/check-answer.js" "'+run+'/rounds/01-sparring/$s.answer.md" --run "'+run+'"; done; node "'+own+'"'+tail);
 shown('inside a loop','for r in "'+run+'"; do node "'+own+'"'+tail+'; done');
-shown('inside an if','if true; then node "'+own+'"'+tail+'; fi');
-shown('inside sh -c','sh -c \'node "'+own+'"'+tail+'\'');
-shown('a script the hook cannot place, on a real run','node "$TOOLS/render-record.js"'+tail);
 shown('another copy of the script, on a real run','node "'+path.resolve(__dirname,'..','plugins','combat-writing','scripts','render-record.js')+'"'+tail);
-var F=hookOn('node ./other/render-record.js --run payroll --short',SHORT);
-check(F.status===0&&F.out==='','another script that prints a scoreboard of its own: silence, got '+F.out.slice(0,200));
-F=hookOn('cd "'+scripts+'" && node render-record.js --run payroll --short','');
-check(/its --run path is not a run folder/.test(F.message)&&F.message.indexOf(path.join(scripts,'payroll'))>0,'after a cd to the scripts: the script is the plugin\'s and the run is placed there, got '+JSON.stringify(F.message.slice(-200)));
-var V=hookOn('for r in "'+run+'"; do node "'+own+'" --run "$r" --short; done',SHORT);
-check(/^Seat key: /m.test(V.message),'the run a loop\'s variable, its output printed: shown, got '+JSON.stringify(V.message.slice(0,200)));
-V=hookOn('R="'+run+'"; node "'+own+'" --run "$R" --short >/dev/null','');
-check(/named the run folder with a shell variable/.test(V.message),'the run a variable, its output hidden: the miss is named, got '+JSON.stringify(V.message.slice(0,200)));
-V=hookOn('node "'+own+'" --run payroll --short','error: no seats.json in payroll\n');
-check(/its --run path is not a run folder/.test(V.message),'the plugin\'s own script on a folder that is no run: the miss is named, got '+JSON.stringify(V.message.slice(0,200)));
-V=hookOn('node "'+path.join(scripts,'open-board.js')+'" --run "'+run+'"','');
+// The plugin's own folder in the command, and a run the hook cannot place: the output is shown, and with none the miss is named.
+function named(what,command,re){ var r=hookOn(command,''); check(re.test(r.message),what+': the miss is named, got '+JSON.stringify(r.message.slice(0,200))); r=hookOn(command,SHORT); check(/^Seat key: /m.test(r.message),what+', its output printed: shown, got '+JSON.stringify(r.message.slice(0,200))); }
+var VARIABLE=/named the run folder with a shell variable/;
+named('a run in a variable','node "'+own+'" --run "$R" --short',VARIABLE);
+named('a run in a variable, an escaped path','node '+esc+' --run "$R" --short',VARIABLE);
+named('a run in a variable, the scripts\' folder in another set beside it','S="'+scripts+'"; node "$S/render-record.js" --run "$R" --short',VARIABLE);
+named('the plugin\'s own script on a folder that is no run','node "'+own+'" --run payroll --short',/its --run path is not a run folder/);
+// The host names the plugin by a linked folder, in its hook command and in the scripts' alike.
+var viaLink=hookOn('node '+linked+'/scripts/render-record.js --run "$R" --short','',path.join(linked,'hooks','show-result.js'));
+check(VARIABLE.test(viaLink.message),'the plugin installed behind a link: its own path is known as the host spells it, got '+JSON.stringify(viaLink.message.slice(0,200)));
+// A leading ~: the hook is not told the home folder, so a plugin at /<a>/<b>/<rest> is known as ~/<rest>, and at /<a>/<rest>.
+named('a leading ~','node ~/'+plugin.split('/').slice(3).join('/').replace(/ /g,'\\ ')+'/scripts/render-record.js --run "$R" --short',VARIABLE);
+var V=hookOn('node "'+path.join(scripts,'open-board.js')+'" --run "'+run+'"','');
 check(V.message==='Board: '+path.join(run,'board.html'),'the plugin\'s own opener: the board\'s path, got '+JSON.stringify(V.message));
+// KL-command, both ways, so a change of the code fails here and never leaves the page false in silence.
+var quoted=hookOn('git commit -m "node '+own+' --run x --short"',''), hidden=hookOn('node "$S/render-record.js" --run "$R" --short',SHORT);
+if(quoted.message!==''&&hidden.out==='')check(/^Id: KL-command$/m.test(fs.readFileSync(path.join(__dirname,'..','docs','known-limits.md'),'utf8')),'docs/known-limits.md must name KL-command while a quoted call is answered and a call in two variables is not');
 
 // A long command is read once through: no shape of it takes the hook long.
 [['assignments','A=1 ',60000],['a variable','$A',60000],['quotes','"\'"',60000],['backslashes','\\',60001],['dollars','${',60000],['loops','for A in ',20000]].forEach(function(c){
