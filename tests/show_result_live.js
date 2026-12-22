@@ -48,6 +48,7 @@
 // Exit 0 on pass; exit 1 on any failure; exit 2 when Claude Code cannot be run here.
 
 var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
+var live=require('./live_all.js');
 var repo=path.join(__dirname,'..');
 var pluginSrc=path.join(repo,'plugins','combat-writing');
 var hookSrc=path.join(pluginSrc,'hooks','show-result.js');
@@ -116,14 +117,16 @@ try{
     var before=records().length;
     var prompt='Measurement task. Make exactly one Bash tool call, with exactly this command, character for character, changing nothing and adding nothing. Then reply with the single word done and stop.\n\n'+command;
     var child=cp.spawnSync(claude,['-p','--setting-sources','project','--plugin-dir',plugin,'--strict-mcp-config','--allowedTools','Bash','--output-format','stream-json','--verbose','--include-hook-events',prompt],{cwd:proj,env:childEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:300000,maxBuffer:64*1024*1024});
-    var events=[]; String(child.stdout||'').split('\n').forEach(function(l){ if(!l.trim())return; try{ events.push(JSON.parse(l)); }catch(e){} });
-    return {child:child,recs:records().slice(before),events:events};
+    live.signedOut(child);
+    var session=live.sessionOf(child);
+    return {child:child,recs:records().slice(before),events:session.events,session:session};
   }
   // What every leg owes: the child ran, the plugin under test loaded and no installed copy beside it, the command ran as written, the hook was handed the shape it reads.
   function common(name,l,command){
-    check(l.child.status===0,name+': the child session failed: exit '+l.child.status+' '+String(l.child.stderr||l.child.error||'').slice(0,400));
-    var init=l.events.filter(function(e){ return e&&e.type==='system'&&e.subtype==='init'; })[0];
-    var names=init&&Array.isArray(init.plugins)?init.plugins.map(function(p){ return p&&p.name; }):null;
+    check(l.child.status===0,name+': the child session failed: '+l.session.failed);
+    var names=l.session.plugins;
+    var ended=l.session.hooks('PostToolUse').filter(function(a){ return a.exit_code!==0; });
+    check(ended.length===0,name+': every PostToolUse hook must end with exit 0: one that broke also answers nothing; got '+JSON.stringify(ended.map(function(a){ return {exit:a.exit_code,stderr:String(a.stderr).slice(0,300)}; })));
     check(!!names&&names.indexOf(NAME)>=0,name+': the throwaway plugin did not load in the child (plugins: '+JSON.stringify(names)+')');
     check(!!names&&names.indexOf('cw')<0&&names.indexOf('combat-writing')<0,name+': a copy of the plugin installed on this machine loaded in the child beside the one under test, so two hooks answer and nothing is proved (plugins: '+JSON.stringify(names)+')');
     var mine=l.recs.filter(function(r){ return r.event==='PostToolUse'&&r.tool==='Bash'; });
@@ -167,7 +170,8 @@ try{
     check(answers(b).length===0,'leg B: the hook must answer with nothing, no message and no context, after a command that only mentions the scripts; got '+JSON.stringify(answers(b)).slice(0,400));
   }
 }catch(e){
-  if(!e||!e.skip)failures.push('the proof stopped on an error of its own: '+(e&&e.stack||e));
+  if(e&&e.cannot&&!failures.length){ console.log('show_result_live: cannot run here: '+e.cannot); process.exitCode=2; }
+  else if(!e||!e.skip)failures.push(e&&e.cannot||'the proof stopped on an error of its own: '+(e&&e.stack||e));
 }finally{
   fs.rmSync(tmp,{recursive:true,force:true});
   // The throwaway plugin's own data folder, and nothing else: the name is checked before the delete.

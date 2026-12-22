@@ -137,8 +137,8 @@ var home6=path.join(tmp,'home6'); fs.mkdirSync(path.join(home6,'.claude','plugin
 var e6=run(f5,path.join(tmp,'d6'),{HOME:home6});
 check(e6.lines.length===2&&/^The crew add-on is not installed/.test(e6.lines[1])&&JSON.parse(read(path.join(tmp,'d6','first-session'))).addon.by==='plugin cache','claude fails, add-on not in the cache: the add-on line by the cache: '+JSON.stringify(e6.lines));
 // 5b. A measurement that did not come back (issue 210, Part 129). The sentinel is the proof the check
-// ran, so a start where the add-on or the Mac's voice list could not be read writes none: the next
-// start measures again, and the sentinel is written at the first start where both came back.
+// ran, so a start where the add-on could not be read writes none: the next
+// start measures again, and the sentinel is written at the first start where it came back.
 function sentinelOf(dir){ var p=path.join(dir,'first-session'); if(!fs.existsSync(p))return null; try{ return JSON.parse(read(p)); }catch(x){ return {unparsed:read(p)}; } }
 function measuredWhole(s){ return !!s&&!!s.addon&&typeof s.addon.present==='boolean'&&s.addon.by!=='unmeasured'&&s.voices===undefined; }
 // The add-on unmeasured: `claude` fails and there is no cache to read.

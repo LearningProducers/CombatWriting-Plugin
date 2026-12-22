@@ -49,8 +49,7 @@
 //     seat's read renders a markdown subset after escaping (lists, bold, italic, code, a heading
 //     as bold), no link, no markup from the seat, the page's one href still record.md.
 //   - The canon controls (ruled 2026-10-19): only when the run holds a canon, the draft panel
-//     carries read aloud (the browser's speech synthesis, with pause and stop), copy (the
-//     clipboard) and download (a .txt named for the run), the canon text in the page, the
+//     carries copy (the clipboard) and download (a .txt named for the run), the canon text in the page, the
 //     Shipped strip in the strip between the title row and the brief line, the heading naming the canon and the draft it froze,
 //     and the Champion heading under Run details; the page still has one href and makes no
 //     outside request; a run with no canon has none of it.
@@ -66,9 +65,6 @@
 // Run from the repo root:   node tests/board_check.js
 // Exit 0 on pass; exit 1 on any failure.
 
-// The rounds here are built by hand, with no reader started, so every read says nothing was measured (tests/attribution_check.js
-// holds those words); this test reads the text without that line.
-function unsaid(t){ return String(t).replace(/\*Measured at its start: nothing;[^\n]*\*\n\n/g,'').replace(/<p class="(?:final )?mismatch">Measured at its start: nothing;[^<]*<\/p>/g,'').replace(/\. Measured at its start: nothing;[^\n]*/g,''); }
 var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
 var scripts=path.join(__dirname,'..','plugins','combat-writing','scripts');
 var CREDIT='Combat Writing — Learning Producers Inc., Israel Hernandez, founder';
@@ -206,7 +202,7 @@ check(/<span class="missing">missing<\/span>/.test(html),'board: no missing cell
 check(/<span class="failed" title="rating is 7; 7 is forbidden[^"]*">failed read<\/span>/.test(html),'board: the 7/10 answer is not marked as a failed read');
 check(/S\/N 70%<br>1 red flag<\/td>/.test(html)&&/S\/N 55%<br>no red flags<\/td>/.test(html)&&/S\/N missing<\/span><br><span class="missing">red flags missing/.test(html),'board: final cells wrong');
 check(/<h2>Final reads<\/h2>/.test(html)&&/<td class="num">70%<\/td><td class="num">1<\/td>/.test(html),'board: final reads table wrong');
-check(/<details class="fold"><summary>Test Model \(Anthropic\), seat-1 · 05-final · S\/N read \(4 words\)<\/summary><div class="read"><p>S\/N RATIO: 70%<br>Signal\.<\/p><\/div>/.test(unsaid(html)),'board: the final reads should be folded in full');
+check(/<details class="fold"><summary>Test Model \(Anthropic\), seat-1 · 05-final · S\/N read \(4 words\)<\/summary><div class="read"><p>S\/N RATIO: 70%<br>Signal\.<\/p><\/div>/.test(html),'board: the final reads should be folded in full');
 
 // Under the Run details tab.
 check(/<section class="panel" id="panel-details"[^>]*>\s*<h2>Run details<\/h2>/.test(html),'board: no run details panel');

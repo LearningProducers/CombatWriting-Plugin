@@ -411,7 +411,7 @@ What is built.
 - The combat-writing skill's trigger words are tied to writing.
 - Seat-2's rank is the model's capability alone. In the eval run of 2026-12-19 (`start-at-battle`), a host kept seat-2 on the session's model because the other cost more; no skill line let it weigh cost. The four skills that seat a run now say the rank is never by its cost, and `tests/readers_check.js` pins it. Named limit: the line asks the host and holds nothing; the next eval run measures it.
 - `tests/seat_scope_live.js` copies the repository's plugin into a throwaway folder and runs each child with `--setting-sources project --plugin-dir <copy>`; its second leg measures rule B's cost. `tests/no_node_live.js` asserts what a host does with no Node under rule B.
-- Two live proofs follow the hooks as they ship. `tests/session_start_live.js` copied the deleted `hooks/no-node.json` and expected `scripts/lib.js` in its fixture and a voice list in the sentinel; `tests/show_result_live.js` expected the message to open with the crew line, and it opens with the scoreboard. The combat-writing skill's `champion.js` row no longer teaches the refused `--live` and `--status`, and `tests/champion_check.js` pins it. Both proofs were run against a stand-in host, which runs the real hooks and no model; the pass on a real Claude Code is owed with the record below.
+- Two live proofs follow the hooks as they ship. `tests/session_start_live.js` copied the deleted `hooks/no-node.json` and expected `scripts/lib.js` in its fixture and a voice list in the sentinel; `tests/show_result_live.js` expected the message to open with the crew line, and it opens with the scoreboard. The combat-writing skill's `champion.js` row no longer teaches the refused `--live` and `--status`, and `tests/champion_check.js` pins it. Both proofs were run against a stand-in host, which runs the real hooks and no model; the pass on a real Claude Code is owed with the record below. `docs/release-runbook.md` (stage 12, the outside calls, retention) and two test rows of `docs/plugin-map.md` no longer describe the champion fetch or the voices.
 - The hooks, rule B (the crew's decision): each of the five commands is one plain `node` line and no entry carries `onFailure`; `hooks/no-node.json` is deleted. Measured on one Mac, best of 30: 5.1 to 5.3 ms a call with the shell filter, 29.6 to 30.1 ms with plain node. The fence on 1,000 seat calls: median 30.2 ms, slowest 35.7 ms, against its 5 s limit.
 
 The loss, named (NO NERFING). The board's read-aloud, the Mac's rendered voices and the voice menu are gone; the person uses the computer's own read-aloud. The champion check of a live page is gone; the person pastes the page to have it checked. Every matched call now costs about 25 ms more. With no Node, the fence no longer refuses a reader's start; no packet can be built without Node, and a fence timeout lets one reader call through unjudged.
@@ -487,7 +487,22 @@ Not measured: how the runner scores a case whose every check is `with-only`; the
 
 Status: built on 2026-12-21, not pushed.
 
-## Part 188 — which model gave which read (cw 0.9.50, combat-writing-crew 0.5.38)
+## Part 188 — the live proofs go red for what they prove (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. The five live proofs are run by hand on a real Claude Code before the submission. A read of them found that three passed with the hook they prove left out.
+
+What is built.
+- Each proof reads the session's event stream and asks for the answer of the hook it proves. `session_start_live` needs the ready line at both starts. `no_node_live` needs the plugin's own command failing for want of node at the start, at the Read, at the Write and at the reader's start. The second leg of `seat_scope_live` needs its plugin loaded and the fence's command failing at both reads. `show_result_live` needs every hook to end with exit 0, since one that breaks also answers nothing.
+- `session_start_live` took a record up to ten minutes old for its own, and an interrupted run leaves one. Its plugin's name now has a random end, so its data folder is new, and the record must be written after the run began. It removes what an interrupted run left.
+- `tests/live_all.js` finds one Claude Code and hands it to all five. It asks for the sign-in once with `claude auth status`, which calls no model, and stops on one line when there is none. It names each proof as it starts. A proof that crashes is named with its error, and all it printed follows. The rest still run.
+- A session that failed shows the reason the host printed. A signed-out login is told by the host on its plain output alone, and read as "exit 1" and nothing more.
+- `tests/live_proofs_check.js`, in CI, runs the five and the runner on a stand-in host, which runs the real hooks and no model. The earlier proofs fail 25 of its 39 checks.
+
+Measured on Claude Code 2.1.354, with an empty settings folder and a scripted server on this machine in place of the model: the five pass, and a signed-out login ends each on one line. That is no record: `tests/live-proofs.json` waits for the run on a signed-in Claude Code.
+
+Named limit: a sign-in that has expired may still read as signed in to `claude auth status`. Each proof then ends on its own line that says so.
+
+## Part 189 — which model gave which read (cw 0.9.50, combat-writing-crew 0.5.38)
 
 Card 625, findings of the outside ratings of 2026-12-21, each reproduced first.
 
@@ -511,7 +526,7 @@ Not run: a live session, a real model, the screen's tests.
 
 Status: built on 2026-12-21, not pushed.
 
-## Part 189 — the result hook answers the plugin's own scripts alone (cw 0.9.50, combat-writing-crew 0.5.38)
+## Part 190 — the result hook answers the plugin's own scripts alone (cw 0.9.50, combat-writing-crew 0.5.38)
 
 Card 625, a finding of the outside ratings of 2026-12-21, reproduced first.
 

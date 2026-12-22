@@ -74,9 +74,6 @@
 // Run from the repo root:   node tests/packet_check.js
 // Exit 0 on pass; exit 1 on any failure.
 
-// The rounds here are built by hand, with no reader started, so every read says nothing was measured (tests/attribution_check.js
-// holds those words); this test reads the text without that line.
-function unsaid(t){ return String(t).replace(/\*Measured at its start: nothing;[^\n]*\*\n\n/g,'').replace(/<p class="(?:final )?mismatch">Measured at its start: nothing;[^<]*<\/p>/g,'').replace(/\. Measured at its start: nothing;[^\n]*/g,''); }
 var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
 var scripts=path.join(__dirname,'..','plugins','combat-writing','scripts');
 var lib=require(path.join(scripts,'lib.js'));
@@ -251,7 +248,7 @@ check(pcap2.status===0&&/seat-1 — failed read[\s\S]*over the cap of 300/.test(
 // With no packet at all, the default applies: 350 words pass at 500.
 fs.unlinkSync(path.join(runC,'rounds','01-sparring','seat-1.packet.md'));
 var pcap3=node('packet.js',['--run',runC,'--round','02-battle','--seat','seat-2']);
-check(pcap3.status===0&&/### Test Model 1\.0 \(Anthropic\), seat-1\n\n=== ANSWER BEGIN [0-9a-f]{12} ===/.test(unsaid(read(pcap3.stdout.trim()))),'cap sent: with no packet the default cap should carry a 350-word answer');
+check(pcap3.status===0&&/### Test Model 1\.0 \(Anthropic\), seat-1\n\n=== ANSWER BEGIN [0-9a-f]{12} ===/.test(read(pcap3.stdout.trim())),'cap sent: with no packet the default cap should carry a 350-word answer');
 
 // Same snapshot: seat-2 answers round 3 before seat-3's packet is built; seat-3 must not see it.
 write(path.join(run,'rounds','03-battle','seat-2.answer.md'),sect('RATING: 5/10\nSeat two, round three.\n'));
@@ -411,7 +408,7 @@ var pso=node('packet.js',['--run',soRun,'--round','03-battle','--seat','seat-2',
 var tso=pso.status===0?read(pso.stdout.trim()):'';
 function older(seat,round,from,draft,words){ return '### Test Model 1.0 (Anthropic), '+seat+'\n\nRound '+round+' was not put to this seat. This is its latest answer, from round '+from+', written about '+draft+'.\n\n=== ANSWER BEGIN MARK ===\n'+words; }
 function unmarked(t){ return t.replace(/=== ANSWER BEGIN [0-9a-f]{12} ===/g,'=== ANSWER BEGIN MARK ==='); }
-check(pso.status===0&&['seat-1','seat-3'].every(function(s){return unsaid(unmarked(tso)).indexOf(older(s,'02-battle','01-sparring','draft.md','RATING: 8/10\nRound one, '+s+'.'))>0;})&&!/— (missing|not asked)/.test(tso),'not asked, SFQ: the packet must carry each unasked seat\'s latest answer, labeled with its own round');
+check(pso.status===0&&['seat-1','seat-3'].every(function(s){return unmarked(tso).indexOf(older(s,'02-battle','01-sparring','draft.md','RATING: 8/10\nRound one, '+s+'.'))>0;})&&!/— (missing|not asked)/.test(tso),'not asked, SFQ: the packet must carry each unasked seat\'s latest answer, labeled with its own round');
 check(/Quote the other seats by model name/.test(tso),'not asked, SFQ: a packet that carries an older answer asks for the other seats\' words');
 var lso=logOf(soRun).filter(function(e){return e.event==='packet.built'&&e.round==='03-battle';}).pop()||{};
 check(JSON.stringify(lso.carried)===JSON.stringify([{seat:'seat-1',round:'01-sparring'},{seat:'seat-3',round:'01-sparring'}])&&lso.reads_round==='02-battle'&&!lso.not_asked.length&&!lso.missing.length,'not asked: the log line must name each carried answer\'s own round; got '+JSON.stringify([lso.carried,lso.reads_round,lso.not_asked,lso.missing]));
@@ -422,7 +419,7 @@ node('render-record.js',['--run',soRun]);
 check(/Answers carried from round 02-battle; from an earlier round, for a seat it was not put to: seat-1 01-sparring, seat-3 01-sparring\./.test(read(path.join(soRun,'record.md'))),'not asked: the record must name the round of each older answer');
 fs.rmSync(path.join(soRun,'rounds','03-battle','seat-2.answer.md'));
 var psn=node('packet.js',['--run',soRun,'--round','03-battle','--seat','seat-3','--sn','sfq.md']), tsn=psn.status===0?read(psn.stdout.trim()):'';
-check(unsaid(unmarked(tsn)).indexOf(older('seat-1','02-battle','01-sparring','draft.md','RATING: 8/10\nRound one, seat-1.'))>0&&/Round two, seat-2 alone\./.test(tsn),'not asked, SN: the same carrying as SFQ, beside the asked seat\'s own answer');
+check(unmarked(tsn).indexOf(older('seat-1','02-battle','01-sparring','draft.md','RATING: 8/10\nRound one, seat-1.'))>0&&/Round two, seat-2 alone\./.test(tsn),'not asked, SN: the same carrying as SFQ, beside the asked seat\'s own answer');
 var pcr=node('packet.js',['--run',soRun,'--round','02-battle','--seat','seat-2','--crew']), tcr=pcr.status===0?read(pcr.stdout.trim()):'';
 check(/seat-1 — not asked/.test(tcr)&&tcr.indexOf('Round one, seat-1')<0,'not asked, second pass: it carries this round\'s first passes alone, never an older answer');
 // A seat no round was ever put to stays not asked; one asked and failed stays a failed read, its older answer never in its place;
@@ -436,7 +433,7 @@ seatMore(nfRun,4,'Test Model 1.0');
 node('add-draft.js',['--run',nfRun,'--file','rev.md']);
 put('03-battle','seat-2',['--question','q2.md'],'Third, seat-2.\n');
 var pnf=node('packet.js',['--run',nfRun,'--round','04-battle','--seat','seat-2','--sfq','sfq.md']), tnf=pnf.status===0?read(pnf.stdout.trim()):'';
-check(unsaid(unmarked(tnf)).indexOf(older('seat-1','03-battle','02-battle','draft.md','Second, seat-1.'))>0&&tnf.indexOf('First, seat-1.')<0,'not asked: the latest answer rides, named by its round and the draft it read, never one before it');
+check(unmarked(tnf).indexOf(older('seat-1','03-battle','02-battle','draft.md','Second, seat-1.'))>0&&tnf.indexOf('First, seat-1.')<0,'not asked: the latest answer rides, named by its round and the draft it read, never one before it');
 check(/seat-3 — failed read\n\nThis seat's answer in round 02-battle failed /.test(tnf)&&tnf.indexOf('First, seat-3.')<0&&tnf.indexOf('No rating line, seat-3.')<0,'not asked: a seat asked and failed stays a failed read, no older answer in its place');
 check(/seat-4 — not asked\n\nRound 03-battle was not put to this seat\. Nothing stands in for it\./.test(tnf),'not asked: a seat never asked stays not asked');
 var lnf=logOf(nfRun).pop();

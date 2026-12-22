@@ -42,9 +42,6 @@
 // Run from the repository root:   node tests/fallback_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
 
-// The rounds here are built by hand, with no reader started, so every read says nothing was measured (tests/attribution_check.js
-// holds those words); this test reads the text without that line.
-function unsaid(t){ return String(t).replace(/\*Measured at its start: nothing;[^\n]*\*\n\n/g,'').replace(/<p class="(?:final )?mismatch">Measured at its start: nothing;[^<]*<\/p>/g,'').replace(/\. Measured at its start: nothing;[^\n]*/g,''); }
 var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
 var root=path.resolve(__dirname,'..');
 var plugin=path.join(root,'plugins','combat-writing');
@@ -227,14 +224,14 @@ node('render-board.js',['--run',runH]);
 var fig=(/<figure [^>]*data-seat="seat-2"[^]*?<\/figure>/.exec(read(path.join(runH,'board.html')))||[''])[0];
 check(/<figcaption>— Test Beta \(Anthropic\), seat-2 <span class="seat">· round 01-sparring/.test(fig),'history: the board names seat-2\'s round-01 read by Test Beta, who gave it; got '+(/<figcaption>[^]*?<\/figcaption>/.exec(fig)||[''])[0]);
 var pk1=read(node('packet.js',['--run',runH,'--seat','seat-1','--round','02-battle','--sn','sn.md']).stdout.trim());
-check(/### Test Beta \(Anthropic\), seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 6\/10\nBeta saw no specific ask\./.test(unsaid(pk1)),'history: a packet built after the fallback labels seat-2\'s round-01 answer Test Beta; got '+JSON.stringify((/### [^\n]*seat-2[^\n]*/.exec(pk1)||[''])[0]));
+check(/### Test Beta \(Anthropic\), seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 6\/10\nBeta saw no specific ask\./.test(pk1),'history: a packet built after the fallback labels seat-2\'s round-01 answer Test Beta; got '+JSON.stringify((/### [^\n]*seat-2[^\n]*/.exec(pk1)||[''])[0]));
 node('packet.js',['--run',runH,'--seat','seat-2','--round','02-battle','--sn','sn.md']);
 check(fb(runH,['--seat','seat-2','--to','Test Delta','--reason','Gamma did not start','--round','02-battle']).status===0,'history, the ground: the second fallback, to Test Delta, should be recorded');
 ans('02-battle','seat-2','Delta read the ask in the second line.\n');
 node('render-record.js',['--run',runH]);
 var recH=read(path.join(runH,'record.md'));
-check(/#### Test Beta \(Anthropic\), seat-2\n\nRATING: 6\/10\nBeta saw no specific ask\./.test(unsaid(recH)),'history: the record names Beta above Beta\'s answer; got '+JSON.stringify((/#### [^\n]*\n\nRATING: 6\/10\nBeta saw/.exec(recH)||['(not found)'])[0]));
-check(/#### Test Delta \(Anthropic\), seat-2\n\nDelta read the ask/.test(unsaid(recH)),'history: the record names Delta above the answer given after the second fallback, its packet built on Gamma; got '+JSON.stringify((/#### [^\n]*\n\nDelta read/.exec(recH)||['(not found)'])[0]));
+check(/#### Test Beta \(Anthropic\), seat-2\n\nRATING: 6\/10\nBeta saw no specific ask\./.test(recH),'history: the record names Beta above Beta\'s answer; got '+JSON.stringify((/#### [^\n]*\n\nRATING: 6\/10\nBeta saw/.exec(recH)||['(not found)'])[0]));
+check(/#### Test Delta \(Anthropic\), seat-2\n\nDelta read the ask/.test(recH),'history: the record names Delta above the answer given after the second fallback, its packet built on Gamma; got '+JSON.stringify((/#### [^\n]*\n\nDelta read/.exec(recH)||['(not found)'])[0]));
 // The scoreboard row names every model the seat answered under (lpi-ops-17's cross-read of #288, note 1): the row held
 // Beta's round-01 rating under the seat's model now. A seat that answered under one model keeps its plain label.
 var rowH=recH.split('\n').filter(function(l){ return /^\| [^|]*seat-2 \|/.test(l); })[0]||'';
