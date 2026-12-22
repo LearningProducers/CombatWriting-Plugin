@@ -472,11 +472,11 @@ function matchRuns(root,word){
 // revisionDue) and the round's choices follow. A draft added since and not yet read, or one shipped as it stands,
 // takes the line as it was. It points at the step; what to change is the person's own.
 function revisionDue(runDir,log){
-  var rounds=listRounds(runDir), newest=latestDraft(runDir), canon=latestCanon(runDir);
+  var rounds=listRounds(runDir), newest=latestDraft(runDir);
   if(!rounds.length||!newest)return false;
   var read=roundDraft(runDir,rounds[rounds.length-1],log);
   if(read&&read.draft!==newest)return false;
-  return !(canon&&fs.readFileSync(path.join(runDir,canon)).equals(fs.readFileSync(path.join(runDir,newest))));
+  return !newestShipped(runDir);
 }
 // The run holds the draft it started with and no other: said by `shipped` and by a final round, one line each, a print
 // and never a stop, because both act on the newest draft and the person may have changed theirs elsewhere.
@@ -502,6 +502,38 @@ function finalNote(runDir,round,seats,log){
   if(fs.existsSync(path.join(runDir,'brief.md')))parts.push('The final reads did not see your brief.');
   return parts.length?parts.join(' '):null;
 }
+// When both final reads of a seat stand on the newest draft: there, sound, and the file as they read it. The board's foot and
+// the result's last line ask this one rule.
+function finalsStand(runDir,seats,log){
+  var newest=latestDraft(runDir); if(!newest)return false;
+  return listRounds(runDir).filter(isFinalRound).some(function(r){ return seats.some(function(s){
+    var f=finalCell(runDir,s,r,log);
+    return [f.sn,f.redflag].every(function(x){ return !x.missing&&x.ok; })&&f.draft===newest&&!f.draft_changed;
+  }); });
+}
+// The newest canon holds the newest draft, byte for byte: that draft has shipped.
+function newestShipped(runDir){
+  var newest=latestDraft(runDir), canon=latestCanon(runDir);
+  return !!(newest&&canon&&fs.readFileSync(path.join(runDir,canon)).equals(fs.readFileSync(path.join(runDir,newest))));
+}
+// Under a final round's result, how to record the piece once it is out: only while both final reads stand on the newest
+// draft and it has not shipped. It says when, never that the draft is ready.
+function whenOutLine(runDir,round,seats,log){
+  return isFinalRound(round)&&finalsStand(runDir,seats,log)&&!newestShipped(runDir)?'When it is out: '+CMD.champion+' shipped <link, or email to whom>':null;
+}
+// A seat's latest rating: its newest sound rated answer over the table rounds, with the draft that answer read (the seat's own
+// packet line) and whether a newer one came after. `cells` is the seat's row of the grid. Null when it never rated.
+function latestRating(runDir,seat,rounds,cells,log){
+  var out=null;
+  rounds.forEach(function(r){ var c=cells[r]; if(c&&c.rating!==null&&c.rating!==undefined)out={round:r,rating:c.rating}; });
+  if(!out)return null;
+  var line=(log||readLog(runDir)).filter(function(e){ return e.event==='packet.built'&&e.round===out.round&&e.seat===seat.id&&typeof e.draft==='string'; })[0]||null, newest=latestDraft(runDir);
+  out.draft=line?line.draft:null;
+  out.earlier=!!(line&&newest&&line.draft!==newest);
+  return out;
+}
+// The rating as every surface prints it: a number given to an older draft says so, in the final reads' own words.
+function latestRatingText(lr){ return lr?lr.rating+'/10'+(lr.earlier?' (an earlier draft)':''):'—'; }
 function nextLine(seats,runId,revise){
   var one=seats.length<2;
   var s='Next: '+(revise?'Change your draft, then paste it: '+CMD.battle+' draft: <your new draft>. Or stay with this draft: ':'')+CMD.battle+' fq: <question> (FQ, the same question to every seat, nothing shared) · n: <guidance> (N, the same new guidance to every seat individually) · sn: <prompt> (SN, each seat\'s synthesis shared with the others plus your new prompt) · sfq: <question> (SFQ, the crew\'s answers shared plus a new question) · seat-2: <note> (one seat only) · rerate before any of them for a new rating (rerate sn: <prompt>) · '+(revise?'':'draft: <path> for a revised draft · ')+'final for the S/N ratio and red-flag reads on the draft alone · '+CMD.sparring+' debate (the seats read each other; add rate for a rating) · '+CMD.sparring+' rate for a new read with ratings.';
@@ -2812,8 +2844,8 @@ function runState(runDir){
   });
   var latest={}, latestTurn={};
   seats.forEach(function(s){
-    latest[s.id]=null; latestTurn[s.id]=null;
-    tableRounds.forEach(function(r){ var c=grid[s.id][r]; if(c.rating!==null&&c.rating!==undefined)latest[s.id]={round:r,rating:c.rating}; if(c.kind!=='not-asked')latestTurn[s.id]={round:r,kind:c.kind}; });
+    latest[s.id]=latestRating(runDir,s,tableRounds,grid[s.id],log); latestTurn[s.id]=null;
+    tableRounds.forEach(function(r){ var c=grid[s.id][r]; if(c.kind!=='not-asked')latestTurn[s.id]={round:r,kind:c.kind}; });
   });
   var championOut={
     shipped:shipped.map(function(e){ return {at:e.at,when:whenUtc(e.at),line:shippedLine(e),canon:e.canon,canon_new:!!e.canon_new,draft:e.draft,url:e.url||null,address_text:e.url?stripScheme(e.url):null,host:e.host||null,channel:e.channel||null,live:liveMark(e),status:typeof e.status==='number'?e.status:null,digest:!!e.digest,page_kind:e.page_kind||null,match:e.match||null}; }),
@@ -2845,7 +2877,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
   DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,nameAndCompany:nameAndCompany,crewOnlyLine:crewOnlyLine,olderAnswerLine:olderAnswerLine,latestAskedAnswer:latestAskedAnswer,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,
-  DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,revisionDue:revisionDue,firstDraftOnly:firstDraftOnly,FIRST_DRAFT_SHIPPED_LINE:FIRST_DRAFT_SHIPPED_LINE,FIRST_DRAFT_FINAL_LINE:FIRST_DRAFT_FINAL_LINE,WAIT_WORDS:WAIT_WORDS,finalNote:finalNote,unansweredBefore:unansweredBefore,unansweredLine:unansweredLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
+  DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,revisionDue:revisionDue,finalsStand:finalsStand,newestShipped:newestShipped,whenOutLine:whenOutLine,latestRating:latestRating,latestRatingText:latestRatingText,firstDraftOnly:firstDraftOnly,FIRST_DRAFT_SHIPPED_LINE:FIRST_DRAFT_SHIPPED_LINE,FIRST_DRAFT_FINAL_LINE:FIRST_DRAFT_FINAL_LINE,WAIT_WORDS:WAIT_WORDS,finalNote:finalNote,unansweredBefore:unansweredBefore,unansweredLine:unansweredLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
   SIGNAL_LINE:SIGNAL_LINE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,
   seatStart:seatStart,sessionModelOf:sessionModelOf,modelsLine:modelsLine,SOURCE_NAMED:SOURCE_NAMED,SOURCE_SESSION:SOURCE_SESSION,seatFallbacks:seatFallbacks,fallbackWords:fallbackWords,FALLBACK_REASON_SHOWN:FALLBACK_REASON_SHOWN,
   MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,measuredFor:measuredFor,startNote:startNote,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,

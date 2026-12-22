@@ -110,8 +110,7 @@ function latestTurn(seat){
 }
 // Each seat's latest rating: its newest sound rated answer, the scoreboard's Latest column.
 function latestRating(seat){
-  var latest=null; tableRounds.forEach(function(r){var c=grid[seat.id][r];if(c.rating!==null&&c.rating!==undefined)latest={round:r,rating:c.rating};});
-  return latest;
+  return lib.latestRating(runDir,seat,tableRounds,grid[seat.id],log);
 }
 
 var noRoundsLine=newestDraft?'No rounds yet. The draft'+(hasBrief?' and the brief are':' is')+' stored; no seat has read it. Next: '+lib.CMD.sparring+' for the first reads (add rate for ratings), or '+lib.CMD.battle+' to start with the discussion.'
@@ -324,7 +323,7 @@ if(rounds.length){
       else html.push('<td class="num '+c.kind+'">'+c.text+(c.mark?'<br><span class="mark"'+(c.title?' title="'+esc(c.title)+'"':'')+'>'+esc(c.mark)+'</span>':'')+'</td>');
     });
     var lr=latestRating(s);
-    html.push('<td class="num">'+(lr?lr.rating+'/10':'—')+'</td></tr>');
+    html.push('<td class="num">'+lib.latestRatingText(lr)+'</td></tr>');
   });
   html.push('</tbody></table>');
   // Under each round's line, why a seat is missing there, when the crew add-on logged a reason: readable with nothing hovered.
@@ -425,9 +424,10 @@ if(tableRounds.length){
       var after=lib.crewPassOf(runDir,t.round,s.id,log);
       fold='<div class="full"><div class="read failed">'+read(c.answer)+(after?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(after.text):'')+'</div><button type="button" class="fold" aria-expanded="false">+ The failed read ('+c.words+' words'+(after?', then '+after.words+' to the crew':'')+')</button></div>';
     }else{
+      var lr=latestRating(s), old=!!(lr&&lr.earlier); // the card's own number is of an older draft
       badge=c.kind==='critique'
         ?'<span class="badge critique">'+(c.rewrite?(c.copy?'Rewrite · a copy of '+esc(c.copy.model)+'\'s':'Rewrite'):'Critique')+(c.mark&&!c.copy?'<span class="mark">'+esc(c.mark)+'</span>':c.mark&&c.copy&&c.mark!==lib.copyMark(c.copy)?'<span class="mark">'+esc(c.mark.replace(lib.copyMark(c.copy),'').replace(/^ · | · $/g,''))+'</span>':'')+'</span>'
-        :'<span class="badge'+(c.rewrite||c.mark?'':' sr')+'">Rating '+c.rating+'/10'+(c.rewrite?' · rewrite':'')+(c.mark?'<span class="mark">'+esc(c.mark)+'</span>':'')+'</span>';
+        :'<span class="badge'+(c.rewrite||c.mark||old?'':' sr')+'">Rating '+(old?lib.latestRatingText(lr):c.rating+'/10')+(c.rewrite?' · rewrite':'')+(c.mark?'<span class="mark">'+esc(c.mark)+'</span>':'')+'</span>';
       // The corner index: the seat's own number, large, top-left and again bottom-right.
       if(c.rating!==null&&c.rating!==undefined)ix='<span class="ix tl" aria-hidden="true">'+c.rating+'<small>of 10</small></span><span class="ix br" aria-hidden="true">'+c.rating+'<small>of 10</small></span>';
       quote=lib.verdictFrame(c.answer,c.contract);
@@ -449,10 +449,10 @@ if(tableRounds.length){
 // 4. The bar: every seat's latest number in its company colour, the next commands, which follow the run: a changed draft first
 // once a round has read the newest one (lib.revisionDue, the text Next line's rule); last, `final` until a seat's two final reads
 // stand on that draft as it is, or what came back once it is the canon.
-var finalStands=finalRounds.some(function(r){ return seats.some(function(s){ var f=finalCell(s,r); return f.every(function(x){ return !x.missing&&x.ok; })&&f.draft===newestDraft&&!f.draft_changed; }); });
+var finalStands=lib.finalsStand(runDir,seats,log);
 var due=lib.revisionDue(runDir,log), B=lib.CMD.battle, DRAFT=B+' draft: your changed draft';
 var foot=(due?[DRAFT]:[]).concat([B+' fq: a question for every seat',lib.CMD.sparring+' debate'],canonCurrent?[lib.CMD.champion+' result: what came back']:!finalStands?[B+' final']:due?[]:[DRAFT]);
-html.push('<footer class="bar"><span class="kicker">Every round</span><span class="scores">'+seats.map(function(s){var lr=latestRating(s);return '<span class="score '+coClass(s.company)+'">'+esc(s.id)+' '+(lr?lr.rating+'/10':'—')+'</span>';}).join('')+'</span>');
+html.push('<footer class="bar"><span class="kicker">Every round</span><span class="scores">'+seats.map(function(s){var lr=latestRating(s);return '<span class="score '+coClass(s.company)+'">'+esc(s.id)+' '+lib.latestRatingText(lr)+'</span>';}).join('')+'</span>');
 html.push('<span class="kicker">Next</span>'+foot.map(function(c){ return '<span class="cmd">'+esc(c)+'</span>'; }).join('')+'</footer>');
 html.push('<script>');
 html.push('(function(){var b=document.getElementById("theme");var r=document.documentElement;b.addEventListener("click",function(){var dark=r.getAttribute("data-theme")==="dark"||(r.getAttribute("data-theme")!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);r.setAttribute("data-theme",dark?"light":"dark");});})();');

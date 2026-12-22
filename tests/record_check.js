@@ -121,7 +121,7 @@ check(s1[0]==='8/10','seat-1 round 1 cell: '+s1[0]);
 check(s1[1]==='6/10 · was 8/10','seat-1 round 2 cell: '+s1[1]);
 check(s1[2]==='critique','seat-1 round 3 (no rating) cell: '+s1[2]);
 check(s1[3]==='S/N 70% · 1 red flag','seat-1 final cell: '+s1[3]);
-check(/^██████░░░░ 6\/10$/.test(s1[4]||''),'seat-1 latest bar should keep the latest rating across the critique round: '+s1[4]);
+check(/^██████░░░░ 6\/10 \(an earlier draft\)$/.test(s1[4]||''),'seat-1 latest bar should keep the latest rating across the critique round, marked: it read draft.md and draft-2.md came after: '+s1[4]);
 check(s2[1]==='4/10 · held','seat-2 round 2 cell: '+s2[1]);
 check(s2[2]==='critique','seat-2 round 3 cell: a RATING line in a no-rating round is a critique, no number read, got '+s2[2]);
 check(s2[3]==='S/N 55% · no red flags','seat-2 final cell: '+s2[3]);

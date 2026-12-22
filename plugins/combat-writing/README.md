@@ -15,7 +15,7 @@ Combat Writing is a method for drafts that make decisions, move money, and have 
 
 **The floor.** The plugin needs Claude Code 2.1.295 or later. The manifest's `engines` holds this floor, read from 2.1.323; 2.1.75 and earlier refuse the manifest.
 
-Node must be on your PATH, and on Windows Git for Windows, whose Bash runs the hooks. The checks ran on Node 22 alone. The plugin is not tested on Windows. When Node is not on your PATH, no command of the plugin runs and nothing of your own work is stopped.
+Node must be on your PATH, and on Windows Git for Windows, whose Bash runs the hooks. The checks ran on Node 22 alone. The plugin is not tested on Windows. When Node is not on your PATH, no command of the plugin runs and nothing of your own work is stopped. A hook that times out leaves one reader's call unjudged.
 
 **Cost.** Measured 2026-12-18 on Claude Code 2.1.353, one `/cw:sparring rate` round of a 74-word draft cost about $1.52 at list price, the host and both readers. An upper range.
 
@@ -75,7 +75,7 @@ Board: <project>/combat-writing/runs/2026-12-12-2319-dear-ms-rivera/board.html
 Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 ```
 
-Both found one gap: the draft never says the evening is free. Ask both:
+Ask both:
 
 ```
 /cw:battle fq: What one fact would make her say yes?

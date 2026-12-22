@@ -12,10 +12,14 @@
 //     and not yet read, or the draft is shipped as it stands, the line opens with the round's choices.
 //   - THE FIRST DRAFT IS SAID: `shipped`, and the forming line of a final round, print one plain line
 //     when the run holds only the draft it started with. Both still do their work (exit 0, canon
-//     written, the round logged), and neither prints it once the run holds a second draft.
+//     written, the round logged), and neither prints it once the run holds a second draft. A final
+//     round says it twice: under the forming line, and in the result the plugin shows itself.
 //   - THE FINAL READS SAY WHAT THEY ARE: the short form after a final round says what a red flag is and
 //     that the reads did not see the brief; with the S/N read alone it says nothing of red flags, with
 //     no brief it says nothing of a brief, and after any other round it says neither.
+//   - A RATING BELONGS TO THE DRAFT THAT WAS READ: where an older draft's rating is a seat's latest, the result, the
+//     record, the board and the state mark the number "(an earlier draft)", and nothing else is said of it.
+//   - ONCE IT IS OUT: with both final reads standing on the newest draft, the result says how to record it as shipped.
 //   - THE WAIT IS NAMED: what announce.js prints ends its forming line with "Nothing to type now. If Claude Code asks for
 //     permission, answer it. The result comes by itself."; the log keeps the forming line alone.
 //   - A LOST ROUND IS NAMED: when the round before was sent and holds no answer, the next forming line
@@ -118,6 +122,60 @@ var bare=newRun('no-brief',['--no-brief']);
 round(bare,'01','final',['--final','redflag'],'NO RED FLAGS\n','seat-1.redflag.answer.md');
 var bs=short(bare);
 check(bs.indexOf(RF)>=0&&bs.indexOf(NB)<0,'no brief: nothing is said of a brief; got '+bs);
+// The result carries the first-draft line too: the plugin shows the result itself, while the forming line is the host's to pass on.
+check(bs.indexOf(RF+' '+STARTED)>=0&&bs.indexOf('/cw:battle final draft: <your new draft>')>0,'final reads of the first draft: the result says so; got '+bs);
+check(both.indexOf(STARTED)<0,'final reads of a second draft: the result says nothing of the first; got '+both);
+check(short(one).indexOf(STARTED)<0,'no final round read: the result says nothing of the first draft; got '+short(one));
+
+var snFirst=newRun('sn-first',['--no-brief']);
+round(snFirst,'01','final',['--final','sn'],'S/N RATIO: 60%\nSignal.\n','seat-1.sn.answer.md');
+check(short(snFirst).indexOf('**Final reads:** '+STARTED)>=0,'the S/N read alone with no brief, on the first draft: the result still says which draft; got '+short(snFirst));
+
+// 3b. A rating belongs to the draft that was read.
+var MARK=' (an earlier draft)', rb=function(run){ node('render-board.js',['--run',run]); return fs.readFileSync(path.join(run,'board.html'),'utf8'); };
+var rated=newRun('rated',['--brief','brief.md']);
+round(rated,'01','sparring',['--rate'],'RATING: 4/10\nThe ask is weak.\n');
+check(/4\/10 \|/.test(short(rated))&&short(rated).indexOf(MARK)<0&&rb(rated).indexOf(MARK)<0&&lib.runState(rated).latest['seat-1'].earlier===false,'the rating is of the newest draft: no mark anywhere; got '+short(rated));
+node('add-draft.js',['--run',rated,'--file','draft-b.md']);
+round(rated,'02','battle',[],'Clearer.\n');
+var rs=short(rated), rh=rb(rated), rl=lib.runState(rated).latest['seat-1'];
+check(rs.indexOf(' 4/10'+MARK+' |')>0&&rs.split(MARK).length===2,'the result: the older draft\'s rating is marked in the Latest column, once; got '+rs);
+check(fs.readFileSync(path.join(rated,'record.md'),'utf8').indexOf(' 4/10'+MARK+' |')>0,'the record carries the mark');
+check(rh.indexOf('<td class="num">4/10'+MARK+'</td>')>0&&rh.indexOf('seat-1 4/10'+MARK+'</span>')>0&&rh.split(MARK).length===3,'the board carries it twice, in the Latest column and in the foot');
+check(rl.rating===4&&rl.round==='01-sparring'&&rl.draft==='draft.md'&&rl.earlier===true,'the state names the rated draft and marks it; got '+JSON.stringify(rl));
+check(!/no seat has rated|rate again|rerate/i.test(rs),'the mark is on the number alone: no sentence on ratings; got '+rs);
+round(rated,'03','battle',['--rerate'],'RATING: 6/10\n\nAnswer\nThe visit is asked for.\n\nTo the crew\nNobody else sat.\n');
+check(short(rated).indexOf(MARK)<0&&rb(rated).indexOf(MARK)<0&&lib.runState(rated).latest['seat-1'].draft==='draft-2.md','the newest draft is rated: the mark is gone; got '+short(rated));
+
+// A seat the newer draft was not put to still shows its card with the old number: the card marks it.
+var duo=newRun('duo',['--brief','brief.md','--readers','2']);
+['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',duo,'--round','01-sparring','--seat',s,'--rate']); fs.writeFileSync(path.join(duo,'rounds','01-sparring',s+'.answer.md'),'RATING: 4/10\nThe ask is weak.\n'); });
+node('add-draft.js',['--run',duo,'--file','draft-b.md']);
+node('packet.js',['--run',duo,'--round','02-battle','--seat','seat-1','--question','fq.md','--rerate']); fs.writeFileSync(path.join(duo,'rounds','02-battle','seat-1.answer.md'),'RATING: 6/10\nThe visit is asked for.\n');
+var dh=rb(duo), card=function(id){ return (new RegExp('<figure class="frame [^>]*data-seat="'+id+'">[^]*?</figure>').exec(dh)||[''])[0]; };
+check(card('seat-2').indexOf('<span class="badge">Rating 4/10'+MARK+'</span>')>0,'the card of a seat that rated the older draft marks it; got '+card('seat-2').slice(0,400));
+check(card('seat-1').indexOf('Rating 6/10')>0&&card('seat-1').indexOf(MARK)<0,'the card of a seat that rated the newest draft carries no mark; got '+card('seat-1').slice(0,400));
+var dl=lib.runState(duo).latest; check(dl['seat-1'].earlier===false&&dl['seat-2'].earlier===true,'the state marks the seat, not the run');
+
+// 3c. When both final reads stand on the newest draft, how to record it once it is out.
+var OUT='When it is out: /cw:champion shipped <link, or email to whom>';
+check(short(rated).indexOf(OUT)<0,'after a battle round nothing names shipped');
+round(rated,'04','final',['--final','sn'],'S/N RATIO: 60%\nSignal.\n','seat-1.sn.answer.md');
+check(short(rated).indexOf(OUT)<0,'one final read alone: the line does not print');
+round(rated,'04','final',['--final','redflag'],'NO RED FLAGS\n','seat-1.redflag.answer.md');
+var fs4=short(rated);
+check(fs4.split(OUT).length===2&&/\n\nWhen it is out: [^\n]*\n\nSeat key: [^\n]*\n*$/.test(fs4),'both final reads on the newest draft: one line of its own, last above the seat key; got '+fs4);
+check(next(rated).indexOf(OUT)<0,'the Next line is not the place');
+fs.appendFileSync(path.join(rated,'draft-2.md'),'One more line.\n');
+check(short(rated).indexOf(OUT)<0,'the draft was changed after its final reads: the line does not print');
+fs.writeFileSync(path.join(rated,'draft-2.md'),fs.readFileSync(path.join(proj,'draft-b.md')));
+check(short(rated).indexOf(OUT)>0,'the draft as it was read: the line is back');
+round(rated,'05','battle',['--fq','fq.md'],'Clearer still.\n');
+check(short(rated).indexOf(OUT)<0,'a battle round after the final reads: the line belongs to the final result alone');
+fs.rmSync(path.join(rated,'rounds','05-battle'),{recursive:true});
+check(short(rated).indexOf(OUT)>0,'the final round is the latest again: the line is back');
+var sh=node('champion.js',['--run',rated,'--kind','shipped','--file','to.md']);
+check(sh.status===0&&short(rated).indexOf(OUT)<0,'once it is shipped the line does not print');
 
 // 4. The wait is named, on the screen and not in the log.
 var w=node('announce.js',['--run',run,'--round','05-battle','--kind','FQ','--to','seat-1']);
@@ -134,6 +192,15 @@ check(lo.status===0&&ll.length===2&&ll[1]==='Round 01-sparring has no answer. If
 fs.writeFileSync(path.join(lost,'rounds','01-sparring','seat-1.answer.md'),'The ask is weak.\n');
 var fo=node('announce.js',['--run',lost,'--round','02-battle','--kind','N','--to','seat-1']).stdout;
 check(fo.indexOf('has no answer')<0,'one answer there: nothing is said; got '+fo);
+
+// 4c. The result says it too: it is what the plugin puts on the screen itself, where the host may not repeat the forming line.
+var gone=newRun('gone',['--brief','brief.md']), NA='**Not answered:** Round 01-sparring has no answer. If its readers are still reading, wait for them.';
+node('packet.js',['--run',gone,'--round','01-sparring','--seat','seat-1']);
+check(short(gone).indexOf('Not answered:')<0,'the lost round alone: the line speaks of the round before the latest, and there is none; got '+short(gone));
+round(gone,'02','battle',[],'The ask is weak.\n','seat-1.answer.md');
+check(short(gone).split(NA).length===2,'the result after a lost round names it once; got '+short(gone));
+round(gone,'03','battle',[],'The ask is weak still.\n','seat-1.answer.md');
+check(short(gone).indexOf('Not answered:')<0,'the round before the latest was answered: nothing is said; got '+short(gone));
 
 var hand=newRun('by-hand',['--brief','brief.md']);
 fs.mkdirSync(path.join(hand,'rounds','01-sparring'),{recursive:true});
