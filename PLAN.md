@@ -433,6 +433,7 @@ What is built.
 - The README's sparring and battle samples are the 2026-12-12 run rendered again by this version's script: the scoreboard first, the crew line under it. `tests/readme_check.js` holds the blocks to that order and the order to the script's own output. The strategy sample came out the same, byte for byte.
 - Windows is said to be untested, in the README and on the map page.
 - The checklist gains rows for clauses 2.C, 2.D and 2.E and a longer case on 1.G. None claims an approval. Whether an outside seat joins a run by itself stands there as an open question.
+- The log of a board whose opener was still running after its wait holds `ok: null`, asked and not known to have opened. It held `true`. Nothing in the plugin reads the field.
 - Strategy no longer tells the host to print what the hook has shown. Battle says a run holds 99 rounds at most. The forming line says `rate` in sparring and `rerate` in battle.
 
 Owed: the CLAUDE.md sentence that says the forming line's ", rerate" shows a misread draft; the word is now ", rate".

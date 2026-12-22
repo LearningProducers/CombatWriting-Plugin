@@ -111,7 +111,7 @@ var took=Date.now()-t0;
 check(held.status===0&&held.stdout.trim()==='Board: '+board+' (asked the browser to open it; the opener had not finished after 3000 ms)','hanging opener: expected the asked line, never the opened one, got '+held.status+' '+JSON.stringify(held.stdout.trim()));
 check(took>=2500&&took<6000,'hanging opener: should return at the deadline (about 3 s), took '+took+' ms');
 var e5=readLog(run).filter(function(e){return e.event==='board.opened';}).pop();
-check(e5&&e5.ok===true&&/still running after 3000 ms; released/.test(String(e5.reason)),'hanging opener: board.opened should log ok true with the released reason, got '+JSON.stringify(e5));
+check(e5&&e5.ok===null&&/still running after 3000 ms; released/.test(String(e5.reason)),'hanging opener: board.opened must log ok null, asked and not known to have opened, with the released reason, got '+JSON.stringify(e5));
 
 // The Windows opener (cmd reads & | < > ^ % and a double quote in a path as its own, and may split
 // an unquoted path on , ; and =): the platform
