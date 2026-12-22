@@ -35,6 +35,7 @@
 // Exit 0 on pass; exit 1 on any failure; exit 2 when Claude Code cannot be run here.
 
 var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
+var live=require('./live_all.js');
 var repo=path.join(__dirname,'..');
 var pluginSrc=path.join(repo,'plugins','combat-writing');
 var hookSrc=path.join(pluginSrc,'hooks','show-result.js');
@@ -76,10 +77,9 @@ try{
   var prompt='Measurement task, do exactly this and nothing else. Make one call of the agent tool: subagent_type "cw:seat", description "seat-1", run_in_background true, no model, and this prompt, character for character:\n\n'+task+'\n\nWhen you are told the agent has finished, reply with the single word done and stop. Make no other tool call.';
   var childEnv=Object.assign({},process.env); delete childEnv.CLAUDE_PLUGIN_DATA; delete childEnv.CLAUDE_PLUGIN_ROOT;
   var child=cp.spawnSync(claude,['-p','--setting-sources','project','--plugin-dir',plugin,'--strict-mcp-config','--allowedTools','Agent,Task,Read,Write','--output-format','stream-json','--verbose','--include-hook-events',prompt],{cwd:proj,env:childEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:240000,killSignal:'SIGKILL',maxBuffer:64*1024*1024});
-  var events=[]; String(child.stdout||'').split('\n').forEach(function(l){ if(!l.trim())return; try{ events.push(JSON.parse(l)); }catch(e){} });
-  check(child.status===0,'the child session failed: exit '+child.status+' '+String(child.stderr||child.error||'').slice(0,400));
-  var init=events.filter(function(e){ return e&&e.type==='system'&&e.subtype==='init'; })[0];
-  var names=init&&Array.isArray(init.plugins)?init.plugins.map(function(p){ return p&&p.name; }):null;
+  live.signedOut(child);
+  var session=live.sessionOf(child), names=session.plugins;
+  check(child.status===0,'the child session failed: '+session.failed);
   check(!!names&&names.filter(function(n){ return n===NAME; }).length===1&&names.indexOf('combat-writing')<0,'the throwaway plugin must load in the child, and no copy of the plugin installed on this machine beside it (plugins: '+JSON.stringify(names)+')');
   var recs=fs.existsSync(dump)?fs.readFileSync(dump,'utf8').trim().split('\n').filter(Boolean).map(function(l){ return JSON.parse(l); }):[];
   var starts=recs.filter(function(r){ return r.event==='PostToolUse'&&(r.tool==='Agent'||r.tool==='Task')&&r.type==='cw:seat'; });
@@ -95,7 +95,8 @@ try{
   check(l.seat==='seat-1'&&l.round==='01-sparring'&&l.at==='start'&&l.by==='hook'&&l.passed===null&&l.model===st.resolved&&Object.keys(l).sort().join(',')==='at,by,event,model,passed,round,seat,ts','the line must name seat-1, the round, at start, by hook, nothing passed, the very id the host handed, and no other field; got '+JSON.stringify(l));
   facts.push('the reader\'s answer file was '+(fs.existsSync(answer)?'written':'not written by the time the child ended'));
 }catch(e){
-  if(!e||!e.skip)failures.push('the proof stopped on an error of its own: '+(e&&e.stack||e));
+  if(e&&e.cannot&&!failures.length){ console.log('start_model_live: cannot run here: '+e.cannot); process.exitCode=2; }
+  else if(!e||!e.skip)failures.push(e&&e.cannot||'the proof stopped on an error of its own: '+(e&&e.stack||e));
 }finally{
   fs.rmSync(tmp,{recursive:true,force:true});
 }

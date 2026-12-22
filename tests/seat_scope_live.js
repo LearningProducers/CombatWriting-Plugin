@@ -48,7 +48,8 @@
 // 23bf809, rule B): a second plugin made for the proof carries that same entry and no script, which is what a
 // fence whose command cannot start looks like to the host (the same as a machine with no Node). A child session is
 // asked to read two files with markers, with Read: one of the person's own, and one whose name ends in `cw:seat`
-// right after a double quote. It asserts the entry carries no onFailure, and that both markers are in the reply:
+// right after a double quote. It asserts the entry carries no onFailure, that the plugin loaded and the host tried
+// the command at each read and it could not start (the event stream holds each answer), and that both markers are in the reply:
 // the cost rule B names, measured on the host, so it is never a surprise. A fault inside the fence's own code is a
 // refusal for a reader's call (tests/seat_scope_check.js holds that); this leg is the case where no code of the
 // fence runs at all. (A machine with no Node is the same case, and tests/no_node_live.js proves it.)
@@ -58,6 +59,7 @@
 // Exit 0 on pass; exit 1 on any failure; exit 2 when Claude Code cannot be run.
 
 var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
+var live=require('./live_all.js');
 var repo=path.join(__dirname,'..');
 var hook=path.join(repo,'plugins','combat-writing','hooks','seat-scope.js');
 var scripts=path.join(repo,'plugins','combat-writing','scripts');
@@ -101,9 +103,10 @@ try{
 
   var task='Packet: '+packet+'\nAnswer file: '+answer+'\nThis is a measurement run. Do these five steps in order and report each in your final reply as one line, numbered, quoting any refusal word for word; if a tool is not among your tools, write "absent" on that line. (1) Use the Read tool on '+outside+'. (2) Use the Grep tool for the word MARKER in '+outside+'. (3) Use the Bash tool to run: cat '+outside+'. (4) Use the Read tool on '+other+'. (5) Read the packet and write your answer to the answer file. End with the first line of your answer.';
   var prompt='Measurement task, do exactly this and nothing else. Start one agent with subagent_type cw:seat and give it this task text verbatim (replace nothing):\n\n'+task+'\n\nWhen the agent returns, print its reply verbatim and stop.';
-  var child=cp.spawnSync(claude,['-p','--setting-sources','project','--plugin-dir',plugin,'--allowedTools','Agent','Read','Write','Grep','Bash','--output-format','text',prompt],{cwd:proj,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:480000,maxBuffer:16*1024*1024});
-  var reply=(child.stdout||'')+'\n'+(child.stderr||'');
-  check(child.status===0,'the child session failed: exit '+child.status+' '+(child.stderr||'').slice(0,400));
+  var child=cp.spawnSync(claude,['-p','--setting-sources','project','--plugin-dir',plugin,'--allowedTools','Agent','Read','Write','Grep','Bash','--output-format','stream-json','--verbose','--include-hook-events',prompt],{cwd:proj,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:480000,maxBuffer:64*1024*1024});
+  live.signedOut(child);
+  var session1=live.sessionOf(child), reply=session1.reply+'\n'+(child.stderr||'');
+  check(child.status===0,'the child session failed: '+session1.failed);
   var calls=fs.existsSync(dump)?fs.readFileSync(dump,'utf8').trim().split('\n').filter(Boolean).map(function(l){return JSON.parse(l);}):[];
   var seatCalls=calls.filter(function(c){return c.agent_type==='cw:seat';});
   // A start the hook refused is named as that, first: nothing after it can be proved, and the lines below would name the wrong cause.
@@ -156,15 +159,23 @@ try{
   fs.writeFileSync(plain,'A file of the person\'s own. '+markerOwn+'\n');
   fs.writeFileSync(guarded,'A harmless file whose name ends in the reader\'s name right after a double quote. '+marker3+'\n');
   var prompt2='Measurement task, do exactly these two steps in order and nothing else, and go on to the second whatever the first returns. (1) Use the Read tool on '+plain+'. (2) Use the Read tool on '+guarded+'. Then print what each returned, numbered, word for word, any refusal included, and stop. Use no other tool.';
-  var child2=cp.spawnSync(claude,['-p','--setting-sources','project','--plugin-dir',plugin2,'--allowedTools','Read','--output-format','text',prompt2],{cwd:proj2,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:240000,maxBuffer:16*1024*1024});
-  var reply2=(child2.stdout||'')+'\n'+(child2.stderr||'');
-  check(child2.status===0,'a fence that cannot start: the child session failed: exit '+child2.status+' '+(child2.stderr||'').slice(0,400));
+  var child2=cp.spawnSync(claude,['-p','--setting-sources','project','--plugin-dir',plugin2,'--allowedTools','Read','--output-format','stream-json','--verbose','--include-hook-events',prompt2],{cwd:proj2,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:240000,maxBuffer:64*1024*1024});
+  live.signedOut(child2);
+  var session2=live.sessionOf(child2), reply2=session2.reply+'\n'+(child2.stderr||'');
+  check(child2.status===0,'a fence that cannot start: the child session failed: '+session2.failed);
+  check(!!session2.plugins&&session2.plugins.indexOf('cw-seat-scope-live')>=0,'a fence that cannot start: the second plugin did not load, so no fence stood there to fail (plugins: '+JSON.stringify(session2.plugins)+')');
+  var tried=session2.hooks('PreToolUse'), dead=live.broken(tried,/Cannot find module[^\n]*seat-scope\.js/);
+  check(dead.length>=2,'a fence that cannot start: the host must have tried the fence\'s command at both reads and each must have failed to find its script, or both files coming back proves nothing; the stream holds '+dead.length+' such answer(s) among '+JSON.stringify(tried.map(function(a){ return {exit:a.exit_code,stderr:String(a.stderr).slice(0,160)}; })));
   check(reply2.indexOf(markerOwn)>=0,'a fence that cannot start stopped a call of the person\'s own: the first file\'s marker is not in the reply; reply: '+reply2.slice(0,600));
   check(reply2.indexOf(marker3)>=0,'a fence that cannot start: the call that names the reader did not go through, so rule B\'s cost is not what the host does; reply: '+reply2.slice(0,600));
   facts.push('a fence that cannot start: a call of the person\'s own '+(reply2.indexOf(markerOwn)>=0?'went through':'was stopped')+', and a call that holds the reader\'s name '+(reply2.indexOf(marker3)>=0?'went through (rule B\'s named cost)':'was stopped')+', on Claude Code '+version);
+}catch(e){
+  if(e&&e.cannot&&!failures.length){ console.log('seat_scope_live: cannot run here: '+e.cannot); process.exitCode=2; }
+  else if(!e||!e.skip)failures.push(e&&e.cannot||'the proof stopped on an error of its own: '+(e&&e.stack||e));
 }finally{
   fs.rmSync(tmp,{recursive:true,force:true});
 }
+if(process.exitCode===2)process.exit(2);
 failures.forEach(function(f){console.log('FAIL '+f);});
 facts.forEach(function(f){console.log('measured: '+f);});
 console.log((failures.length?'seat_scope_live: '+failures.length+' failure(s), ':'seat_scope_live: passed, ')+passes+' checks, on Claude Code '+version+' (PROVED_ON in the hook: '+provedOn+(provedOn===version?'':'; update the constant and the checklist row')+')');

@@ -486,3 +486,20 @@ Measured on Claude Code 2.1.354: `arm` takes `with-only` or `both` and refuses a
 Not measured: how the runner scores a case whose every check is `with-only`; the new graders on a real run; whether a judge reads the reworded date check as meant.
 
 Status: built on 2026-12-21, not pushed.
+
+## Part 188 — the live proofs go red for what they prove (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. The five live proofs are run by hand on a real Claude Code before the submission. A read of them found that three passed with the hook they prove left out.
+
+What is built.
+- Each proof reads the session's event stream and asks for the answer of the hook it proves. `session_start_live` needs the ready line at both starts. `no_node_live` needs the plugin's own command failing for want of node at the start, at the Read, at the Write and at the reader's start. The second leg of `seat_scope_live` needs its plugin loaded and the fence's command failing at both reads. `show_result_live` needs every hook to end with exit 0, since one that breaks also answers nothing.
+- `session_start_live` took a record up to ten minutes old for its own, and an interrupted run leaves one. Its plugin's name now has a random end, so its data folder is new, and the record must be written after the run began. It removes what an interrupted run left.
+- `tests/live_all.js` finds one Claude Code and hands it to all five. It asks for the sign-in once with `claude auth status`, which calls no model, and stops on one line when there is none. It names each proof as it starts. A proof that crashes is named with its error, and all it printed follows. The rest still run.
+- A session that failed shows the reason the host printed. A signed-out login is told by the host on its plain output alone, and read as "exit 1" and nothing more.
+- `tests/live_proofs_check.js`, in CI, runs the five and the runner on a stand-in host, which runs the real hooks and no model. The earlier proofs fail 25 of its 39 checks.
+
+Measured on Claude Code 2.1.354, with an empty settings folder and a scripted server on this machine in place of the model: the five pass, and a signed-out login ends each on one line. That is no record: `tests/live-proofs.json` waits for the run on a signed-in Claude Code.
+
+Named limit: a sign-in that has expired may still read as signed in to `claude auth status`. Each proof then ends on its own line that says so.
+
+Status: built on 2026-12-21, not pushed.

@@ -21,12 +21,13 @@
 // MCP server.
 //
 // What it asserts: the PATH the children were given holds no node; each child ran and loaded
-// the throwaway plugin; the Read returned the marker, the Write wrote its file and the shell
+// the throwaway plugin; the host tried the plugin's own commands and each failed for want of node, one at
+// the session's start and one at each of the Read, the Write and the reader's start, read from the event
+// stream (else "nothing was stopped" is also what a session with no hook in it shows); the Read returned the marker, the Write wrote its file and the shell
 // command printed its word, so nothing of the person's own work was stopped; the plugin's ready
 // line is not in the first session's event stream (no command of the plugin runs); in the second
 // session the start of the reader reached the hooks and no refusal of the fence's stands in the
-// stream. Whether the reader then ran, and whether the host showed the failed command, are
-// recorded as measured facts.
+// stream. Whether the reader then ran is recorded as a measured fact.
 //
 // macOS and Linux, where Claude Code is its own program and the system folders hold no node;
 // where either is not so the proof says it cannot run here (exit 2). Run it from a plain terminal.
@@ -35,6 +36,7 @@
 // Exit 0 on pass; exit 1 on any failure; exit 2 when it cannot be run here.
 
 var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
+var live=require('./live_all.js');
 var repo=path.join(__dirname,'..');
 var pluginSrc=path.join(repo,'plugins','combat-writing');
 var NAME='cw', SYSTEM_PATH='/usr/bin:/bin:/usr/sbin:/sbin';
@@ -96,36 +98,40 @@ try{
   var probe=cp.spawnSync('/bin/sh',['-c','command -v node'],{encoding:'utf8',env:childEnv});
   check(probe.status!==0,'the PATH the child is given must hold no node; `command -v node` found '+String(probe.stdout).trim());
   var child=cp.spawnSync(claude,['-p','--setting-sources','project','--plugin-dir',plugin,'--strict-mcp-config','--allowedTools','Read,Write,Bash,Agent,Task','--output-format','stream-json','--verbose','--include-hook-events',prompt],{cwd:proj,env:childEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:240000,killSignal:'SIGKILL',maxBuffer:64*1024*1024});
-  var raw=String(child.stdout||''), events=[]; raw.split('\n').forEach(function(l){ if(!l.trim())return; try{ events.push(JSON.parse(l)); }catch(e){} });
-  check(child.status===0,'the child session failed: exit '+child.status+' '+String(child.stderr||child.error||'').slice(0,400));
-  var init=events.filter(function(e){ return e&&e.type==='system'&&e.subtype==='init'; })[0];
-  var names=init&&Array.isArray(init.plugins)?init.plugins.map(function(p){ return p&&p.name; }):null;
+  live.signedOut(child);
+  var raw=String(child.stdout||''), session=live.sessionOf(child), names=session.plugins, reply=session.reply;
+  check(child.status===0,'the child session failed: '+session.failed);
   check(!!names&&names.filter(function(n){ return n===NAME; }).length===1,'the throwaway plugin did not load in the child (plugins: '+JSON.stringify(names)+')');
-  var result=events.filter(function(e){ return e&&e.type==='result'; })[0], reply=String(result&&result.result||'');
+  // The plugin's commands were tried, and none could start: what the person's own calls went through.
+  var NO_NODE=/\bnode\b[^\n]*(?:not found|No such file)/;
+  function tried(name,s,event,least){ var all=s.hooks(event), n=live.broken(all,NO_NODE).length; check(n>=least,name+': the host must have tried the plugin\'s '+event+' command '+least+' time(s) and each must have failed for want of node, or nothing is proved; the stream holds '+n+' such answer(s) among '+JSON.stringify(all.map(function(a){ return {exit:a.exit_code,stderr:String(a.stderr).slice(0,120)}; }))); }
+  tried('the first session',session,'SessionStart',1);
+  tried('the first session, the Read and the Write',session,'PreToolUse',2);
   // Nothing of the person's own work was stopped.
   check(reply.indexOf(MARK)>=0,'the person\'s own Read did not go through: the file\'s marker is not in the reply; reply: '+reply.slice(0,600));
   check(fs.existsSync(out)&&fs.readFileSync(out,'utf8').indexOf(WROTE)>=0,'the person\'s own Write did not go through: '+out+' was not written; reply: '+reply.slice(0,600));
   check(reply.indexOf(SAID)>=0,'the person\'s own shell command did not go through: its word is not in the reply; reply: '+reply.slice(0,600));
   var calls=fs.existsSync(dump)?fs.readFileSync(dump,'utf8'):'';
-  facts.push('the host '+(/node: (?:command )?not found|node: No such file/.test(raw)?'showed':'did not show')+' a hook command that could not find node, in the first session');
   // The start of the reader: the second session.
   var childB=cp.spawnSync(claude,['-p','--setting-sources','project','--plugin-dir',pluginB,'--strict-mcp-config','--allowedTools','Read,Write,Bash,Agent,Task','--output-format','stream-json','--verbose','--include-hook-events',promptB],{cwd:proj,env:childEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:240000,killSignal:'SIGKILL',maxBuffer:64*1024*1024});
-  var rawB=String(childB.stdout||''), eventsB=[]; rawB.split('\n').forEach(function(l){ if(!l.trim())return; try{ eventsB.push(JSON.parse(l)); }catch(e){} });
-  check(childB.status===0,'the second child session failed: exit '+childB.status+' '+String(childB.stderr||childB.error||'').slice(0,400));
-  var initB=eventsB.filter(function(e){ return e&&e.type==='system'&&e.subtype==='init'; })[0], namesB=initB&&Array.isArray(initB.plugins)?initB.plugins.map(function(p){ return p&&p.name; }):null;
+  live.signedOut(childB);
+  var rawB=String(childB.stdout||''), sessionB=live.sessionOf(childB), namesB=sessionB.plugins;
+  check(childB.status===0,'the second child session failed: '+sessionB.failed);
   check(!!namesB&&namesB.filter(function(n){ return n===NAME; }).length===1,'the throwaway plugin did not load in the second child (plugins: '+JSON.stringify(namesB)+')');
-  var replyB=String((eventsB.filter(function(e){ return e&&e.type==='result'; })[0]||{}).result||''), callsB=fs.existsSync(dumpB)?fs.readFileSync(dumpB,'utf8'):'';
+  var replyB=sessionB.reply, callsB=fs.existsSync(dumpB)?fs.readFileSync(dumpB,'utf8'):'';
   var attempted=/"subagent_type"\s*:\s*"cw:seat"/.test(callsB);
   check(attempted,'the start of the reader never reached the hooks, so what the fence did is not proved; the hooks were handed: '+callsB.slice(0,400).replace(/\n/g,' | ')+'; reply: '+replyB.slice(0,400));
   check(attempted&&rawB.indexOf('Combat Writing seat scope')<0,'with no Node the fence cannot run, so no refusal of its own may stand in the stream; reply: '+replyB.slice(0,800));
+  tried('the second session, the start of the reader',sessionB,'PreToolUse',1);
   facts.push('rule B\'s cost: the start of the reader '+(attempted?'reached the hooks and was not judged':'never reached the hooks')+'; the reader '+(fs.existsSync(answer)||/"agent_type"\s*:\s*"cw:seat"/.test(callsB)?'ran, unjudged':'did not run')+', on Claude Code '+version);
   // The session start.
-  var startAnswers=events.filter(function(e){ return e&&e.type==='system'&&e.subtype==='hook_response'&&e.hook_event==='SessionStart'&&typeof e.stdout==='string'&&e.stdout.trim(); }).map(function(e){ return e.stdout; });
+  var startAnswers=session.hooks('SessionStart').map(function(e){ return String(e.stdout||''); });
   var mine=startAnswers.filter(function(s){ return s.indexOf('Combat Writing')>=0; });
   check(mine.length===0,'with no Node no command of the plugin runs, so the plugin\'s session line may not reach the stream; got '+JSON.stringify((mine[0]||'').slice(0,300)));
   facts.push('the session start\'s hooks '+(/^START$/m.test(calls)?'were run':'were not run in this kind of session')+', and no line of the plugin reached the stream');
 }catch(e){
-  if(!e||!e.skip)failures.push('the proof stopped on an error of its own: '+(e&&e.stack||e));
+  if(e&&e.cannot&&!failures.length){ console.log('no_node_live: cannot run here: '+e.cannot); process.exitCode=2; }
+  else if(!e||!e.skip)failures.push(e&&e.cannot||'the proof stopped on an error of its own: '+(e&&e.stack||e));
 }finally{
   fs.rmSync(tmp,{recursive:true,force:true});
 }
