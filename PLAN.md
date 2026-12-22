@@ -617,4 +617,8 @@ What is left. KL-start, for a person who turned background tasks off. KL-consent
 
 `tests/seat_scope_check.js`, `attribution_check.js` and `send_question_check.js` hold it. Three checks from the second reader join `packet_check.js`.
 
+Read by a second reader the same day. No reader is refused in a normal round, with the result first, between the calls, last, twice or never, and in 40 rounds with every call at the same instant. Changed: the result says "another reader took this packet", since in a final round it can be the same seat's other reader. The tests now also hold the second pass, a relative packet path, a log or a folder of records that is a link, and a crossing of another seat, round or read.
+
+The end of a round, on the real host with a real model, one reader held 25 seconds and the other 4. The host asked to wait in all three sessions, one of them with no word to do so, and both readers started in the background. Two sessions with `claude -p` and one session left open each checked both answers, wrote the record and the board and gave the Next line. What changes for the person: the host's turn ends while the readers read, and it goes on when each comes back. `claude -p` waits ten minutes at most with nothing else to do, by the host's own pages; a reader slower than that is lost. Not run: a real terminal screen, and a command typed while the readers read.
+
 Status: built on 2026-12-22, not pushed.

@@ -382,6 +382,23 @@ start(taskText(packet,answer),'m',{session_id:late}); start(taskText(packet2,ans
 allowed('a result that comes late: seat-1\'s reader has taken seat-2\'s packet',LX('Read',packet2));
 allowed('a result that comes late: the hook after it is silent',after(late,'lateX',packet,answer,{tool_response:{status:'completed',agentId:'lateX',resolvedModel:'test-model-1'}}));
 check(crossings().join('|')==='seat-2 01-sparring answer','a result that comes late: the log must say another reader took seat-2\'s packet, got '+JSON.stringify(crossings()));
+// The same with the second pass, a relative packet path, and the log of the run standing as something else.
+(function(){
+  var log=path.join(run,'log.jsonl'), aside=path.join(elsewhere,'log-aside.jsonl'), crew=packet2.replace('.packet.md','.crew.packet.md'), crewAnswer=answer2.replace('.answer.md','.crew.answer.md'), text=fs.readFileSync(log,'utf8');
+  function cross(s,theirs,theirAnswer,own){ start(taskText(packet,answer),'m',{session_id:s}); start(taskText(theirs,theirAnswer),undefined,{session_id:s}); allowed(s+': the reader has taken the other packet',as(s,'c')('Read',theirs)); allowed(s+': the hook after it is silent',after(s,'c',own||packet,answer)); }
+  fs.writeFileSync(crew,'a packet\n'); cross('sess-crew-crossed',crew,crewAnswer);
+  check(crossings().slice(-1)[0]==='seat-2 01-sparring crew','a crossed second pass: the line must name that read, got '+JSON.stringify(crossings()));
+  fs.unlinkSync(crew); fs.writeFileSync(log,text); cross('sess-relative-crossed',packet2,answer2,path.relative(fs.realpathSync(proj),packet));
+  check(fs.readFileSync(log,'utf8').length>text.length,'a crossing where the task names its packet by a relative path: the line must be written');
+  [['a link',function(){ fs.symlinkSync(aside,log); }],['a file with a second name',function(){ fs.linkSync(aside,log); }],['not there',function(){}]].forEach(function(c,i){
+    fs.writeFileSync(log,text); fs.renameSync(log,aside); c[1](); cross('sess-log-'+i,packet2,answer2);
+    check(fs.readFileSync(aside,'utf8')===text&&(i<2||!fs.existsSync(log)),'a crossing where the run\'s log is '+c[0]+': nothing is written');
+    gone(log); fs.renameSync(aside,log);
+  });
+  var away=path.join(elsewhere,'after-away'), door=path.join(data,'seat-scope','sess-after-door'); start(taskText(packet,answer),'m',{session_id:'sess-after-real'});
+  fs.renameSync(path.join(data,'seat-scope','sess-after-real'),away); fs.symlinkSync(away,door); allowed('a session\'s folder that is a link: the hook after a start is silent',after('sess-after-door','d',packet,answer));
+  check(fs.readdirSync(away).every(function(n){ return /^start-/.test(n); }),'a session\'s folder that is a link: nobody is placed through it, got '+JSON.stringify(fs.readdirSync(away))); fs.unlinkSync(door);
+})();
 [['an id of another shape',{tool_response:{agentId:'../x',resolvedModel:'m'}}],['no id',{tool_response:{resolvedModel:'m'}}],['no session',{session_id:'../s'}],['another agent',{tool_input:{subagent_type:'Explore',prompt:taskText(packet,answer)}}]].forEach(function(c){
   var s='sess-odd'; start(taskText(packet,answer),'m',{session_id:s});
   allowed('a start\'s result with '+c[0]+': silence',after(s,'odd',packet,answer,c[1]));
