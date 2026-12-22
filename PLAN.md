@@ -597,6 +597,8 @@ Measured on Claude Code 2.1.355: a session with `claude -p` declares the form di
 
 Not run: the dialog on a real screen, over Remote Control or on a phone; a real provider.
 
+What is left. KL-question: the add-on cannot tell that nobody sees its question, so each round of a session left alone can wait two minutes.
+
 Status: built on 2026-12-22, in draft pull request 299.
 
 ## Part 194 — a reader is placed on its own packet by the result of its start (cw 0.9.50, combat-writing-crew 0.5.38)

@@ -114,12 +114,12 @@ async function cancelled(){
 async function limit(){
   var pre=path.join(tmp,'short.js'); fs.writeFileSync(pre,"var t=setTimeout; global.setTimeout=function(f,ms){ return t(f,ms===120000?500:ms); };\n");
   var env={NODE_OPTIONS:'--require '+JSON.stringify(pre)}, run=newRun(), h=await host([null,pick(YES)],env), r=await h.call('crew_register',{run:run});
-  check(h.asked.length===1&&h.dropped.join()===h.asked[0].id&&twoReaders(run)&&(r.not_sent||{}).answer==='none','the limit: the question is dropped and the call comes back with nobody seated, got '+JSON.stringify([h.dropped,r.not_sent]));
+  check(h.asked.length===1&&h.dropped.join()===h.asked[0].id&&twoReaders(run)&&(r.not_sent||{}).answer==='none','KL-question: nobody answers: the question is dropped and the call comes back with nobody seated, got '+JSON.stringify([h.dropped,r.not_sent]));
   h.put(Object.assign({id:(h.asked[0]||{}).id},pick(YES))); packet(run,'01-sparring','seat-2');
   var a=await h.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'}), log=fs.readFileSync(path.join(run,'log.jsonl'),'utf8');
   check(!a.ok&&sentOf(run)===0&&twoReaders(run)&&!/"answer":"(run|no)"/.test(log),'the limit: a yes that comes later sends nothing and is kept nowhere, got '+JSON.stringify(a));
   await h.call('crew_register',{run:run});
-  check(h.asked.length===2&&h.asked[1].id!==h.asked[0].id&&outside(run)==='groq,groq','the limit: the next round asks again, and its yes seats them, got '+outside(run));
+  check(h.asked.length===2&&h.asked[1].id!==h.asked[0].id&&outside(run)==='groq,groq','KL-question: the next round asks again, and its yes seats them, got '+outside(run));
   await new Promise(function(ok){ setTimeout(ok,900); });
   check(h.dropped.length===1,'the limit: an answer in time ends it, and nothing is dropped after'); h.stop();
 }

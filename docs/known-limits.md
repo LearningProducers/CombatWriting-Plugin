@@ -92,6 +92,14 @@ The add-on sends a draft to an outside company only when the run's log holds the
 
 Held by: `tests/send_question_check.js`
 
+### The add-on cannot tell that nobody sees its question
+
+Id: KL-question
+
+Before a draft goes to an outside company, the add-on asks the person in a dialog Claude Code shows. Claude Code tells the add-on that it can show one, not that somebody is there to see it. In a session left alone the question stands for two minutes; then it is dropped, no outside model joins and nothing is sent. The next round asks again, and can wait two minutes again. A session run with `claude -p` answers at once with no choice, so it does not wait.
+
+Held by: `tests/send_question_check.js`
+
 ### A short name is taken as its id's
 
 Id: KL-name
