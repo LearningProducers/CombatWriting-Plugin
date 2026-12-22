@@ -19,8 +19,8 @@
 // say it was asked, never that it opened.
 //
 // Prints one line: "Board opened in your browser: <path>" when the opener exited 0; "Board: <path>
-// (asked the browser to open it; ...)" when it is still running at the deadline; "Board: <path> (the opener failed: <reason>; open it yourself:
-// <command>)" when it exited otherwise; "Board: <path> (no browser opener here: <reason>; open it
+// (asked the browser to open it; ...)" when it is still running at the deadline; "Board: <path> (it did not open by itself; open it with:
+// <command>)" when it exited otherwise, the reason kept in the log and off the screen; "Board: <path> (no browser opener here: <reason>; open it
 // in any browser)" when it could not be started at all (ENOENT). Either way the exit code is 0,
 // so a host without a browser (a cloud session, a container) still shows the result; only a
 // missing --run or a missing board.html exits 2. Appends board.opened to the run's log when the
@@ -65,7 +65,7 @@ function finish(ok,reason,line){
 }
 function opened(reason){ finish(true,reason,'Board opened in your browser: '+board); }
 function notStarted(reason){ finish(false,reason,'Board: '+board+' (no browser opener here: '+reason+'; open it in any browser)'); }
-function failed(reason){ finish(false,reason,'Board: '+board+' (the opener failed: '+reason+'; open it yourself: '+tried+')'); }
+function failed(reason){ finish(false,reason,'Board: '+board+' (it did not open by itself; open it with: '+tried+')'); }
 if(/^cmd(\.exe)?$/i.test(path.basename(cmd))&&lib.WIN_UNSAFE.test(board))notStarted(lib.WIN_REFUSED);
 if(args['dry-run']===true){
   log(true,'dry run');

@@ -149,7 +149,7 @@ if(rounds.length){
   });
   out.push('');
   // The text Next line: kept here, and printed by --next for the host's picker; --short never carries it.
-  out.push('**'+lib.nextLine(seats,path.basename(runDir)).replace(/^Next: /,'Next:** '));
+  out.push('**'+lib.nextLine(seats,path.basename(runDir),lib.revisionDue(runDir,log)).replace(/^Next: /,'Next:** '));
 }else out.push(noRoundsLine);
 // Champion: what was shipped, what came back, what the run taught, from the
 // champion.* log lines in order, only when there are any (a run with none renders as before).
@@ -262,7 +262,7 @@ var lastShort=-1; log.forEach(function(e,i){ if(e.event==='record.rendered'&&e.s
 function said(name){ return log.some(function(e,i){ return e.event===name&&(WRITE||lastShort<0||i<lastShort); }); }
 if(args.next===true){
   // The Next line names the run and the line that leaves it (Part 85), on a run with rounds and on one without.
-  process.stdout.write((rounds.length?lib.nextLine(seats,path.basename(runDir)):noRoundsLine+lib.thisRunLine(path.basename(runDir)))+'\n');
+  process.stdout.write((rounds.length?lib.nextLine(seats,path.basename(runDir),lib.revisionDue(runDir,log)):noRoundsLine+lib.thisRunLine(path.basename(runDir)))+'\n');
 }else if(args.short===true){
   // The scoreboard first (the outside rating of 23bf809): on a run with rounds the person reads the ratings before
   // the crew lines; on a run with none the crew line leads.
@@ -274,6 +274,9 @@ if(args.next===true){
   // Under the crew line and the Seats line (issue 189); the scoreboard now stands above them.
   if(modelsLine)s.push('**Models:** '+modelsLine,'');
   if(damageLine)s.push('**Log:** '+damageLine,'');
+  // Under a final round's numbers: what a red flag is to that read, and that the reads carried no brief (lib.finalNote).
+  var finalNote=rounds.length?lib.finalNote(runDir,rounds[rounds.length-1],seats,log):null;
+  if(finalNote)s.push('**Final reads:** '+finalNote,'');
   // The ignore file, said once (issue 36): the run that wrote combat-writing/.gitignore says so in
   // its first short form and never again, like the legend.
   if(log.some(function(e){return e.event==='gitignore.written';})&&!said('gitignore.printed')){ s.push(lib.GITIGNORE_LINE,''); logLine({event:'gitignore.printed'}); }

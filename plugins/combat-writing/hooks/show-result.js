@@ -276,14 +276,14 @@ function openerPathOf(l){
   var OPENED='Board opened in your browser: ', HEAD='Board: ';
   if(l.indexOf(OPENED)===0)return l.slice(OPENED.length);
   if(l.indexOf(HEAD)!==0)return null;
-  var rest=l.slice(HEAD.length), NO=' (no browser opener here: ', NO_END='; open it in any browser)', FAIL=' (the opener failed: ', FAIL_MID='; open it yourself: ';
+  var rest=l.slice(HEAD.length), NO=' (no browser opener here: ', NO_END='; open it in any browser)', FAIL=' (it did not open by itself; open it with: ';
   var ASKED=' (asked the browser to open it; the opener had not finished after ', ASKED_END=' ms)';
   var i=rest.indexOf(ASKED);
   if(i>0&&rest.slice(-ASKED_END.length)===ASKED_END&&/^\d+$/.test(rest.slice(i+ASKED.length,-ASKED_END.length)))return rest.slice(0,i);
   i=rest.indexOf(NO);
   if(i>0&&rest.slice(-NO_END.length)===NO_END)return rest.slice(0,i);
   i=rest.indexOf(FAIL);
-  if(i>0&&rest.indexOf(FAIL_MID,i)>0&&rest.slice(-1)===')'){
+  if(i>0&&rest.slice(-1)===')'){
     var p=rest.slice(0,i), tail=rest.slice(0,-1);
     // The command open-board.js prints ends with the board's path, quoted when it holds whitespace.
     if(tail.slice(-p.length)===p||tail.slice(-(p.length+2))==='"'+p+'"')return p;

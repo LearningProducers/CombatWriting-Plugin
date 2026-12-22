@@ -395,6 +395,8 @@ html.push('</div>');
 // The side column: the latest round's task in one line (Part 118), beside the draft.
 html.push('<aside class="side" aria-label="The round">');
 if(rounds.length)html.push('<p class="round">'+roundLine(rounds[rounds.length-1],true)+'</p>');
+var finalNote=rounds.length?lib.finalNote(runDir,rounds[rounds.length-1],seats,log):null; // what a final read is and did not see
+if(finalNote)html.push('<p class="round note">'+esc(finalNote)+'</p>');
 html.push('</aside></section>');
 
 // 3. The hand: one card per seat.
@@ -444,12 +446,14 @@ if(tableRounds.length){
   html.push('</section>');
 }
 
-// 4. The bar: every seat's latest number in its company colour, the next commands. The third follows the run: `final` until
-// a seat's two final reads stand on the newest draft as it is, then a changed draft; once the newest draft is the canon, what came back.
+// 4. The bar: every seat's latest number in its company colour, the next commands, which follow the run: a changed draft first
+// once a round has read the newest one (lib.revisionDue, the text Next line's rule); last, `final` until a seat's two final reads
+// stand on that draft as it is, or what came back once it is the canon.
 var finalStands=finalRounds.some(function(r){ return seats.some(function(s){ var f=finalCell(s,r); return f.every(function(x){ return !x.missing&&x.ok; })&&f.draft===newestDraft&&!f.draft_changed; }); });
-var third=canonCurrent?lib.CMD.champion+' result: what came back':finalStands?lib.CMD.battle+' draft: your changed draft':lib.CMD.battle+' final';
+var due=lib.revisionDue(runDir,log), B=lib.CMD.battle, DRAFT=B+' draft: your changed draft';
+var foot=(due?[DRAFT]:[]).concat([B+' fq: a question for every seat',lib.CMD.sparring+' debate'],canonCurrent?[lib.CMD.champion+' result: what came back']:!finalStands?[B+' final']:due?[]:[DRAFT]);
 html.push('<footer class="bar"><span class="kicker">Every round</span><span class="scores">'+seats.map(function(s){var lr=latestRating(s);return '<span class="score '+coClass(s.company)+'">'+esc(s.id)+' '+(lr?lr.rating+'/10':'—')+'</span>';}).join('')+'</span>');
-html.push('<span class="kicker">Next</span><span class="cmd">'+esc(lib.CMD.battle)+' fq: a question for every seat</span><span class="cmd">'+esc(lib.CMD.sparring)+' debate</span><span class="cmd">'+esc(third)+'</span></footer>');
+html.push('<span class="kicker">Next</span>'+foot.map(function(c){ return '<span class="cmd">'+esc(c)+'</span>'; }).join('')+'</footer>');
 html.push('<script>');
 html.push('(function(){var b=document.getElementById("theme");var r=document.documentElement;b.addEventListener("click",function(){var dark=r.getAttribute("data-theme")==="dark"||(r.getAttribute("data-theme")!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);r.setAttribute("data-theme",dark?"light":"dark");});})();');
 // The tabs: one panel shown at a time in the top box; the draft first.

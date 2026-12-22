@@ -220,7 +220,7 @@ check(/<button type="button" id="theme"/.test(html),'board: no theme toggle');
 // The draft's counts (2026-10-15, Part 21), under Run details since Part 106.
 check(/<p class="meta facts"><strong>Measured by code \(facts, not a judgment\):<\/strong> 5 words · 1 paragraph · 1 line · 1 sentence · 0 em dashes, 0 en dashes, 0 double hyphens · no link\.<\/p>/.test(html)&&html.indexOf('<p class="meta facts">')>html.indexOf('id="panel-details"')&&html.indexOf('<p class="meta facts">')<html.indexOf('<strong>Started at:</strong>'),'board: the measured-by-code line should sit under Run details');
 // The bar (Part 106): every seat's latest number in its company colour.
-check(/<footer class="bar"><span class="kicker">Every round<\/span><span class="scores"><span class="score co-anthropic">seat-1 8\/10<\/span><span class="score co-anthropic">seat-2 4\/10<\/span><span class="score co-anthropic">seat-3 —<\/span><\/span>\s*<span class="kicker">Next<\/span><span class="cmd">\/cw:battle fq: a question for every seat<\/span><span class="cmd">\/cw:sparring debate<\/span><span class="cmd">\/cw:battle draft: your changed draft<\/span><\/footer>/.test(html),'board: the bar should carry every seat\'s latest number and the next commands; got '+(/<footer class="bar">[^]*?<\/footer>/.exec(html)||[''])[0].slice(0,300));
+check(/<footer class="bar"><span class="kicker">Every round<\/span><span class="scores"><span class="score co-anthropic">seat-1 8\/10<\/span><span class="score co-anthropic">seat-2 4\/10<\/span><span class="score co-anthropic">seat-3 —<\/span><\/span>\s*<span class="kicker">Next<\/span><span class="cmd">\/cw:battle draft: your changed draft<\/span><span class="cmd">\/cw:battle fq: a question for every seat<\/span><span class="cmd">\/cw:sparring debate<\/span><\/footer>/.test(html),'board: the bar should carry every seat\'s latest number and the next commands; got '+(/<footer class="bar">[^]*?<\/footer>/.exec(html)||[''])[0].slice(0,300));
 // The round strip and the history (2026-10-15).
 check(/<p class="round"><b>Round 05-final<\/b> · final reads: S\/N ratio and red flags · 2 of 3 seats answered<\/p>/.test(html),'board: the round strip should name the latest round and its task; got '+(/<p class="round">[^]*?<\/p>/.exec(html)||[''])[0]);
 check(html.indexOf('<p class="round">')>html.indexOf('<div class="paper">')&&html.indexOf('<p class="round">')<html.indexOf('<h2 class="sr">The seats</h2>'),'board: the round line sits beside the draft, in the side column (Part 118)');
@@ -288,22 +288,27 @@ write(path.join(fo,'rounds','01-final','seat-2.sn.answer.md'),'S/N RATIO: 95%\nS
 write(path.join(fo,'rounds','01-final','seat-1.redflag.answer.md'),'RED FLAGS FOUND: 3\nStray too.\n');
 node('render-board.js',['--run',fo]);
 var foHtml=fs.readFileSync(path.join(fo,'board.html'),'utf8');
-// The foot's third command follows the run: `final` until both final reads stand on the newest draft, a changed draft after
-// them, `final` again once that draft is in, and what came back once the newest draft has shipped.
+// The foot follows the run (card 625): a changed draft leads once a round has read the newest one (lib.revisionDue, the text
+// Next line's rule); `final` stands last until both final reads stand on that draft as it is, and what came back takes its
+// place once the draft has shipped. Under a final round the page says what the reads were (lib.finalNote), and only there.
 (function(){
-  function foot(r){ node('render-board.js',['--run',r]); return ((/<footer class="bar">[^]*?<\/footer>/.exec(fs.readFileSync(path.join(r,'board.html'),'utf8'))||[''])[0].match(/<span class="cmd">[^<]*/g)||[]).map(function(x){ return x.slice(18); }).slice(-1)[0]; }
+  function foot(r){ node('render-board.js',['--run',r]); return ((/<footer class="bar">[^]*?<\/footer>/.exec(fs.readFileSync(path.join(r,'board.html'),'utf8'))||[''])[0].match(/<span class="cmd">[^<]*/g)||[]).map(function(x){ return x.slice(18); }).join(' ; '); }
+  function note(r){ return (/<p class="round note">([^<]*)<\/p>/.exec(fs.readFileSync(path.join(r,'board.html'),'utf8'))||[])[1]||null; }
   function fin(r,rd,c,text){ node('packet.js',['--run',r,'--round',rd,'--seat','seat-1','--final',c]); if(text){ var a=path.join(r,'rounds',rd,'seat-1.'+c+'.answer.md'); write(a,text); node('check-answer.js',[a,'--run',r]); } }
   var r=node('new-run.js',['--readers','1','--draft','draft.md','--name','foot','--model','Test Model']).stdout.trim(), seen=[foot(r)];
   fin(r,'01-final','sn','S/N RATIO: 70%\nSignal.\n'); seen.push(foot(r));
   fin(r,'01-final','redflag'); seen.push(foot(r));
   fin(r,'01-final','redflag','No first line of the read.\n'); seen.push(foot(r)); // a read that failed its check does not stand
-  fin(r,'01-final','redflag','NO RED FLAGS\nNone.\n'); seen.push(foot(r));
+  fin(r,'01-final','redflag','NO RED FLAGS\nNone.\n'); seen.push(foot(r)); var said=note(r);
   var d1=path.join(r,'draft.md'), was=fs.readFileSync(d1); fs.appendFileSync(d1,'A line typed into the file.\n'); seen.push(foot(r)); fs.writeFileSync(d1,was); // the reads read another text
   write(path.join(proj,'changed.md'),'A changed draft, with the ask first.\n'); node('add-draft.js',['--run',r,'--file','changed.md']); seen.push(foot(r));
   write(path.join(proj,'sent.md'),'email to the board\n'); node('champion.js',['--run',r,'--kind','shipped','--file','sent.md']); seen.push(foot(r));
   write(path.join(proj,'changed3.md'),'A third draft after the send.\n'); node('add-draft.js',['--run',r,'--file','changed3.md']); seen.push(foot(r));
-  var F='/cw:battle final';
-  check(seen.join(' | ')===[F,F,F,F,'/cw:battle draft: your changed draft',F,F,'/cw:champion result: what came back',F].join(' | '),'board: the foot\'s third command follows the run, got '+seen.join(' | '));
+  var B='/cw:battle fq: a question for every seat ; /cw:sparring debate', F=' ; /cw:battle final', D='/cw:battle draft: your changed draft ; ';
+  [B+F,D+B+F,D+B+F,D+B+F,D+B,D+B+F,B+F,B+' ; /cw:champion result: what came back',B+F].forEach(function(w,i){ check(seen[i]===w,'board: the foot follows the run, step '+(i+1)+': expected "'+w+'", got "'+seen[i]+'"'); });
+  check(said==='Red flags are factual errors and contradictions only. The final reads did not see your brief.','board: under a final round the page says what a red flag is and that the brief was not read, got '+said);
+  write(path.join(proj,'foot-q.md'),'What is the ask?\n'); node('packet.js',['--run',r,'--round','02-battle','--seat','seat-1','--fq','foot-q.md']); foot(r);
+  check(fs.existsSync(path.join(r,'rounds','02-battle','seat-1.packet.md'))&&note(r)===null,'board: after a round that is not final the page carries no final note, got '+note(r));
 })();
 check(foHtml.indexOf('95%')<0&&foHtml.indexOf('RATIO: 95')<0&&!/>95</.test(foHtml)&&foHtml.indexOf('3 red flags')<0&&!/>3<\/td>/.test(foHtml)&&foHtml.indexOf('Stray')<0,'board (final round): a stray final read is never scored');
 check(/S\/N 40%/.test(foHtml)&&(foHtml.match(/not asked/g)||[]).length>=3,'board (final round): the reads not asked say so');

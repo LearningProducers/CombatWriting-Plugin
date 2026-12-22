@@ -97,7 +97,7 @@ check(node('render-board.js',['--run',run]).status===0,'render-board: must exit 
 check(node('render-state.js',['--run',run]).status===0,'render-state: must exit 0');
 var next=node('render-record.js',['--run',run,'--next']);
 var nextLine=next.stdout.replace(/\n$/,'');
-check(next.status===0&&nextLine.indexOf('Next: /cw:battle fq:')===0&&nextLine.indexOf('\n')<0,'render-record --next: the text Next line, one line; got '+JSON.stringify(next.stdout));
+check(next.status===0&&nextLine.indexOf('Next: Change your draft, then paste it: /cw:battle draft: ')===0&&nextLine.indexOf('/cw:battle fq:')>0&&nextLine.indexOf('\n')<0,'render-record --next: the text Next line, one line; got '+JSON.stringify(next.stdout));
 
 // Case 3, the closed picker: a whole round leaves nothing remembered, and the read is on.
 check(!fs.existsSync(file),'case 3: a round run through the real scripts must leave no '+REL);

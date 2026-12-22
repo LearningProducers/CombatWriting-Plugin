@@ -145,7 +145,7 @@ var e4=packetLine(run,'01-sparring','seat-1');
 check(r4.status===0&&!!e4&&e4.contract==='rating','packet.js --rate alone still asks for a rating');
 
 // 3. announce.js reads --rate and --args as packet.js does.
-function forming(extra){ var r=node('announce.js',['--run',run,'--round','01-sparring','--kind','plain','--to','seat-1'].concat(extra)); return {status:r.status,out:r.stdout.trim()}; }
+function forming(extra){ var r=node('announce.js',['--run',run,'--round','01-sparring','--kind','plain','--to','seat-1'].concat(extra)); return {status:r.status,out:r.stdout.trim().replace('. '+lib.WAIT_WORDS,'')}; } // the wait it ends with on the screen: tests/next_step_check.js
 var a1=forming(['--rate']), a2=forming(['--args','option.paste.md']), a3=forming(['--args','in-draft.paste.md']), a4=forming([]);
 check(a1.status===0&&/, rate$/.test(a1.out),'announce.js --rate: the forming line says rate ('+a1.out+')');
 check(a2.status===0&&/, rate$/.test(a2.out),'announce.js --args with `rate` among the option words: the forming line says rate ('+a2.out+')');
@@ -160,7 +160,7 @@ check(annLog.some(function(e){ return e.rate_as_text===true&&e.line===a5lines[0]
 check(a6.status===0&&a6.out.split('\n').length===1&&/, rate$/.test(a6.out),'announce.js --rate with the same file: rate, and no rate-as-text line ('+JSON.stringify(a6.out)+')');
 check(a7.status===0&&a7.out.split('\n').length===1,'announce.js with `rate` on its own line: one line ('+JSON.stringify(a7.out)+')');
 var a8=node('announce.js',['--run',run,'--round','02-battle','--kind','N','--to','seat-1','--args','same-line.paste.md']);
-check(a8.status===0&&a8.stdout.trim().split('\n').length===1,'announce.js on a battle round prints no rate-as-text line ('+JSON.stringify(a8.stdout.trim())+')');
+check(a8.status===0&&a8.stdout.indexOf(lib.RATE_AS_TEXT_LINE)<0,'announce.js on a battle round prints no rate-as-text line ('+JSON.stringify(a8.stdout.trim())+')');
 var a9r=node('announce.js',['--run',run,'--round','01-sparring','--kind','plain','--to','seat-1','--args','a-folder']);
 check(a9r.status!==0&&/--args/.test(a9r.stderr)&&!/\n\s+at /.test(a9r.stderr),'announce.js --args naming a folder is refused with a line, no stack ('+a9r.status+', '+a9r.stderr.trim().slice(0,80)+')');
 

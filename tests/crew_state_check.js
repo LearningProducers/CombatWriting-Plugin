@@ -8,8 +8,8 @@
 // against the real add-on server; this check covers the two the host records and the rest.
 //
 // What it pins:
-//   - A run with one fresh reader and nothing recorded: the Seats line says the add-on's state
-//     was not recorded and points at /cw:help crew.
+//   - A run with one fresh reader and nothing recorded: no Seats line, in the short form, the record and
+//     the board. The person asked for no add-on, and the crew line names the seats.
 //   - crew-state.js --state absent logs addon.state and prints the sentence; the short form,
 //     record.md and board.html then carry a Seats line under the crew line that says the crew
 //     as it is, that the plugin is whole that way, and one next command, /cw:help crew, with no
@@ -49,8 +49,8 @@ check(fs.existsSync(run),'new-run failed');
 
 // Nothing recorded.
 var r0=render(run);
-check(seatsLines(r0.short).length===1&&/^\*\*Seats:\*\* No outside seat, and the add-on's state was not recorded in this run\. Next: \/cw:help crew for the three states and the command for each\.$/.test(seatsLines(r0.short)[0]),'unrecorded: the short form must say the state was not recorded and point at help crew, got '+seatsLines(r0.short).join(' | '));
-check(seatsLines(r0.record).length===1,'unrecorded: record.md must carry one Seats line');
+check(seatsLines(r0.short).length===0&&!/add-on/.test(r0.short),'unrecorded: the short form says nothing of the add-on, got '+seatsLines(r0.short).join(' | '));
+check(seatsLines(r0.record).length===0&&r0.board.length>0&&!/<strong>Seats:/.test(r0.board),'unrecorded: record.md and the board carry no Seats line');
 
 // State 1: absent.
 var a=node('crew-state.js',['--run',run,'--state','absent']);

@@ -68,7 +68,7 @@ check(packetLine(run,R,'seat-1','synthesis').first_round===true&&packetLine(run,
 
 // 2. The announce line and the crew packets.
 var an=node('announce.js',['--run',run,'--round',R,'--kind','crew','--to','seat-1,seat-2,seat-3']);
-check(an.status===0&&an.stdout.trim()==='Round 01, second pass: to the crew, 3 seats (seat-1 Test Model, seat-2 Model Two, seat-3 Model Three)','announce --kind crew: the second-pass line, got '+an.stdout+an.stderr);
+check(an.status===0&&an.stdout.trim()==='Round 01, second pass: to the crew, 3 seats (seat-1 Test Model, seat-2 Model Two, seat-3 Model Three). Nothing to do now. The result comes by itself.','announce --kind crew: the second-pass line, got '+an.stdout+an.stderr);
 check(logOf(run).some(function(e){return e.event==='round.announced'&&e.kind==='crew'&&e.round===R;}),'announce --kind crew: logged with kind crew');
 ['seat-1','seat-2','seat-3'].forEach(function(s){ var r=node('packet.js',['--run',run,'--round',R,'--seat',s,'--crew']); check(r.status===0&&r.stdout.trim()===path.join(dir,s+'.crew.packet.md'),s+': --crew writes the crew packet, got '+r.status+' '+r.stderr); });
 var p1=read(path.join(dir,'seat-1.crew.packet.md'));

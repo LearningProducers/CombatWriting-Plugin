@@ -13,6 +13,9 @@
 // ", a rewrite asked" and the log line carries rewrite true, so the person reads what the round will
 // ask before any seat starts (issue 228). A prompt file that is not there is refused.
 // --read names the one read a final round runs alone (`final s/n`, `final flags`); without it a final round is both.
+// On the screen the line ends with lib.WAIT_WORDS, because the host's turn can end while the seats read; the log keeps
+// the line without them. A final round on a run that holds only its first draft says so on a line of its own.
+// When the round before was sent and holds no answer, one line under it names that round (lib.unansweredBefore).
 // Prints the line. Writes nothing but the log line. Exit 2 on misuse.
 
 var fs=require('fs'), path=require('path');
@@ -58,5 +61,6 @@ var kindWord=kindKey==='seat'?(ids.length===1?'a seat line':'seat lines'):args.r
 var line=kindKey==='crew'
   ?'Round '+round.slice(0,2)+', second pass: to the crew, '+ids.length+' seat'+(ids.length===1?'':'s')+' ('+ids.map(function(id){return id+' '+lib.seatShortName(byId[id]);}).join(', ')+')'
   :'Round '+round.slice(0,2)+' forming: '+kindWord+' to '+ids.length+' seat'+(ids.length===1?'':'s')+' ('+ids.map(function(id){return id+' '+lib.seatShortName(byId[id]);}).join(', ')+')'+(rerate?(lib.roundKind(round)==='battle'?', rerate':', rate'):'')+(rewrite?', a rewrite asked':'');
+var unanswered=lib.unansweredBefore(runDir,round);
 lib.appendLog(runDir,{event:'round.announced',round:round,kind:kindKey,to:ids,rerate:rerate,rewrite:rewrite,read:args.read,line:line,rate_as_text:rateAsText||undefined});
-process.stdout.write(line+'\n'+(rateAsText?lib.RATE_AS_TEXT_LINE+'\n':''));
+process.stdout.write(line+'. '+lib.WAIT_WORDS+'\n'+(unanswered?lib.unansweredLine(unanswered)+'\n':'')+(rateAsText?lib.RATE_AS_TEXT_LINE+'\n':'')+(kindKey==='final'&&lib.firstDraftOnly(runDir)?lib.FIRST_DRAFT_FINAL_LINE+'\n':''));

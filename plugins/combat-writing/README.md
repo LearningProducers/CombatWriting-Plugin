@@ -23,7 +23,7 @@ Node must be on your PATH, and on Windows Git for Windows, whose Bash runs the h
 
 ## Your first run
 
-Real output of a 2026-12-12 run, re-rendered by this version; Claude Code 2.1.346, no add-on, an invented draft, scripts run by hand. Paths shortened; the Seats line, legend and brief note cut.
+Real output of a 2026-12-12 run, re-rendered by this version; Claude Code 2.1.346, no add-on, an invented draft, scripts run by hand. Paths shortened; legend and brief note cut.
 
 Store draft and brief:
 
@@ -41,7 +41,7 @@ brief: I run a small writing workshop for adults. I want one free trial evening 
 ```
 
 ```
-**Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). Seat names come from the agent configuration, not from an API field.
+**Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). seat-1 and seat-2 are the same model, read twice. Seat names come from the agent configuration, not from an API field.
 
 No rounds yet. The draft and the brief are stored; no seat has read it. Next: /cw:sparring for the first reads (add rate for ratings), or /cw:battle to start with the discussion.
 
@@ -66,7 +66,7 @@ Spar, with ratings:
 | Claude Opus 5.5 (Anthropic), seat-1 | 6/10 | ██████░░░░ 6/10 |
 | Claude Opus 5.5 (Anthropic), seat-2 | 6/10 | ██████░░░░ 6/10 |
 
-**Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). Seat names come from the agent configuration, not from an API field.
+**Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). seat-1 and seat-2 are the same model, read twice. Seat names come from the agent configuration, not from an API field.
 
 Brief: stored, pasted with the draft.
 
@@ -87,7 +87,7 @@ Both found one gap: the draft never says the evening is free. Ask both:
 | Claude Opus 5.5 (Anthropic), seat-1 | 6/10 | critique | ██████░░░░ 6/10 |
 | Claude Opus 5.5 (Anthropic), seat-2 | 6/10 | critique | ██████░░░░ 6/10 |
 
-**Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). Seat names come from the agent configuration, not from an API field.
+**Crew:** Claude Opus 5.5 (Anthropic), seat-1; Claude Opus 5.5 (Anthropic), seat-2. One company's models (Anthropic). seat-1 and seat-2 are the same model, read twice. Seat names come from the agent configuration, not from an API field.
 
 Brief: stored, pasted with the draft.
 
@@ -108,7 +108,7 @@ Insight recorded 2026-12-12 in combat-writing/insight-vault.md: a cold ask to a 
 
 Then:
 
-- Change your draft, then add it: `/cw:battle draft: <your new draft>`.
+- Change your draft, then paste it: `/cw:battle draft: <your new draft>`.
 - Run the two final reads on it: `/cw:battle final`.
 - When it is out, record it: `/cw:champion shipped email to Ms. Rivera`.
 

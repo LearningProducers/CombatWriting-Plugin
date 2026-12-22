@@ -467,9 +467,44 @@ function matchRuns(root,word){
   if(!w)return [];
   return listRunSummaries(root).filter(function(s){return s.id.toLowerCase().indexOf(w)>=0;});
 }
-function nextLine(seats,runId){
+// THE REVISION COMES FIRST (steps 7, 8 and 13 of the method). A round's reads are there to be used on the draft, so while
+// the newest draft is the one the latest round read, the line opens with the revised draft (revise true, from
+// revisionDue) and the round's choices follow. A draft added since and not yet read, or one shipped as it stands,
+// takes the line as it was. It points at the step; what to change is the person's own.
+function revisionDue(runDir,log){
+  var rounds=listRounds(runDir), newest=latestDraft(runDir), canon=latestCanon(runDir);
+  if(!rounds.length||!newest)return false;
+  var read=roundDraft(runDir,rounds[rounds.length-1],log);
+  if(read&&read.draft!==newest)return false;
+  return !(canon&&fs.readFileSync(path.join(runDir,canon)).equals(fs.readFileSync(path.join(runDir,newest))));
+}
+// The run holds the draft it started with and no other: said by `shipped` and by a final round, one line each, a print
+// and never a stop, because both act on the newest draft and the person may have changed theirs elsewhere.
+function firstDraftOnly(runDir){ return listDrafts(runDir).length===1; }
+var FIRST_DRAFT_SHIPPED_LINE='This is the draft you started with. If you sent a changed one, add it: '+CMD.battle+' draft: <the text you sent> (a round reads it), then '+CMD.champion+' shipped again.';
+var FIRST_DRAFT_FINAL_LINE='This is the draft you started with. If you have changed it since, these reads are on the old one; to read the new one: '+CMD.battle+' final draft: <your new draft>.';
+// What the forming line ends with on the screen: the readers take a while and the prompt can be free meanwhile.
+var WAIT_WORDS='Nothing to do now. The result comes by itself.';
+// The round before this one, when its packets were built and no seat's answer is there. A session closed while the seats
+// read takes them with it, and seats still reading look the same from here, so the line says both.
+function unansweredBefore(runDir,round,log){
+  var before=listRounds(runDir).filter(function(r){ return r<round&&r.slice(0,2)!==round.slice(0,2); }).pop();
+  if(!before||!(log||readLog(runDir)).some(function(e){ return e.event==='packet.built'&&e.round===before; }))return null;
+  return fs.readdirSync(path.join(runDir,'rounds',before)).some(function(n){ return /\.answer\.md$/.test(n); })?null:before;
+}
+function unansweredLine(round){ return 'Round '+round+' has no answer. If its readers are still reading, wait for them. If the session was closed, they stopped: ask for that round again.'; }
+// Under a final round's result: what a red flag is to that read (its packet's own definition), and that no final read
+// carries the brief. Null after any other round, or when neither applies.
+function finalNote(runDir,round,seats,log){
+  if(!isFinalRound(round))return null;
+  var parts=[];
+  if(seats.some(function(s){ return finalAsked(log,round,s.id,'redflag'); }))parts.push('Red flags are factual errors and contradictions only.');
+  if(fs.existsSync(path.join(runDir,'brief.md')))parts.push('The final reads did not see your brief.');
+  return parts.length?parts.join(' '):null;
+}
+function nextLine(seats,runId,revise){
   var one=seats.length<2;
-  var s='Next: '+CMD.battle+' fq: <question> (FQ, the same question to every seat, nothing shared) · n: <guidance> (N, the same new guidance to every seat individually) · sn: <prompt> (SN, each seat\'s synthesis shared with the others plus your new prompt) · sfq: <question> (SFQ, the crew\'s answers shared plus a new question) · seat-2: <note> (one seat only) · rerate before any of them for a new rating (rerate sn: <prompt>) · draft: <path> for a revised draft · final for the S/N ratio and red-flag reads on the draft alone · '+CMD.sparring+' debate (the seats read each other; add rate for a rating) · '+CMD.sparring+' rate for a new read with ratings.';
+  var s='Next: '+(revise?'Change your draft, then paste it: '+CMD.battle+' draft: <your new draft>. Or stay with this draft: ':'')+CMD.battle+' fq: <question> (FQ, the same question to every seat, nothing shared) · n: <guidance> (N, the same new guidance to every seat individually) · sn: <prompt> (SN, each seat\'s synthesis shared with the others plus your new prompt) · sfq: <question> (SFQ, the crew\'s answers shared plus a new question) · seat-2: <note> (one seat only) · rerate before any of them for a new rating (rerate sn: <prompt>) · '+(revise?'':'draft: <path> for a revised draft · ')+'final for the S/N ratio and red-flag reads on the draft alone · '+CMD.sparring+' debate (the seats read each other; add rate for a rating) · '+CMD.sparring+' rate for a new read with ratings.';
   if(one)s+=' With one seat, SN, SFQ and debate have no other seat to share: use fq: or n:, or seat the add-on.';
   return s+thisRunLine(runId);
 }
@@ -1435,7 +1470,7 @@ function nameSources(seats){
 
 // The Seats lines for a run: why the crew has fewer seats than the person expects, with the next
 // command, from the latest addon.state or crew.registered line in the log. Empty when nothing
-// is missing. With no outside seat and nothing recorded, the line says so and points at the help.
+// is missing, and when nothing was recorded: a person with no add-on asked for none, and the crew line names the seats.
 function crewStateLines(runDir,seats,log){
   log=log||readLog(runDir);
   var outside=seats.filter(function(s){return !!s.provider;}).length;
@@ -1458,8 +1493,6 @@ function crewStateLines(runDir,seats,log){
     });
   }else if(last&&last.event==='addon.state'&&!outside){
     lines.push(addonStateLine(last.state,seats)||('The add-on state recorded, '+last.state+', is not one the record knows.'));
-  }else if(!outside){
-    lines.push('No outside seat, and the add-on\'s state was not recorded in this run. Next: '+CMD.help+' crew for the three states and the command for each.');
   }
   return lines;
 }
@@ -2798,7 +2831,7 @@ function runState(runDir){
     seats:seatsOut,crew_line:crewLine(seats,log),seats_lines:crewStateLines(runDir,seats,log),models_line:modelsLine(seats,log,runDir),session_model:sessionModelOf(log),seat_key:seatKey(seats),name_sources:nameSources(seats),
     briefing:null,
     rounds:roundsOut,latest:latest,latest_turn:latestTurn,champion:championOut,
-    next_line:rounds.length?nextLine(seats,path.basename(runDir)):noRounds+thisRunLine(path.basename(runDir)),no_rounds_line:noRounds,legend:SCOREBOARD_LEGEND,
+    next_line:rounds.length?nextLine(seats,path.basename(runDir),revisionDue(runDir,log)):noRounds+thisRunLine(path.basename(runDir)),no_rounds_line:noRounds,legend:SCOREBOARD_LEGEND,
     board_file:BOARD_FILE,record_file:'record.md',board_present:fs.existsSync(path.join(runDir,BOARD_FILE)),record_present:fs.existsSync(path.join(runDir,'record.md')),
     gitignore_written:log.some(function(e){return e.event==='gitignore.written';}),log_lines:log.length
   };
@@ -2812,7 +2845,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
   DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,nameAndCompany:nameAndCompany,crewOnlyLine:crewOnlyLine,olderAnswerLine:olderAnswerLine,latestAskedAnswer:latestAskedAnswer,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,
-  DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
+  DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,revisionDue:revisionDue,firstDraftOnly:firstDraftOnly,FIRST_DRAFT_SHIPPED_LINE:FIRST_DRAFT_SHIPPED_LINE,FIRST_DRAFT_FINAL_LINE:FIRST_DRAFT_FINAL_LINE,WAIT_WORDS:WAIT_WORDS,finalNote:finalNote,unansweredBefore:unansweredBefore,unansweredLine:unansweredLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
   SIGNAL_LINE:SIGNAL_LINE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,
   seatStart:seatStart,sessionModelOf:sessionModelOf,modelsLine:modelsLine,SOURCE_NAMED:SOURCE_NAMED,SOURCE_SESSION:SOURCE_SESSION,seatFallbacks:seatFallbacks,fallbackWords:fallbackWords,FALLBACK_REASON_SHOWN:FALLBACK_REASON_SHOWN,
   MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,measuredFor:measuredFor,startNote:startNote,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,
