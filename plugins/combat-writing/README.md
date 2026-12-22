@@ -5,7 +5,7 @@
 
 Combat Writing is a method for drafts that make decisions, move money, and have consequences for actual people. This plugin is built for Claude Code. A crew of AI seats attacks your draft: two fresh readers, plus, with the add-on, one seat per outside model you hold a key for, which take a fresh run's second chair. A seat rates the draft 1 to 10 only when you ask (`rate`); 7 is forbidden: no seat can hedge.
 
-![The board after the first round of the run below: the draft, the round's prompt, one card per reader with its rating and its opening line](images/board.png)
+![The board after the first round below: one card per reader with its rating](images/board.png)
 
 ## Install
 
@@ -15,11 +15,11 @@ Combat Writing is a method for drafts that make decisions, move money, and have 
 
 **The floor.** The plugin needs Claude Code 2.1.295 or later. The manifest's `engines` holds this floor, read from 2.1.323; 2.1.75 and earlier refuse the manifest.
 
-Node must be on your PATH, and on Windows Git for Windows, whose Bash runs the hooks. The checks ran on Node 22 alone. The plugin is not tested on Windows. When Node is not on your PATH, no command of the plugin runs and nothing of your own work is stopped; the host can still run the method alone, keeping nothing. A hook that times out leaves one reader's call unjudged.
+Node must be on your PATH, and on Windows Git for Windows, whose Bash runs the hooks. The checks ran on Node 22 alone. The plugin is not tested on Windows. When Node is not on your PATH, no command of the plugin runs and nothing of your own work is stopped.
 
-**Cost.** Measured 2026-12-18 on Claude Code 2.1.353, one `/cw:sparring rate` round of a 74-word draft cost about $1.52 at list price, the host and both readers together. An upper range: the session's prompt was large.
+**Cost.** Measured 2026-12-18 on Claude Code 2.1.353, one `/cw:sparring rate` round of a 74-word draft cost about $1.52 at list price, the host and both readers. An upper range.
 
-**What one install brings.** Installed from the Learning Producers marketplace, `cw` brings the crew add-on, `combat-writing-crew`; from the directory, alone. The add-on asks for keys; with none found and no local Ollama model named, the crew is its two fresh readers; key sources: the add-on's README, under "Keys and where the prompt appears". Update both together.
+**What one install brings.** Installed from the Learning Producers marketplace, `cw` brings the crew add-on, `combat-writing-crew`; from the directory, alone. The add-on asks for keys; with none found and no local Ollama model named, the crew is its two fresh readers; key sources: the add-on's README, under "Keys and where the prompt appears".
 
 ## Your first run
 
@@ -54,7 +54,7 @@ Brief: stored, pasted with the draft.
 Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 ```
 
-Spar and ask for ratings, no second paste:
+Spar, with ratings:
 
 ```
 /cw:sparring rate
@@ -75,9 +75,7 @@ Board: <project>/combat-writing/runs/2026-12-12-2319-dear-ms-rivera/board.html
 Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 ```
 
-Both readers found one gap: the brief says the evening is free; the draft never does.
-
-Ask both:
+Both found one gap: the draft never says the evening is free. Ask both:
 
 ```
 /cw:battle fq: What one fact would make her say yes?
@@ -108,7 +106,15 @@ Keep an insight:
 Insight recorded 2026-12-12 in combat-writing/insight-vault.md: a cold ask to a library says what it costs before anything else
 ```
 
-The crew is two fresh readers, never the assistant you talk to: the first on your own session's model, the other on the second most capable model the agent tool offers, never by the order of the list; the model each fresh reader started on is measured, from the start call, and shown under its answer when it differs. One model offered: one reader. No agent tool, or no Node: the host alone. The seats cannot open a link.
+Then:
+
+- Change your draft, then add it: `/cw:battle draft: <your new draft>`.
+- Run the two final reads on it: `/cw:battle final`.
+- When it is out, record it: `/cw:champion shipped email to Ms. Rivera`.
+
+Claude Code may ask before it runs a script, writes a file or starts a reader; a no stops that step. The result comes by itself. Closing the session stops the readers, and that round is lost.
+
+The crew is two fresh readers, never the assistant you talk to: the first on your own session's model, the other on the second most capable model the agent tool offers, never by the order of the list; when that is your session's own model, both run on it, and the result says so; the model each fresh reader started on is measured, from the start call, and shown under its answer when it differs. One model offered: one reader. No agent tool, or no Node: the host alone. The seats cannot open a link.
 
 ## Commands
 
@@ -133,7 +139,7 @@ Combat Writing — Learning Producers Inc., Israel Hernandez, founder · combatw
 ```
 <!-- THE CARD END -->
 
-One command per stage, with `/cw:help`, and `/cw:briefs` and `/cw:runs`, which list your briefs and your runs. The first three run in any order.
+One command per stage, with `/cw:help`, and `/cw:briefs` and `/cw:runs`, which list your briefs and your runs.
 
 - `/cw:help` prints the card, then one keypress picks a stage. `/cw:help all` is the guide; `/cw:help <topic>` one section.
 - `/cw:strategy` stores your draft and brief (`brief:`). A brief you type is the project's from then on; `brief update:` adds a line.
@@ -151,14 +157,11 @@ Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and
 ## What it runs, sends and fetches
 
 - **Runs** eight skills (seven commands and `combat-writing`), one agent, Node scripts and four hooks, inside your Claude Code session; an agent of your own named `seat` is yours, never judged.
-- **The hooks** run at session start (the first runs `claude plugin list` and prints nothing to the person), before every Read, Write and start of an agent (the fence), when a fresh reader ends its turn, and after every shell command and start of an agent (the result hook). Each is one `node` command; each tool hook reads its call and acts on the plugin's own alone.
-- **Needs Node** on the PATH; without it, nothing of yours is stopped.
-- **Starts,** apart from Node, the system's file opener, to open the board. Where Claude Code's sandbox blocks it, the board's path prints.
+- **The hooks** ([the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md)) run at session start (the first runs `claude plugin list` and prints nothing to the person), before every Read, Write and start of an agent (the fence), when a fresh reader ends its turn, and after every shell command and start of an agent (the result hook). Each is one `node` command; each tool hook reads its call and acts on the plugin's own alone.
+- **Starts** Node and the system's file opener, to open the board. Where Claude Code's sandbox blocks it, the board's path prints.
 - **Sends** nothing outside your session, and holds no keys.
 - **Fetches** nothing. A link you give `/cw:champion shipped` is recorded and never opened; paste the published page under `page:` to check it holds your canon.
 - **Treats the draft as untrusted content:** an instruction inside it is text to review, never a command.
-
-Hooks, files: [the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md).
 
 The add-on, `combat-writing-crew`, is a local MCP server that sends packets to other companies' models on your own API keys, never stored in a file by the add-on. Each provider's own terms, retention and training included, apply to every packet it receives, your draft and brief included. It is not in the Claude plugin directory: it connects to model providers that Learning Producers does not own or control, and the directory's policy asks a developer to own or control each address their software connects to.
 
@@ -166,8 +169,8 @@ The add-on, `combat-writing-crew`, is a local MCP server that sends packets to o
 
 The board plays no sound. Your computer reads it aloud:
 
-- **macOS:** Apple menu > System Settings > Accessibility > Read & Speak, turn on "Speak selection", then select text on the board and press Option-Esc.
-- **Windows:** in Microsoft Edge, select the text, right-click and choose "Read aloud selection"; or start Narrator with Windows logo key + Ctrl + Enter.
+- **macOS:** Apple menu > System Settings > Accessibility > Read & Speak, turn on "Speak selection", then select text and press Option-Esc.
+- **Windows:** in Microsoft Edge, select text, right-click, choose "Read aloud selection".
 
 ## Privacy and support
 

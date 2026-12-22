@@ -274,6 +274,13 @@ Object.keys(files).forEach(function(rel){
   check(n<=max,rel+': '+n+' words outside code blocks; the ceiling is '+max);
   ceiling(rel,files[rel]);
 });
+// After the first run the listing page names the method's next steps in their order, the permission questions and the wait
+// (card 625, the first customer's walk): revise, the final reads, shipped. Each line is a command, never what to write.
+(function(){
+  var run=sectionOf(files['plugins/combat-writing/README.md'],'Your first run'), at=['`/cw:battle draft: <your new draft>`','`/cw:battle final`','`/cw:champion shipped '].map(function(c){ return run.indexOf(c); });
+  check(at[0]>0&&at[0]<at[1]&&at[1]<at[2],'plugins/combat-writing/README.md: the first run must go on to a changed draft, the final reads and shipped, in that order; found at '+at.join(', '));
+  check(/Claude Code may ask before/.test(run)&&/The result comes by itself\./.test(run)&&/Closing the session stops the readers, and that round is lost/.test(run),'plugins/combat-writing/README.md: the first run must say that Claude Code may ask, that the result comes by itself, and that closing the session stops the readers');
+})();
 // The two sections of the map the READMEs point at: the paragraph ceiling holds them too.
 var mapPage=read('docs/plugin-map.md');
 ['What is written where','What runs where'].forEach(function(h){

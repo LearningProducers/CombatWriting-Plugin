@@ -164,11 +164,11 @@ check(!!f1&&/^<span class="suit">Anthropic<\/span><span class="badge critique">/
 check(!!f1&&/<span class="badge critique">Critique<\/span>/.test(f1[1]),'board: seat-1\'s frame should carry the critique badge');
 check(!!f1&&/<blockquote>The close is the problem, as seat-2 said\.<\/blockquote>/.test(f1[1]),'board: seat-1\'s frame should quote its verdict sentence');
 check(!!f1&&/<figcaption>— Test Model \(Anthropic\), seat-1 <span class="seat">· round 04-battle<\/span><\/figcaption>/.test(f1[1]),'board: seat-1\'s citation is wrong');
-check(!!f1&&/<p class="final">05-final: S\/N 70% · 1 red flag<\/p>/.test(f1[1]),'board: seat-1\'s frame should carry its final numbers');
+check(!!f1&&/<p class="final">05-final: S\/N 70% · 1 red flag · the reasons: Scoreboard tab<\/p>/.test(f1[1]),'board: seat-1\'s frame should carry its final numbers');
 check(!!f1&&/<div class="full"><div class="read"><p>Answer<\/p><p>The close is the problem, as seat-2 said\.<\/p><p>To the crew<\/p><p>Nothing more to the crew\.<\/p><\/div><button type="button" class="fold" aria-expanded="false">\+ The full critique \(17 words\)<\/button><\/div>/.test(f1[1]),'board: seat-1\'s full read should be on the card with the fold button under it');
 var f2=/<figure class="frame missing co-anthropic" data-seat="seat-2">([\s\S]*?)<\/figure>/.exec(html);
 check(!!f2&&/<span class="badge missing">Missing<\/span>/.test(f2[1])&&/<blockquote>No answer this round\. Nothing stands in for it\.<\/blockquote>/.test(f2[1])&&f2[1].indexOf('class="full"')<0&&f2[1].indexOf('class="ix')<0,'board: seat-2\'s frame should say missing with no read and no index');
-check(!!f2&&/<p class="final">05-final: S\/N 55% · no red flags<\/p>/.test(f2[1]),'board: seat-2\'s frame should carry its final numbers');
+check(!!f2&&/<p class="final">05-final: S\/N 55% · no red flags · the reasons: Scoreboard tab<\/p>/.test(f2[1]),'board: seat-2\'s frame should carry its final numbers');
 // The reason line: on the card under the citation, in the scoreboard cell's title and under the round's line, escaped.
 var WHY='Why: HTTP 500: the provider said &lt;b&gt;no&lt;/b&gt; &amp; &quot;later&quot;.';
 check(!!f2&&f2[1].indexOf('</figcaption><p class="final why">'+WHY+'</p>')>=0,'board: seat-2\'s card should carry why it is missing, escaped, got '+(f2?f2[1]:'no frame'));
@@ -220,7 +220,7 @@ check(/<button type="button" id="theme"/.test(html),'board: no theme toggle');
 // The draft's counts (2026-10-15, Part 21), under Run details since Part 106.
 check(/<p class="meta facts"><strong>Measured by code \(facts, not a judgment\):<\/strong> 5 words · 1 paragraph · 1 line · 1 sentence · 0 em dashes, 0 en dashes, 0 double hyphens · no link\.<\/p>/.test(html)&&html.indexOf('<p class="meta facts">')>html.indexOf('id="panel-details"')&&html.indexOf('<p class="meta facts">')<html.indexOf('<strong>Started at:</strong>'),'board: the measured-by-code line should sit under Run details');
 // The bar (Part 106): every seat's latest number in its company colour.
-check(/<footer class="bar"><span class="kicker">Every round<\/span><span class="scores"><span class="score co-anthropic">seat-1 8\/10<\/span><span class="score co-anthropic">seat-2 4\/10<\/span><span class="score co-anthropic">seat-3 —<\/span><\/span>\s*<span class="kicker">Next<\/span><span class="cmd">\/cw:battle fq: a question for every seat<\/span><span class="cmd">\/cw:sparring debate<\/span><span class="cmd">\/cw:battle final<\/span><\/footer>/.test(html),'board: the bar should carry every seat\'s latest number and the next commands; got '+(/<footer class="bar">[^]*?<\/footer>/.exec(html)||[''])[0].slice(0,300));
+check(/<footer class="bar"><span class="kicker">Every round<\/span><span class="scores"><span class="score co-anthropic">seat-1 8\/10<\/span><span class="score co-anthropic">seat-2 4\/10<\/span><span class="score co-anthropic">seat-3 —<\/span><\/span>\s*<span class="kicker">Next<\/span><span class="cmd">\/cw:battle fq: a question for every seat<\/span><span class="cmd">\/cw:sparring debate<\/span><span class="cmd">\/cw:battle draft: your changed draft<\/span><\/footer>/.test(html),'board: the bar should carry every seat\'s latest number and the next commands; got '+(/<footer class="bar">[^]*?<\/footer>/.exec(html)||[''])[0].slice(0,300));
 // The round strip and the history (2026-10-15).
 check(/<p class="round"><b>Round 05-final<\/b> · final reads: S\/N ratio and red flags · 2 of 3 seats answered<\/p>/.test(html),'board: the round strip should name the latest round and its task; got '+(/<p class="round">[^]*?<\/p>/.exec(html)||[''])[0]);
 check(html.indexOf('<p class="round">')>html.indexOf('<div class="paper">')&&html.indexOf('<p class="round">')<html.indexOf('<h2 class="sr">The seats</h2>'),'board: the round line sits beside the draft, in the side column (Part 118)');
@@ -288,6 +288,23 @@ write(path.join(fo,'rounds','01-final','seat-2.sn.answer.md'),'S/N RATIO: 95%\nS
 write(path.join(fo,'rounds','01-final','seat-1.redflag.answer.md'),'RED FLAGS FOUND: 3\nStray too.\n');
 node('render-board.js',['--run',fo]);
 var foHtml=fs.readFileSync(path.join(fo,'board.html'),'utf8');
+// The foot's third command follows the run: `final` until both final reads stand on the newest draft, a changed draft after
+// them, `final` again once that draft is in, and what came back once the newest draft has shipped.
+(function(){
+  function foot(r){ node('render-board.js',['--run',r]); return ((/<footer class="bar">[^]*?<\/footer>/.exec(fs.readFileSync(path.join(r,'board.html'),'utf8'))||[''])[0].match(/<span class="cmd">[^<]*/g)||[]).map(function(x){ return x.slice(18); }).slice(-1)[0]; }
+  function fin(r,rd,c,text){ node('packet.js',['--run',r,'--round',rd,'--seat','seat-1','--final',c]); if(text){ var a=path.join(r,'rounds',rd,'seat-1.'+c+'.answer.md'); write(a,text); node('check-answer.js',[a,'--run',r]); } }
+  var r=node('new-run.js',['--readers','1','--draft','draft.md','--name','foot','--model','Test Model']).stdout.trim(), seen=[foot(r)];
+  fin(r,'01-final','sn','S/N RATIO: 70%\nSignal.\n'); seen.push(foot(r));
+  fin(r,'01-final','redflag'); seen.push(foot(r));
+  fin(r,'01-final','redflag','No first line of the read.\n'); seen.push(foot(r)); // a read that failed its check does not stand
+  fin(r,'01-final','redflag','NO RED FLAGS\nNone.\n'); seen.push(foot(r));
+  var d1=path.join(r,'draft.md'), was=fs.readFileSync(d1); fs.appendFileSync(d1,'A line typed into the file.\n'); seen.push(foot(r)); fs.writeFileSync(d1,was); // the reads read another text
+  write(path.join(proj,'changed.md'),'A changed draft, with the ask first.\n'); node('add-draft.js',['--run',r,'--file','changed.md']); seen.push(foot(r));
+  write(path.join(proj,'sent.md'),'email to the board\n'); node('champion.js',['--run',r,'--kind','shipped','--file','sent.md']); seen.push(foot(r));
+  write(path.join(proj,'changed3.md'),'A third draft after the send.\n'); node('add-draft.js',['--run',r,'--file','changed3.md']); seen.push(foot(r));
+  var F='/cw:battle final';
+  check(seen.join(' | ')===[F,F,F,F,'/cw:battle draft: your changed draft',F,F,'/cw:champion result: what came back',F].join(' | '),'board: the foot\'s third command follows the run, got '+seen.join(' | '));
+})();
 check(foHtml.indexOf('95%')<0&&foHtml.indexOf('RATIO: 95')<0&&!/>95</.test(foHtml)&&foHtml.indexOf('3 red flags')<0&&!/>3<\/td>/.test(foHtml)&&foHtml.indexOf('Stray')<0,'board (final round): a stray final read is never scored');
 check(/S\/N 40%/.test(foHtml)&&(foHtml.match(/not asked/g)||[]).length>=3,'board (final round): the reads not asked say so');
 
@@ -497,7 +514,7 @@ node('add-draft.js',['--run',fd,'--file','fd-rev.md']);
 node('render-board.js',['--run',fd]);
 var fdHtml=fs.readFileSync(path.join(fd,'board.html'),'utf8');
 check(fdHtml.indexOf('reads of the newest draft')<0&&fdHtml.indexOf('<p class="note">02-final read draft.md, an earlier draft; the newest is draft-2.md.</p>')>=0,'final draft: the board names the draft the final round read and marks it earlier');
-check(/<p class="final">02-final: S\/N 70% · no red flags · an earlier draft \(draft\.md\)<\/p>/.test(fdHtml),'final draft: the card\'s final line marks the earlier draft');
+check(/<p class="final">02-final: S\/N 70% · no red flags · an earlier draft \(draft\.md\) · the reasons: Scoreboard tab<\/p>/.test(fdHtml),'final draft: the card\'s final line marks the earlier draft');
 // A long run of backticks in a checked answer does not hold the render (the cross-read of a2a59d2: the card's
 // Read aloud text went through a pattern that reread the run once for every character of it and every length
 // under it, so 4,000 backticks held render-board.js 6.3 s and 8,000 about 49 s). The real scripts, each render

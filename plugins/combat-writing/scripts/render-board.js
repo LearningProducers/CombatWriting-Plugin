@@ -437,16 +437,19 @@ if(tableRounds.length){
         +'<div class="full"><div class="read">'+read(cardText(c.answer,!!c.rewrite))+crewHtml+'</div><button type="button" class="fold" aria-expanded="false">+ The full '+(c.kind==='critique'?'critique':'read')+' ('+c.words+' words'+(crew?', then '+crew.words+' to the crew':'')+')</button></div>';
     }
     var finalLine='';
-    if(finalRounds.length){ var f=finalCell(s,finalRounds[finalRounds.length-1]); finalLine='<p class="final">'+esc(finalRounds[finalRounds.length-1])+': '+esc(finalText(f))+'</p>'; }
+    if(finalRounds.length){ var f=finalCell(s,finalRounds[finalRounds.length-1]); finalLine='<p class="final">'+esc(finalRounds[finalRounds.length-1])+': '+esc(finalText(f))+(f.some(function(x){ return !x.missing; })?' · the reasons: Scoreboard tab':'')+'</p>'; }
     var note=t?seatNote(t.round,s.id):null, apart=t?lib.askedOf(runDir,t.round,s.id,log).apart:null;
     html.push('<figure class="frame '+esc(kind)+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'">'+ix+'<span class="suit">'+esc(s.company)+'</span>'+badge+'<blockquote>'+esc(quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(t?lib.seatAt(runDir,t.round,s,null,log):s))+(t?' <span class="seat">· round '+esc(t.round)+'</span>':'')+(note?' <span class="note-line">· your note: “'+esc(note)+'”</span>':'')+(apart?' <span class="note-line">· asked of this seat, not the round\'s prompt: '+esc(apart)+'</span>':'')+'</figcaption>'+(c&&c.kind!=='missing'?startNote(t.round,s,s.id+'.answer.md','final mismatch'):'')+whyLine+finalLine+fold+'</figure>');
   });
   html.push('</section>');
 }
 
-// 4. The bar: every seat's latest number in its company colour, the next commands.
+// 4. The bar: every seat's latest number in its company colour, the next commands. The third follows the run: `final` until
+// a seat's two final reads stand on the newest draft as it is, then a changed draft; once the newest draft is the canon, what came back.
+var finalStands=finalRounds.some(function(r){ return seats.some(function(s){ var f=finalCell(s,r); return f.every(function(x){ return !x.missing&&x.ok; })&&f.draft===newestDraft&&!f.draft_changed; }); });
+var third=canonCurrent?lib.CMD.champion+' result: what came back':finalStands?lib.CMD.battle+' draft: your changed draft':lib.CMD.battle+' final';
 html.push('<footer class="bar"><span class="kicker">Every round</span><span class="scores">'+seats.map(function(s){var lr=latestRating(s);return '<span class="score '+coClass(s.company)+'">'+esc(s.id)+' '+(lr?lr.rating+'/10':'—')+'</span>';}).join('')+'</span>');
-html.push('<span class="kicker">Next</span><span class="cmd">'+esc(lib.CMD.battle)+' fq: a question for every seat</span><span class="cmd">'+esc(lib.CMD.sparring)+' debate</span><span class="cmd">'+esc(lib.CMD.battle)+' final</span></footer>');
+html.push('<span class="kicker">Next</span><span class="cmd">'+esc(lib.CMD.battle)+' fq: a question for every seat</span><span class="cmd">'+esc(lib.CMD.sparring)+' debate</span><span class="cmd">'+esc(third)+'</span></footer>');
 html.push('<script>');
 html.push('(function(){var b=document.getElementById("theme");var r=document.documentElement;b.addEventListener("click",function(){var dark=r.getAttribute("data-theme")==="dark"||(r.getAttribute("data-theme")!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);r.setAttribute("data-theme",dark?"light":"dark");});})();');
 // The tabs: one panel shown at a time in the top box; the draft first.
