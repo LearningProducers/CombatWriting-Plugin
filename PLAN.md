@@ -434,6 +434,7 @@ What is built.
 - Windows is said to be untested, in the README and on the map page.
 - The checklist gains rows for clauses 2.C, 2.D and 2.E and a longer case on 1.G. None claims an approval. Whether an outside seat joins a run by itself stands there as an open question.
 - The log of a board whose opener was still running after its wait holds `ok: null`, asked and not known to have opened. It held `true`. Nothing in the plugin reads the field.
+- The listing's first sentence says the two readers run on models your Claude Code already offers, in place of "your session's company's models". It holds for both: seat-1 takes the session's model, seat-2 one the agent tool offers.
 - Strategy no longer tells the host to print what the hook has shown. Battle says a run holds 99 rounds at most. The forming line says `rate` in sparring and `rerate` in battle.
 
 Owed: the CLAUDE.md sentence that says the forming line's ", rerate" shows a misread draft; the word is now ", rate".
