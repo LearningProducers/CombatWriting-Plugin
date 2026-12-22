@@ -23,9 +23,9 @@
 //
 // THE OPENER'S LINE. A command's output can carry any line, so a line that starts "Board:" is the
 // opener's line only when it is one of the three forms open-board.js prints and the path in it is
-// a run's own board.html: the board.html of the open-board.js segment's literal --run path, a real
+// a run's own board.html: the board.html of the open-board.js call's literal --run path, a real
 // run folder, when the command names one so; else, when the hook cannot place the command's run
-// (a shell variable, a tilde, an escaped space, a relative path after a cd), the board.html of a
+// (a shell variable, a tilde), the board.html of a
 // real run folder, the path absolute. For that, and for that alone, the hook reads a folder a line
 // of the output names: its entries and its seats.json, as it reads the command's run (THE REAL RUN),
 // to learn whether it is a run; it shows nothing of what it read. Any other "Board:" line is passed over,
@@ -47,12 +47,13 @@
 // What follows is unchanged: this file still asks whether the command ran a script on a real run.
 //
 // THE REAL RUN (issue 235). The hook runs outside the sandbox the host's shell runs in, so what
-// it acts on is held to one thing: a real run folder. A command counts only when the segment that
-// names one of the scripts also carries a --run value (a backslash at a line's end joins the two
-// lines first): a command that only mentions a script's name gets no message, no context and no act.
-// The run a command names is its literal --run path (a token holding `$` or a backtick is no
-// path; a relative one is placed under the hook input's working folder, and is no path when that
-// is no string). A real run folder is a directory that holds seats.json and log.jsonl as plain
+// it acts on is held to one thing: a real run folder. A command counts only when it runs the plugin's
+// own script with a --run value, or a script of that name on a real run folder (THE PLUGIN'S OWN
+// SCRIPT, at callsOf): a script of the same name in the person's own project, and a command that
+// only mentions a name, get no message, no context and no act.
+// The run a command names is its literal --run path (a word that held `$` or a backtick is no
+// path; a relative one is placed under the hook input's working folder, or the folder a literal
+// cd moved to, and is no path when there is none). A real run folder is a directory that holds seats.json and log.jsonl as plain
 // files, the first a small JSON object with at least one seat, and nothing but plain files and
 // plain folders in it, in its rounds folder and in each round's folder: no symbolic link, no file
 // with a second name (a hard link), no pipe and no device, because the script the hook starts
@@ -61,7 +62,7 @@
 //   - The context, and the short form rendered again for a silenced command. Both take the run
 //     from the command's literal path: the host is handed the context only when the command
 //     names a real run folder that way. Every message for the person is as it was.
-//   - The board's path for a silenced opener: the open-board.js segment's own literal --run path,
+//   - The board's path for a silenced opener: the open-board.js call's own literal --run path,
 //     a real run folder, and board.html a plain file there. A path in the output is shown only
 //     inside the opener's line, and only when it names a real run's own board (THE OPENER'S LINE).
 //   - The measured model. The line is written only to the log of a real run folder, the run
@@ -176,16 +177,14 @@ var MODEL_ID_RE=/^[A-Za-z0-9._\/:\[\]-]{1,120}$/;
 var TASK_CHARS=65536, SMALL_BYTES=65536, LOG_BYTES=8388608, PACKET_LINE_MAX=4096;
 // Opened for reading without blocking: a pipe in a file's place returns at once and is then refused by its kind.
 var OPEN_FLAGS=fs.constants.O_RDONLY|(fs.constants.O_NONBLOCK||0);
-var SHORT_RE=/render-record\.js\b.*--short\b/, OPENER_RE=/open-board\.js\b/;
-var BOARD_RE=/render-board\.js\b/;
+var RESULT_RE=/^(render-record|open-board|render-board)\.js$/;
 // The window for the short form rendered again for a silenced command; hooks.json's timeout covers it.
 var RECORD_WAIT_MS=15000;
 var OPENER_LINE=/^Board(?: opened in your browser)?: /;
 var scripts=path.join(__dirname,'..','scripts');
 var STARVED_UNKNOWN='Combat Writing: the command hid the scripts\' output and named the run folder with a shell variable, so the plugin could not show the result again; rerun them with the run folder spelled out and the output left alone.';
 var STARVED_NOT_A_RUN='Combat Writing: the command hid the scripts\' output and its --run path is not a run folder (no seats.json and log.jsonl of a run there as plain files, or a link among its files), so the plugin showed nothing again: ';
-// THE REAL RUN (issue 235): a script segment counts when it carries a --run value; the entries read of a folder.
-var RUN_ARG=/\s--run\s+\S/, RUN_ENTRIES_MAX=16384;
+var RUN_ENTRIES_MAX=16384; // THE REAL RUN (issue 235): the entries read of a folder
 var CONTEXT_HEAD='Combat Writing: the short form and the board line are on the person\'s screen already, printed by the plugin\'s own hook as the scripts returned. Print nothing from those scripts\' output and never redirect it (no >/dev/null, no file): the hook reads it; print one line naming the round just run, ';
 var CONTEXT=CONTEXT_HEAD+'then open the Next picker.';
 var CONTEXT_OFF=CONTEXT_HEAD+'then the text Next line, and open no picker: the Next picker is off for this project (combat-writing/picker.json; picker.js --run <folder> prints the text Next line under its first line).';
@@ -195,9 +194,70 @@ var CONTEXT_NO_ROUND='Combat Writing: the short form is on the person\'s screen 
 // After a champion call the opener runs alone and the champion closes with its text Next line, never the picker.
 var CONTEXT_CHAMPION='Combat Writing: the board line is on the person\'s screen already, printed by the plugin\'s own hook as the script returned. Print nothing from open-board.js\'s output and never redirect it (no >/dev/null, no file): the hook reads it; a champion call closes with the text Next line champion.js --run <folder> --next prints, and opens no picker.';
 
-function segmentsOf(command){ return String(command||'').replace(/\\\r?\n/g,' ').split(/;|&&|\|\||\||\n/); } // a backslash at a line's end joins the two lines
-// THE REAL RUN: a segment that names the script and carries a --run value; a mention of the name alone is no run of it.
-function ran(command,re){ return segmentsOf(command).some(function(s){return re.test(s)&&RUN_ARG.test(s);}); }
+// THE COMMAND, READ: its simple commands, each a list of words with the quotes off, cut at ; & | ( ) and a line's end
+// outside quotes. A variable set earlier in the same command is put in its place; a word that still holds an expansion
+// is `unread`, and one that held any is `shell`. One pass, a character at a time, no pattern that can backtrack; a value
+// past PACKET_LINE_MAX characters is not kept, so no line of assignments can grow one without end.
+function commandsOf(text,vars){
+  var out=[], words=[], w=null, q='', n=text.length, lead=true; // lead: nothing but assignments so far
+  function word(){ return w||(w={text:'',unread:false,shell:false}); }
+  function endWord(){
+    if(!w)return;
+    var set=/^([A-Za-z_][A-Za-z0-9_]*)=/.exec(w.text);
+    if(lead&&set)vars[set[1]]=w.unread||w.text.length>PACKET_LINE_MAX?null:w.text.slice(set[0].length);
+    else if(w.text!=='export')lead=false;
+    if(words.length&&words[words.length-1].text==='for')vars[w.text]=null; // a loop's variable holds another value each time
+    words.push(w); w=null;
+  }
+  function endCommand(){ endWord(); if(words.length)out.push(words); words=[]; lead=true; }
+  for(var i=0;i<n;i++){
+    var c=text.charAt(i);
+    if(q==="'"){ if(c==="'")q=''; else word().text+=c; continue; }
+    if(c==='\\'){
+      var d=text.charAt(i+1), eol=d==='\r'&&text.charAt(i+2)==='\n'?2:d==='\n'?1:0;
+      if(eol){ i+=eol; continue; }
+      if(q&&'$`"\\'.indexOf(d)<0){ word().text+=c; continue; }
+      word().text+=d; i++; continue;
+    }
+    if(c==='$'||c==='`'){
+      var m=c==='$'?/^(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/.exec(text.slice(i+1,i+130)):null, name=m?m[1]||m[2]:null;
+      word().shell=true;
+      if(name&&Object.prototype.hasOwnProperty.call(vars,name)&&vars[name]!==null&&w.text.length<=PACKET_LINE_MAX){ w.text+=vars[name]; i+=m[0].length; }
+      else{ w.unread=true; w.text+=c; }
+      continue;
+    }
+    if(q){ if(c==='"')q=''; else w.text+=c; continue; }
+    if(c==='"'||c==="'"){ q=c; word(); continue; }
+    if(c==='#'&&!w){ while(i+1<n&&text.charAt(i+1)!=='\n')i++; continue; }
+    if(c==='&'&&(text.charAt(i-1)==='>'||text.charAt(i+1)==='>'))continue; // 2>&1 and &> are redirections, not an end
+    if(';&|()\n'.indexOf(c)>=0){ endCommand(); continue; }
+    if(c==='<'||c==='>'||/\s/.test(c)){ endWord(); continue; }
+    word().text+=c;
+  }
+  endCommand();
+  return out;
+}
+// THE PLUGIN'S OWN SCRIPT. The calls of a result script in a command: node, its options, a file whose name is
+// RESULT_RE's, and a --run value; a mention of a name alone is no call. `own` is true when that file is the one
+// beside this hook, by its real path, false when it is another, and null when the path holds an expansion the hook
+// cannot read. `run` is the --run value placed under the folder the command stands in (a literal cd moves it), null when
+// it was written with a shell variable: the shell expanded it, and the hook cannot say to what.
+function callsOf(command,cwd,vars,out){
+  vars=vars||{}; out=out||[];
+  commandsOf(String(command||''),vars).forEach(function(words){
+    var t=words.map(function(w){ return w.text; });
+    if(t[0]==='cd'&&words[1]&&!words[1].unread&&placed(t[1],cwd)&&t[1].charAt(0)!=='~'){ cwd=placed(t[1],cwd); return; }
+    var c=t.findIndex(function(x){ return /^-[a-z]*c$/.test(x); });
+    if(c>0&&/^(?:ba|z|da)?sh$/.test(path.basename(t[c-1]))&&words[c+1]){ callsOf(t[c+1],cwd,vars,out); return; }
+    var i=t.findIndex(function(x){ return /^node(?:\.exe)?$/.test(path.basename(x)); }); if(i<0)return;
+    do{ i++; }while(i<t.length&&t[i].charAt(0)==='-');
+    var script=t[i]?(RESULT_RE.exec(path.basename(t[i]))||[])[1]:null, r=t.indexOf('--run',i+1);
+    if(!script||r<0||!t[r+1])return;
+    out.push({script:script,own:words[i].unread||t[i].charAt(0)==='~'?null:sameFile(placed(t[i],cwd),path.join(scripts,script+'.js')),short:t.indexOf('--short',i+1)>0,run:words[r+1].shell?null:placed(t[r+1],cwd)});
+  });
+  return out;
+}
+function sameFile(a,b){ try{ return !!a&&fs.realpathSync(a)===fs.realpathSync(b); }catch(e){ return false; } }
 // A path as written, placed: an absolute one as it is, a relative one under the working folder when that is a string, else none.
 function placed(p,cwd){ if(typeof p!=='string'||!p)return null; if(path.isAbsolute(p))return path.resolve(p); return typeof cwd==='string'&&cwd?path.resolve(cwd,p):null; }
 function plainFile(p){ try{ return fs.lstatSync(p).isFile(); }catch(e){ return false; } }
@@ -287,17 +347,9 @@ function openerLineOf(text,board){
   text.split('\n').forEach(function(raw){
     var l=raw.replace(/\r$/,''), p=openerPathOf(l);
     if(!p)return;
-    if(board?p===board:(path.isAbsolute(p)&&path.basename(p)==='board.html'&&path.resolve(p)===p&&isRun(path.dirname(p))&&ownBoard(path.dirname(p))===p))found=l;
+    if(board?p===board||sameFile(p,board):(path.isAbsolute(p)&&path.basename(p)==='board.html'&&path.resolve(p)===p&&isRun(path.dirname(p))&&ownBoard(path.dirname(p))===p))found=l;
   });
   return found;
-}
-// The --run value in the command's segment that ran the script named by re, placed under the working folder when relative.
-function runDirOf(command,re,cwd){
-  var seg=segmentsOf(command).filter(function(x){return re.test(x)&&RUN_ARG.test(x);})[0]||'';
-  var m=/--run\s+(?:"([^"]+)"|'([^']+)'|(\S+))/.exec(seg);
-  var token=m?(m[1]||m[2]||m[3]):'';
-  if(!token||/[$`]/.test(token))return null; // a shell variable or a substitution is no path: the shell expanded it, the hook cannot
-  return placed(token,cwd);
 }
 function finish(obj){ process.stdout.write(JSON.stringify(obj)+'\n'); process.exit(0); }
 function silent(){ process.exit(0); }
@@ -414,26 +466,31 @@ process.stdin.on('end',function(){
   if(input.tool_name!=='Bash')return silent();
   var command=input.tool_input&&input.tool_input.command;
   var cwd=typeof input.cwd==='string'&&input.cwd?input.cwd:null;
-  // THE REAL RUN: a script counts when its segment carries a --run value; a mention of its name is no run of it.
-  var wantShort=ran(command,SHORT_RE), wantOpener=ran(command,OPENER_RE);
+  // THE PLUGIN'S OWN SCRIPT: a call counts when its script is the plugin's or its run is a real run folder. One whose
+  // script the hook cannot read counts for what the output holds, and is never told that something is missing. Any
+  // other command is not the plugin's, and gets silence.
+  var calls=callsOf(command,cwd).filter(function(c){ c.mine=c.own===true||isRun(c.run); return c.mine||c.own===null; });
+  function callOf(script){ var of=calls.filter(function(c){ return c.script===script&&(script!=='render-record'||c.short); }); return of.filter(function(c){ return c.mine; })[0]||of[0]||null; }
+  var shortCall=callOf('render-record'), openerCall=callOf('open-board'), boardCall=callOf('render-board');
+  var wantShort=!!shortCall, wantOpener=!!openerCall;
   if(!wantShort&&!wantOpener)return silent();
   var text=textOf(input.tool_response);
   // THE REAL RUN: the run the command names by a literal path, and whether it is a real run folder.
   // The context is handed only then (THE SWITCH decides how it ends); a run the hook cannot place gets none.
-  var named=runDirOf(command,SHORT_RE,cwd)||runDirOf(command,OPENER_RE,cwd)||runDirOf(command,BOARD_RE,cwd);
+  var named=(shortCall&&shortCall.run)||(openerCall&&openerCall.run)||(boardCall&&boardCall.run)||null;
   var runDir=named&&isRun(named)?named:null;
   var context=runDir?(!wantShort&&championLast(runDir)?CONTEXT_CHAMPION:noRoundYet(runDir)?CONTEXT_NO_ROUND:pickerOff(runDir)?CONTEXT_OFF:CONTEXT):null;
   var parts=[];
   var shortForm=wantShort?shortFormOf(text):null;
-  // THE OPENER'S LINE: on the open-board.js segment's own run when the command names it by a literal path.
-  var openRun=wantOpener?runDirOf(command,OPENER_RE,cwd):null, openBoard=openRun&&isRun(openRun)?ownBoard(openRun):null;
+  // THE OPENER'S LINE: on the open-board.js call's own run when the command names it by a literal path.
+  var openRun=wantOpener?openerCall.run:null, openBoard=openRun&&isRun(openRun)?ownBoard(openRun):null;
   var openerLine=wantOpener?openerLineOf(text,openBoard):null;
   // THE SILENCED COMMAND (Part 116, issue 179; measured 2026-11-06 on the first round run on cw
   // 0.9.0): the host sent the scripts' output to /dev/null, so no short form and no opener line
   // reached this hook. When a script ran and its line is missing, the run folder is read from the
   // command's literal --run path: the short form is rendered again and the board's path is shown.
   // A shell variable for the run names the miss on the screen.
-  var starved=(wantShort&&!shortForm)||(wantOpener&&!anyOpenerLine(text));
+  var starved=(wantShort&&shortCall.mine&&!shortForm)||(wantOpener&&openerCall.mine&&!anyOpenerLine(text));
   var runMiss=starved&&!runDir?(named?STARVED_NOT_A_RUN+named:STARVED_UNKNOWN):null;
   if(starved&&runDir&&wantShort&&!shortForm){
     var rr=cp.spawnSync(process.execPath,[path.join(scripts,'render-record.js'),'--run',runDir,'--short','--print'],{encoding:'utf8',timeout:RECORD_WAIT_MS});
@@ -444,7 +501,7 @@ process.stdin.on('end',function(){
   // The board: the opener's line as printed (THE OPENER'S LINE). The hook opens nothing: where the
   // shell could not open the board, the line carries its path. When the output holds no opener's
   // line on the run's own board, the run's own board.html is named by its path, the run being the
-  // open-board.js segment's own literal --run path and a real run folder, unless the short form
+  // open-board.js call's own literal --run path and a real run folder, unless the short form
   // already names it.
   if(openerLine)parts.push(openerLine);
   else if(wantOpener){

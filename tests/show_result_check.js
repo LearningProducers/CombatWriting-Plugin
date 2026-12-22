@@ -219,11 +219,10 @@ var mD3=shown('a line on the run\'s board in no form the opener prints',call(pos
 check(mD3==='Board: '+board,'a line on the run\'s board whose command does not end on the board: the hook\'s own path, got '+JSON.stringify(mD3));
 var mD4=bare('a run named by a shell variable: the opener\'s line, then a decoy',call(post('R='+run+'; node '+scripts+'/open-board.js --run $R; echo "'+decoyOther+'"',failedLine+'\n'+decoyOther+'\n'),okOpener));
 check(mD4===failedLine,'a run named by a shell variable: the opener\'s own line on a real run\'s board, never the decoy, got '+JSON.stringify(mD4));
-// A literal --run the hook cannot place loses no opener's line: a tilde, a backslash-escaped space, a relative path after a cd
-// with the hook's working folder elsewhere; the script's own line on a real run's board is shown, as for a shell variable.
+// A literal --run the hook cannot place loses no opener's line: a tilde, a backslash-escaped space that names no run; the script's own line on a real run's board is shown, as for a shell variable.
 [['a tilde','node '+scripts+'/open-board.js --run ~/proj/combat-writing/runs/x',{}],
  ['a backslash-escaped space','node '+scripts+'/open-board.js --run /no\\ such/run',{}],
- ['a relative path after a cd, the hook\'s folder elsewhere','cd '+proj+' && node '+scripts+'/open-board.js --run combat-writing/runs/'+path.basename(run),{cwd:tmp}]].forEach(function(c){
+ ['nothing at all: a relative path after a cd is placed, and the line reads the same','cd '+proj+' && node '+scripts+'/open-board.js --run combat-writing/runs/'+path.basename(run),{cwd:tmp}]].forEach(function(c){
   var r=call(post(c[1],noOpenerLine+'\n',c[2]),okOpener);
   check(r.status===0&&!!r.json&&r.json.systemMessage===noOpenerLine,'a literal --run the hook cannot place ('+c[0]+'): the opener\'s own line is shown, got '+JSON.stringify(r.out.slice(0,200)));
 });

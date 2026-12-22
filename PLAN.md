@@ -510,3 +510,21 @@ Owed: a clause in CLAUDE.md, where the line on seat names says the measured mode
 Not run: a live session, a real model, the screen's tests.
 
 Status: built on 2026-12-21, not pushed.
+
+## Part 189 — the result hook answers the plugin's own scripts alone (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, a finding of the outside ratings of 2026-12-21, reproduced first.
+
+What was wrong. `hooks/show-result.js` looked for a script's name and a `--run` value anywhere in a command. A script of the same name in the person's own project, a search, an echo and a commit message each put a Combat Writing message on the screen, about a run that was never one.
+
+What is built. The hook reads the command one character at a time: quotes, escapes, a literal `cd`, and a variable set in the same command. A call counts when node runs a result script that is the file beside the hook, by its real path, or when its `--run` names a real run folder, which keeps a second copy of the plugin working. A script whose path the hook cannot read is shown for what the output holds and never told that something is missing. Everything else gets silence. A run written with a shell variable is handled as before.
+
+Two things follow. A relative run after a literal `cd` is now placed, so the host gets its one line of context there too. And the opener's line is matched to the board by file, so a run reached through a linked folder keeps its line.
+
+`tests/hook_command_check.js` holds it: 26 of its legs were red on the code before, 25 of them a message for a command that was not the plugin's and one a run placed under the wrong folder after a `cd`; the legs that show a result passed before and pass now. Six long commands are each read in under three seconds.
+
+Named and not cured: a here-document whose text holds a full call of the installed script, by its real path, reads as that call.
+
+Not run: a live session.
+
+Status: built on 2026-12-21, not pushed.
