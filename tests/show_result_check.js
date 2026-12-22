@@ -210,6 +210,8 @@ var RR='node '+scripts+'/render-record.js --run ';
 // Any other variable is unknown: one line, no word of the output, no context, though a real run is named beside it.
 [['a substitution','R=$(ls -d '+run+'); '+RR+'"$R" --short'],['a backtick','R=`ls -d '+run+'`; '+RR+'"$R" --short'],['two assignments','R='+run+'; R=/tmp; '+RR+'"$R" --short'],['an addition','R='+run+'; R+=/x; '+RR+'"$R" --short'],
  ['a loop on the name','R='+run+'; for R in a b; do '+RR+'"$R" --short; done'],['a variable inside','P='+proj+'; R="$P/combat-writing/runs/'+path.basename(run)+'"; '+RR+'"$R" --short'],['a value cut short','R='+run+'"x"; '+RR+'"$R" --short'],
+ ['an assignment after the script',RR+'$R --short; R='+run],['an assignment only printed','echo R='+run+'; '+RR+'$R --short'],['an assignment in front of the script','R='+run+' '+RR+'$R --short'],['an assignment in a subshell','(R='+run+'); '+RR+'$R --short'],
+ ['an assignment on a condition','if false; then\nR='+run+'\nfi\n'+RR+'$R --short'],['an assignment after a failed command','false && R='+run+'; '+RR+'$R --short'],
  ['no assignment',RR+'"$R" --short'],['a path after the variable','R='+path.dirname(run)+'; '+RR+'"$R/'+path.basename(run)+'" --short']].forEach(function(c){
   var t=bare('a run in a variable, '+c[0],call(post(c[1],PLANTED+shortForm)));
   check(/a shell variable, for one/.test(t)&&/run folder spelled out/.test(t)&&t.indexOf('PLANTED')<0&&t.indexOf('Seat key')<0&&t.split('\n').length===1,'a run in a variable, '+c[0]+': the one line and none of the output, got '+JSON.stringify(t.slice(0,200)));

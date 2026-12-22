@@ -311,12 +311,17 @@ function runDirOf(command,re,cwd){
   if(!token||/[$`]/.test(token))return null; // any other variable or a substitution is no path: the shell expanded it, the hook cannot
   return placed(token,cwd);
 }
-// THE ASSIGNED RUN: the value of NAME=<path> written plainly in the same command, quoted or not, when that is the one place
-// the command holds the name without a `$`; a second assignment, a loop on the name or a value to expand is unknown.
-// Nothing is expanded or run, and the path is held to isRun as any other.
+// THE ASSIGNED RUN: the value of NAME=<path> written plainly in the same command, quoted or not, as a command of its own
+// before the first use of the variable, when that is the one place the command holds the name without a `$`. A second
+// assignment, one that comes later, one in front of a program or behind a condition, a loop on the name or a value to
+// expand is unknown: the shell may have run with another value. Nothing is expanded or run, and the path is held to
+// isRun as any other.
 function assignedPath(command,name){
   if((command.match(new RegExp('(?<![\\w$-]|\\$\\{)'+name+'(?!\\w)','g'))||[]).length!==1)return null;
-  var m=new RegExp('(?:^|[\\s;&|(])'+name+'=(?:"([^"$`\\\\]+)"|\'([^\']+)\'|([^\\s"\'$`\\\\;&|()<>]+))(?=$|[\\s;&|)])').exec(command);
+  var before=command.slice(0,command.search(new RegExp('\\$\\{?'+name+'(?!\\w)')));
+  if(/[(){}`]/.test(before)||/(?:^|[;&|\n])[ \t]*(?:if|while|until|for|case|function)\b/.test(before))return null;
+  var value='(?:export[ \\t]+)?'+name+'=(?:"([^"$`\\\\]+)"|\'([^\']+)\'|([^\\s"\'$`\\\\;&|()<>]+))[ \\t]*';
+  var m=new RegExp('(?:^|[;\\n])[ \\t]*'+value+'(?:[;\\n]|&&)').exec(before)||new RegExp('&&[ \\t]*'+value+'&&').exec(before);
   return m?m[1]||m[2]||m[3]:null;
 }
 function finish(obj){ process.stdout.write(JSON.stringify(obj)+'\n'); process.exit(0); }
