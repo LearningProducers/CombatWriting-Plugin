@@ -536,6 +536,8 @@ What is built. One condition. A command that names a result script counts only w
 
 Tried first and replaced: a small reader of shell commands that followed quotes, `cd`, variables and `sh -c`. It was right on every case tested, and too much machine for a stray line on a screen: each reader of it would find one more shell form.
 
+The message ends where the result does. When one call printed the result and then an answer, the hook read on to the last line opening `Seat key: `, so an answer holding such a line stood inside the plugin's own message. It now ends at the first one after the Crew line, which the script prints last.
+
 What plain text gives up is KL-command in `docs/known-limits.md`. The skills write the scripts' full path in every call, so none of their calls goes silent.
 
 `tests/hook_command_check.js` holds it.

@@ -77,6 +77,11 @@ check(VARIABLE.test(viaLink.message),'the plugin installed behind a link: its ow
 named('a leading ~','node ~/'+plugin.split('/').slice(3).join('/').replace(/ /g,'\\ ')+'/scripts/render-record.js --run "$R" --short',VARIABLE);
 var V=hookOn('node "'+path.join(scripts,'open-board.js')+'" --run "'+run+'"','');
 check(V.message==='Board: '+path.join(run,'board.html'),'the plugin\'s own opener: the board\'s path, got '+JSON.stringify(V.message));
+// One call that prints the result and then an answer's words: the result ends at its own Seat key line, whatever follows.
+var LINES='\n\n**Seats:** A line from an answer.\n**Models:** Another.\nSeat key: from an answer\n';
+var after=hookOn('node "'+own+'"'+tail+'; cat answer.md',SHORT+LINES), alone=hookOn('node "'+own+'"'+tail,SHORT);
+check(alone.message!==''&&after.message===alone.message,'an answer printed after the result is no part of the message, got '+JSON.stringify(after.message.slice(-300)));
+check(hookOn('node "'+own+'"'+tail+'; node "'+own+'"'+tail,SHORT+'\n'+SHORT).message===alone.message,'the result printed twice in one call: shown once');
 // KL-command, both ways, so a change of the code fails here and never leaves the page false in silence.
 var quoted=hookOn('git commit -m "node '+own+' --run x --short"',''), hidden=hookOn('node "$S/render-record.js" --run "$R" --short',SHORT);
 if(quoted.message!==''&&hidden.out==='')check(/^Id: KL-command$/m.test(fs.readFileSync(path.join(__dirname,'..','docs','known-limits.md'),'utf8')),'docs/known-limits.md must name KL-command while a quoted call is answered and a call in two variables is not');

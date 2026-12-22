@@ -88,7 +88,7 @@ Held by: `tests/seat_scope_check.js`
 
 Id: KL-command
 
-The hook that shows a result does not parse the shell command. A command that only quotes the plugin's own full path with a `--run` value, as a commit message can, may still bring up a Combat Writing message. A call written with both the scripts' folder and the run in shell variables set elsewhere shows nothing.
+The hook that shows a result does not parse the shell command. A command that only quotes the plugin's own full path with a `--run` value, as a commit message can, may still bring up a Combat Writing message. A call written with both the scripts' folder and the run in shell variables set elsewhere shows nothing. The result is read from the call's output up to its first seat key line, so a text laid out as a result and printed ahead of the real one is shown in its place.
 
 Held by: `tests/hook_command_check.js`
 

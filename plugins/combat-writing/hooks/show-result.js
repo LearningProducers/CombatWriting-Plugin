@@ -258,14 +258,15 @@ function textOf(resp){
   return '';
 }
 // The short form as the script printed it: from the scoreboard above the Crew line (a run with rounds), or from the
-// Crew line (a run with none), through the last Seat key line.
+// Crew line (a run with none), through the first Seat key line after it: the script prints that line last, so what a
+// later command of the same call prints, an answer's own words among it, is no part of the result.
 function shortFormOf(text){
   var lines=text.split('\n').map(function(l){return l.replace(/\r$/,'');}), start=-1, end=-1;
   for(var i=0;i<lines.length;i++){
     if(start<0&&/^\*\*Crew:\*\*/.test(lines[i]))start=i;
-    if(/^Seat key: /.test(lines[i]))end=i;
+    if(start>=0&&/^Seat key: /.test(lines[i])){ end=i; break; }
   }
-  if(start<0||end<start)return null;
+  if(end<0)return null;
   // The scoreboard: the table rows and the one blank line right above the Crew line, opening on its | Seat | head.
   var j=start-1; if(j>=0&&lines[j]==='')j--;
   var k=j; while(k>=0&&lines[k].indexOf('|')===0)k--;
