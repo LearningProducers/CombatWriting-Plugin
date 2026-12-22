@@ -2517,9 +2517,30 @@ function renderLite(text){
 
 // The opening the board frames: the seat's first paragraph after its rating line (the whole answer under the critique
 // contract; the Answer section when the answer carries the two labels, issue 80), cut at a sentence end before 200
-// characters, else at a word with an ellipsis. Markdown list and heading marks are dropped. It is shown as the seat
-// wrote it, never read for what it says.
-var VERDICT_MAX=200;
+// characters where no quotation is open, else at a word with an ellipsis. Markdown list and heading marks are dropped. A
+// line that is only a heading is passed over for the words under it. It is shown as the seat wrote it, never read for
+// what it says.
+var VERDICT_MAX=200, HEADING_WORDS=4;
+var LIST_ITEM=/^\s{0,3}(?:[-*+\u2022]|\d{1,9}[.)])\s/;
+// A line that is only a heading: a # line, a bold line, a label ending in a colon, or the bare word Signal or Noise; at
+// most four words and no end mark, so a bold sentence stays the seat's sentence.
+function headingLine(line){
+  var t=line.trim(), hash=/^#{1,6}\s/.test(t), bold=t.length<80&&/^(?:\*\*[^*]+\*\*|__[^_]+__):?$/.test(t);
+  var w=t.replace(/^#{1,6}\s+/,'').replace(/[*_]/g,'').trim();
+  if(!w||w.length>=80||/[.!?\u2026]$/.test(w)||w.split(/\s+/).length>HEADING_WORDS)return false;
+  return hash||bold||(/:$/.test(w)&&!LIST_ITEM.test(line))||/^(?:signal|noise)$/i.test(w);
+}
+// Whether a double quotation is open at the end of a text: a straight mark right after a digit opens nothing (12").
+function quoteOpen(t){
+  var open='';
+  for(var i=0;i<t.length;i++){
+    var c=t[i];
+    if(c==='\u201c')open='\u201d';
+    else if(c==='\u201d')open='';
+    else if(c==='"')open=open?'':(i&&/\d/.test(t[i-1])?'':'"');
+  }
+  return open;
+}
 function verdictLine(text,contract){
   var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/);
   var sec=answerSections(text);
@@ -2527,7 +2548,7 @@ function verdictLine(text,contract){
   var rw=rewriteOf(text);
   var body=rw&&rw.text?rw.text.split(/\r?\n/):sec.answer!==null?lines.slice(sec.answer_at+1,sec.crew_at>sec.answer_at?sec.crew_at:lines.length):lines.slice(contract==='critique'?0:1);
   if(rw&&rw.text&&body.length>1&&body[0].trim().length<60&&/,\s*$/.test(body[0]))body=body.slice(1);
-  var para='', kinds=readAnswer(body.join('\n'));
+  var para='', kinds=readAnswer(body.join('\n')), heading='', listed=false;
   for(var i=0;i<body.length;i++){
     // A heading, a quote or a list mark goes only when a space follows it, so "-10%" keeps its sign, and only on the
     // paragraph's first line: on a later line it is the seat's character ("6\n- 2 = 4").
@@ -2537,18 +2558,25 @@ function verdictLine(text,contract){
     // of the seat's own.
     var kd=kinds[i]&&kinds[i].kind;
     if(!l||/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(body[i])||kd==='code'||kd==='quote'){ if(para)break; else continue; }
+    if(!para&&!(rw&&rw.text)&&headingLine(raw)){ heading=heading||l; continue; }
+    // Under a heading the first item of a list stands alone, and a second heading ends the words before it.
+    if(heading&&para&&((listed&&LIST_ITEM.test(raw))||headingLine(raw)))break;
+    if(!para)listed=LIST_ITEM.test(raw);
     para+=(para?' ':'')+l;
   }
+  para=para||heading;
   // Emphasis goes by the formatting rule (a power such as 2**10 is no emphasis); a code span keeps its characters,
   // its spaces too, under a mark the text does not hold (freeMark).
   var held=[], mark=freeMark(para);
   para=dropEmphasis(holdCodeSpans(para,held,mark),mark).replace(/\s+/g,' ').trim().split(mark).map(function(x,k){ return k?codeBody(held[k-1])+x:x; }).join('');
   if(para.length<=VERDICT_MAX)return para;
   var head=para.slice(0,VERDICT_MAX+1);
-  var cut=Math.max(head.lastIndexOf('. '),head.lastIndexOf('! '),head.lastIndexOf('? '),head.lastIndexOf('." '),head.lastIndexOf('.” '));
-  if(cut>=40)return para.slice(0,cut+1).replace(/[”"]$/,'');
-  var sp=head.lastIndexOf(' ');
-  return para.slice(0,sp>40?sp:VERDICT_MAX).replace(/[\s,;:]+$/,'')+'…';
+  for(var at=head.length-1;at>40;at--){
+    if(head[at]!==' '||!/[.!?]["\u201d]?$/.test(head.slice(at-2,at)))continue;
+    if(!quoteOpen(head.slice(0,at)))return para.slice(0,at);
+  }
+  var sp=head.lastIndexOf(' '), short=para.slice(0,sp>40?sp:VERDICT_MAX).replace(/[\s,;:]+$/,'');
+  return short+'…'+quoteOpen(short);
 }
 
 // The board's frame: the opening line, or, when the seat's own words give none (an answer that is all quotation or

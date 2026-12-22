@@ -73,11 +73,11 @@ Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 
 The reasons are on the board, one card for each reader. If none opens, open the file on the `Board:` line.
 
-**3. Change your draft,** then paste it. The readers read it again:
+**3. Change your draft,** then paste it. The readers read it again (`rerate draft:` rates it too):
 
 - `/cw:battle draft: <your new draft>`
 
-Then run the two final reads. One gives the S/N, signal to noise: how much of the draft does work. The other looks for red flags: factual errors and contradictions.
+Then run the two final reads: the S/N, signal to noise: how much of the draft does work; and red flags, factual errors and contradictions.
 
 - `/cw:battle final`
 

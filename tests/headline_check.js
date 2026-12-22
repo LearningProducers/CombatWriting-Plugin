@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
+// headline_check.js: the headline of a card on the board, the seat's own first sentence (lib.verdictLine), says something.
+//
+// What it pins, on invented answers in the shapes real readers wrote:
+//   - A HEADING IS NO SENTENCE: a first line that is only a heading (a bold line, a # line, a label ending in a colon, or
+//     the bare word Signal or Noise), of at most four words and with no end mark, is passed over, and the first sentence
+//     under it is the headline: the first item alone when a list stands there, the heading glued to the list or not. An
+//     answer that holds nothing but the heading shows the heading. A bold sentence is a sentence. A rewrite is framed by
+//     its own opening, its title included.
+//   - A HEADLINE NEVER STOPS INSIDE A QUOTATION: the cut before 200 characters falls at a sentence end where every quotation
+//     is closed, the closing mark kept; with no such end it falls at a word, and an open quotation is closed after the
+//     ellipsis. An inch mark opens nothing.
+//   - THE BOARD: after a final round the card's quote is that sentence (render-board.js, run as a child process).
+//
+// Run from the repo root:   node tests/headline_check.js
+// Exit 0 on pass; exit 1 on any failure.
+
+var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
+var scripts=path.join(__dirname,'..','plugins','combat-writing','scripts'), lib=require(path.join(scripts,'lib.js'));
+var failures=[], passes=0;
+function check(ok,msg){ if(ok)passes++; else failures.push(msg); }
+function is(text,contract,want,what){ var got=lib.verdictLine(text,contract); check(got===want,what+': '+JSON.stringify(want)+'; got '+JSON.stringify(got)); }
+
+// 1. A heading is no sentence.
+var ITEM='"The shed door sticks." You name the fault in four words.';
+is('S/N RATIO: 90%\n\n**Signal**\n\n- '+ITEM+'\n- "It rains in" is a second fact.\n\n**Noise**\n\n- One word.\n','sn',ITEM,'a bold heading over a list');
+is('S/N RATIO: 60%\n**Signal**\n- '+ITEM+'\n- "It rains in" is a second fact.\n','sn',ITEM,'the heading glued to its list');
+is('S/N RATIO: 60%\n\n## Signal\n\n'+ITEM+' More.\n','sn',ITEM+' More.','a # heading over a paragraph');
+['**Signal:**','__Signal__','**Signal**:','Signal:','Signal','SIGNAL','### What works','**One soft spot**'].forEach(function(h){ is('S/N RATIO: 60%\n\n'+h+'\n\n1. '+ITEM+'\n2. Another.\n','sn',ITEM,'the heading '+h); });
+is('S/N RATIO: 60%\n\n# The read\n\n**Signal**\n\n- '+ITEM+'\n','sn',ITEM,'two headings, one under the other');
+is('S/N RATIO: 60%\n\n**Signal**\n','sn','Signal','nothing but the heading');
+is('RATING: 6/10\n\n**The ask is buried.**\n\nMove it up.\n','rating','The ask is buried.','a bold sentence is the headline');
+is('RATING: 6/10\n\n**Not ready: the ask sits in the last line**\n\nMove it up.\n','rating','Not ready: the ask sits in the last line','a bold line of more than four words is a statement');
+is('RATING: 6/10\n\nWeak ask\n\nMove it up.\n','rating','Weak ask','a short plain line is the seat\'s own');
+is('RATING: 6/10\n\n- The door sticks\n- It rains in\n','rating','The door sticks - It rains in','a list with no heading over it is as it was');
+is('=== REWRITE BEGIN ===\n**The Shed**\n\nThe door sticks.\n=== REWRITE END ===\n','critique','The Shed','a rewrite keeps its title');
+
+// 2. A headline never stops inside a quotation.
+var LONG='I moved up because what held it back is fixed, and the date needs no calendar beside it now. ';
+var Q='"The door sticks in rain. Please come and look at it with me."';
+is('RATING: 9/10\n\n'+LONG+Q+' '+LONG+'\n','rating',LONG+Q,'the closing mark of the quotation is kept');
+is('RATING: 9/10\n\n'+LONG+Q.replace(/^"/,'\u201c').replace(/"$/,'\u201d')+' '+LONG+'\n','rating',LONG+Q.replace(/^"/,'\u201c').replace(/"$/,'\u201d'),'curly marks');
+is('RATING: 9/10\n\n'+LONG+'"The door sticks in rain. '+'It has done so since the spring of last year and nobody came. '.repeat(3)+'"\n','rating',LONG.trim(),'a quotation the cut would split is left out whole');
+var open=lib.verdictLine('RATING: 9/10\n\nYou write "'+'the door sticks and '.repeat(15)+'it rains in" twice.\n','rating');
+check(open.length<=202&&/\u2026"$/.test(open)&&(open.match(/"/g)||[]).length===2,'one long quotation: closed after the ellipsis; got '+JSON.stringify(open));
+is('RATING: 9/10\n\nThe 12" sign hangs over a shed door that sticks whenever it rains for a day. Say which one. '+LONG+LONG+'\n','rating','The 12" sign hangs over a shed door that sticks whenever it rains for a day. Say which one. '+LONG.trim(),'an inch mark opens no quotation');
+is('RATING: 9/10\n\n'+LONG.trim()+'\n','rating',LONG.trim(),'a short paragraph stays whole');
+var t0=Date.now(); lib.verdictLine('RATING: 9/10\n\n**'+' '.repeat(60000)+'\n\n'+'"a '.repeat(30000)+'\n','rating'); check(Date.now()-t0<1500,'a long run of spaces or quotation marks does not stall the headline: '+(Date.now()-t0)+' ms');
+
+// 3. The board.
+var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-headline-'));
+function node(s,args){ return cp.spawnSync(process.execPath,[path.join(scripts,s)].concat(args),{cwd:proj,encoding:'utf8'}); }
+fs.writeFileSync(path.join(proj,'draft.md'),'The shed door sticks.\n\nPlease send someone to look at it.\n');
+var nr=node('new-run.js',['--draft','draft.md','--name','shed','--model','Test Model 1.0','--readers','1','--no-brief']);
+check(nr.status===0,'new-run: '+nr.stderr);
+var run=nr.stdout.trim().split('\n').pop();
+['sn','redflag'].forEach(function(k){ var p=node('packet.js',['--run',run,'--round','01-final','--seat','seat-1','--final',k]); check(p.status===0,'packet '+k+': '+p.stderr); });
+fs.writeFileSync(path.join(run,'rounds','01-final','seat-1.sn.answer.md'),'S/N RATIO: 90%\n\n**Signal**\n\n- '+ITEM+'\n- Another.\n');
+fs.writeFileSync(path.join(run,'rounds','01-final','seat-1.redflag.answer.md'),'NO RED FLAGS\n');
+var rb=node('render-board.js',['--run',run]), page=rb.status===0?fs.readFileSync(path.join(run,'board.html'),'utf8'):'';
+var quotes=page.match(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/g)||[];
+check(quotes.length===1&&quotes[0].indexOf('You name the fault in four words.')>0&&quotes[0].indexOf('Another')<0,'the card after a final round opens on a sentence; got '+JSON.stringify(quotes)+rb.stderr);
+fs.rmSync(proj,{recursive:true,force:true});
+
+if(failures.length){ failures.forEach(function(f){console.log('FAIL: '+f);}); console.log('headline_check: '+failures.length+' failure(s), '+passes+' passed'); process.exit(1); }
+console.log('headline_check: '+passes+' checks passed');
