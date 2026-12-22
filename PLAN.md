@@ -623,4 +623,24 @@ Read by a second reader the same day. No reader is refused in a normal round, wi
 
 The end of a round, on the real host with a real model, one reader held 25 seconds and the other 4. The host asked to wait in all three sessions, one of them with no word to do so, and both readers started in the background. Two sessions with `claude -p` and one session left open each checked both answers, wrote the record and the board and gave the Next line. What changes for the person: the host's turn ends while the readers read, and it goes on when each comes back. `claude -p` waits ten minutes at most with nothing else to do, by the host's own pages; a reader slower than that is lost. Not run: a real terminal screen, and a command typed while the readers read.
 
-Status: built on 2026-12-22, not pushed.
+Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 195 — the plain words that lead a person through a run (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. A first customer's read of the plugin on 2026-12-22: two strangers followed the README with an email and a proposal, on a real model, through `claude -p`.
+
+What was wrong. Nothing led the person to change the draft, which steps 7, 8 and 13 of the method ask for: the Next line named the revised draft seventh of ten. One stranger ran `final` on the first draft and shipped it, and the only word of it was "canon.md froze draft.md". "No red flags" stood beside 4/10 with no word on what that read looks for. The host's turn ended while the readers read and nothing said that nothing was needed. A session closed in the wait lost its round, and the next battle ran without saying so. A failed opener printed the system's raw error. A run with no add-on state sent the person to read about an add-on.
+
+What is built. The text Next line opens with "Change your draft, then paste it" while the newest draft is the one the latest round read, and not once that draft is shipped (`lib.revisionDue`). `shipped`, and a final round's forming line, say when the run holds only its first draft: a print, never a stop. The short form after a final round says what a red flag is and that the reads did not see the brief (`lib.finalNote`). The forming line ends on the screen with "Nothing to do now. The result comes by itself."; the log keeps the line alone. When the round before was sent and holds no answer, the next forming line names it (`lib.unansweredBefore`). The S/N read is asked for under 200 words, its cap still 250: three of four first tries had run over. The opener's failed line names the command alone and the log keeps the reason. The battle and sparring skills hold an early command until the round's result.
+
+The board and the listing page. After a final round each card says where the reasons are. The board's foot offers `final` until a seat's two final reads stand on the newest draft as it is, then a changed draft, and once that draft has shipped, what came back. The listing README goes on from the first run to a changed draft, the final reads and shipped, and says that Claude Code may ask, that the result comes by itself, and that closing the session stops the readers. Measured in six real sessions where the person acted while the readers read: a question and an early command did no harm, no answer landed in another round, and a closed session lost its round.
+
+Fidelity: each line points at a step of the method. None says what to write, and none says a draft is ready.
+
+Not changed, for the founder: the picker's first screen, which has no choice for a changed draft (ruled 2026-10-14 and 2026-11-16), so a person who sees the picker does not see the new first words of the Next line; and the second reader's model, which is the session's own on an Opus session (ruled 2026-11-02 and 2026-11-10).
+
+`tests/next_step_check.js` holds it, with `announce_check.js`, `open_board_check.js`, `order_check.js`, `crew_state_check.js`, `board_check.js` and `readme_check.js`.
+
+Not run: a real terminal screen, a picker, a permission question.
+
+Status: built on 2026-12-22, in draft pull request 299.

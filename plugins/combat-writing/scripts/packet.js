@@ -273,7 +273,7 @@ out.push('');
 marks.contract=out.length;
 out.push('## Contract');
 out.push('');
-if(finalMode==='sn')out.push('Your first line must be exactly `S/N RATIO: XX%`, XX a whole number from 0 to 100, nothing else on that line. Then what is signal (specific, earned, consequential) and what is noise (vague, hedged, redundant, posturing), with direct citations from the text. Under '+cap+' words. This read is not a rating; the 7 rule does not apply here.');
+if(finalMode==='sn')out.push('Your first line must be exactly `S/N RATIO: XX%`, XX a whole number from 0 to 100, nothing else on that line. Then what is signal (specific, earned, consequential) and what is noise (vague, hedged, redundant, posturing), with direct citations from the text. Under '+cap+' words. Aim for under '+lib.retryTarget(cap)+', counting them: an answer over '+cap+' is sent back. This read is not a rating; the 7 rule does not apply here.');
 else if(finalMode==='redflag'){
   out.push('Your first line must be exactly `NO RED FLAGS` or `RED FLAGS FOUND: X`, X a whole number of 1 or more, nothing else on that line. A red flag is a specific factual error or direct logical contradiction that would cause an informed reader to distrust the piece; metaphors, hyperbole and stylistic choices are never red flags, and the author\'s firsthand accounts, direct personal observations and lived experience are never red flags; they are primary evidence. Then each flag with its citation from the text. Under '+cap+' words. This read is not a rating; the 7 rule does not apply here.');
   out.push('');

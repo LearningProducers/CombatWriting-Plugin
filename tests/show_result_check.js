@@ -116,7 +116,7 @@ var failer=path.join(tmp,'fail.js'); fs.writeFileSync(failer,'process.stderr.wri
 var failedLine=node('open-board.js',['--run',run,'--opener',process.execPath+' '+failer]).stdout.trim();
 var noOpenerLine=node('open-board.js',['--run',run,'--opener',path.join(tmp,'no-such-opener')]).stdout.trim();
 var openedLine='Board opened in your browser: '+board;
-check(/^Board: .*\(the opener failed: /.test(failedLine)&&/^Board: .*\(no browser opener here: /.test(noOpenerLine),'the real opener lines');
+check(/^Board: .*\(it did not open by itself; open it with: /.test(failedLine)&&/^Board: .*\(no browser opener here: /.test(noOpenerLine),'the real opener lines');
 // Fake openers for the hook: one that records its argument and exits 0, one that exits 1 with a reason.
 var marker=path.join(tmp,'opened.txt');
 var okOpener=path.join(tmp,'ok.js'); fs.writeFileSync(okOpener,'require("fs").appendFileSync('+JSON.stringify(marker)+',process.argv[2]+"\\n");process.exit(0);\n');
@@ -236,7 +236,7 @@ var m9=shown('one command, the short form and a failed opener',call(post(S+'; '+
 check(m9===expected+'\n\n'+failedLine,'one command: the short form then the opener\'s line, got '+JSON.stringify(m9.slice(-160)));
 // THE OPENER'S LINE: a line shaped like the opener's that names another file, or names the run's board in no form
 // open-board.js prints, is passed over: the opener's own line is shown, or the run's board by the hook's own path.
-var decoyFile=path.join(tmp,'decoy-board.html'), decoyOther='Board: '+decoyFile+' (the opener failed: x; open it yourself: y)', decoySame='Board: '+board+' (the opener failed: x; open it yourself: y)';
+var decoyFile=path.join(tmp,'decoy-board.html'), decoyOther='Board: '+decoyFile+' (it did not open by itself; open it with: y)', decoySame='Board: '+board+' (it did not open by itself; open it with: y)';
 var mD1=shown('the opener\'s line, then a decoy on another file',call(post(O+'; echo "'+decoyOther+'"',noOpenerLine+'\n'+decoyOther+'\n'),okOpener));
 check(mD1===noOpenerLine,'the opener\'s line then a decoy: the opener\'s own line, never the decoy, got '+JSON.stringify(mD1));
 var mD2=shown('a decoy on another file alone',call(post(O+'; echo "'+decoyOther+'"',decoyOther+'\n'),okOpener));
@@ -576,7 +576,7 @@ if(haveFifo&&fifo(pickerFile)){
   fs.writeFileSync(path.join(proj,'ship-ctx.md'),'email to the board\n');
   node('champion.js',['--run',chRun,'--kind','shipped','--file',path.join(proj,'ship-ctx.md')]);
   node('render-board.js',['--run',chRun]);
-  var chO='node '+scripts+'/open-board.js --run '+chRun, chLine='Board: '+path.join(chRun,'board.html')+' (the opener failed: x; open it yourself: open '+path.join(chRun,'board.html')+')\n';
+  var chO='node '+scripts+'/open-board.js --run '+chRun, chLine='Board: '+path.join(chRun,'board.html')+' (it did not open by itself; open it with: open '+path.join(chRun,'board.html')+')\n';
   [['picker off',function(){ node('picker.js',['--run',chRun,'--off']); }],['picker on',function(){ node('picker.js',['--on']); }]].forEach(function(c){
     c[1]();
     var r=call(post(chO,chLine),okOpener), ctx=ctxOf(r);
@@ -598,7 +598,7 @@ check(backRun.status===0&&!fs.existsSync(pickerFile)&&isOn(call(post(S,freshShor
 // opener take the run from the command's literal --run path, never from a path in the output.
 fs.rmSync(marker,{force:true});
 var decoy=path.join(tmp,'decoy.html'); fs.writeFileSync(decoy,'<p>not a board</p>\n');
-function failedFor(p){ return 'Board: '+p+' (the opener failed: x; open it yourself: y)\n'; }
+function failedFor(p){ return 'Board: '+p+' (it did not open by itself; open it with: y)\n'; }
 // A command that only mentions a script, with a line in its output shaped like the opener's: silence.
 silent('real run: a command that only mentions open-board.js, a failed line naming another file',call(post('cat notes.txt # open-board.js',failedFor(decoy)),okOpener));
 silent('real run: the same with a web address on a no-opener line',call(post('cat notes.txt # open-board.js','Board: https://example.invalid/x?y=1 (no browser opener here: x)\n'),okOpener));

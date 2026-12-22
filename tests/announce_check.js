@@ -6,6 +6,8 @@
 // re-implementation).
 //
 // What it pins:
+//   - What prints ends with the wait, "Nothing to do now. The result comes by itself.", and a final round on a
+//     run's first draft adds one line; the logged line carries neither (tests/next_step_check.js pins the words).
 //   - announce.js prints "Round <nn> forming: <kind> to <n> seat(s) (<id> <short>, ...)" with
 //     ", rerate" only when asked, singular for one seat, the kind in the round terms (FQ, N, SN,
 //     SFQ, a seat line / seat lines, the default prompt, a cold read, debate, the final reads),
@@ -29,6 +31,8 @@ var failures=[], passes=0;
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
 var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-announce-'));
 function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+// Every forming line ends on the screen with the wait (lib.WAIT_WORDS); a final round on a first draft adds its line.
+var lib=require(path.join(scripts,'lib.js')), WAIT='. '+lib.WAIT_WORDS+'\n', FIRST=lib.FIRST_DRAFT_FINAL_LINE+'\n';
 function logOf(run){ return fs.readFileSync(path.join(run,'log.jsonl'),'utf8').trim().split('\n').filter(Boolean).map(function(l){return JSON.parse(l);}); }
 
 fs.writeFileSync(path.join(proj,'draft.md'),'Dear board, buy the company. The ask lands in the first line.\n');
@@ -39,9 +43,9 @@ var listing=fs.readdirSync(run).sort().join(',');
 
 // One seat, no rerate.
 var a1=node('announce.js',['--run',run,'--round','01-battle','--kind','N','--to','seat-1']);
-check(a1.status===0&&a1.stdout==='Round 01 forming: N to 1 seat (seat-1 Test Model)\n','one seat, N: got '+JSON.stringify(a1.stdout)+' '+a1.stderr);
+check(a1.status===0&&a1.stdout==='Round 01 forming: N to 1 seat (seat-1 Test Model)'+WAIT,'one seat, N: got '+JSON.stringify(a1.stdout)+' '+a1.stderr);
 var l1=logOf(run); var e1=l1[l1.length-1];
-check(l1.length===before+1&&e1.event==='round.announced'&&e1.round==='01-battle'&&e1.kind==='N'&&e1.to.join(',')==='seat-1'&&e1.rerate===false&&e1.line===a1.stdout.trim(),'one seat: round.announced should be logged once with the kind, the seat and rerate false, got '+JSON.stringify(e1));
+check(l1.length===before+1&&e1.event==='round.announced'&&e1.round==='01-battle'&&e1.kind==='N'&&e1.to.join(',')==='seat-1'&&e1.rerate===false&&e1.line+WAIT===a1.stdout,'one seat: round.announced should be logged once with the kind, the seat and rerate false, got '+JSON.stringify(e1));
 check(fs.readdirSync(run).sort().join(',')===listing&&fs.readdirSync(path.join(run,'rounds')).length===0,'announce.js must write nothing but the log line, got '+fs.readdirSync(run).join(','));
 
 // Three seats, rerate; a round of seat lines to two of them; the kinds in words.
@@ -50,12 +54,12 @@ sj.seats.push({id:'seat-2',model:'openai/gpt-oss-120b',company:'OpenAI',served_b
 sj.seats.push({id:'seat-3',model:'qwen/qwen3.8-27b',company:'Alibaba',served_by:'Groq',provider:'groq',slot:'groq-b',source:'test fixture'});
 fs.writeFileSync(path.join(run,'seats.json'),JSON.stringify(sj,null,2)+'\n');
 var a2=node('announce.js',['--run',run,'--round','03-battle','--kind','n','--to','seat-1,seat-2,seat-3','--rerate']);
-check(a2.status===0&&a2.stdout==='Round 03 forming: N2 to 3 seats (seat-1 Test Model, seat-2 gpt-oss, seat-3 qwen), rerate\n','three seats, rerate, kind in any case, the second N of the run (issue 99): got '+JSON.stringify(a2.stdout));
+check(a2.status===0&&a2.stdout==='Round 03 forming: N2 to 3 seats (seat-1 Test Model, seat-2 gpt-oss, seat-3 qwen), rerate'+WAIT,'three seats, rerate, kind in any case, the second N of the run (issue 99): got '+JSON.stringify(a2.stdout));
 var a3=node('announce.js',['--run',run,'--round','04-battle','--kind','seat','--to','seat-2, seat-3']);
-check(a3.status===0&&a3.stdout==='Round 04 forming: seat lines to 2 seats (seat-2 gpt-oss, seat-3 qwen)\n','seat lines to two: got '+JSON.stringify(a3.stdout));
+check(a3.status===0&&a3.stdout==='Round 04 forming: seat lines to 2 seats (seat-2 gpt-oss, seat-3 qwen)'+WAIT,'seat lines to two: got '+JSON.stringify(a3.stdout));
 check(a3.stdout.indexOf('seat-1')<0,'a seat the round does not go to must not be named');
 var a4=node('announce.js',['--run',run,'--round','05-battle','--kind','seat','--to','seat-2']);
-check(a4.status===0&&/^Round 05 forming: a seat line to 1 seat \(seat-2 gpt-oss\)\n$/.test(a4.stdout),'one seat line: got '+JSON.stringify(a4.stdout));
+check(a4.status===0&&a4.stdout==='Round 05 forming: a seat line to 1 seat (seat-2 gpt-oss)'+WAIT,'one seat line: got '+JSON.stringify(a4.stdout));
 [['FQ','FQ'],['SN','SN'],['SFQ','SFQ'],['plain','the default prompt'],['cold','a cold read'],['debate','debate']].forEach(function(k){
   var r=node('announce.js',['--run',run,'--round','02-sparring','--kind',k[0],'--to','seat-1,seat-2,seat-3']);
   check(r.status===0&&r.stdout.indexOf('Round 02 forming: '+k[1]+' to 3 seats (')===0,'kind '+k[0]+' should read "'+k[1]+'", got '+JSON.stringify(r.stdout));
@@ -77,14 +81,14 @@ check(a9.status===0&&a10.status===0&&/^Round 10, second pass: to the crew/.test(
 [['sn','the S/N read'],['redflag','the red-flag read']].forEach(function(c){
   var o=node('announce.js',['--run',run,'--round','06-final','--kind','final','--to','seat-1','--read',c[0]]);
   var e=logOf(run).filter(function(x){ return x.event==='round.announced'; }).pop();
-  check(o.status===0&&o.stdout==='Round 06 forming: '+c[1]+' to 1 seat (seat-1 Test Model)\n'&&e.read===c[0],'--read '+c[0]+': the one read is named, got '+JSON.stringify(o.stdout+o.stderr));
+  check(o.status===0&&o.stdout==='Round 06 forming: '+c[1]+' to 1 seat (seat-1 Test Model)'+WAIT+FIRST&&e.read===c[0],'--read '+c[0]+': the one read is named, got '+JSON.stringify(o.stdout+o.stderr));
 });
 [['06-final','final','both'],['07-battle','N','sn'],['06-final','final',true]].forEach(function(c){
   var o=node('announce.js',['--run',run,'--round',c[0],'--kind',c[1],'--to','seat-1','--read'].concat(c[2]===true?[]:[c[2]]));
   check(o.status===2&&/--read is sn or redflag/.test(o.stderr)&&!o.stdout,'--read '+c[2]+' on '+c[1]+' must be refused, got '+JSON.stringify(o.stdout+o.stderr));
 });
 var a5=node('announce.js',['--run',run,'--round','06-final','--kind','final','--to','seat-1,seat-2,seat-3','--rerate']);
-check(a5.status===0&&a5.stdout==='Round 06 forming: the final reads to 3 seats (seat-1 Test Model, seat-2 gpt-oss, seat-3 qwen)\n','final reads never say rerate, got '+JSON.stringify(a5.stdout));
+check(a5.status===0&&a5.stdout==='Round 06 forming: the final reads to 3 seats (seat-1 Test Model, seat-2 gpt-oss, seat-3 qwen)'+WAIT+FIRST,'final reads never say rerate, got '+JSON.stringify(a5.stdout));
 check(logOf(run).filter(function(e){return e.event==='round.announced';}).length===19,'every accepted announce logs one line');
 
 // Refusals: exit 2, nothing logged.
@@ -108,15 +112,15 @@ check(/seat-9/.test(node('announce.js',['--run',run,'--round','07-battle','--kin
 fs.writeFileSync(path.join(proj,'ask.md'),'Rate it, then rewrite it.\n');
 fs.writeFileSync(path.join(proj,'describe.md'),'Read this revised draft and rate it on a scale from 1–10, you cannot use 7.\n');
 var w1=node('announce.js',['--run',run,'--round','12-battle','--kind','SN','--to','seat-1,seat-2,seat-3','--rerate','--prompt','ask.md']);
-check(w1.status===0&&w1.stdout==='Round 12 forming: SN3 to 3 seats (seat-1 Test Model, seat-2 gpt-oss, seat-3 qwen), rerate, a rewrite asked\n','a rewrite asked is named on the forming line: got '+JSON.stringify(w1.stdout)+' '+w1.stderr);
+check(w1.status===0&&w1.stdout==='Round 12 forming: SN3 to 3 seats (seat-1 Test Model, seat-2 gpt-oss, seat-3 qwen), rerate, a rewrite asked'+WAIT,'a rewrite asked is named on the forming line: got '+JSON.stringify(w1.stdout)+' '+w1.stderr);
 var le1=logOf(run).pop();
-check(le1.event==='round.announced'&&le1.round==='12-battle'&&le1.rewrite===true&&le1.line===w1.stdout.trim(),'round.announced carries rewrite true: got '+JSON.stringify(le1));
+check(le1.event==='round.announced'&&le1.round==='12-battle'&&le1.rewrite===true&&le1.line+WAIT===w1.stdout,'round.announced carries rewrite true: got '+JSON.stringify(le1));
 var w2=node('announce.js',['--run',run,'--round','13-battle','--kind','SN','--to','seat-1,seat-2,seat-3','--rerate','--prompt','describe.md']);
-check(w2.status===0&&w2.stdout==='Round 13 forming: SN4 to 3 seats (seat-1 Test Model, seat-2 gpt-oss, seat-3 qwen), rerate\n','a prompt that describes the draft names no rewrite: got '+JSON.stringify(w2.stdout)+' '+w2.stderr);
+check(w2.status===0&&w2.stdout==='Round 13 forming: SN4 to 3 seats (seat-1 Test Model, seat-2 gpt-oss, seat-3 qwen), rerate'+WAIT,'a prompt that describes the draft names no rewrite: got '+JSON.stringify(w2.stdout)+' '+w2.stderr);
 var le2=logOf(run).pop();
 check(le2.round==='13-battle'&&le2.rewrite===false,'round.announced carries rewrite false: got '+JSON.stringify(le2));
 var w3=node('announce.js',['--run',run,'--round','14-battle','--kind','seat','--to','seat-2,seat-3','--prompt','describe.md, ask.md']);
-check(w3.status===0&&w3.stdout==='Round 14 forming: seat lines to 2 seats (seat-2 gpt-oss, seat-3 qwen), a rewrite asked\n','one seat line of several asking is named, with no rerate: got '+JSON.stringify(w3.stdout)+' '+w3.stderr);
+check(w3.status===0&&w3.stdout==='Round 14 forming: seat lines to 2 seats (seat-2 gpt-oss, seat-3 qwen), a rewrite asked'+WAIT,'one seat line of several asking is named, with no rerate: got '+JSON.stringify(w3.stdout)+' '+w3.stderr);
 var w4=node('announce.js',['--run',run,'--round','15-final','--kind','final','--to','seat-1','--prompt','ask.md']);
 check(w4.status===0&&w4.stdout.indexOf('rewrite')<0,'the final reads never name a rewrite: got '+JSON.stringify(w4.stdout));
 var count2=logOf(run).length;

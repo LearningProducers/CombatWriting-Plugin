@@ -17,8 +17,8 @@
 //   - An opener that does not exist: the script prints "Board: <path> (no browser opener here:
 //     ENOENT; open it in any browser)", still exits 0, and logs ok false with the reason.
 //   - An opener that starts and exits non-zero (issue 54: a shell with no desktop, the sandbox):
-//     the script prints "Board: <path> (the opener failed: <first stderr line> (exit N); open it
-//     yourself: <the command>)", still exits 0, and logs ok false with that reason; the opened
+//     the script prints "Board: <path> (it did not open by itself; open it with: <the command>)",
+//     still exits 0, and logs ok false with the first stderr line and the exit as the reason; the opened
 //     line is never printed over a failure.
 //   - An opener still running at the deadline (a browser holding the process): the asked line, never the opened one,
 //     exit 0 within the deadline plus a margin, and the log's reason says it was released.
@@ -86,11 +86,11 @@ check(missing.status===0&&missing.stdout.trim()==='Board: '+board+' (no browser 
 var e3=readLog(run).filter(function(e){return e.event==='board.opened';}).pop();
 check(e3&&e3.ok===false&&e3.reason==='ENOENT','missing opener: board.opened should log ok false with ENOENT, got '+JSON.stringify(e3));
 
-// An opener that starts and fails (issue 54): the failed line with the reason and the command, exit 0, ok false.
+// An opener that starts and fails (issue 54): the failed line with the command alone, exit 0, ok false; the opener's own words stay in the log.
 var failing=path.join(proj,'failing-opener.js');
 fs.writeFileSync(failing,'process.stderr.write("no desktop here\\nsecond line\\n");process.exit(1);\n');
 var failed=node('open-board.js',['--run',run,'--opener',process.execPath+' '+failing]);
-var triedLine='Board: '+board+' (the opener failed: no desktop here (exit 1); open it yourself: '+process.execPath+' '+failing+' '+board+')';
+var triedLine='Board: '+board+' (it did not open by itself; open it with: '+process.execPath+' '+failing+' '+board+')';
 check(failed.status===0&&failed.stdout.trim()===triedLine,'failing opener: expected the failed line and exit 0, got '+failed.status+' '+JSON.stringify(failed.stdout.trim()));
 check(!/opened in your browser/.test(failed.stdout),'failing opener: the opened line must never print over a failure');
 var e4=readLog(run).filter(function(e){return e.event==='board.opened';}).pop();
@@ -100,7 +100,9 @@ check(e4&&e4.ok===false&&e4.reason==='no desktop here (exit 1)','failing opener:
 var silent=path.join(proj,'silent-opener.js');
 fs.writeFileSync(silent,'process.exit(3);\n');
 var quiet=node('open-board.js',['--run',run,'--opener',process.execPath+' '+silent]);
-check(quiet.status===0&&quiet.stdout.trim()==='Board: '+board+' (the opener failed: exit 3; open it yourself: '+process.execPath+' '+silent+' '+board+')','silent failing opener: expected exit 3 as the reason, got '+JSON.stringify(quiet.stdout.trim()));
+check(quiet.status===0&&quiet.stdout.trim()==='Board: '+board+' (it did not open by itself; open it with: '+process.execPath+' '+silent+' '+board+')','silent failing opener: the same line, got '+JSON.stringify(quiet.stdout.trim()));
+var e4s=readLog(run).filter(function(e){return e.event==='board.opened';}).pop();
+check(e4s&&e4s.ok===false&&e4s.reason==='exit 3','silent failing opener: the log keeps exit 3 as the reason, got '+JSON.stringify(e4s));
 
 // An opener that never exits (a browser holding the process): opened, released, within the deadline plus a margin.
 var hanging=path.join(proj,'hanging-opener.js');
