@@ -29,8 +29,8 @@
 // log line gitignore.printed), the brief line, the board's path, and last the seat key (one line, every
 // seat by id and short name, from the live crew). On a run with no round it prints the no-rounds
 // line and the Started-at line instead of the scoreboard. It still writes record.md. With --print
-// beside --short it writes nothing: no record.md and no log line, the lines said once printed as
-// the log has them (the result hook's call, so the hook's child writes nothing). --next
+// beside --short it writes nothing: no record.md and no log line, and the text is the last --short's,
+// its lines said once among them (the result hook's call, so the hook's child writes nothing). --next
 // prints the text Next line alone (the picker's "Done for now", or a host with no picker).
 // Without either, prints the record's path.
 
@@ -254,7 +254,11 @@ out.push('');
 out.push('Full log: log.jsonl in this folder.');
 out.push('');
 if(WRITE)fs.writeFileSync(path.join(runDir,'record.md'),out.join('\n'));
-logLine({event:'record.rendered',file:'record.md',rounds:rounds.length});
+logLine({event:'record.rendered',file:'record.md',rounds:rounds.length,short:args.short===true});
+// The lines said once a run (the legend, the ignore file, a kept brief, the vault): said already when the log holds
+// the line that says so. --print repeats the last --short, so there a line counts only when it was said before that one.
+var lastShort=-1; log.forEach(function(e,i){ if(e.event==='record.rendered'&&e.short===true)lastShort=i; });
+function said(name){ return log.some(function(e,i){ return e.event===name&&(WRITE||lastShort<0||i<lastShort); }); }
 if(args.next===true){
   // The Next line names the run and the line that leaves it (Part 85), on a run with rounds and on one without.
   process.stdout.write((rounds.length?lib.nextLine(seats,path.basename(runDir)):noRoundsLine+lib.thisRunLine(path.basename(runDir)))+'\n');
@@ -271,16 +275,16 @@ if(args.next===true){
   if(damageLine)s.push('**Log:** '+damageLine,'');
   // The ignore file, said once (issue 36): the run that wrote combat-writing/.gitignore says so in
   // its first short form and never again, like the legend.
-  if(log.some(function(e){return e.event==='gitignore.written';})&&!log.some(function(e){return e.event==='gitignore.printed';})){ s.push(lib.GITIGNORE_LINE,''); logLine({event:'gitignore.printed'}); }
+  if(log.some(function(e){return e.event==='gitignore.written';})&&!said('gitignore.printed')){ s.push(lib.GITIGNORE_LINE,''); logLine({event:'gitignore.printed'}); }
   // The project brief, said once (issue 65): the run that kept the brief as the project's says so in its first short form.
   var keptLine=lastLog(function(e){return e.event==='brief.kept';});
-  if(keptLine&&!log.some(function(e){return e.event==='brief.kept.printed';})){ s.push(keptLine.name?lib.briefNameKeptLine(keptLine.name):lib.PROJECT_BRIEF_KEPT_LINE,''); logLine({event:'brief.kept.printed'}); }
+  if(keptLine&&!said('brief.kept.printed')){ s.push(keptLine.name?lib.briefNameKeptLine(keptLine.name):lib.PROJECT_BRIEF_KEPT_LINE,''); logLine({event:'brief.kept.printed'}); }
   // The Insight Vault, said once: how many insights earlier runs left and how the person carries one (step 19).
   var vaultFound=lastLog(function(e){return e.event==='vault.found';});
-  if(vaultFound&&!log.some(function(e){return e.event==='vault.printed';})){ s.push(lib.vaultLine(vaultFound.insights,briefName),''); logLine({event:'vault.printed'}); }
+  if(vaultFound&&!said('vault.printed')){ s.push(lib.vaultLine(vaultFound.insights,briefName),''); logLine({event:'vault.printed'}); }
   if(rounds.length){
     // The legend once per run: the first short form of the run prints it and logs that it did.
-    var legendShown=log.some(function(e){return e.event==='legend.printed';});
+    var legendShown=said('legend.printed');
     if(!legendShown){ s.push(lib.SCOREBOARD_LEGEND,''); logLine({event:'legend.printed'}); }
     // The first result after a round also says whose rank seated a reader named at its start and that no seat opens a link:
     // with the legend, so one time among the results that follow a round. A run that began at strategy said both there too (below).

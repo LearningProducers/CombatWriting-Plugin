@@ -183,6 +183,25 @@ var sh2=node('render-record.js',['--run',run,'--short']);
 check(sh2.status===0&&sh2.stdout.indexOf(LEGEND_START)<0&&sh2.stdout.indexOf('| Seat |')>=0,'--short (second of the run): should carry the scoreboard and not the legend');
 check(fs.readFileSync(path.join(run,'log.jsonl'),'utf8').split('\n').filter(function(l){return /"event":"legend.printed"/.test(l);}).length===1,'log: legend.printed should appear exactly once');
 check(fs.readFileSync(path.join(run,'record.md'),'utf8').indexOf(LEGEND_START)>=0,'record.md: should keep the legend');
+// --print repeats the last --short, its lines said once a run among them (the legend, the ignore file, the kept brief, the
+// vault), also after a --next; after the second result it carries none of them again. It writes nothing.
+(function(){
+  var p=fs.mkdtempSync(path.join(os.tmpdir(),'cw-print-')); fs.mkdirSync(path.join(p,'.git')); fs.mkdirSync(path.join(p,'combat-writing'));
+  write(path.join(p,'draft.md'),'Dear board,\n\nBuy the company. See https://example.com/terms first.\n'); write(path.join(p,'brief.md'),'CEO. Get a yes.\n');
+  write(path.join(p,'combat-writing','insight-vault.md'),'# Insight Vault\n\n- 2026-11-01 (run one): Say the price.\n');
+  function nd(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:p,encoding:'utf8'}).stdout; }
+  var r=nd('new-run.js',['--draft','draft.md','--brief','brief.md','--name','print','--model','Test Model','--model-2','Test Other']).trim(), log=path.join(r,'log.jsonl');
+  nd('packet.js',['--run',r,'--round','01-sparring','--seat','seat-1']); write(path.join(r,'rounds','01-sparring','seat-1.answer.md'),'The ask lands.\n');
+  function short(){ return nd('render-record.js',['--run',r,'--short']); }
+  function print(){ var was=fs.readFileSync(log,'utf8'), t=nd('render-record.js',['--run',r,'--short','--print']); check(fs.readFileSync(log,'utf8')===was,'--short --print: must write no log line'); return t; }
+  var ONCE=[LEGEND_START,'Wrote combat-writing/.gitignore',"This brief is now the project's",'Your Insight Vault holds','No seat can open a link','no measure'];
+  var first=short(); check(ONCE.every(function(l){ return first.indexOf(l)>=0; }),'the ground: the first result carries every line said once; missing '+JSON.stringify(ONCE.filter(function(l){ return first.indexOf(l)<0; })));
+  check(print()===first&&print()===first,'--short --print after the first result: must print the same text');
+  nd('render-record.js',['--run',r,'--next']); check(print()===first,'--short --print after a --next: must still print the last --short');
+  var second=short(); check(ONCE.every(function(l){ return second.indexOf(l)<0; }),'the ground: the second result carries none of them');
+  check(print()===second,'--short --print after the second result: must print the same text, with no legend');
+  fs.rmSync(p,{recursive:true,force:true});
+})();
 check(sh.stdout.trim().split('\n').pop()==='Seat key: seat-1 Test Model · seat-2 Test Model · seat-3 Test Model','--short: the last line should be the seat key, got '+JSON.stringify(sh.stdout.trim().split('\n').pop()));
 
 // A round of seat lines alone (ruled 2026-10-09): round 2 goes to seat-2 only.
