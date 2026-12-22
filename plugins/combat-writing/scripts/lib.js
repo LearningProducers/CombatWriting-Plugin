@@ -118,10 +118,12 @@ function notSentLine(n,seats){
   if(!n||(n.answer!=='no'&&n.answer!=='none')||!Array.isArray(n.companies))return null;
   var names=n.companies.map(function(c){return oneLine(c,120);}).filter(Boolean);
   var outside=seats.filter(function(s){return !!s.provider;});
-  var seated=outside.some(function(s){return names.indexOf(oneLine(s.served_by,120))>=0;});
+  // An outside seat of a company not named here may still be sent to; with none left, the line says who reads.
+  var left=outside.filter(function(s){return names.indexOf(oneLine(s.served_by,120))<0;}), seated=left.length<outside.length;
+  var crew=left.length?'':seated&&freshReaders(seats).length===1?' One reader is left.':' The crew is '+crewAloneWords(seats)+'.';
   return 'Nothing '+(seated?'more ':'')+'of this run goes to '+(names.length<2?names[0]||'outside models':names.slice(0,-1).join(', ')+' and '+names[names.length-1])+': '
     +(n.answer==='no'?'you chose not to send it.':'the question before sending got no answer.')
-    +(outside.length?'':' The crew is '+crewAloneWords(seats)+'.')+(n.answer==='no'?' A new run asks again.':' The next round asks again.');
+    +crew+(n.answer==='no'?' A new run asks again.':' The next round asks again.');
 }
 
 // The commands, for the lines the record prints (the plugin is `cw`; the commands are /cw:<name>).

@@ -61,9 +61,11 @@
 // THE QUESTION. No draft goes to a provider the person has not said yes to. crew_register asks, in a dialog the
 // host's program shows the person (MCP elicitation), so the model that calls the tool neither sees the question
 // first nor answers it. "Yes, this time" holds for this run and the companies it named; "No, Claude only", or a
-// declined dialog, holds for this run. A dialog closed with no choice, a host that shows no dialog and a session with
+// declined dialog, ends sending for this run to every company, one with an earlier yes included. A dialog closed
+// with no choice, a host that shows no dialog and a session with
 // nobody at it are no yes: nothing is sent, and the next crew_register asks again. The answer is a crew.consent line
-// in the run's log, and crew_answer reads it there before it sends, whatever seats.json holds.
+// in the run's log, and crew_answer reads it there, whatever seats.json holds: once before it reads the packet, and
+// again as the last act before each request, since a packet can wait a minute in the queue.
 //
 // Transport: newline-delimited JSON-RPC 2.0 on stdin/stdout (the MCP stdio transport).
 // Diagnostics go to stderr only. Nothing it writes carries the credit line.
@@ -200,7 +202,8 @@ function onePerProvider(list){ var seen={}; return list.filter(function(s){ if(s
 function seatThose(runDir,seats,ready){
     var seatsFile=lib.readSeats(runDir), log=lib.readLog(runDir);
     var avail=ready.filter(function(s){return maySend(log,s.provider);});
-    var held=onePerProvider(ready.filter(function(s){return !maySend(log,s.provider);}));
+    // A company this run said no to is named even when its model list did not come this time.
+    var held=onePerProvider(seats.filter(function(s){return !maySend(log,s.provider)&&(s.available||answerFor(log,s.provider)==='no');}));
     // The companies with no answer are named before those refused: a next call asks about them again.
     var silent=held.filter(function(s){return answerFor(log,s.provider)!=='no';});
     var notSent=held.length?{answer:silent.length?'none':'no',companies:(silent.length?silent:held).map(function(s){return s.provider_name;})}:undefined;
@@ -266,10 +269,11 @@ function askPerson(companies,requestId){
       requestedSchema:{type:'object',properties:{choice:{type:'string',title:'Your choice',description:'With the draft go your brief and, when a round shares them, the other seats\' answers.',enum:[YES_RUN,NO]}},required:['choice']}}});
   });
 }
-// The person's latest answer in this run for one provider: run, no, or null.
+// The person's latest answer in this run for one provider: run, no, or null when it has none. "Claude only" is said of the
+// run, so a no ends every yes before it, whatever company its question named.
 function answerFor(log,providerId){
   var a=null;
-  log.forEach(function(e){ if(e.event==='crew.consent'&&(e.answer==='run'||e.answer==='no')&&Array.isArray(e.providers)&&e.providers.indexOf(providerId)>=0)a=e.answer; });
+  log.forEach(function(e){ if(e.event==='crew.consent'&&(e.answer==='run'||e.answer==='no')&&((e.answer==='no'&&a!==null)||(Array.isArray(e.providers)&&e.providers.indexOf(providerId)>=0)))a=e.answer; });
   return a;
 }
 function maySend(log,providerId){ return answerFor(log,providerId)==='run'; }
@@ -301,7 +305,8 @@ function sleep(ms){ return new Promise(function(r){setTimeout(r,ms);}); }
 // pattern anchored there rereads a long run of spaces from every place in it.
 function lineEnd(l){ var i=l.length; while(i>0&&(l[i-1]===' '||l[i-1]==='\t'||l[i-1]==='\r'))i--; return l.slice(0,i); }
 
-function callProvider(provider,key,seat,systemPrompt,userText,budget,capWords){
+// allowed: THE QUESTION's wall, asked again as the last act before each request; when it says no, nothing goes out.
+function callProvider(provider,key,seat,systemPrompt,userText,budget,capWords,allowed){
   var b=provider.budget;
   var body={model:seat.model,messages:[{role:'system',content:systemPrompt},{role:'user',content:userText}],max_tokens:budget.reservation,temperature:0.3};
   var extras=provider.request_extras&&provider.request_extras[lib.vendorOf(seat.model)];
@@ -319,9 +324,11 @@ function callProvider(provider,key,seat,systemPrompt,userText,budget,capWords){
     var w=atOnce?0:win.waitFor(tokens,b);
     var p=w>0?sleep(w).then(function(){waited+=w;}):Promise.resolve();
     return p.then(function(){
+      if(!allowed())return {held:true};
       if(!atOnce)win.record(tokens);
       return lib.request('POST',endpoint,headers,body,180000);
     }).then(function(res){
+      if(res.held)return {held:true,sent_before:n>0};
       if(res.status===429&&n===0){
         // The per-minute output limit (issue 56): no wait helps. Lower max_tokens to the limit under the
         // margin (or by the ratio when lower; issue 78) and resend at once whenever the limit itself covers
@@ -390,13 +397,14 @@ function answer(args){
     lib.appendLog(runDir,{event:'crew.failed',round:round,seat:seatId,read:read,provider:provider.id,reason:offReason});
     return Promise.resolve({ok:false,seat:seatId,missing:true,reason:offReason+'. The seat is missing this round.'});
   }
-  // THE QUESTION's wall: no yes from the person for this provider in this run, nothing sent.
-  var runLog=lib.readLog(runDir);
-  if(!maySend(runLog,provider.id)){
-    var saidNo=answerFor(runLog,provider.id)==='no';
+  // THE QUESTION's wall: no yes from the person that stands for this provider in this run, nothing sent.
+  function allowed(){ return maySend(lib.readLog(runDir),provider.id); }
+  if(!allowed())return Promise.resolve(notSent(false));
+  function notSent(sentBefore){
+    var saidNo=answerFor(lib.readLog(runDir),provider.id)==='no', end=sentBefore?'the packet was not sent again':'nothing was sent';
     var held=saidNo?'you chose not to send this run\'s draft to '+provider.name:'nobody has said yes to sending this run\'s draft to '+provider.name;
-    lib.appendLog(runDir,{event:'crew.refused',round:round,seat:seatId,read:read,provider:provider.id,model:seat.model,reason:held+'; nothing was sent'});
-    return Promise.resolve({ok:false,seat:seatId,missing:true,not_sent:saidNo?'no':'none',reason:held+'; nothing was sent. The seat is missing this round.'+(saidNo?'':' crew_register asks the person.')});
+    lib.appendLog(runDir,{event:'crew.refused',round:round,seat:seatId,read:read,provider:provider.id,model:seat.model,reason:held+'; '+end});
+    return {ok:false,seat:seatId,missing:true,not_sent:saidNo?'no':'none',reason:held+'; '+end+'. The seat is missing this round.'+(saidNo?'':' crew_register asks the person.')};
   }
   // The run folder's wall, before anything is sent: the packet is read and the answer file's place is judged now.
   var packet=lib.readRunText(runDir,packetPath);
@@ -412,7 +420,8 @@ function answer(args){
   var qk=lib.windowKey(provider,seat);
   var q=queues[qk]||Promise.resolve();
   var run=q.then(function(){
-    return callProvider(provider,k.key,seat,systemPrompt,packet,budget,rules.cap).then(function(out){
+    return callProvider(provider,k.key,seat,systemPrompt,packet,budget,rules.cap,allowed).then(function(out){
+      if(out.held)return notSent(out.sent_before);
       var res=out.res;
       if(out.output_cap){
         // The provider's per-minute output limit is itself under what the packet's cap needs: missing, with the numbers.

@@ -6,8 +6,10 @@
 // What it pins:
 //   - crew_register asks once, naming each company once, with the two choices, before any seat joins.
 //   - "Yes, this time" seats and sends, for that run alone: the next run asks again, a company that gets a key later is
-//     asked about on its own, and its no leaves the first yes standing.
+//     asked about on its own, and closing that question leaves the first yes standing.
 //   - "No, Claude only" and a declined dialog keep both fresh readers, send nothing and are not asked again in that run.
+//   - A no ends every yes before it in that run, whatever company its question named, and the result names them all.
+//   - The last act before each request asks once more: a no while a packet waits stops the second request.
 //   - A dialog closed with no choice, a choice of other words, an error, and a host that shows no dialog: nothing seated,
 //     nothing sent, and the next crew_register asks again.
 //   - crew_answer sends nothing without a yes, whatever seats.json holds (a run made by an older version).
@@ -23,12 +25,17 @@ var failures=[], passes=0, CALL_MS=8000;
 function check(c,m){ if(c)passes++; else failures.push(m); }
 var tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-ask-')), proj=path.join(tmp,'proj'), dir=path.join(tmp,'crew');
 fs.mkdirSync(proj); fs.cpSync(path.join(root,'plugins','combat-writing-crew'),dir,{recursive:true});
-var YES='Yes, this time', NO='No, Claude only', sent=[];
+var YES='Yes, this time', NO='No, Claude only', sent=[], busy={};
 var fake=http.createServer(function(req,res){
   var b=''; req.on('data',function(d){b+=d;}); req.on('end',function(){
     res.setHeader('content-type','application/json');
+    if(req.headers.authorization==='Bearer test-key-gone'){ res.statusCode=503; return res.end('{}'); }
     if(req.method==='GET')return res.end(JSON.stringify({data:[{id:'qwen/qwen3-32b',owned_by:'Alibaba Cloud',context_window:131072,created:2,active:true},{id:'openai/gpt-oss-120b',owned_by:'OpenAI',context_window:131072,created:1,active:true},{id:'grok-4',owned_by:'xai',context_window:131072,created:1}]}));
-    sent.push(b); res.end(JSON.stringify({model:JSON.parse(b).model,choices:[{message:{content:'The ask lands.'},finish_reason:'stop'}],usage:{}}));
+    sent.push(b);
+    // A provider that is full: the first request of a run named in busy is told to come back.
+    var full=Object.keys(busy).filter(function(t){ return busy[t]&&b.indexOf(t)>=0; })[0];
+    if(full){ busy[full]=0; res.statusCode=429; res.setHeader('retry-after','0.6'); return res.end(JSON.stringify({error:{message:'Rate limit reached, try again soon'}})); }
+    res.end(JSON.stringify({model:JSON.parse(b).model,choices:[{message:{content:'The ask lands.'},finish_reason:'stop'}],usage:{}}));
   });
 });
 // say: what the person does with each dialog, in order; the last one repeats. null leaves it open. caps null: a host with no dialog.
@@ -65,11 +72,32 @@ async function yes(){
   check(a.ok&&b.ok&&sentOf(run)===before+2,'yes: every round of the run is sent, got '+JSON.stringify([a,b]));
   await h.call('crew_register',{run:run}); check(h.asked.length===1,'yes: the same run is not asked again');
   var run2=newRun(); await h.call('crew_register',{run:run2}); check(h.asked.length===2,'yes: the next run is asked'); h.stop();
-  // A second company gets a key in the middle of the run.
-  var h2=await host([pick(NO)],XAI), r2=await h2.call('crew_register',{run:run});
-  check(questions(h2)==='Send this draft to xAI?'&&r2.not_sent&&r2.not_sent.answer==='no'&&r2.not_sent.companies.join()==='xAI'&&outside(run)==='groq,groq','a company added later is asked about on its own, got '+questions(h2)+' '+JSON.stringify(r2.not_sent));
-  packet(run,'03-sparring','seat-2'); before=sentOf(run);
-  check((await h2.call('crew_answer',{run:run,round:'03-sparring',seat:'seat-2'})).ok&&sentOf(run)===before+1,'the no to the second company leaves the first yes standing'); h2.stop();
+  // A second company gets a key in the middle of the run. Its question closed with no choice leaves the first yes standing; a no ends that yes too.
+  var h2=await host([{result:{action:'cancel'}},pick(NO)],XAI), r2=await h2.call('crew_register',{run:run});
+  check(questions(h2)==='Send this draft to xAI?'&&(r2.not_sent||{}).answer==='none'&&r2.not_sent.companies.join()==='xAI'&&outside(run)==='groq,groq','a company added later is asked about on its own, got '+questions(h2)+' '+JSON.stringify(r2.not_sent));
+  packet(run,'03-sparring','seat-2'); packet(run,'04-sparring','seat-2'); before=sentOf(run);
+  check((await h2.call('crew_answer',{run:run,round:'03-sparring',seat:'seat-2'})).ok&&sentOf(run)===before+1,'no choice about the second company leaves the first yes standing');
+  r2=await h2.call('crew_register',{run:run}); a=await h2.call('crew_answer',{run:run,round:'04-sparring',seat:'seat-2'});
+  check((r2.not_sent||{}).answer==='no'&&r2.not_sent.companies.join()==='Groq,xAI'&&outside(run)==='groq,groq','Claude only names every company it stops, the crew as it was, got '+JSON.stringify(r2.not_sent)+' '+outside(run));
+  check(a.ok===false&&a.not_sent==='no'&&/you chose not to send/.test(a.reason)&&sentOf(run)===before+1,'Claude only about the second company ends the first yes too, got '+JSON.stringify(a));
+  await h2.call('crew_register',{run:run}); check(h2.asked.length===2,'and nobody is asked about either again, asked '+h2.asked.length); h2.stop();
+}
+// Groq said yes to, then its model list does not come while the person says no about xAI: Groq is stopped and named all the same.
+async function unlisted(){
+  var run=newRun(), h=await host([pick(YES)]); await h.call('crew_register',{run:run}); h.stop();
+  var h2=await host([pick(NO)],Object.assign({},XAI,{CW_CREW_GROQ_KEY:'test-key-gone'})), r=await h2.call('crew_register',{run:run}); h2.stop();
+  check((r.not_sent||{}).answer==='no'&&r.not_sent.companies.slice().sort().join()==='Groq,xAI','a company whose list did not come is named, got '+JSON.stringify(r.not_sent));
+  var h3=await host([pick(YES)]); packet(run,'01-sparring','seat-2'); var a=await h3.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'});
+  check(a.ok===false&&a.not_sent==='no'&&sentOf(run)===0,'and it gets nothing when it is back, got '+JSON.stringify(a)); h3.stop();
+}
+// Groq is full, and the person says no about xAI while the packet waits.
+async function lastStep(){
+  var run=newRun(), t=/company number \d+ now/.exec(fs.readFileSync(path.join(run,'draft.md'),'utf8'))[0], h=await host([pick(YES)]); await h.call('crew_register',{run:run}); packet(run,'01-sparring','seat-2');
+  busy[t]=1; var call=h.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'});
+  for(var i=0;i<200&&!sentOf(run);i++)await new Promise(function(ok){ setTimeout(ok,10); });
+  fs.appendFileSync(path.join(run,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'crew.consent',answer:'no',providers:['xai'],companies:['xAI']})+'\n');
+  var a=await call;
+  check(a.ok===false&&a.not_sent==='no'&&/was not sent again/.test(a.reason)&&sentOf(run)===1,'a no while the packet waits: no second request, sent '+sentOf(run)+', got '+JSON.stringify(a)); h.stop();
 }
 async function no(name,answer,kept){
   var run=newRun(), h=await host([answer],XAI), before=sentOf(run), r=await h.call('crew_register',{run:run});
@@ -126,7 +154,7 @@ async function limit(){
 fake.listen(0,'127.0.0.1',function(){
   var t=path.join(dir,'providers.json'), table=JSON.parse(fs.readFileSync(t,'utf8')), url='http://127.0.0.1:'+fake.address().port;
   table.providers.forEach(function(p){ p.base_url=url; }); fs.writeFileSync(t,JSON.stringify(table));
-  Promise.all([yes(),no('no',pick(NO),true),no('declined',{result:{action:'decline'}},true),no('closed',{result:{action:'cancel'}},false),no('other words',pick('yes'),false),no('an error',{error:{code:-1,message:'x'}},false),noDialog(),older(),forged(),cancelled(),limit()]).catch(function(e){ failures.push('stopped: '+e.stack); }).then(function(){
+  Promise.all([yes(),unlisted(),lastStep(),no('no',pick(NO),true),no('declined',{result:{action:'decline'}},true),no('closed',{result:{action:'cancel'}},false),no('other words',pick('yes'),false),no('an error',{error:{code:-1,message:'x'}},false),noDialog(),older(),forged(),cancelled(),limit()]).catch(function(e){ failures.push('stopped: '+e.stack); }).then(function(){
     fake.close(); fs.rmSync(tmp,{recursive:true,force:true});
     failures.forEach(function(f){ console.log('FAIL '+f); });
     console.log('send_question_check: '+(failures.length?failures.length+' failed, '+passes+' passed':'all passed, '+passes+' checks')); process.exit(failures.length?1:0);
