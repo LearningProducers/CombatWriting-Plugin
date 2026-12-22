@@ -150,8 +150,25 @@ check(answer(e4,R1,'seat-2','RATING: 8/10\nThe ask lands.\n').indexOf(UN)>0,'a s
   var log=[{event:'seat.model',seat:'seat-2',round:R1,read:'answer',model:p[1],passed:null,at:'start'}], note=lib.startNote(tmp,R1,{id:'seat-2',model:p[0],company:'Anthropic'},null,log);
   check(p[2]?note===null:/ not .* as recorded; /.test(note||''),'"'+p[0]+'" and '+p[1]+': '+(p[2]?'one model, no word':'another model, said')+', got '+note);
 });
+if(lib.startNote(tmp,R1,{id:'seat-2',model:'name-5',company:'Anthropic'},null,[{event:'seat.model',seat:'seat-2',round:R1,read:'answer',model:'name-5-mini',passed:null,at:'start'}])===null)check(/^Id: KL-name$/m.test(read(path.join(__dirname,'..','docs','known-limits.md'))),'docs/known-limits.md must name KL-name while an id that adds a word is taken as the name\'s');
 var t0=Date.now(); lib.startNote(tmp,R1,{id:'seat-2',model:new Array(200001).join('[x]')+'y',company:'Anthropic'},null,[{event:'seat.model',seat:'seat-2',round:R1,read:'answer',model:'a',passed:null,at:'start'}]);
 check(Date.now()-t0<2000,'a very long name is compared in a moment, took '+(Date.now()-t0)+' ms');
+
+// 4e. A name with no version: the Models line gives the id measured in the round shown, and nothing else does.
+function crewRun(second){ return node('new-run.js',['--draft','draft.md','--no-brief','--stage','sparring','--name','run'+(++n),'--session-model','alpha','--model-2',second]).stdout.trim(); }
+function onLine(who){ return 'Not on this session\'s model (alpha): seat-2 on '+who+'.'; }
+var v1=crewRun('name'); packet(v1,R1,'seat-2',['--rate']); start(v1,R1,'seat-2','maker-name-5-6','name');
+var cv=answer(v1,R1,'seat-2','RATING: 8/10\nThe ask lands.\n'), sv=short(v1);
+check(modelsOf(sv)===onLine('name (maker-name-5-6)'),'a name with no version: the Models line gives the measured id beside it, got '+modelsOf(sv));
+check(!/maker-name/.test(cv)&&count(sv,'maker-name')===1&&!/maker-name/.test(read(path.join(v1,'seats.json'))),'a name with no version: the label stays as it is everywhere else');
+packet(v1,R2,'seat-2',['--sfq',path.join(tmp,'sn.txt')]);
+check(modelsOf(short(v1))===onLine('name'),'a name with no version, a round where the seat was not measured: nothing beside it, got '+modelsOf(short(v1)));
+start(v1,R2,'seat-2','maker-name-5-7','name');
+check(modelsOf(short(v1)).indexOf(onLine('name (maker-name-5-7)'))===0,'a name with no version, a later round: that round\'s id, got '+modelsOf(short(v1)));
+var v2=crewRun('Name 5.6'); packet(v2,R1,'seat-2',['--rate']); start(v2,R1,'seat-2','maker-name-5-6','name'); answer(v2,R1,'seat-2','RATING: 8/10\nThe ask lands.\n');
+check(modelsOf(short(v2))===onLine('Name 5.6'),'a name that carries its version gets nothing more, got '+modelsOf(short(v2)));
+var v3=crewRun('name'); packet(v3,RF,'seat-2',['--final','sn']); packet(v3,RF,'seat-2',['--final','redflag']); start(v3,RF,'seat-2.sn','maker-name-5-6','name'); start(v3,RF,'seat-2.redflag','maker-name-5-7','name');
+check(modelsOf(short(v3)).indexOf(onLine('name (maker-name-5-6 and maker-name-5-7)'))===0,'two final reads on two versions of one name: both ids, got '+modelsOf(short(v3)));
 
 // 4d. A host that reports nothing: one sentence for the run, the same for one round or five, and nothing beside a label.
 var h=newRun(), NOTE='This host did not report which model each seat started on; the names are as recorded.';

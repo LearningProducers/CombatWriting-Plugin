@@ -84,6 +84,14 @@ The host tells one hook which packet a reader is started on, and another hook wh
 
 Held by: `tests/seat_scope_check.js`
 
+### A short name is taken as its id's
+
+Id: KL-name
+
+A seat's recorded name and the model measured at its start are compared by whole words and numbers. An id that adds a word after the version is taken as the same model: a seat recorded as "name-5" that started on "name-5-mini" is not said to differ.
+
+Held by: `tests/attribution_check.js`
+
 ### The result hook reads a command as plain text
 
 Id: KL-command

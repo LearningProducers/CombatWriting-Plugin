@@ -1230,6 +1230,16 @@ function modelsLine(seats,log,runDir){
   var sm=sessionModelOf(log);
   function same(a,b){ return String(a).trim().toLowerCase()===String(b).trim().toLowerCase(); }
   function offByRecord(s){ return seatStart(s)==='named'&&!(sm&&same(s.model,sm)); }
+  // A recorded name that carries no version ("name") and the ids measured for it in the latest round ("maker-name-5-6"),
+  // so the line says which model of that name read the draft. None when the name has a number, or nothing was measured.
+  function versionOf(s){
+    var round=runDir?latestRoundOf(log):null, ids=[]; if(!round||modelWords(s.model).some(function(w){ return /^\d/.test(w); }))return ids;
+    (isFinalRound(round)?['.sn','.redflag']:['','.crew']).forEach(function(read){
+      var m=measuredFor(runDir,round,s,s.id+read+'.answer.md',log); if(!m||m.state!=='agrees')return;
+      m.models.forEach(function(id){ if(/\d/.test(id)&&sameModel(s.model,id)&&ids.indexOf(id)<0)ids.push(id); });
+    });
+    return ids;
+  }
   var measured=measuredModels(seats,log);
   var parts=[];
   if(measured&&measured.session){
@@ -1242,7 +1252,7 @@ function modelsLine(seats,log,runDir){
   }else{
     var off=(seats||[]).filter(offByRecord);
     if(off.length){
-      var names=off.map(function(s){return s.id+' on '+s.model;}).join(', ');
+      var names=off.map(function(s){ var ids=versionOf(s); return s.id+' on '+s.model+(ids.length?' ('+ids.join(' and ')+')':''); }).join(', ');
       parts.push(sm?'Not on this session\'s model ('+sm+'): '+names+'.':'Not left on the session\'s own model: '+names+', named at start.');
     }
   }
