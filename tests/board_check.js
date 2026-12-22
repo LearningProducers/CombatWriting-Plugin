@@ -49,8 +49,7 @@
 //     seat's read renders a markdown subset after escaping (lists, bold, italic, code, a heading
 //     as bold), no link, no markup from the seat, the page's one href still record.md.
 //   - The canon controls (ruled 2026-10-19): only when the run holds a canon, the draft panel
-//     carries read aloud (the browser's speech synthesis, with pause and stop), copy (the
-//     clipboard) and download (a .txt named for the run), the canon text in the page, the
+//     carries copy (the clipboard) and download (a .txt named for the run), the canon text in the page, the
 //     Shipped strip in the strip between the title row and the brief line, the heading naming the canon and the draft it froze,
 //     and the Champion heading under Run details; the page still has one href and makes no
 //     outside request; a run with no canon has none of it.
