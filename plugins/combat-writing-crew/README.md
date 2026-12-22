@@ -15,7 +15,7 @@ A seat that fails, has no key, or whose packet is too long to send is shown as m
 
 ## The question before a draft goes out
 
-The add-on asks, not the model you talk to: Claude Code shows the dialog and hands your choice to the add-on. A yes covers every round of that run and the companies the question named; a key you add later is asked about on its own, and a new run asks again. The local Ollama seat is asked about too. A dialog closed with no choice, or a session with nobody at it (`claude -p`), is no yes: nothing is sent, the crew is the fresh readers, and the result says so in one line. A run an older version made holds no answer, so its next round asks. Your answer is one line in the run's `log.jsonl`. A hook of your own that answers Claude Code's dialogs answers this one too.
+The add-on asks, not the model you talk to: Claude Code shows the dialog and hands your choice to the add-on. A yes covers every round of that run and the companies the question named; a key you add later is asked about on its own, and a new run asks again. The local Ollama seat is asked about too. A dialog closed with no choice, or a session with nobody at it (`claude -p`), is no yes: nothing is sent, the crew is the fresh readers, and the result says so in one line. The question stands for two minutes. Left unanswered that long, as when you started the run from a phone and see no dialog there, it closes, the run goes on without outside models, an answer after that sends nothing, and the next round asks again. A run an older version made holds no answer, so its next round asks. Your answer is one line in the run's `log.jsonl`. A hook of your own that answers Claude Code's dialogs answers this one too.
 
 ## The word cap
 

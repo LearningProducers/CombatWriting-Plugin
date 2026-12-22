@@ -587,14 +587,14 @@ Card 625, decided by the founder on 2026-12-22.
 
 What was wrong. With the add-on and a key, the outside seats joined every run and the draft went out with no question.
 
-What is built. `crew_register` asks the person in a dialog Claude Code shows (MCP elicitation), so the model that calls the tool cannot answer. "Yes, this time" covers the run and the companies named. "No, Claude only" keeps both fresh readers. No choice, or no dialog, is no yes. `crew_answer` sends nothing without a yes in the run's log, whatever `seats.json` holds. The Seats line says what was not sent.
+What is built. `crew_register` asks the person in a dialog Claude Code shows (MCP elicitation), so the model that calls the tool cannot answer. "Yes, this time" covers the run and the companies named. "No, Claude only" keeps both fresh readers. No choice, or no dialog, is no yes. The question stands for two minutes; then the add-on drops it, the run goes on with Claude only, a late answer sends nothing, and the next round asks again. `crew_answer` sends nothing without a yes in the run's log, whatever `seats.json` holds. The Seats line says what was not sent.
 
-What a person loses: a run with the add-on now waits for one answer, and a headless run seats no outside model.
+What a person loses: a run with the add-on now waits for one answer, up to two minutes, in each round nobody answers, and a headless run seats no outside model.
 
-Measured on Claude Code 2.1.355: a session with `claude -p` declares the form dialog to a plugin's server and answers it "cancel" at once, so nothing hangs and nothing is sent.
+Measured on Claude Code 2.1.355: a session with `claude -p` declares the form dialog to a plugin's server and answers it "cancel" at once, so nothing hangs and nothing is sent. In its JSON mode an unanswered question still stood after 55 seconds; the server's cancel took it down and the call went on. The host's own limit (its pages: 30 minutes with no word from a local server) returns an error that tells the model to stop and wait, so the add-on's limit comes first.
 
 `tests/send_question_check.js` and `tests/crew_state_check.js` hold it.
 
-Not run: the dialog on a real screen; a real provider.
+Not run: the dialog on a real screen, over Remote Control or on a phone; a real provider.
 
 Status: built on 2026-12-22, in draft pull request 299.

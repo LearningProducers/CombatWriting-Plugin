@@ -241,13 +241,24 @@ function seatThose(runDir,seats,ready){
 // ---- the question ---------------------------------------------------------------------------
 
 var YES_RUN='Yes, this time', NO='No, Claude only';
+// How long a question stands. A person at the screen reads it and its choices in well under a minute; two leave time to
+// come back from another window, and a run started where nobody sees the dialog (a phone) goes on after them. The host's
+// own limit on a waiting call is half an hour or more.
+var ASK_LIMIT_MS=120000;
 var canAsk=false, asks={}, askCount=0;
-// Resolves to run, no or none. A cancelled tool call drops its question, so a late answer seats nobody.
+// Resolves to run, no or none: none when the limit passes, and then the host is told to drop the dialog and an answer that
+// comes later is nobody's. A cancelled tool call drops its question, so a late answer seats nobody.
 function askPerson(companies,requestId){
   if(!canAsk)return Promise.resolve('none');
   return new Promise(function(resolve){
     var id='ask-'+(++askCount);
-    asks[id]={requestId:requestId,done:function(m){
+    var limit=setTimeout(function(){
+      delete asks[id];
+      send({jsonrpc:'2.0',method:'notifications/cancelled',params:{requestId:id,reason:'no answer in two minutes'}});
+      resolve('none');
+    },ASK_LIMIT_MS);
+    limit.unref();
+    asks[id]={requestId:requestId,limit:limit,done:function(m){
       var r=m.result||{}, choice=r.action==='accept'&&r.content?r.content.choice:null;
       resolve(choice===YES_RUN?'run':choice===NO||r.action==='decline'?'no':'none');
     }};
@@ -541,11 +552,11 @@ process.stdin.on('data',function(chunk){
     // A line that parses to no request object (null, a number, a string, a list) is an invalid request, answered as one.
     if(!msg||typeof msg!=='object'||Array.isArray(msg)){send({jsonrpc:'2.0',id:null,error:{code:-32600,message:'invalid request: not a JSON object'}});return;}
     if(msg.method===undefined){ // the person's answer to a question of ours; any other reply is nobody's
-      if(asks[msg.id]){ var ask=asks[msg.id]; delete asks[msg.id]; ask.done(msg); }
+      if(asks[msg.id]){ var ask=asks[msg.id]; delete asks[msg.id]; clearTimeout(ask.limit); ask.done(msg); }
       return;
     }
     if(msg.id===undefined||msg.id===null){ // a notification: nothing to answer
-      if(msg.method==='notifications/cancelled')Object.keys(asks).forEach(function(k){ if(msg.params&&asks[k].requestId===msg.params.requestId)delete asks[k]; });
+      if(msg.method==='notifications/cancelled')Object.keys(asks).forEach(function(k){ if(msg.params&&asks[k].requestId===msg.params.requestId){ clearTimeout(asks[k].limit); delete asks[k]; } });
       if(msg.method==='notifications/initialized')log('ready');
       return;
     }

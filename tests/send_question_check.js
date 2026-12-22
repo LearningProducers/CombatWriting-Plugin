@@ -11,6 +11,8 @@
 //   - A dialog closed with no choice, a choice of other words, an error, and a host that shows no dialog: nothing seated,
 //     nothing sent, and the next crew_register asks again.
 //   - crew_answer sends nothing without a yes, whatever seats.json holds (a run made by an older version).
+//   - The question stands for two minutes. Then the host is told to drop it, the call comes back with nobody seated, a yes
+//     that comes later sends nothing, no choice is kept, and the next round asks again. An answer in time ends the limit.
 //   - A tool call the host cancels takes its question with it: a late yes seats nobody.
 // Run from the repository root:   node tests/send_question_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -32,13 +34,14 @@ var fake=http.createServer(function(req,res){
 // say: what the person does with each dialog, in order; the last one repeats. null leaves it open. caps null: a host with no dialog.
 function host(say,keys,caps){
   var env={PATH:process.env.PATH,HOME:tmp,CW_CREW_GROQ_KEY:'test-key-one'}; Object.assign(env,keys||{});
-  var c=cp.spawn(process.execPath,[path.join(dir,'server.js')],{cwd:proj,env:env,stdio:['pipe','pipe','ignore']}), buf='', wait={}, n=1, asked=[];
+  var c=cp.spawn(process.execPath,[path.join(dir,'server.js')],{cwd:proj,env:env,stdio:['pipe','pipe','ignore']}), buf='', wait={}, n=1, asked=[], dropped=[];
   function put(o){ c.stdin.write(JSON.stringify(Object.assign({jsonrpc:'2.0'},o))+'\n'); }
   c.stdout.on('data',function(d){ buf+=d; var l=buf.split('\n'); buf=l.pop(); l.forEach(function(x){ var m=JSON.parse(x);
     if(m.method==='elicitation/create'){ asked.push(m); var a=say[Math.min(asked.length,say.length)-1]; if(a)put(Object.assign({id:m.id},a)); }
+    else if(m.method==='notifications/cancelled')dropped.push(m.params.requestId);
     else if(wait[m.id]){ wait[m.id](m); delete wait[m.id]; } }); });
   function rpc(method,params){ return new Promise(function(ok){ var id=n++; wait[id]=ok; setTimeout(function(){ if(wait[id]){ delete wait[id]; ok({}); } },CALL_MS).unref(); put({id:id,method:method,params:params}); }); }
-  var h={asked:asked,put:put,last:function(){ return n-1; },call:function(name,a){ return rpc('tools/call',{name:name,arguments:a}).then(function(m){ var t=((m.result||{}).content||[{}])[0].text; try{ return JSON.parse(t); }catch(e){ return {}; } }); },stop:function(){ c.stdin.end(); }};
+  var h={asked:asked,dropped:dropped,put:put,last:function(){ return n-1; },call:function(name,a){ return rpc('tools/call',{name:name,arguments:a}).then(function(m){ var t=((m.result||{}).content||[{}])[0].text; try{ return JSON.parse(t); }catch(e){ return {}; } }); },stop:function(){ c.stdin.end(); }};
   return rpc('initialize',{protocolVersion:'2025-11-25',capabilities:caps===null?{}:caps||{elicitation:{form:{}}},clientInfo:{name:'t',version:'1'}}).then(function(){ return h; });
 }
 function pick(c){ return {result:{action:'accept',content:{choice:c}}}; }
@@ -98,10 +101,23 @@ async function cancelled(){
   await h.call('crew_list',{});
   check(h.asked.length===1&&twoReaders(run)&&!/crew\.consent/.test(fs.readFileSync(path.join(run,'log.jsonl'),'utf8')),'a cancelled call: a late yes seats nobody'); h.stop();
 }
+// The two minutes pass in half a second: a file loaded before the server shortens that one wait and no other.
+async function limit(){
+  var pre=path.join(tmp,'short.js'); fs.writeFileSync(pre,"var t=setTimeout; global.setTimeout=function(f,ms){ return t(f,ms===120000?500:ms); };\n");
+  var env={NODE_OPTIONS:'--require '+JSON.stringify(pre)}, run=newRun(), h=await host([null,pick(YES)],env), r=await h.call('crew_register',{run:run});
+  check(h.asked.length===1&&h.dropped.join()===h.asked[0].id&&twoReaders(run)&&(r.not_sent||{}).answer==='none','the limit: the question is dropped and the call comes back with nobody seated, got '+JSON.stringify([h.dropped,r.not_sent]));
+  h.put(Object.assign({id:(h.asked[0]||{}).id},pick(YES))); packet(run,'01-sparring','seat-2');
+  var a=await h.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'}), log=fs.readFileSync(path.join(run,'log.jsonl'),'utf8');
+  check(!a.ok&&sentOf(run)===0&&twoReaders(run)&&!/"answer":"(run|no)"/.test(log),'the limit: a yes that comes later sends nothing and is kept nowhere, got '+JSON.stringify(a));
+  await h.call('crew_register',{run:run});
+  check(h.asked.length===2&&h.asked[1].id!==h.asked[0].id&&outside(run)==='groq,groq','the limit: the next round asks again, and its yes seats them, got '+outside(run));
+  await new Promise(function(ok){ setTimeout(ok,900); });
+  check(h.dropped.length===1,'the limit: an answer in time ends it, and nothing is dropped after'); h.stop();
+}
 fake.listen(0,'127.0.0.1',function(){
   var t=path.join(dir,'providers.json'), table=JSON.parse(fs.readFileSync(t,'utf8')), url='http://127.0.0.1:'+fake.address().port;
   table.providers.forEach(function(p){ p.base_url=url; }); fs.writeFileSync(t,JSON.stringify(table));
-  Promise.all([yes(),no('no',pick(NO),true),no('declined',{result:{action:'decline'}},true),no('closed',{result:{action:'cancel'}},false),no('other words',pick('yes'),false),no('an error',{error:{code:-1,message:'x'}},false),noDialog(),older(),cancelled()]).catch(function(e){ failures.push('stopped: '+e.stack); }).then(function(){
+  Promise.all([yes(),no('no',pick(NO),true),no('declined',{result:{action:'decline'}},true),no('closed',{result:{action:'cancel'}},false),no('other words',pick('yes'),false),no('an error',{error:{code:-1,message:'x'}},false),noDialog(),older(),cancelled(),limit()]).catch(function(e){ failures.push('stopped: '+e.stack); }).then(function(){
     fake.close(); fs.rmSync(tmp,{recursive:true,force:true});
     failures.forEach(function(f){ console.log('FAIL '+f); });
     console.log('send_question_check: '+(failures.length?failures.length+' failed, '+passes+' passed':'all passed, '+passes+' checks')); process.exit(failures.length?1:0);
