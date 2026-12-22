@@ -92,10 +92,9 @@ var grid={}; seats.forEach(function(s){grid[s.id]={};rounds.forEach(function(r){
 var out=[];
 out.push('# Combat Writing record — '+path.basename(runDir));
 out.push('');
-var companies=seats.map(function(s){return s.company;}).filter(function(v,i,a){return a.indexOf(v)===i;});
 // The short form's own lines are kept as they are made, from the seats and the log, and never found again by
 // searching the record, whose answers are the seats' own words (the outside rating of 23bf809).
-var crewLine='**Crew:** '+seats.map(lib.seatLabel).join('; ')+'. '+(companies.length===1?'One company\'s models ('+companies[0]+').':companies.length+' companies: '+companies.join(', ')+'.')+' '+lib.nameSources(seats);
+var crewLine='**Crew:** '+lib.crewLine(seats,log);
 out.push(crewLine);
 out.push('');
 // Fewer seats than expected: the reason and the next command, from the log.
@@ -180,13 +179,14 @@ function olderCarried(r,reads){
 rounds.forEach(function(r){
   out.push('');
   out.push('### Round '+r);
-  var pb=log.filter(function(e){return e.event==='packet.built'&&e.round===r;})[0];
+  var pb=lib.roundLine(runDir,r,log);
   if(pb)out.push('');
   // The round's task in words, from the packet through lib.roundTask, never the inbox file name.
   var task=lib.roundTask(runDir,r,log);
   var newestDraft=lib.latestDraft(runDir);
-  var finalDrafts=lib.isFinalRound(r)?log.filter(function(e){return e.event==='packet.built'&&e.round===r&&/^final-/.test(String(e.mode||''))&&typeof e.draft==='string';}).map(function(e){return e.draft;}).filter(function(d,i,a){return a.indexOf(d)===i;}):[];
-  if(pb&&finalDrafts.length>1)out.push('Draft read: '+finalDrafts.join(' and ')+', two drafts in one final round: each seat\'s line in the scoreboard names the draft of each read; the newest is '+newestDraft+'. Task: '+lib.taskLine(task)+'.');
+  // A round built before one round was held to one draft names every draft it read.
+  var readDrafts=log.filter(function(e){return e.event==='packet.built'&&e.round===r&&typeof e.draft==='string';}).map(function(e){return e.draft;}).filter(function(d,i,a){return a.indexOf(d)===i;});
+  if(pb&&readDrafts.length>1)out.push('Draft read: '+readDrafts.join(' and ')+(lib.isFinalRound(r)?', two drafts in one final round: each seat\'s line in the scoreboard names the draft of each read;':', more than one draft in one round: the table under What was sent names each packet\'s;')+' the newest is '+newestDraft+'. Task: '+lib.taskLine(task)+'.');
   else if(pb)out.push('Draft read: '+pb.draft+(lib.isFinalRound(r)&&newestDraft&&pb.draft!==newestDraft?', an earlier draft (the newest is '+newestDraft+')':'')+(lib.draftChangedSince(runDir,pb)?', changed since this round read it':'')+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+olderCarried(r,pb.reads_round)+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
   var askedHere=lib.askedIn(runDir,r,log);
   var notAskedHere=askedHere?seats.filter(function(s){return !askedHere[s.id];}).map(function(s){return s.id;}):[];
@@ -220,8 +220,9 @@ rounds.forEach(function(r){
       }
       // A file in a round never put to its seat: shown where it stands under the not-asked line, never as a read.
       if(!askedRead){out.push('*Not asked this round; this file has no packet behind it, so nothing in it is scored.*');out.push('');out.push(lib.readText(p).trimEnd());return;}
-      var q=path.join(runDir,'rounds',r,s.id+'.question.md');
-      if(fs.existsSync(q)&&f===s.id+'.answer.md'){out.push('*Question to this seat:* '+lib.readText(q).trim());out.push('');}
+      var seatAsked=f===s.id+'.answer.md'?lib.askedOf(runDir,r,s.id,log):{};
+      if(seatAsked.apart){out.push('*Asked of this seat, not the round\'s prompt:* '+seatAsked.apart);out.push('');}
+      if(seatAsked.question){out.push('*Question to this seat:* '+seatAsked.question);out.push('');}
       var t=lib.truncationOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));
       if(t){out.push('*'+lib.truncationLine(t)+'*');out.push('');}
       var st=lib.stoppedOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));

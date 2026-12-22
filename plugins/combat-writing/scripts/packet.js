@@ -11,15 +11,20 @@
 // carried under its own heading after the brief), seats.json, the optional question, SFQ, SN, N or FQ file, and
 // the previous round's answers, and writes rounds/<nn-kind>/<seat>.packet.md (or
 // <seat>.sn.packet.md / <seat>.redflag.packet.md in final mode), copying a --question file
-// into the round folder as <seat>.question.md when it is not already there. Prints the packet path.
+// into the round folder as <seat>.question.md when it is not already there, and its words go on the packet's log line,
+// which is what every result shows over the answer (lib.askedOf). Prints the packet path.
 //
 // Same snapshot for all: a packet carries the previous round only (the latest earlier
 // round that holds an answer), never anything from the current round, so no seat sees
 // another's new answer before giving its own. A seat with no answer in that round is
 // listed as missing; a seat the round was not put to is carried by its latest answer, labeled
 // with its own round, or listed as not asked when no round was ever put to it; a seat whose
-// answer failed its contract is listed as a failed read and not carried. The seat's own latest sound answer rides as its earlier turn, and its
-// latest earlier rating is named. The full history lives in log.jsonl.
+// answer failed its contract is listed as a failed read and not carried. The seat's latest sound answer rides as its earlier turn,
+// named by the model that gave it and never called the reader's own; an earlier rating is stated only to the model that
+// gave it (lib.readerNow, lib.sameWriter). The full history lives in log.jsonl.
+//
+// One round reads one draft (lib.roundDraft): a packet for another draft, or for that draft changed since, is refused,
+// and a revision is a new round.
 //
 // Nothing in the packet comes from the command line except file paths and flags. The
 // host never retypes a seat's words: the other seats' answers are copied from their
@@ -49,7 +54,7 @@
 // --rate, or --rerate: the person asked for a rating. Without it no round asks for one: the seat
 //   answers what the person asked, feedback by default, and the record shows the round as a critique.
 //   With it, the seat's first line is RATING: X/10, never 7.
-// --cold: the cold read (step 4). No brief, no other answers.
+// --cold: the cold read (step 4). No brief, no other answers, and no question with it.
 // --final sn|redflag: the app's two final reads (step 14), one packet each, with the
 //   app's prompt verbatim, no other seats' answers, and the app's first-line contract.
 //
@@ -107,14 +112,15 @@ var question=fileArg('question'), sfq=fileArg('sfq'), sn=fileArg('sn'), nav=file
 if([sfq,sn,nav,fq].filter(Boolean).length>1)lib.die('--sfq, --sn, --n and --fq do not ride together; pick one');
 if((sfq||sn||nav||fq)&&(cold||finalMode))lib.die('--sfq, --sn, --n and --fq do not ride with --cold or --final');
 if(question&&finalMode)lib.die('--question has no place in a final read');
+if(question&&cold)lib.die('--question does not ride with --cold: a cold read is the draft alone; put the question in a round of its own');
 // --args: the arguments as the person typed them, written whole by the host to an inbox file. In a sparring or debate
 // round code reads `rate` there, among the option words alone (lib.rateAsked); in the draft, a brief, a question or a
 // seat line the word is text. --rate stays for the person's own words asking for a rating. An --args that is no file
 // is refused.
 if(args.args===true)lib.die('--args takes a file path');
 if(args.args!==undefined&&(!fs.existsSync(args.args)||!fs.statSync(args.args).isFile()))lib.die('--args file not found: '+args.args);
-var rateByWord=args.args!==undefined&&(['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args))
-  ||lib.roundKind(args.round)==='battle'&&lib.rerateAsked(lib.readText(args.args)));   // battle's `rerate`, among its option words alone
+var rateByWord=args.args!==undefined&&(['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args),seats)
+  ||lib.roundKind(args.round)==='battle'&&lib.rerateAsked(lib.readText(args.args),seats));   // battle's `rerate`, among its option words alone
 var rerate=args.rerate===true||args.rate===true||rateByWord;
 if(rerate&&finalMode)lib.die('--rate has no place in a final read');
 // The second pass of a first round (issue 88): --crew builds <seat>.crew.packet.md carrying this same
@@ -128,16 +134,16 @@ if(crewPass&&!fs.existsSync(path.join(runDir,'rounds',args.round)))lib.die('--cr
 var contract=finalMode?finalMode:crewPass?'crew':rerate?'rating':'critique';
 var rated=contract==='rating';
 
-// One final round reads one draft (Astra's rating of e447d34, finding 10): the round's first final packet names it, and
-// every later final packet of the round reads it, so its S/N and red-flag reads never judge two drafts. A --draft naming
-// another draft, or that draft changed since the round read it, is refused: final reads of a revision are a new round.
-var finalDraft=lib.finalRoundDraft(runDir,args.round,finalMode);
-if(finalDraft&&args.draft&&args.draft!==true&&args.draft!==finalDraft.draft)lib.die('round '+args.round+' read '+finalDraft.draft+', and one final round reads one draft: the final reads of '+args.draft+' are a new final round');
-if(finalDraft&&lib.draftChangedSince(runDir,finalDraft))lib.die(finalDraft.draft+' changed since round '+args.round+' read it, and one final round reads one draft: the final reads of it as it stands are a new final round');
-var draftName=args.draft&&args.draft!==true?args.draft:finalDraft?finalDraft.draft:lib.latestDraft(runDir);
-// Said at the packet step, on stderr so the packet's path stays the one line on stdout: a final read held to the
-// round's draft while a newer one stands.
-if(finalDraft&&!(args.draft&&args.draft!==true)){ var newerDraft=lib.latestDraft(runDir); if(newerDraft&&newerDraft!==finalDraft.draft)process.stderr.write('Round '+args.round+' reads '+finalDraft.draft+', the draft its first final packet read; '+newerDraft+' is newer, and its final reads are a new final round.\n'); }
+// One round reads one draft: the round's first packet names it, and every later packet of the round reads it, so no two
+// seats, and no two reads of one seat, judge two drafts in one round. A --draft naming another, or that draft changed
+// since the round read it, is refused: a revision is a new round.
+var heldDraft=lib.roundDraft(runDir,args.round), aRound=finalMode?'final round':'round', theReads=finalMode?'the final reads of ':'the reads of ';
+if(heldDraft&&args.draft&&args.draft!==true&&args.draft!==heldDraft.draft)lib.die('round '+args.round+' read '+heldDraft.draft+', and one '+aRound+' reads one draft: '+theReads+args.draft+' are a new '+aRound);
+if(heldDraft&&lib.draftChangedSince(runDir,heldDraft))lib.die(heldDraft.draft+' changed since round '+args.round+' read it, and one '+aRound+' reads one draft: '+theReads+'it as it stands are a new '+aRound);
+var draftName=args.draft&&args.draft!==true?args.draft:heldDraft?heldDraft.draft:lib.latestDraft(runDir);
+// Said at the packet step, on stderr so the packet's path stays the one line on stdout: a packet held to the round's
+// draft while a newer one stands.
+if(heldDraft&&!(args.draft&&args.draft!==true)){ var newerDraft=lib.latestDraft(runDir); if(newerDraft&&newerDraft!==heldDraft.draft)process.stderr.write('Round '+args.round+' reads '+heldDraft.draft+', the draft its first '+(finalMode?'final ':'')+'packet read; '+newerDraft+' is newer, and its '+(finalMode?'final ':'')+'reads are a new '+aRound+'.\n'); }
 if(!draftName)lib.die('no draft in '+runDir+': the run holds a brief alone; add the draft with add-draft.js (sparring or battle with the draft pasted does that)');
 if(!/^draft(-\d+)?\.md$/.test(draftName)||!fs.existsSync(path.join(runDir,draftName)))lib.die('draft '+draftName+' is not in the run');
 var draft=lib.readText(path.join(runDir,draftName));
@@ -162,11 +168,16 @@ if(!crewPass)prevAnswers=prevAnswers.map(function(a){ return a.notAsked?lib.late
 else prevAnswers=prevAnswers.map(function(a){ return a.missing?a:Object.assign({},a,{text:a.answer_text,crew_pass:null}); });
 // The second pass reads this round's own first-pass answer, not an earlier round's.
 var own=crewPass?(prevAnswers.filter(function(a){return a.seat.id===seat.id&&!a.missing;})[0]||null):prev?lib.latestOwnAnswer(runDir,seat,args.round):null;
-var ownRated=(prev&&!crewPass)?lib.latestOwnRating(runDir,seat,args.round):null;
+
 var others=prevAnswers.filter(function(a){return a.seat.id!==seat.id;});
 var carried=others.filter(function(a){return !a.missing;});
 // Each carried answer is named by the seat that gave it (lib.seatAt), never by the seat's record as it stands now.
 var builtLog=lib.readLog(runDir);
+// The model that reads now, as far as the run knows: a rating is stated to it only when that model gave it, and an
+// answer another model gave in this seat is never handed to it to hold.
+var readsNow=lib.readerNow(seat,builtLog);
+var ownRated=(prev&&!crewPass)?lib.latestOwnRating(runDir,seat,args.round,readsNow,builtLog):null;
+var ownHeld=!!own&&lib.sameWriter(readsNow,lib.writerOf(runDir,own.round,seat,null,builtLog));
 var missing=others.filter(function(a){return a.missing;});
 // A seat with no first-pass answer, or a failed one, whose second pass is sound: the second pass is carried
 // alone, so the next round reads it (lib.crewOnlyLine). Never in a second-pass packet, which carries first passes.
@@ -209,6 +220,9 @@ if(question){
   if(path.resolve(question.file)!==questionHome)fs.writeFileSync(questionHome,fs.readFileSync(question.file));
 }
 
+// The seat's earlier answer is named by the model that gave it, never called the reader's own: a seat can be started on
+// another model after its packet is built.
+function ownName(round){ return lib.seatLabel(lib.seatAt(runDir,round,seat,null,builtLog)); }
 var out=[], marks={head:0}, statedWas=null;
 out.push('# Packet for '+lib.seatLabel(seat)+' — round '+args.round+(finalMode?' ('+(finalMode==='sn'?'S/N ratio':'red flags')+')':crewPass?' (second pass: to the crew)':''));
 out.push('');
@@ -248,11 +262,11 @@ else{
   // pass of its own) asks for no other seat's quote: the line below for a round with nothing carried says so.
   if(synthesis&&carriedAny){
     out.push('');
-    out.push('Read your own earlier turn and the other seats\' answers below before you write. Quote the other seats by model name as the packet labels them (never by seat number alone), in double quotes, word for word, where you agree or disagree.');
+    out.push('Read '+(own?'this seat\'s earlier turn and ':'')+'the other seats\' answers below before you write. Quote the other seats by model name as the packet labels them (never by seat number alone), in double quotes, word for word, where you agree or disagree.');
     if(prevDraft&&prevDraft!==draftName)out.push('The draft below is '+draftName+'. '+(older.length<below.length?'The answers below'+(older.length?' from round '+prev:'')+' were written about '+prevDraft+'. ':'')+(rated?'Rate':'Read')+' the draft below.');
   }else if((nav||fq||seatAlone||!shares||!carriedAny)&&own){
     out.push('');
-    out.push('Read your own earlier turn below before you write.');
+    out.push('Read this seat\'s earlier turn below before you write.');
   }
 }
 out.push('');
@@ -273,7 +287,7 @@ else if(contract==='critique')out.push(lib.NO_RATING_LINE+' '+(sections
 else{
   out.push(lib.RATING_FIRST_LINE+' '+(sections?(prompted?lib.SECTIONS_LINE_PROMPTED+' '+(rewrite?lib.REWRITE_LINE:lib.PROMPT_FIRST_LINE):lib.SECTIONS_LINE+' In the Answer, your reasoning with specific evidence from the draft.')+' Under '+cap+' words in all.':(prompted?(rewrite?lib.REWRITE_LINE:lib.PROMPT_FIRST_LINE):'Then your reasoning with specific evidence from the draft.'+(rewrite?' '+lib.REWRITE_LINE:''))+' Under '+cap+' words.'));
   // The line and the number the build logs (own_rating_was) are one: the record reads the number from the log.
-  if(ownRated){var lastRating=lib.parseRating(ownRated.text);if(lastRating!==null){statedWas=lastRating;out.push('Your latest rating was '+lastRating+'/10, in round '+ownRated.round+'. '+lib.CHANGED_RATING_LINE);}}
+  if(ownRated){var lastRating=lib.parseRating(ownRated.text);if(lastRating!==null){statedWas=lastRating;out.push('The latest rating in this seat was '+lastRating+'/10, in round '+ownRated.round+', by '+ownName(ownRated.round)+'. '+lib.CHANGED_RATING_LINE);}}
 }
 if(linked){out.push('');out.push(lib.LINKS_UNREAD_LINE);}
 out.push('');
@@ -332,10 +346,13 @@ out.push(lib.fenceLine(lib.FENCES.draft,'END',mark));
 if(own){
   marks.own=out.length;
   out.push('');
-  out.push(crewPass?'## Your answer (this round, first pass)':'## Your earlier turn (round '+own.round+')');
+  out.push(crewPass?'## This seat\'s answer (this round, first pass)':'## This seat\'s earlier turn (round '+own.round+')');
   out.push('');
-  out.push(crewPass?'This is what you wrote on the draft alone. Do not rewrite it here; reply to the other seats.':'This is what you wrote in round '+own.round+'. Hold it or revise it against '+(shares?'the other seats\' answers':fq||question?'the question above':nav||sn||sfq?'the guidance above':'a fresh read of the draft')+'; either way, say which.');
+  out.push(crewPass?'Given on the draft alone, by '+ownName(own.round)+'. Do not rewrite it here; reply to the other seats.'
+    :'Given in round '+own.round+' by '+ownName(own.round)+'. '+(ownHeld?'Hold it or revise it against '+(shares?'the other seats\' answers':fq||question?'the question above':nav||sn||sfq?'the guidance above':'a fresh read of the draft')+'; either way, say which.'
+      :'Another model gave it, or the run cannot say which did, so it is not yours to hold or revise: give your own answer.'));
   out.push('');
+  var ownNote=lib.startNote(runDir,own.round,seat,null,builtLog); if(ownNote){ out.push('*'+ownNote+'*'); out.push(''); }
   out.push(lib.fenceLine(lib.FENCES.own,'BEGIN',mark));
   out.push(own.text.trimEnd());
   out.push(lib.fenceLine(lib.FENCES.own,'END',mark));
@@ -421,7 +438,7 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   // The person's whole text for the round (Astra's rating of e447d34, finding 2): the second pass carries it whole;
   // the round line on the board and the record shows its first paragraph.
   task_text:(sfq||sn||nav||fq)?(sfq||sn||nav||fq).text:null,
-  question:question?path.basename(question.file):null,sfq:sfq?path.basename(sfq.file):null,sn:sn?path.basename(sn.file):null,n:nav?path.basename(nav.file):null,fq:fq?path.basename(fq.file):null,
+  question:question?path.basename(question.file):null,question_text:question?question.text:null,sfq:sfq?path.basename(sfq.file):null,sn:sn?path.basename(sn.file):null,n:nav?path.basename(nav.file):null,fq:fq?path.basename(fq.file):null,
   reads_round:shares?prev:null,own_previous:own?own.round:null,own_rating:ownRated?ownRated.round:null,own_rating_was:statedWas,
   carried:carried.map(function(o){return {seat:o.seat.id,round:o.round};}),
   // The seats carried by their second pass alone: each is still in `missing` (its first pass), and `failed` when that failed.

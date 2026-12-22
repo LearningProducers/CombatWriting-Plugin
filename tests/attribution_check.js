@@ -15,6 +15,13 @@
 //   - A name and an id are compared by whole words and numbers: the short name a host's agent tool takes is its id's.
 //   - Two starts before a check leave the answer's model unsaid, unless both ran on one or a fallback says which.
 //   - A run that measured nothing says so once; a read nobody measured in a run that did is named. A log line written before reads were named says it does not know which.
+//   - Each checked answer is bound to its own start: a restart that wrote nothing gets no credit for the text the first
+//     start left, a second start that wrote the same words did write them, and a replacement no model was reported for
+//     is said to be unknown, never the model before it.
+//   - A new model in a seat is never told another model's answer or rating is its own, on a packet built before or after
+//     the change, and no surface shows a change of number across two models; one model in the seat keeps its own number.
+//   - Two seats on one model are said to be one model, read twice, on the crew line of every surface.
+//   - A change of model is said once: by the fallback's sentence when there is one.
 //   - A copied rewrite is named by the label it was sent under, and the mismatch rides with it.
 // Run from the repository root:   node tests/attribution_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
@@ -210,6 +217,56 @@ fs.writeFileSync(path.join(tmp,'q2.txt'),'Rewrite the draft again.\n');
 packet(w,R2,'seat-1',['--sfq',path.join(tmp,'q2.txt')]); start(w,R2,'seat-1','alpha');
 var c8=answer(w,R2,'seat-1',lib.SECTION_LABELS?'Answer\n'+RW+'\nTo the crew\n\nbeta is right.\n':RW);
 check(/the rewrite is a copy of beta's/.test(c8)&&c8.indexOf(G)>0,'checker: a copy is named by the label and the mismatch rides with it, got '+c8);
+
+// 8. Each checked answer is bound to its own start.
+var LONG=new Array(91).join('The ask lands in the first line of it. ');
+function second(run){ return lib.readSeats(run).seats[1]; }
+function cellOf(run,round){ var seats=lib.readSeats(run).seats; return lib.roundCell(run,seats[1],round,seats,lib.readLog(run)); }
+var x=newRun(); packet(x,R1,'seat-2'); start(x,R1,'seat-2','beta','beta'); answer(x,R1,'seat-2',LONG); start(x,R1,'seat-2','gamma','beta');
+function recheck(run,round,file){ return node('check-answer.js',[path.join(run,'rounds',round,file+'.answer.md'),'--run',run]).stdout.split('\n')[0]; }
+var cx=recheck(x,R1,'seat-2');
+check(/truncated at 500 words with no second answer written/.test(cx)&&!/gamma|second overrun/.test(cx),'a restart that wrote nothing: the cut text is the first start\'s, and the line says no second answer came, got '+cx);
+check(recheck(x,R1,'seat-2').indexOf('gamma')<0&&!/easured at its start/.test(under(record(x),'#### beta (Anthropic), seat-2')),'a restart that wrote nothing: nor on a third check, nor in the record');
+var x2=newRun(); packet(x2,R1,'seat-2'); start(x2,R1,'seat-2','beta','beta'); answer(x2,R1,'seat-2',LONG); start(x2,R1,'seat-2','gamma','beta');
+check(answer(x2,R1,'seat-2',LONG).indexOf(G)>0&&record(x2).indexOf('*'+G+'*')>0,'the ground: a restart that did write the long text again gets the credit for it');
+var y=newRun(); packet(y,RF,'seat-2',['--final','redflag']); start(y,RF,'seat-2.redflag','beta','beta'); answer(y,RF,'seat-2.redflag','NO RED FLAGS\n'); start(y,RF,'seat-2.redflag','gamma','beta');
+check(answer(y,RF,'seat-2.redflag','NO RED FLAGS\n').indexOf(G)>0,'two starts with the same words: the second check names the second start');
+check(recheck(y,RF,'seat-2.redflag').indexOf(G)>0&&board(y).indexOf(lib.escapeHtml(G))>0,'two starts with the same words: so does a check of the same file again, and the board');
+var z=newRun(); packet(z,R1,'seat-2'); start(z,R1,'seat-2','beta','beta'); answer(z,R1,'seat-2',LONG); start(z,R1,'seat-2','a name that is no id','beta');
+check(answer(z,R1,'seat-2','A short answer.\n').indexOf(none('seat-2'))>0,'a replacement no model was reported for: the answer is not the first model\'s, and the line says it is not known');
+
+// 9. Another model in the seat.
+function fall(run,to){ var f=node('seat-fallback.js',['--run',run,'--seat','seat-2','--to',to,'--reason','a limit']); check(f.status===0,'seat-fallback.js: '+f.stderr); }
+function rate(run,round,model,passed,n){ start(run,round,'seat-2',model,passed); answer(run,round,'seat-2','RATING: '+n+'/10\nSo it reads.\n'); }
+var v=newRun(); packet(v,R1,'seat-2',['--rate']); rate(v,R1,'beta','beta',6); fall(v,'gamma'); packet(v,'02-sparring','seat-2',['--rate']);
+var pv=read(path.join(v,'rounds','02-sparring','seat-2.packet.md'));
+check(!/[Yy]ou wrote|[Yy]our (own |latest |earlier )/.test(pv.split('=== DRAFT BEGIN')[0])&&!/6\/10, in round/.test(pv)&&/Given in round 01-sparring by beta \(Anthropic\), seat-2\. Another model gave it/.test(pv)&&!/Hold it/.test(pv),'a new model in the seat: the packet must hand it nothing as its own');
+check(!/YOUR EARLIER|what you wrote/i.test(pv),'a new model in the seat: nor in the fence or the line above it');
+rate(v,'02-sparring','gamma','gamma',9); var cv=cellOf(v,'02-sparring');
+check(cv.rating===9&&cv.from===null&&cv.mark==='','two models in one seat: no "was 6" beside the second one\'s number, got '+JSON.stringify([cv.text,cv.mark]));
+check(!/was 6/.test(board(v)+record(v)),'two models in one seat: nor on the board or the record');
+packet(v,'03-sparring','seat-2',['--rate']); check(/The latest rating in this seat was 9\/10, in round 02-sparring, by gamma \(Anthropic\), seat-2\./.test(read(path.join(v,'rounds','03-sparring','seat-2.packet.md'))),'the ground: the same model is handed its own number');
+rate(v,'03-sparring','gamma','gamma',8); check(cellOf(v,'03-sparring').mark==='was 9','the ground: and its change is shown');
+var mv=modelsOf(short(v)); check(count(mv,'from beta to gamma')===1&&!/where it started on beta before/.test(mv),'a change of model is said once, by the fallback\'s sentence, got '+mv);
+// The change can come after the packet is built: the number it stated stands under the model's name, and the change is not shown.
+var t2=newRun(); packet(t2,R1,'seat-2',['--rate']); rate(t2,R1,'beta','beta',6); packet(t2,'02-sparring','seat-2',['--rate']); fall(t2,'gamma'); rate(t2,'02-sparring','gamma','gamma',9);
+check(/was 6\/10, in round 01-sparring, by beta/.test(read(path.join(t2,'rounds','02-sparring','seat-2.packet.md')))&&cellOf(t2,'02-sparring').from===null,'a model that falls back after its packet was built: the packet names who rated, and no change of mind is shown');
+// The label can stay while the measured model moves.
+var t3=newRun(); packet(t3,R1,'seat-2',['--rate']); rate(t3,R1,'maker-beta-5','beta',6); packet(t3,'02-sparring','seat-2',['--rate']); rate(t3,'02-sparring','maker-beta-6','beta',9);
+check(cellOf(t3,'02-sparring').from===null,'one label over two measured models: no change of mind is shown');
+var t4=newRun(); packet(t4,R1,'seat-2',['--rate']); rate(t4,R1,'beta','beta',6); packet(t4,'02-sparring','seat-2',['--cold','--rate']); rate(t4,'02-sparring','gamma','beta',9);
+check(cellOf(t4,'02-sparring').from===null,'a cold reread by another model: no change of mind is shown');
+// With no start measured at all, the recorded name speaks for the seat, as before.
+var t5=newRun(); [R1,'02-sparring'].forEach(function(r,i){ packet(t5,r,'seat-2',['--rate']); answer(t5,r,'seat-2','RATING: '+(i?9:6)+'/10\nSo it reads.\n'); });
+check(cellOf(t5,'02-sparring').mark==='was 6','the ground: a host that measures nothing keeps the change of number');
+
+// 10. Two seats on one model.
+var ONE='seat-1 and seat-2 are the same model, read twice.';
+var d1=node('new-run.js',['--draft','draft.md','--no-brief','--stage','sparring','--name','same','--session-model','alpha','--model-2','alpha']).stdout.trim(); packet(d1,R1,'seat-1');
+check((/^\*\*Crew:\*\* .*$/m.exec(record(d1))||[''])[0].indexOf(ONE)>0&&short(d1).indexOf(ONE)>0&&board(d1).indexOf(ONE)>0&&JSON.parse(node('render-state.js',['--run',d1]).stdout).crew_line.indexOf(ONE)>0,'two seats on one model: the crew line says so on the record, the short form, the board and the state');
+check(lib.readSeats(d1).seats.length===2,'two seats on one model: both stay');
+var d2=newRun(); packet(d2,R1,'seat-1'); packet(d2,R1,'seat-2'); check(record(d2).indexOf('the same model')<0,'the ground: two models are not one');
+start(d2,R1,'seat-1','maker-alpha-5'); start(d2,R1,'seat-2','maker-alpha-5','beta'); check(record(d2).indexOf(ONE)>0,'two labels over one measured model: the crew line says it is one');
 
 fs.rmSync(tmp,{recursive:true,force:true});
 failures.forEach(function(f){ console.log('FAIL '+f); });

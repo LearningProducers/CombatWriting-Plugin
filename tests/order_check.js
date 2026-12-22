@@ -122,7 +122,7 @@ var pk=read(path.join(run,'rounds','01-battle','seat-1.packet.md'));
 check(/Synthesis navigation \(SN\): Everyone: is the close weak\?/.test(pk),'01-battle sn: the SN text must ride');
 check(/This is the first round of the run: no seat has read the draft yet, so no other seat's answer is carried\. Answer on the draft alone\./.test(pk),'01-battle sn: the first-round line is missing');
 check(/Answer the synthesis navigation above on the draft below\./.test(pk),'01-battle sn: must ask the seat to answer the SN on the draft alone');
-check(pk.indexOf('ANSWER BEGIN')<0&&pk.indexOf('Your earlier turn')<0,'01-battle sn: must carry no other answer and no earlier turn');
+check(pk.indexOf('ANSWER BEGIN')<0&&pk.indexOf('earlier turn')<0,'01-battle sn: must carry no other answer and no earlier turn');
 check(/No rating this round: do not write a RATING line\./.test(pk)&&/Under 500 words\./.test(pk),'01-battle sn: the no-rating contract at the 500 cap');
 check(!/Read this rough draft and rate it/.test(pk)&&!/Read the other seats' latest answers/.test(pk),'01-battle sn: the rating prompt or the synthesis prompt leaked into a first round');
 check(pk.indexOf(briefText.trim())>=0&&pk.indexOf(draftText.trim())>=0,'01-battle sn: the brief and the draft must ride');
@@ -136,7 +136,7 @@ var pk3=read(path.join(run,'rounds','01-battle','seat-1.packet.md'));
 check(p3.status===0&&/Read this rough draft\. Give your critique of its structure and content, with specific evidence from it\./.test(pk3)&&/No rating this round/.test(pk3)&&/This is the first round of the run/.test(pk3),'01-battle plain: must ask for a first critique with no rating');
 var p4=node('packet.js',['--run',run,'--round','01-battle','--seat','seat-1','--rerate']);
 var pk4=read(path.join(run,'rounds','01-battle','seat-1.packet.md'));
-check(p4.status===0&&/Read this rough draft and rate it on a scale from 1–10, you cannot use 7\./.test(pk4)&&/RATING: X\/10/.test(pk4)&&!/Your latest rating was/.test(pk4),'01-battle plain --rerate: must ask for the first rating with the step-4 prompt and name no earlier rating');
+check(p4.status===0&&/Read this rough draft and rate it on a scale from 1–10, you cannot use 7\./.test(pk4)&&/RATING: X\/10/.test(pk4)&&!/latest rating in this seat/.test(pk4),'01-battle plain --rerate: must ask for the first rating with the step-4 prompt and name no earlier rating');
 var p5=node('packet.js',['--run',run,'--round','01-battle','--seat','seat-1','--fq','fq.md']);
 var pk5=read(path.join(run,'rounds','01-battle','seat-1.packet.md'));
 check(p5.status===0&&/Focus question \(FQ\): Which line carries the ask\?/.test(pk5)&&/Answer the focus question above on the draft below\./.test(pk5),'01-battle fq: must work as in any round');
@@ -152,7 +152,7 @@ check(c.status===0&&/no rating this round/.test(c.stdout),'check-answer on the f
 // Sparring after battle reads alone; debate shares.
 var q=node('packet.js',['--rate','--run',run,'--round','02-sparring','--seat','seat-1']);
 var pq=read(path.join(run,'rounds','02-sparring','seat-1.packet.md'));
-check(q.status===0&&/RATING: X\/10/.test(pq)&&/Your earlier turn \(round 01-battle\)/.test(pq)&&!/=== ANSWER BEGIN [0-9a-f]{12} ===/.test(pq)&&/Read this rough draft and rate it/.test(pq)&&/against a fresh read of the draft/.test(pq),'02-sparring after battle: must be a read alone with a rating and the seat\'s own earlier turn');
+check(q.status===0&&/RATING: X\/10/.test(pq)&&/This seat's earlier turn \(round 01-battle\)/.test(pq)&&!/=== ANSWER BEGIN [0-9a-f]{12} ===/.test(pq)&&/Read this rough draft and rate it/.test(pq)&&/against a fresh read of the draft/.test(pq),'02-sparring after battle: must be a read alone with a rating and the seat\'s own earlier turn');
 var ql=logOf(run).filter(function(e){return e.event==='packet.built';}).pop();
 check(ql.mode==='read'&&ql.shares===false&&ql.first_round===false&&ql.own_previous==='01-battle','02-sparring log line wrong: '+JSON.stringify(ql));
 fs.rmSync(path.join(run,'rounds','02-sparring'),{recursive:true});

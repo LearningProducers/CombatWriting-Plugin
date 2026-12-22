@@ -126,7 +126,6 @@ var noRoundsLine=newestDraft?'No rounds yet. The draft'+(hasBrief?' and the brie
 // the bar (every seat's latest number in its company colour, the next commands). Under
 // 1100 px the rows stack and the page scrolls. The tokens and the identity table below are the
 // data a theme changes; the markup never hard-wires a colour or a face.
-var companies=seats.map(function(s){return s.company;}).filter(function(v,i,a){return a.indexOf(v)===i;});
 // A company's identity: a class on the card and on its score in the bar, from the table in the
 // CSS below; a company not in the table takes the default identity (`co-other`).
 var IDENTITIES={anthropic:'anthropic',alibaba:'alibaba',openai:'openai'};
@@ -207,7 +206,7 @@ function answeredIn(round){
   return {put:put,done:fin?sn:has(''),redflag:rf,all:!asked||put.length===seats.length};
 }
 function seatsWord(n){ return n===1?'seat':'seats'; }
-function seatNote(round,seatId){ var q=path.join(runDir,'rounds',round,seatId+'.question.md'); return fs.existsSync(q)?lib.readText(q).trim():null; }
+function seatNote(round,seatId){ return lib.askedOf(runDir,round,seatId,log).question; }
 // A long text condensed for the strip and the side column (Part 117, issue 180): verbatim when it fits
 // the cap, else cut at the last sentence end before the cap (or the last space) with an ellipsis.
 function condense(text,cap){
@@ -231,6 +230,8 @@ function roundLine(round,condensed){
   // The two final reads are one count only when the same seats gave both: two equal totals from different seats
   // are counted apart, each with its seats named, since the numbers alone would read as one group.
   var ids=function(l){ return l.map(function(s){return s.id;}).join(', '); };
+  // A round that asked one read alone counts that read alone: nobody was asked the other.
+  if(task.reads&&task.reads.length===1){ if(task.reads[0]==='redflag')a.done=a.redflag; a.redflag=null; }
   var apart=a.redflag&&ids(a.redflag)!==ids(a.done), who=apart&&a.redflag.length===a.done.length;
   if(apart)parts.push('S/N from '+a.done.length+' of '+a.put.length+' '+seatsWord(a.put.length)+(who?' ('+esc(ids(a.done))+')':'')+', red flags from '+a.redflag.length+' of '+a.put.length+' '+seatsWord(a.put.length)+(who?' ('+esc(ids(a.redflag))+')':''));
   else parts.push(a.done.length+' of '+a.put.length+' '+seatsWord(a.put.length)+' answered');
@@ -368,7 +369,7 @@ if(champ.length){
   });
 }
 html.push('<h2>Run details</h2>');
-html.push('<p class="meta"><strong>Crew:</strong> '+esc(seats.map(lib.seatLabel).join('; '))+'. '+(companies.length===1?'One company\'s models ('+esc(companies[0])+').':companies.length+' companies: '+esc(companies.join(', '))+'.')+' '+esc(lib.nameSources(seats))+'</p>');
+html.push('<p class="meta"><strong>Crew:</strong> '+esc(lib.crewLine(seats,log))+'</p>');
 lib.crewStateLines(runDir,seats,log).forEach(function(l){ html.push('<p class="meta"><strong>Seats:</strong> '+esc(l)+'</p>'); });
 if(modelsLine)html.push('<p class="meta"><strong>Models:</strong> '+esc(modelsLine)+'</p>');
 // Lines of the log that could not be read, counted and said (lib.logDamageLine), as the record says them.
@@ -437,8 +438,8 @@ if(tableRounds.length){
     }
     var finalLine='';
     if(finalRounds.length){ var f=finalCell(s,finalRounds[finalRounds.length-1]); finalLine='<p class="final">'+esc(finalRounds[finalRounds.length-1])+': '+esc(finalText(f))+'</p>'; }
-    var note=t?seatNote(t.round,s.id):null;
-    html.push('<figure class="frame '+esc(kind)+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'">'+ix+'<span class="suit">'+esc(s.company)+'</span>'+badge+'<blockquote>'+esc(quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(t?lib.seatAt(runDir,t.round,s,null,log):s))+(t?' <span class="seat">· round '+esc(t.round)+'</span>':'')+(note?' <span class="note-line">· your note: “'+esc(note)+'”</span>':'')+'</figcaption>'+(c&&c.kind!=='missing'?startNote(t.round,s,s.id+'.answer.md','final mismatch'):'')+whyLine+finalLine+fold+'</figure>');
+    var note=t?seatNote(t.round,s.id):null, apart=t?lib.askedOf(runDir,t.round,s.id,log).apart:null;
+    html.push('<figure class="frame '+esc(kind)+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'">'+ix+'<span class="suit">'+esc(s.company)+'</span>'+badge+'<blockquote>'+esc(quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(t?lib.seatAt(runDir,t.round,s,null,log):s))+(t?' <span class="seat">· round '+esc(t.round)+'</span>':'')+(note?' <span class="note-line">· your note: “'+esc(note)+'”</span>':'')+(apart?' <span class="note-line">· asked of this seat, not the round\'s prompt: '+esc(apart)+'</span>':'')+'</figcaption>'+(c&&c.kind!=='missing'?startNote(t.round,s,s.id+'.answer.md','final mismatch'):'')+whyLine+finalLine+fold+'</figure>');
   });
   html.push('</section>');
 }

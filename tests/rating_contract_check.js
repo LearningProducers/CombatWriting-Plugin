@@ -73,6 +73,8 @@ check(r.summary&&r.summary.rating===8&&r.summary.ok===true,'8/10: summary JSON m
 [1,2,3,4,5,6,8,9,10].forEach(function(n){ expectPass(n+'/10','RATING: '+n+'/10\nReasoning with evidence.\n'); });
 expectFail('7/10','RATING: 7/10\nReasoning.\n',/forbidden/);
 expectFail('0/10','RATING: 0/10\nReasoning.\n',/outside 1 to 10/);
+expectFail('08/10','RATING: 08/10\nReasoning.\n',/not one/);
+expectFail('00/10','RATING: 00/10\nReasoning.\n',/not one/);
 expectFail('11/10','RATING: 11/10\nReasoning.\n',/outside 1 to 10/);
 expectFail('lowercase','Rating: 8/10\nReasoning.\n',/uppercase/);
 expectFail('trailing text','RATING: 8/10 because it works\nReasoning.\n',/uppercase|not the rating line/);

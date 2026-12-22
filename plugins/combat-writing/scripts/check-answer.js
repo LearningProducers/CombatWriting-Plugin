@@ -33,6 +33,10 @@
 // text cut as it stands, no line moved (lib.truncateAnswer, the add-on's rule for an outside seat), written back,
 // and checked as cut; the log line and the summary carry `truncated`, and the record marks the
 // read. Any other fault on the second answer still fails. A first check never writes the file.
+//
+// Whose answer it is: the log line says whether the file stands as the check before left it (`unchanged`, by its hash
+// and the instant it was written, `answer_mtime`), so a restart that wrote nothing is not credited with the first text
+// and a second start that wrote the same words is (lib.answerCheckedAt).
 
 var fs=require('fs'), path=require('path');
 var lib=require('./lib.js');
@@ -65,12 +69,19 @@ else if(runDir&&round){var fromRun=lib.capSent(runDir,round,path.resolve(file),u
 var text=bytes.toString('utf8');
 var capInForce=cap||(contract==='rating'||contract==='critique'?lib.DEFAULT_WORD_CAP:contract==='crew'?lib.DEFAULT_CREW_WORD_CAP:lib.DEFAULT_FINAL_WORD_CAP);
 var truncated=null, second=false;
+// The file as the check before this one left it: the same bytes, written at the same instant. Then no start has written an
+// answer since, and this check reads the first one again (lib.answerCheckedAt); a start that wrote the same words did
+// write them, and the instant says so.
+var mtime=fs.statSync(file).mtimeMs, unchanged=false, readPacket=null;
 // The two sections (issue 80): held when the packet asked for them (--sections says so without a run).
 var sections=(runDir&&round)?lib.sectionsSent(runDir,round,path.resolve(file),undefined,readSha):args.sections===true;
 // The rewrite (issue 103): held when the packet asked for one (--rewrite says so without a run); its faults ride with the section faults.
 var rewrite=(runDir&&round)?lib.rewriteSent(runDir,round,path.resolve(file),undefined,readSha):args.rewrite===true;
 if(runDir&&round){
   var relFile=rel.join('/');
+  var before=lib.readLog(runDir).filter(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile;}).pop();
+  unchanged=!!before&&before.answer_sha256===readSha&&before.answer_mtime===mtime;
+  if(unchanged)readPacket=lib.boundPacketSha(runDir,round,path.resolve(file),undefined,readSha);
   // A second answer: one whose first check failed, or one the add-on already cut on the seat's second
   // overrun (crew.answered with truncated), which is a second answer by definition.
   second=lib.readLog(runDir).some(function(e){return (e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false)||(e.event==='crew.answered'&&e.round===round&&e.seat===seatId&&e.file===relFile&&!!e.truncated);});
@@ -79,7 +90,7 @@ if(runDir&&round){
     // The first answer's own fault: an overrun, or another reason (the cut then comes on a second answer, not a second
     // overrun, and the record says so).
     var overrunBefore=lib.readLog(runDir).some(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false&&(e.reasons||[]).some(function(r){return / over the cap of /.test(String(r));});});
-    if(cut){text=cut.text+'\n';bytes=Buffer.from(text,'utf8');fs.writeFileSync(file,bytes);truncated=Object.assign({by:'checker'},cut.truncated,overrunBefore?{}:{after:'other'});}
+    if(cut){text=cut.text+'\n';bytes=Buffer.from(text,'utf8');fs.writeFileSync(file,bytes);mtime=fs.statSync(file).mtimeMs;truncated=Object.assign({by:'checker'},cut.truncated,unchanged?{after:'unchanged'}:overrunBefore?{}:{after:'other'});}
   }
 }
 var result=lib.checkAnswer(text,cap,contract,{sections:sections,rewrite:rewrite});
@@ -98,10 +109,10 @@ var summary={file:path.basename(file),contract:contract,ok:result.ok,rating:resu
 if(runDir&&fs.existsSync(path.join(runDir,'log.jsonl'))){
   // The packet this answer was checked against, by its sha256: a packet rebuilt later is never its evidence.
   var pk=round?lib.packetPathOf(runDir,round,file):null;
-  summary.packet_sha256=pk&&fs.existsSync(pk)?lib.sha256(fs.readFileSync(pk)):null;
+  summary.packet_sha256=readPacket||(pk&&fs.existsSync(pk)?lib.sha256(fs.readFileSync(pk)):null);
   // The answer it checked, by its sha256 (after any cut): the check binds those bytes, never the file name, so
   // an answer written again later is not held to this check.
-  summary.answer_sha256=lib.sha256(bytes);
+  summary.answer_sha256=lib.sha256(bytes); summary.answer_mtime=mtime; summary.unchanged=unchanged;
   lib.appendLog(runDir,Object.assign({event:'answer.checked',round:round,seat:seatId},summary,{file:rel.join('/')}));
 }
 // Each note named by its kind (the record-integrity plan, item 6): a missing or broken rewrite is never called

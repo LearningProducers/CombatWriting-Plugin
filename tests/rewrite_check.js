@@ -131,7 +131,7 @@ check(p2.indexOf(lib.SECTIONS_LINE_PROMPTED+' '+lib.PROMPT_FIRST_LINE+' Under 60
 check(l2.prompted===true&&l2.rewrite===false&&l2.sections===true,'question SFQ: prompted, no rewrite, sections on the packet line');
 // The person's prompt is the task (issue 106): no default critique ask under it; the read-and-quote line stays.
 var t2=read(path.join(run,'rounds','02-battle','seat-1.packet.md')); t2=t2.slice(t2.indexOf('## Your task'),t2.indexOf('## Contract'));
-check(t2.indexOf('Give a new critique')<0&&t2.indexOf('overlap and where do they diverge')<0&&t2.indexOf('Answer the synthesis focus question above on the draft below.')>=0&&/Read your own earlier turn and the other seats' answers below before you write\./.test(t2),'question SFQ: the task carries the prompt and no default critique ask; got '+t2.slice(0,400));
+check(t2.indexOf('Give a new critique')<0&&t2.indexOf('overlap and where do they diverge')<0&&t2.indexOf('Answer the synthesis focus question above on the draft below.')>=0&&/Read this seat's earlier turn and the other seats' answers below before you write\./.test(t2),'question SFQ: the task carries the prompt and no default critique ask; got '+t2.slice(0,400));
 check(lib.sectionsSent(run,'02-battle',path.join(run,'rounds','02-battle','seat-1.answer.md'))===true,'sectionsSent reads the prompted form');
 var a2=path.join(run,'rounds','02-battle','seat-1.answer.md');
 write(a2,'Answer\n\nShe was the queen of England from 1558 to 1603, the last Tudor.\n\nTo the crew\n\nopenai/gpt-oss-120b wrote "Vote yes before Friday"; I agree the ask leads.\n');
