@@ -113,7 +113,7 @@ var r3=record(a), sn=under(r3,'#### beta (Anthropic), seat-2 — S/N ratio'), rf
 check(sn.indexOf(D)>=0&&sn.indexOf('epsilon')<0&&rf.indexOf(E)>=0&&rf.indexOf('delta')<0,'record: delta under the S/N read, epsilon under the red flags');
 ['01-sparring: started on gamma;','02-battle: started on gamma;','02-battle, second pass: started on delta;','04-final, S/N read: started on delta;','04-final, red-flag read: started on epsilon;'].forEach(function(l){ check(r3.indexOf('\n- seat-2, round '+l)>0,'record: one measured line per read, each named: "seat-2, round '+l+'"'); });
 var b3=board(a);
-check(b3.indexOf('<p class="mismatch">'+lib.escapeHtml(E)+'</p>')>0&&count(b3,'<p class="mismatch">'+lib.escapeHtml(D)+'</p>')===2,'board: each final read\'s fold says its own model');
+check(count(b3,'mismatch">'+lib.escapeHtml(E)+'</p>')===1&&count(b3,'mismatch">'+lib.escapeHtml(D)+'</p>')===2,'board: each final read on the card says its own model');
 var M3='Not on this session\'s model (alpha): seat-2 on beta. Measured at the start: seat-2 started on gamma, not beta as recorded (2 reads); seat-2 started on delta, not beta as recorded (2 reads); seat-2 started on epsilon, not beta as recorded (1 read); record.md says it at each read.';
 check(modelsOf(short(a))===M3,'short form: more than three reads of a state are counted, each model named, nothing said twice, got '+modelsOf(short(a)));
 
@@ -126,7 +126,7 @@ check(JSON.stringify(starts(b).map(function(e){ return [e.read,e.model]; }))==='
 var d=newRun(); packet(d,R1,'seat-2',['--rate']);
 start(d,R1,'seat-2','gamma','beta'); var bad=answer(d,R1,'seat-2','No rating line here.\n');
 start(d,R1,'seat-2','delta','beta'); var good=answer(d,R1,'seat-2','RATING: 5/10\nThin.\n');
-check(bad.indexOf('FAIL')>0&&bad.indexOf(G)>0&&good.indexOf('OK')>0&&good.indexOf(D)>0,'a second start: each check names the start that wrote what it read, got '+bad+' / '+good);
+check(bad.indexOf('is being asked again')>0&&bad.indexOf(G)>0&&good.indexOf('OK')>0&&good.indexOf(D)>0,'a second start: each check names the start that wrote what it read, got '+bad+' / '+good);
 start(d,R1,'seat-2','epsilon','beta');
 var r4=record(d), u4=under(r4,'#### beta (Anthropic), seat-2');
 check(u4.indexOf(D)>=0&&u4.indexOf('epsilon')<0,'a start after the check that wrote nothing is not the answer\'s model, got '+u4.slice(0,300));

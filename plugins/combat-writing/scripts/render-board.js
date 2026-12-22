@@ -103,6 +103,36 @@ function finalDraftLine(round){
 
 var grid={}; seats.forEach(function(s){grid[s.id]={};tableRounds.forEach(function(r){grid[s.id][r]=cell(s,r);});});
 
+// The final round the cards show: the run's last round, when it is one. Its reads then stand on the cards, the round
+// before it goes where the older rounds stand (the scoreboard, its read under a fold there), and the next round takes
+// the cards back.
+var finalNow=rounds.length&&lib.isFinalRound(rounds[rounds.length-1])?rounds[rounds.length-1]:null;
+// A seat's reads of that round, the asked ones alone: null for a seat it was not put to, whose card keeps its latest turn.
+function finalReads(seat){
+  if(!finalNow)return null;
+  var asked=finalCell(seat,finalNow).filter(function(x){ return !x.notAsked; });
+  return asked.length?asked:null;
+}
+function readName(c){ var n=lib.FINAL_NAMES[c]; return n.charAt(0).toUpperCase()+n.slice(1); }
+function readMarks(x){ return (x.truncated?' · truncated at '+x.truncated.at+' words':'')+(x.stopped?' · '+lib.stoppedMark(x.stopped):''); }
+// The card of a seat in the final round: its numbers as the badge, its own first sentence as the quote (of the red-flag
+// read when it found one, else of the S/N read; a read that failed or is missing is never the quote while the other
+// stands), and both reads in full under their names.
+function finalCard(s,reads){
+  var f=finalCell(s,finalNow), sound=reads.filter(function(x){ return x.ok; }), there=reads.filter(function(x){ return !x.missing; });
+  var flags=sound.filter(function(x){ return x.c==='redflag'&&x.value>0; })[0], lead=flags||sound[0]||there[0]||null;
+  var order=lead?[lead].concat(there.filter(function(x){ return x!==lead; })):[];
+  var words=there.reduce(function(n,x){ return n+x.words; },0);
+  return {kind:sound.length?'critique':there.length?'failed':'missing',
+    badge:'<span class="badge '+(sound.length?'critique':there.length?'failed':'missing')+'">'+esc(finalText(f))+'</span>',
+    quote:!lead?'No answer this round. Nothing stands in for it.':lead.ok?lib.verdictFrame(lead.answer,lead.c):'Failed read: '+lead.reasons[0]+'.',
+    file:lead?s.id+'.'+lead.c+'.answer.md':null,
+    why:reads.filter(function(x){ return x.missing&&x.why; }).map(function(x){ return '<p class="final why">'+esc(readName(x.c)+': missing. '+x.why)+'</p>'; }).join(''),
+    fold:!order.length?'':'<div class="full"><div class="read'+(sound.length?'':' failed')+'">'+order.map(function(x){
+      return '<p><strong>'+esc(readName(x.c)+(x.ok?'':', a failed read: '+x.reasons[0])+readMarks(x))+'</strong></p>'+(x===lead?'':startNote(finalNow,s,s.id+'.'+x.c+'.answer.md','mismatch'))+read(x.answer);
+    }).join('')+'</div><button type="button" class="fold" aria-expanded="false">+ The full final read'+(order.length>1?'s':'')+' ('+words+' words)</button></div>'};
+}
+
 // Each seat's latest turn: the newest non-final round it was asked in, whatever came of it.
 function latestTurn(seat){
   for(var i=tableRounds.length-1;i>=0;i--){ var c=grid[seat.id][tableRounds[i]]; if(c.kind!=='not-asked')return {round:tableRounds[i],cell:c}; }
@@ -341,6 +371,7 @@ if(rounds.length){
     });
     html.push('</tbody></table>');
     finalRounds.forEach(function(r){
+      if(r===finalNow)return; // on the cards
       seats.forEach(function(s){
         var f=finalCell(s,r);
         f.forEach(function(x){
@@ -348,6 +379,15 @@ if(rounds.length){
           html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,r,s,s.id+'.'+x.c+'.answer.md',log)))+' · '+esc(r)+' · '+(x.c==='sn'?'S/N read':'red-flag read')+' ('+x.words+' words)</summary><div class="read">'+startNote(r,s,s.id+'.'+x.c+'.answer.md','mismatch')+read(x.answer)+'</div></details>');
         });
       });
+    });
+  }
+  // The round the final reads took the cards from: each seat's latest read of it, in full, under a fold.
+  var before=seats.filter(finalReads).map(function(s){ var t=latestTurn(s); return t&&t.cell.answer?{s:s,t:t}:null; }).filter(Boolean);
+  if(before.length){
+    html.push('<h2>Before the final reads</h2>');
+    before.forEach(function(b){
+      var c=b.t.cell, crew=lib.crewPassOf(runDir,b.t.round,b.s.id,log);
+      html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,b.t.round,b.s,null,log)))+' · '+esc(b.t.round)+' · '+esc(c.text)+(c.mark?' · '+esc(c.mark):'')+' ('+c.words+' words)</summary><div class="read">'+startNote(b.t.round,b.s,b.s.id+'.answer.md','mismatch')+read(cardText(c.answer,false))+(crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,b.t.round,b.s,log))+'</strong></p>'+startNote(b.t.round,b.s,b.s.id+'.crew.answer.md','mismatch')+read(crew.text):'')+'</div></details>');
     });
   }
 }else{
@@ -399,10 +439,16 @@ if(finalNote)html.push('<p class="round note">'+esc(finalNote)+'</p>');
 html.push('</aside></section>');
 
 // 3. The hand: one card per seat.
-if(tableRounds.length){
+if(rounds.length){
   html.push('<h2 class="sr">The seats</h2>');
   html.push('<section class="hand" aria-label="The seats">');
   seats.forEach(function(s){
+    var reads=finalReads(s);
+    if(reads){
+      var fc=finalCard(s,reads);
+      html.push('<figure class="frame '+fc.kind+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'"><span class="suit">'+esc(s.company)+'</span>'+fc.badge+'<blockquote>'+esc(fc.quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(lib.seatAt(runDir,finalNow,s,fc.file,log)))+' <span class="seat">· round '+esc(finalNow)+'</span></figcaption>'+(fc.file?startNote(finalNow,s,fc.file,'final mismatch'):'')+fc.why+fc.fold+'</figure>');
+      return;
+    }
     var t=latestTurn(s);
     var c=t?t.cell:null;
     var kind=c?c.kind:'unread';
@@ -446,12 +492,11 @@ if(tableRounds.length){
   html.push('</section>');
 }
 
-// 4. The bar: every seat's latest number in its company colour, the next commands, which follow the run: a changed draft first
-// once a round has read the newest one (lib.revisionDue, the text Next line's rule); last, `final` until a seat's two final reads
-// stand on that draft as it is, or what came back once it is the canon.
-var finalStands=lib.finalsStand(runDir,seats,log);
-var due=lib.revisionDue(runDir,log), B=lib.CMD.battle, DRAFT=B+' draft: your changed draft';
-var foot=(due?[DRAFT]:[]).concat([B+' fq: a question for every seat',lib.CMD.sparring+' debate'],canonCurrent?[lib.CMD.champion+' result: what came back']:!finalStands?[B+' final']:due?[]:[DRAFT]);
+// 4. The bar: every seat's latest number in its company colour, the next commands: the text Next line's own three, in its
+// order for the run's moment (lib.nextMoment, lib.NEXT_ORDER), so the page and the line point at one step; debate after them.
+var NEXT_CMDS={read:lib.CMD.sparring+' rate',draft:lib.CMD.battle+' draft: your changed draft',ask:lib.CMD.battle+' fq: a question for every seat',
+  final:lib.CMD.battle+' final',ship:lib.CMD.champion+' shipped <link, or email to whom>',result:lib.CMD.champion+' result: what came back'};
+var foot=lib.NEXT_ORDER[lib.nextMoment(runDir,seats,log)].map(function(k){ return NEXT_CMDS[k]; }).concat([lib.CMD.sparring+' debate']);
 html.push('<footer class="bar"><span class="kicker">Every round</span><span class="scores">'+seats.map(function(s){var lr=latestRating(s);return '<span class="score '+coClass(s.company)+'">'+esc(s.id)+' '+lib.latestRatingText(lr)+'</span>';}).join('')+'</span>');
 html.push('<span class="kicker">Next</span>'+foot.map(function(c){ return '<span class="cmd">'+esc(c)+'</span>'; }).join('')+'</footer>');
 html.push('<script>');

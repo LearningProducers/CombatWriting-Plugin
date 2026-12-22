@@ -646,3 +646,23 @@ Not changed, for the founder: the picker's first screen, which has no choice for
 Not run: a real terminal screen, a picker, a permission question.
 
 Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 196 — plain words after a round, and the final reads on the cards (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. An outside reader who built none of it walked the plugin on `babb54d` with an email of its own and rated it 6/10: the advice was specific and correct, and nearly everything around it was written for insiders. The desk ordered one bounded round.
+
+What was wrong. After the final reads the cards still showed the round before, and the reasons lay in closed folds under a tab. "FAIL 608 words, over the cap of 600" read as a word on the email. The Next line held about ten commands. The README was not for a person who does not program.
+
+The cards. While the final round is the run's last, each card shows that reader's final numbers, its own first sentence, of the red-flag read when it found one and else of the S/N read, and both reads in full. The read the card showed before stands under the Scoreboard tab, in full, under a fold. The next round takes the cards back and the final reads go under that tab.
+
+The Next line gives at most three choices in plain words, the one that fits the moment first, then `/cw:help all`. The moments (`lib.nextMoment`): a changed draft after a round; the final reads once a changed draft was read; shipped once both final reads stand on it, and the changed draft still first when a reader's red-flag read found one (step 14 asks for the adjustments before the piece goes out); a read once a draft was added that no round read; the result once the newest draft has shipped. The board's foot shows the same three in the same order, and debate after them. What left the line, and stands in the guide that `/cw:help all` prints: `n:`, `sn:`, `sfq:`, `seat-2:`, `rerate`, debate, and the note that a one-seat crew has nothing to share. The Next line no longer shows `rerate`; the guide does. The separate line "When it is out" left the result; shipped is now a choice on the Next line.
+
+The checker's line. An answer that fails its check says what comes next: "the answer ran too long, so this reader is being asked again for a shorter one". The reason, with its target, stands in the JSON line under it, where the retry takes it, and in the log. RULINGS.md, "The packet and the run", carries the dated bracket.
+
+The listing README is written for a person who does not program: what it is, the first run, the changed draft, the final reads, shipped, and what a round cost when measured. Its picture is this version's board.
+
+`tests/board_check.js` and `next_step_check.js` hold it, with `announce_check.js`, `rating_contract_check.js` and `readme_check.js`.
+
+Not run: a real terminal screen, a picker, a permission question.
+
+Status: built on 2026-12-22, in draft pull request 299.

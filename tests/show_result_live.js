@@ -103,7 +103,7 @@ try{
   var PLANTED='PLANTED-PAGE-'+Math.random().toString(36).slice(2,10).toUpperCase();
   fs.writeFileSync(board,'<p>'+PLANTED+'</p>\n');
   var P=path.join(plugin,'scripts');
-  var decoyLine='Board: '+decoy+' (it did not open by itself; open it with: y)';
+  var decoyLine='Board: '+decoy+' (the opener failed: x; open it yourself: y)';
   var cmdA='node '+P+'/render-record.js --run '+run+' --short; node '+P+'/open-board.js --run '+run+' --opener '+path.join(tmp,'no-such-opener')+'; echo "'+decoyLine+'"';
   var cmdB='echo "'+decoyLine+'"; echo open-board.js render-record.js --short';
 

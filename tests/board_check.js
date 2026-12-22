@@ -107,6 +107,14 @@ var rc=path.join(run,'rounds','04-battle');
 write(path.join(rc,'seat-1.answer.md'),sect('The close is the problem, as seat-2 said.\n'));
 write(path.join(rc,'seat-3.answer.md'),'RATING: 8/10\nRating anyway.\n');
 ['seat-1','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(rc,s+'.answer.md'),'--run',run]); });
+// Why a seat is missing: seat-2's miss in 04-battle carries the add-on's crew.failed line, its reason
+// holding markup characters; the board shows it escaped, on the seat's card and in the round history.
+fs.appendFileSync(path.join(run,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'crew.failed',round:'04-battle',seat:'seat-2',read:'rating',reason:'HTTP 500: the provider said <b>no</b> & "later"'})+'\n');
+
+// The page as 04-battle leaves it: the cards of an ordinary round. Then a revision and a final round, whose reads take the cards.
+node('render-board.js',['--run',run]);
+var cards=fs.readFileSync(path.join(run,'board.html'),'utf8');
+
 node('add-draft.js',['--run',run,'--file','draft.md']);
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','05-final','--seat',s,'--final','sn']); node('packet.js',['--run',run,'--round','05-final','--seat',s,'--final','redflag']); });
 var r4=path.join(run,'rounds','05-final');
@@ -115,10 +123,6 @@ write(path.join(r4,'seat-1.redflag.answer.md'),'RED FLAGS FOUND: 1\nOne.\n');
 write(path.join(r4,'seat-2.sn.answer.md'),'S/N RATIO: 55%\nHalf.\n');
 write(path.join(r4,'seat-2.redflag.answer.md'),'NO RED FLAGS\nNone.\n');
 ['seat-1.sn','seat-1.redflag','seat-2.sn','seat-2.redflag'].forEach(function(f){ node('check-answer.js',[path.join(r4,f+'.answer.md'),'--run',run]); });
-
-// Why a seat is missing: seat-2's miss in 04-battle carries the add-on's crew.failed line, its reason
-// holding markup characters; the board shows it escaped, on the seat's card and in the round history.
-fs.appendFileSync(path.join(run,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'crew.failed',round:'04-battle',seat:'seat-2',read:'rating',reason:'HTTP 500: the provider said <b>no</b> & "later"'})+'\n');
 
 var rb=node('render-board.js',['--run',run]);
 check(rb.status===0&&rb.stdout.trim()===path.join(run,'board.html'),'render-board: exit '+rb.status+' '+rb.stderr+' '+rb.stdout);
@@ -159,29 +163,40 @@ check(!/class="verdict/.test(html)&&!/aria-label="Verdict"/.test(html)&&!/<p cla
 // One frame per seat, from the seat's latest turn (04-battle for all three).
 var frames=html.match(/<figure class="frame[^"]*" data-seat="seat-\d"/g)||[];
 check(frames.length===3&&frames[0].indexOf('seat-1')>0&&frames[1].indexOf('seat-2')>0&&frames[2].indexOf('seat-3')>0,'board: expected one frame per seat in seat order, got '+JSON.stringify(frames));
-var f1=/<figure class="frame critique co-anthropic" data-seat="seat-1">([\s\S]*?)<\/figure>/.exec(html);
+var f1=/<figure class="frame critique co-anthropic" data-seat="seat-1">([\s\S]*?)<\/figure>/.exec(cards);
 check(!!f1&&/^<span class="suit">Anthropic<\/span><span class="badge critique">/.test(f1[1]),'board: the card opens with the company as the suit, then the badge; got '+(f1?f1[1].slice(0,120):''));
 check(!!f1&&/<span class="badge critique">Critique<\/span>/.test(f1[1]),'board: seat-1\'s frame should carry the critique badge');
 check(!!f1&&/<blockquote>The close is the problem, as seat-2 said\.<\/blockquote>/.test(f1[1]),'board: seat-1\'s frame should quote its verdict sentence');
 check(!!f1&&/<figcaption>— Test Model \(Anthropic\), seat-1 <span class="seat">· round 04-battle<\/span><\/figcaption>/.test(f1[1]),'board: seat-1\'s citation is wrong');
-check(!!f1&&/<p class="final">05-final: S\/N 70% · 1 red flag · the reasons: Scoreboard tab<\/p>/.test(f1[1]),'board: seat-1\'s frame should carry its final numbers');
 check(!!f1&&/<div class="full"><div class="read"><p>Answer<\/p><p>The close is the problem, as seat-2 said\.<\/p><p>To the crew<\/p><p>Nothing more to the crew\.<\/p><\/div><button type="button" class="fold" aria-expanded="false">\+ The full critique \(17 words\)<\/button><\/div>/.test(f1[1]),'board: seat-1\'s full read should be on the card with the fold button under it');
-var f2=/<figure class="frame missing co-anthropic" data-seat="seat-2">([\s\S]*?)<\/figure>/.exec(html);
+var f2=/<figure class="frame missing co-anthropic" data-seat="seat-2">([\s\S]*?)<\/figure>/.exec(cards);
 check(!!f2&&/<span class="badge missing">Missing<\/span>/.test(f2[1])&&/<blockquote>No answer this round\. Nothing stands in for it\.<\/blockquote>/.test(f2[1])&&f2[1].indexOf('class="full"')<0&&f2[1].indexOf('class="ix')<0,'board: seat-2\'s frame should say missing with no read and no index');
-check(!!f2&&/<p class="final">05-final: S\/N 55% · no red flags · the reasons: Scoreboard tab<\/p>/.test(f2[1]),'board: seat-2\'s frame should carry its final numbers');
 // The reason line: on the card under the citation, in the scoreboard cell's title and under the round's line, escaped.
 var WHY='Why: HTTP 500: the provider said &lt;b&gt;no&lt;/b&gt; &amp; &quot;later&quot;.';
 check(!!f2&&f2[1].indexOf('</figcaption><p class="final why">'+WHY+'</p>')>=0,'board: seat-2\'s card should carry why it is missing, escaped, got '+(f2?f2[1]:'no frame'));
 check(html.indexOf('<td class="num"><span class="missing" title="'+WHY+'">missing</span></td>')>=0,'board: the missing cell should carry the reason as its title');
 check(html.indexOf('<li class="why"><b>Round 04-battle</b> · seat-2 missing. '+WHY+'</li>')>=0,'board: the round history should carry the missing seat\'s reason under its round');
 check(html.indexOf('<b>no</b>')<0,'board: a reason\'s markup must never reach the page unescaped');
-check((html.match(/class="why"/g)||[]).length===1&&(html.match(/class="final why"/g)||[]).length===1,'board: a missing seat with no logged reason carries no reason line');
-var f3=/<figure class="frame failed co-anthropic" data-seat="seat-3">([\s\S]*?)<\/figure>/.exec(html);
+check((html.match(/class="why"/g)||[]).length===1&&(cards.match(/class="final why"/g)||[]).length===1,'board: a missing seat with no logged reason carries no reason line');
+var f3=/<figure class="frame failed co-anthropic" data-seat="seat-3">([\s\S]*?)<\/figure>/.exec(cards);
 check(!!f3&&/<span class="badge failed">Failed read<\/span>/.test(f3[1])&&/<blockquote>Failed read: no Answer section: open with a line holding only &quot;Answer&quot;, then your reply to the task\.<\/blockquote>/.test(f3[1]),'board: seat-3\'s frame should say failed read with the reason');
 check(!!f3&&/<div class="full"><div class="read failed">[^]*?<\/div><button type="button" class="fold" aria-expanded="false">\+ The failed read \(4 words\)<\/button><\/div>/.test(f3[1]),'board: seat-3\'s failed read is on the card, the fold button under it');
 // The fold (Part 117): the toggle opens the card over the whole hand with the read at reading width.
 check(/\.hand\{position:relative;/.test(html)&&/\.frame\.open\{position:absolute;top:0;left:0;right:0;bottom:0;height:auto;min-height:0;overflow:auto;z-index:2\}/.test(html)&&/\.frame\.open \.read\{overflow:visible;max-width:76ch/.test(html)&&/querySelectorAll\("\.frame \.fold"\)/.test(html)&&/classList\.toggle\("open",open\)/.test(html)&&/setAttribute\("aria-expanded",open\?"true":"false"\)/.test(html),'board: the fold button must open the card over the hand (the class, the CSS and the toggle)');
-check(!!f3&&/<p class="final">05-final: S\/N missing · red flags missing<\/p>/.test(f3[1]),'board: seat-3\'s frame should say its final reads are missing');
+// The final round takes the cards (card 625, the outside walk of babb54d: the cards still showed the round before, the
+// reasons lay in closed folds under a tab). Each card: the final round's numbers, the seat's own first sentence, of the
+// red-flag read when it found one, both reads in full, and no number of an earlier round.
+var g1=/<figure class="frame critique co-anthropic" data-seat="seat-1">([\s\S]*?)<\/figure>/.exec(html);
+check(!!g1&&/<span class="badge critique">S\/N 70% · 1 red flag<\/span><blockquote>One\.<\/blockquote><figcaption>— Test Model \(Anthropic\), seat-1 <span class="seat">· round 05-final<\/span><\/figcaption>/.test(g1[1]),'board (final): the card shows the final numbers and quotes the red-flag read that found one, got '+(g1?g1[1].slice(0,400):'no card'));
+check(!!g1&&/<div class="read"><p><strong>Red flags \(factual errors and contradictions\)<\/strong><\/p><p>RED FLAGS FOUND: 1<br>One\.<\/p><p><strong>S\/N \(how much of the draft does work\)<\/strong><\/p><p>S\/N RATIO: 70%<br>Signal\.<\/p><\/div><button type="button" class="fold" aria-expanded="false">\+ The full final reads \(\d+ words\)<\/button>/.test(g1[1])&&g1[1].indexOf('Scoreboard tab')<0&&g1[1].indexOf('class="ix')<0,'board (final): both reads stand on the card in full, with no pointer elsewhere and no corner rating');
+var g2=/<figure class="frame critique co-anthropic" data-seat="seat-2">([\s\S]*?)<\/figure>/.exec(html);
+check(!!g2&&/<span class="badge critique">S\/N 55% · no red flags<\/span><blockquote>Half\.<\/blockquote>/.test(g2[1]),'board (final): with no red flag the S/N read is quoted, got '+(g2?g2[1].slice(0,300):'no card'));
+var g3=/<figure class="frame missing co-anthropic" data-seat="seat-3">([\s\S]*?)<\/figure>/.exec(html);
+check(!!g3&&/<span class="badge missing">S\/N missing · red flags missing<\/span><blockquote>No answer this round\. Nothing stands in for it\.<\/blockquote>/.test(g3[1])&&g3[1].indexOf('class="full"')<0,'board (final): a seat with neither read is missing, nothing in its place');
+// The round before stands where the older rounds stand, in full; the final reads are on the page once, on the cards.
+check(/<h2>Before the final reads<\/h2><details class="fold"><summary>Test Model \(Anthropic\), seat-1 · 04-battle · critique \(17 words\)<\/summary><div class="read"><p>Answer<\/p><p>The close is the problem, as seat-2 said\.<\/p>/.test(html.replace(/>\n</g,'><')),'board (final): the read the cards showed before stands under the Scoreboard tab');
+check((html.match(/S\/N RATIO: 70%/g)||[]).length===1&&!/<summary>[^<]*05-final/.test(html),'board (final): a final read on the cards is not folded a second time under the Scoreboard tab');
+check(cards.indexOf('Before the final reads')<0,'board: no such heading before a final round');
 
 // Under the Scoreboard tab: every round.
 check(/<section class="panel" id="panel-scoreboard"[^>]*>\s*<h2>Every round: the scoreboard<\/h2>/.test(html),'board: the scoreboard must open the Scoreboard panel');
@@ -202,7 +217,6 @@ check(/<span class="missing">missing<\/span>/.test(html),'board: no missing cell
 check(/<span class="failed" title="rating is 7; 7 is forbidden[^"]*">failed read<\/span>/.test(html),'board: the 7/10 answer is not marked as a failed read');
 check(/S\/N 70%<br>1 red flag<\/td>/.test(html)&&/S\/N 55%<br>no red flags<\/td>/.test(html)&&/S\/N missing<\/span><br><span class="missing">red flags missing/.test(html),'board: final cells wrong');
 check(/<h2>Final reads<\/h2>/.test(html)&&/<td class="num">70%<\/td><td class="num">1<\/td>/.test(html),'board: final reads table wrong');
-check(/<details class="fold"><summary>Test Model \(Anthropic\), seat-1 · 05-final · S\/N read \(4 words\)<\/summary><div class="read"><p>S\/N RATIO: 70%<br>Signal\.<\/p><\/div>/.test(html),'board: the final reads should be folded in full');
 
 // Under the Run details tab.
 check(/<section class="panel" id="panel-details"[^>]*>\s*<h2>Run details<\/h2>/.test(html),'board: no run details panel');
@@ -220,7 +234,7 @@ check(/<button type="button" id="theme"/.test(html),'board: no theme toggle');
 // The draft's counts (2026-10-15, Part 21), under Run details since Part 106.
 check(/<p class="meta facts"><strong>Measured by code \(facts, not a judgment\):<\/strong> 5 words · 1 paragraph · 1 line · 1 sentence · 0 em dashes, 0 en dashes, 0 double hyphens · no link\.<\/p>/.test(html)&&html.indexOf('<p class="meta facts">')>html.indexOf('id="panel-details"')&&html.indexOf('<p class="meta facts">')<html.indexOf('<strong>Started at:</strong>'),'board: the measured-by-code line should sit under Run details');
 // The bar (Part 106): every seat's latest number in its company colour.
-check(/<footer class="bar"><span class="kicker">Every round<\/span><span class="scores"><span class="score co-anthropic">seat-1 8\/10 \(an earlier draft\)<\/span><span class="score co-anthropic">seat-2 4\/10 \(an earlier draft\)<\/span><span class="score co-anthropic">seat-3 —<\/span><\/span>\s*<span class="kicker">Next<\/span><span class="cmd">\/cw:battle draft: your changed draft<\/span><span class="cmd">\/cw:battle fq: a question for every seat<\/span><span class="cmd">\/cw:sparring debate<\/span><\/footer>/.test(html),'board: the bar should carry every seat\'s latest number, marked when it is of an older draft, and the next commands; got '+(/<footer class="bar">[^]*?<\/footer>/.exec(html)||[''])[0].slice(0,300));
+check(/<footer class="bar"><span class="kicker">Every round<\/span><span class="scores"><span class="score co-anthropic">seat-1 8\/10 \(an earlier draft\)<\/span><span class="score co-anthropic">seat-2 4\/10 \(an earlier draft\)<\/span><span class="score co-anthropic">seat-3 —<\/span><\/span>\s*<span class="kicker">Next<\/span><span class="cmd">\/cw:battle draft: your changed draft<\/span><span class="cmd">\/cw:champion shipped &lt;link, or email to whom&gt;<\/span><span class="cmd">\/cw:battle fq: a question for every seat<\/span><span class="cmd">\/cw:sparring debate<\/span><\/footer>/.test(html),'board: the bar should carry every seat\'s latest number, marked when it is of an older draft, and the next commands; got '+(/<footer class="bar">[^]*?<\/footer>/.exec(html)||[''])[0].slice(0,300));
 // The round strip and the history (2026-10-15).
 check(/<p class="round"><b>Round 05-final<\/b> · final reads: S\/N ratio and red flags · 2 of 3 seats answered<\/p>/.test(html),'board: the round strip should name the latest round and its task; got '+(/<p class="round">[^]*?<\/p>/.exec(html)||[''])[0]);
 check(html.indexOf('<p class="round">')>html.indexOf('<div class="paper">')&&html.indexOf('<p class="round">')<html.indexOf('<h2 class="sr">The seats</h2>'),'board: the round line sits beside the draft, in the side column (Part 118)');
@@ -288,9 +302,8 @@ write(path.join(fo,'rounds','01-final','seat-2.sn.answer.md'),'S/N RATIO: 95%\nS
 write(path.join(fo,'rounds','01-final','seat-1.redflag.answer.md'),'RED FLAGS FOUND: 3\nStray too.\n');
 node('render-board.js',['--run',fo]);
 var foHtml=fs.readFileSync(path.join(fo,'board.html'),'utf8');
-// The foot follows the run (card 625): a changed draft leads once a round has read the newest one (lib.revisionDue, the text
-// Next line's rule); `final` stands last until both final reads stand on that draft as it is, and what came back takes its
-// place once the draft has shipped. Under a final round the page says what the reads were (lib.finalNote), and only there.
+// The foot follows the run (card 625): the text Next line's three commands in its order (lib.nextMoment, lib.NEXT_ORDER),
+// then debate, so `final` goes once both final reads stand on the newest draft as it is. Under a final round the page says what the reads were (lib.finalNote), and only there.
 (function(){
   function foot(r){ node('render-board.js',['--run',r]); return ((/<footer class="bar">[^]*?<\/footer>/.exec(fs.readFileSync(path.join(r,'board.html'),'utf8'))||[''])[0].match(/<span class="cmd">[^<]*/g)||[]).map(function(x){ return x.slice(18); }).join(' ; '); }
   function note(r){ return (/<p class="round note">([^<]*)<\/p>/.exec(fs.readFileSync(path.join(r,'board.html'),'utf8'))||[])[1]||null; }
@@ -304,8 +317,11 @@ var foHtml=fs.readFileSync(path.join(fo,'board.html'),'utf8');
   write(path.join(proj,'changed.md'),'A changed draft, with the ask first.\n'); node('add-draft.js',['--run',r,'--file','changed.md']); seen.push(foot(r));
   write(path.join(proj,'sent.md'),'email to the board\n'); node('champion.js',['--run',r,'--kind','shipped','--file','sent.md']); seen.push(foot(r));
   write(path.join(proj,'changed3.md'),'A third draft after the send.\n'); node('add-draft.js',['--run',r,'--file','changed3.md']); seen.push(foot(r));
-  var B='/cw:battle fq: a question for every seat ; /cw:sparring debate', F=' ; /cw:battle final', D='/cw:battle draft: your changed draft ; ';
-  [B+F,D+B+F,D+B+F,D+B+F,D+B,D+B+F,B+F,B+' ; /cw:champion result: what came back',B+F].forEach(function(w,i){ check(seen[i]===w,'board: the foot follows the run, step '+(i+1)+': expected "'+w+'", got "'+seen[i]+'"'); });
+  // One rule for the page and the text Next line: its three, in its order, then debate; and the first of each is one step.
+  var Q='/cw:battle fq: a question for every seat', F='/cw:battle final', D='/cw:battle draft: your changed draft', SH='/cw:champion shipped &lt;link, or email to whom&gt;', RD='/cw:sparring rate', W='/cw:champion result: what came back';
+  [[RD,Q,F],[D,Q,F],[D,Q,F],[D,Q,F],[D,SH,Q],[D,Q,F],[RD,Q,F],[W,D,Q],[RD,Q,F]].forEach(function(w,i){ w=w.concat(['/cw:sparring debate']).join(' ; '); check(seen[i]===w,'board: the foot follows the run, step '+(i+1)+': expected "'+w+'", got "'+seen[i]+'"'); });
+  var line=node('render-record.js',['--run',r,'--next']).stdout, first=seen[seen.length-1].split(' ; ')[0];
+  check(line.indexOf(first)>0&&line.indexOf(first)===line.indexOf('/cw:'),'board: the foot and the Next line open with one step, got "'+first+'" and '+line.slice(0,200));
   check(said==='Red flags are factual errors and contradictions only. The final reads did not see your brief.','board: under a final round the page says what a red flag is and that the brief was not read, got '+said);
   write(path.join(proj,'foot-q.md'),'What is the ask?\n'); node('packet.js',['--run',r,'--round','02-battle','--seat','seat-1','--fq','foot-q.md']); foot(r);
   check(fs.existsSync(path.join(r,'rounds','02-battle','seat-1.packet.md'))&&note(r)===null,'board: after a round that is not final the page carries no final note, got '+note(r));
@@ -519,7 +535,29 @@ node('add-draft.js',['--run',fd,'--file','fd-rev.md']);
 node('render-board.js',['--run',fd]);
 var fdHtml=fs.readFileSync(path.join(fd,'board.html'),'utf8');
 check(fdHtml.indexOf('reads of the newest draft')<0&&fdHtml.indexOf('<p class="note">02-final read draft.md, an earlier draft; the newest is draft-2.md.</p>')>=0,'final draft: the board names the draft the final round read and marks it earlier');
-check(/<p class="final">02-final: S\/N 70% · no red flags · an earlier draft \(draft\.md\) · the reasons: Scoreboard tab<\/p>/.test(fdHtml),'final draft: the card\'s final line marks the earlier draft');
+check(/<span class="badge critique">S\/N 70% · no red flags · an earlier draft \(draft\.md\)<\/span>/.test(fdHtml),'final draft: the final card marks the earlier draft');
+// One read failed, the other sound: the sound one is quoted, the failed one is named with its reason in the full reads.
+// Neither sound: a failed read. One missing with a reason logged: the card says why.
+(function(){
+  function card(name,sn,rf,line){
+    var r=node('new-run.js',['--readers','1','--draft','draft.md','--name',name,'--model','Test Model']).stdout.trim();
+    [['sn',sn],['redflag',rf]].forEach(function(x){ node('packet.js',['--run',r,'--round','01-final','--seat','seat-1','--final',x[0]]); if(x[1]){ var a=path.join(r,'rounds','01-final','seat-1.'+x[0]+'.answer.md'); write(a,x[1]); node('check-answer.js',[a,'--run',r]); } });
+    if(line)fs.appendFileSync(path.join(r,'log.jsonl'),JSON.stringify(line)+'\n');
+    node('render-board.js',['--run',r]); return (/<figure class="frame[^]*?<\/figure>/.exec(fs.readFileSync(path.join(r,'board.html'),'utf8'))||[''])[0];
+  }
+  var one=card('fin-one','S/N RATIO: 70%\nThe ask leads.\n','No first line of the read.\n');
+  check(/class="frame critique /.test(one)&&/S\/N 70% · red-flag read failed</.test(one)&&/<blockquote>The ask leads\.</.test(one)&&/a failed read: first line/.test(one)&&one.indexOf('No first line of the read.')>0,'final card, one failed read: got '+one.slice(0,700));
+  var none=card('fin-none','No number.\n','No number either.\n');
+  check(/class="frame failed /.test(none)&&/<blockquote>Failed read: first line/.test(none),'final card, no sound read: got '+none.slice(0,500));
+  var gone=card('fin-gone','S/N RATIO: 70%\nThe ask leads.\n',null,{ts:new Date().toISOString(),event:'crew.failed',round:'01-final',seat:'seat-1',read:'redflag',reason:'HTTP 500 <b>'});
+  check(/red flags missing</.test(gone)&&/<p class="final why">[^<]*missing\. Why: HTTP 500 &lt;b&gt;/.test(gone)&&gone.indexOf('<b>')<0,'final card, one missing read says why, escaped: got '+gone.slice(0,900));
+})();
+// The next round takes the cards back: the final numbers stay as one line on the card, and the reads are folded under the
+// Scoreboard tab, where that line points.
+node('packet.js',['--run',fd,'--round','03-battle','--seat','seat-1','--rerate']); write(path.join(fd,'rounds','03-battle','seat-1.answer.md'),sect('RATING: 9/10\nThe revision asks first.\n'));
+node('check-answer.js',[path.join(fd,'rounds','03-battle','seat-1.answer.md'),'--run',fd]); node('render-board.js',['--run',fd]);
+var fdNext=fs.readFileSync(path.join(fd,'board.html'),'utf8');
+check(/<blockquote>The revision asks first\.<\/blockquote>/.test(fdNext)&&/<p class="final">02-final: S\/N 70% · no red flags · an earlier draft \(draft\.md\) · the reasons: Scoreboard tab<\/p>/.test(fdNext)&&/<summary>[^<]*02-final · S\/N read \(\d+ words\)<\/summary>/.test(fdNext)&&fdNext.indexOf('Before the final reads')<0,'after a final round the next round has the cards, and the final reads stand under the Scoreboard tab');
 // A long run of backticks in a checked answer does not hold the render (the cross-read of a2a59d2: the card's
 // Read aloud text went through a pattern that reread the run once for every character of it and every length
 // under it, so 4,000 backticks held render-board.js 6.3 s and 8,000 about 49 s). The real scripts, each render

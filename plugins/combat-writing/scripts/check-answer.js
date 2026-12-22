@@ -16,10 +16,11 @@
 //   <seat>.redflag.answer.md  redflag:  NO RED FLAGS, or RED FLAGS FOUND: X with X 1 or more (the app's)
 // Under a rating or a final read, reasoning must follow the first line; every answer must be within the word cap.
 // Only the first line is read for its form; nothing below it is read for its meaning.
-// Prints one line: with --run, "<seat> <short name> finished round <nn-kind>: " then OK or FAIL
-// with the reasons (issue 33: the host prints it as each seat finishes, so the person
-// sees one line per seat before the board opens); without --run, OK or FAIL alone. Then a JSON
-// summary on the second line.
+// Prints one line: with --run, "<seat> <short name> finished round <nn-kind>: " (issue 33: the host prints it as each
+// seat finishes, so the person sees one line per seat before the board opens), then OK and what came, or, on an answer
+// that failed its check, what happens next in plain words, because a person reads "FAIL 608 words" as a word on their
+// draft; without --run, OK or FAIL with the reasons. Then a JSON summary on the second line, which carries the reasons
+// for the host's retry, the target of a shorter answer among them, as the log does.
 // Exit 0 on pass, 1 on fail, 2 on misuse.
 //
 // The word cap: --word-cap when given; else, with --run, the cap the seat was actually
@@ -127,6 +128,11 @@ var who='', notes=[];
 if(runDir&&round){
   var seatRec=null; try{var sf=path.join(runDir,'seats.json'); if(fs.existsSync(sf))seatRec=(lib.holdSeats(JSON.parse(lib.readText(sf))).seats||[]).filter(function(s){return s.id===seatId;})[0]||null;}catch(e){}
   who=seatId+(seatRec?' '+lib.seatShortName(seatRec):'')+' finished round '+round+': ';
+  // An answer that fails its check is the reader's fault and never the draft's: the line says what comes next, and the
+  // reasons stand in the summary under it, for the reader's retry, and in the log.
+  if(!result.ok)headline=second?'the answer still does not keep to the form the round asks for, so it stays on the board as a failed read, with the reason'
+    :result.reasons.every(function(r){return / over the cap of /.test(r);})?'the answer ran too long, so this reader is being asked again for a shorter one'
+    :'the answer does not keep to the form the round asks for, so this reader is being asked again';
   // The measured model beside the label (lib.startNote): this read's own, and the copied seat's when the line names one.
   if(seatRec)notes.push(lib.startNote(runDir,round,seatRec,path.basename(file)));
   var copied=copy&&copy.round?lib.readSeats(runDir).seats.filter(function(s){return s.id===copy.seat;})[0]:null;

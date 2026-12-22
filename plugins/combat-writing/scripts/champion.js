@@ -129,7 +129,7 @@ if(kind==='shipped'){
   var match=page?lib.canonMatch(draftBuf.toString('utf8'),pageText):null;
   var e={event:'champion.shipped',at:at,canon:canon,canon_new:canonNew,draft:draft,sha256:sha,url:url,host:host,channel:channel,page:page,page_kind:page?(match&&match.source||null):null,opened:url?false:undefined,live:null,match:match,source:source};
   lib.appendLog(runDir,e);
-  process.stdout.write(lib.shippedLine(e)+'\n'+(lib.firstDraftOnly(runDir)?lib.FIRST_DRAFT_SHIPPED_LINE+'\n':''));
+  process.stdout.write(lib.shippedLine(e)+'\n');
 }else if(kind==='result'){
   lib.appendLog(runDir,{event:'champion.result',at:at,text:text,source:source});
   process.stdout.write('Result recorded '+lib.dateUtc(at)+': '+oneLine(text)+'\n');

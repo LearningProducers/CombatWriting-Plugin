@@ -150,7 +150,7 @@ check(st.latest_turn['seat-1']&&st.latest_turn['seat-1'].round==='04-battle'&&st
 check(!('band' in st),'state: no band field (issue 175)');
 var html=fs.readFileSync(path.join(run,'board.html'),'utf8');
 check(!/class="verdict/.test(html),'state: the board carries no verdict box');
-check(st.next_line===lib.nextLine(st.seats,st.run.id)&&/^Next: \/cw:battle fq:/.test(st.next_line)&&st.run.slug===lib.runSlug(st.run.id),'state: next_line wrong');
+check(st.next_line===lib.nextLine(lib.nextMoment(run,st.seats),st.run.id)&&/^Next: /.test(st.next_line)&&st.run.slug===lib.runSlug(st.run.id),'state: next_line wrong');
 check(st.legend===lib.SCOREBOARD_LEGEND&&st.board_file==='board.html'&&st.record_file==='record.md'&&st.board_present===true&&st.record_present===true&&st.briefing===null,'state: the tail fields are wrong');
 
 // 6. --write: the file, the log line, the path.

@@ -477,7 +477,7 @@ fake.listen(0,'127.0.0.1',function(){
     check(e.answer_sha256===fileSha,'truncation: crew.answered should carry the sha256 of the answer it wrote; got '+e.answer_sha256);
     check(!!plib.truncationOf(logOf(run),'seat-2','04-battle','rating',fileSha)&&!plib.truncationOf(logOf(run),'seat-2','04-battle','rating','0'.repeat(64)),'truncation: the add-on\'s cut marks the answer it wrote and no other');
     var ca=node('check-answer.js',[f,'--run',run]);
-    check(ca.status===1&&/FAIL first line is not the rating line/.test(ca.stdout),'truncation: the listed plugin\'s checker should fail the cut file, its first line not the rating, got '+ca.stdout.split('\n')[0]);
+    check(ca.status===1&&/"reasons":\["first line is not the rating line/.test(ca.stdout),'truncation: the listed plugin\'s checker should fail the cut file, its first line not the rating, got '+ca.stdout.split('\n')[0]);
     node('render-record.js',['--run',run]); node('render-board.js',['--run',run]);
     var rec=fs.readFileSync(path.join(run,'record.md'),'utf8'), html=fs.readFileSync(path.join(run,'board.html'),'utf8');
     check(/\| 04-battle \|/.test(rec.split('\n').filter(function(l){return l.indexOf('| Seat |')===0;})[0]||'')&&/seat-2 \|[^\n]*\| failed read \(first line is not the rating line[^|]*truncated at 600 words/.test(rec),'record: the cut read should be a failed read in the scoreboard, its cut marked');
@@ -727,7 +727,7 @@ fake.listen(0,'127.0.0.1',function(){
       var f=path.join(run,'rounds','16-battle','seat-2.answer.md');
       var t=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'';
       var ca=node('check-answer.js',[f,'--run',run]);
-      check(!r.isError&&/^\n {4}RATING: 10\/10\n/.test(t)&&ca.status===1&&/FAIL first line is empty/.test(ca.stdout),'indented example: the add-on should keep the leading whitespace and the checker fail the read, got '+JSON.stringify(t.slice(0,30))+' '+ca.stdout.split('\n')[0]);
+      check(!r.isError&&/^\n {4}RATING: 10\/10\n/.test(t)&&ca.status===1&&/"reasons":\["first line is empty/.test(ca.stdout),'indented example: the add-on should keep the leading whitespace and the checker fail the read, got '+JSON.stringify(t.slice(0,30))+' '+ca.stdout.split('\n')[0]);
     });
   }).then(function(){
     // A reasoning block before the answer: the block and the blank lines after it are dropped, the first line kept.

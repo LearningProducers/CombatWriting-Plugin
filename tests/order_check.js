@@ -33,10 +33,9 @@
 //   - record.md says "Started at: strategy ... First round: 01-battle (battle before sparring)",
 //     and so do board.html and the short form; a run made by new-run.js --stage battle says it
 //     started at battle from a pasted draft; a run with no stage logged says so without failing.
-//   - record.md carries the text Next line (**Next:** with fq:, n:, sn:, sfq:, seat-2:, rerate,
-//     draft:, final and debate) once there is a round; the short form prints it before the
-//     record's path and still ends with the seat key; a one-seat crew's line says SN, SFQ and
-//     debate have no other seat.
+//   - record.md carries the text Next line (**Next:** with three choices and /cw:help all) once there is a
+//     round; the short form carries none and still ends with the seat key; a one-seat crew's line is the
+//     same, and the help says that SN, SFQ and debate have no other seat there.
 //
 // What it pins, on the text:
 //   - battle's SKILL.md says a run with no round runs 01-battle and never points at sparring for
@@ -171,7 +170,7 @@ check(s.status===0,'render-record --short after 01-battle: exit '+s.status+' '+s
 var rec=read(path.join(run,'record.md'));
 check(/\*\*Started at:\*\* strategy: the brief stored first, the draft brought later by battle\. First round: 01-battle \(battle before sparring\)\./.test(rec),'record: the Started-at line after 01-battle; got '+(/\*\*Started at:\*\*[^\n]*/.exec(rec)||[''])[0]);
 check(/\| Seat \| 01-battle \| Latest \|/.test(rec)&&/\| critique \|/.test(rec),'record: 01-battle must be the first column, marked critique');
-var nextRe=/^\*\*Next:\*\* Change your draft, then paste it: \/cw:battle draft: <your new draft>\. Or stay with this draft: \/cw:battle fq: <question> \(FQ, [^\n]*n: <guidance> \(N, [^\n]*sn: <prompt> \(SN, [^\n]*sfq: <question> \(SFQ, [^\n]*seat-2: <note> \(one seat only\)[^\n]*rerate[^\n]*final[^\n]*\/cw:sparring debate[^\n]*$/m;
+var nextRe=/^\*\*Next:\*\* Change your draft, then paste it: \/cw:battle draft: <your new draft>\. Or ask every reader a question: \/cw:battle fq: <question>\. Or run the final reads, [^\n]*: \/cw:battle final\. Every other command: \/cw:help all\. This run: [^\n]*$/m;
 check(nextRe.test(rec),'record: the text Next line is missing or out of order');
 check(/\*\*Started at:\*\*/.test(read(path.join(run,'record.md')))&&rec.indexOf('**Started at:**')<rec.indexOf('## Scoreboard'),'record: the Started-at line must sit above the scoreboard');
 var shortLines=s.stdout.trim().split('\n');
@@ -180,17 +179,17 @@ var shortLines=s.stdout.trim().split('\n');
 check(!/^Started at:/m.test(s.stdout)&&!/^Next: /m.test(s.stdout)&&!/^Record: /m.test(s.stdout),'short form after a round: must carry no Started-at, Next or Record line');
 check(shortLines.some(function(l){return l==='Board: '+path.join(run,'board.html');}),'short form after a round: must carry the Board line');
 var nx=node('render-record.js',['--run',run,'--next']);
-check(nx.status===0&&nx.stdout.trim().split('\n').length===1&&nx.stdout.indexOf('Next: Change your draft, then paste it: /cw:battle draft: <your new draft>. Or stay with this draft: /cw:battle fq:')===0,'--next: must print the text Next line alone; got '+JSON.stringify(nx.stdout));
-check(/With one seat, SN, SFQ and debate have no other seat to share/.test(nx.stdout)===false,'--next: a two-seat crew must not carry the one-seat note');
+check(nx.status===0&&nx.stdout.trim().split('\n').length===1&&nx.stdout.indexOf('Next: Change your draft, then paste it: /cw:battle draft: <your new draft>. Or ask every reader a question: /cw:battle fq: <question>.')===0,'--next: must print the text Next line alone; got '+JSON.stringify(nx.stdout));
 check(shortLines[shortLines.length-1]==='Seat key: seat-1 Test Model · seat-2 other-model','short form: must still end with the seat key; got '+shortLines[shortLines.length-1]);
 var b=node('render-board.js',['--run',run]);
 var board=read(path.join(run,'board.html'));
 check(b.status===0&&/<strong>Started at:<\/strong> strategy: the brief stored first, the draft brought later by battle\. First round: 01-battle \(battle before sparring\)\./.test(board),'board: the Started-at line');
 check(!/https?:\/\//.test(board),'board: makes an outside request');
-// A one-seat crew's Next line says what has no other seat.
+// A one-seat crew's Next line offers no round that needs another seat.
 seatsFile.seats.pop(); fs.writeFileSync(path.join(run,'seats.json'),JSON.stringify(seatsFile,null,2)+'\n');
 var s1=node('render-record.js',['--run',run,'--next']);
-check(/^Next: [^\n]*\/cw:battle fq:[^\n]*With one seat, SN, SFQ and debate have no other seat to share: use fq: or n:, or seat the add-on\. This run: [^\n]*$/m.test(s1.stdout),'--next (one seat): the Next line must say SN, SFQ and debate have no other seat');
+check(s1.stdout.split('\n')[0]===nx.stdout.split('\n')[0]&&!/\bsn:|\bsfq:|\bdebate\b/.test(s1.stdout),'--next (one seat): the same three choices, none of which needs another seat; got '+s1.stdout);
+check(/With one seat, SN, SFQ and debate have no other seat to share: use `fq:` or `n:`, or seat the add-on\./.test(read(path.join(plugin,'skills','help','SKILL.md'))),'help: a crew of one seat has nothing for SN, SFQ and debate to share');
 // A revision still lands as draft-2.md.
 var a2=node('add-draft.js',['--run',run,'--file','draft2.md','--stage','battle']);
 check(a2.status===0&&a2.stdout.trim()==='draft-2.md'&&read(path.join(run,'draft-2.md'))===draft2Text,'add-draft (second): must write draft-2.md; got '+a2.stdout+a2.stderr);

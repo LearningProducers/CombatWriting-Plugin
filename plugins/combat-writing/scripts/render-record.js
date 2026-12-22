@@ -149,7 +149,7 @@ if(rounds.length){
   });
   out.push('');
   // The text Next line: kept here, and printed by --next for the host's picker; --short never carries it.
-  out.push('**'+lib.nextLine(seats,path.basename(runDir),lib.revisionDue(runDir,log)).replace(/^Next: /,'Next:** '));
+  out.push('**'+lib.nextLine(lib.nextMoment(runDir,seats,log),path.basename(runDir)).replace(/^Next: /,'Next:** '));
 }else out.push(noRoundsLine);
 // Champion: what was shipped, what came back, what the run taught, from the
 // champion.* log lines in order, only when there are any (a run with none renders as before).
@@ -262,7 +262,7 @@ var lastShort=-1; log.forEach(function(e,i){ if(e.event==='record.rendered'&&e.s
 function said(name){ return log.some(function(e,i){ return e.event===name&&(WRITE||lastShort<0||i<lastShort); }); }
 if(args.next===true){
   // The Next line names the run and the line that leaves it (Part 85), on a run with rounds and on one without.
-  process.stdout.write((rounds.length?lib.nextLine(seats,path.basename(runDir),lib.revisionDue(runDir,log)):noRoundsLine+lib.thisRunLine(path.basename(runDir)))+'\n');
+  process.stdout.write((rounds.length?lib.nextLine(lib.nextMoment(runDir,seats,log),path.basename(runDir)):noRoundsLine+lib.thisRunLine(path.basename(runDir)))+'\n');
 }else if(args.short===true){
   // The scoreboard first (the outside rating of 23bf809): on a run with rounds the person reads the ratings before
   // the crew lines; on a run with none the crew line leads.
@@ -275,14 +275,6 @@ if(args.next===true){
   if(modelsLine)s.push('**Models:** '+modelsLine,'');
   if(damageLine)s.push('**Log:** '+damageLine,'');
   var latestRound=rounds[rounds.length-1];
-  // The round before the latest, when it was sent and no answer came: the forming line said it, and only the result reaches
-  // the screen by the plugin's own hand.
-  var unanswered=latestRound?lib.unansweredBefore(runDir,latestRound,log):null;
-  if(unanswered)s.push('**Not answered:** '+lib.unansweredLine(unanswered),'');
-  // Under a final round's numbers: what a red flag is to that read, and that the reads carried no brief (lib.finalNote);
-  // then, on a run that holds only its first draft, that they read that one: the forming line says it too, and a host may not pass that on.
-  var finalWords=latestRound&&lib.isFinalRound(latestRound)?[lib.finalNote(runDir,latestRound,seats,log),lib.firstDraftOnly(runDir)?lib.FIRST_DRAFT_FINAL_LINE:null].filter(Boolean).join(' '):'';
-  if(finalWords)s.push('**Final reads:** '+finalWords,'');
   // The ignore file, said once (issue 36): the run that wrote combat-writing/.gitignore says so in
   // its first short form and never again, like the legend.
   if(log.some(function(e){return e.event==='gitignore.written';})&&!said('gitignore.printed')){ s.push(lib.GITIGNORE_LINE,''); logLine({event:'gitignore.printed'}); }
@@ -313,9 +305,6 @@ if(args.next===true){
     // that no seat opens a link. The first result after a round says both again, with the legend (above).
     [lib.rankLine(seats),lib.linksNote(newestText,briefText)].filter(Boolean).forEach(function(l){ s.push('',l); });
   }
-  // Last above the seat key: with both final reads standing on the newest draft, how to record it once it is out.
-  var whenOut=latestRound?lib.whenOutLine(runDir,latestRound,seats,log):null;
-  if(whenOut)s.push('',whenOut);
   s.push('','Seat key: '+lib.seatKey(seats));
   process.stdout.write(s.join('\n')+'\n');
 }else process.stdout.write(path.join(runDir,'record.md')+'\n');

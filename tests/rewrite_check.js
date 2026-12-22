@@ -84,7 +84,7 @@ check(lib.verdictLine(fenced,'critique')==='Vote yes before Friday: the deal die
 var f1=path.join(run,'rounds','01-battle','seat-1.answer.md');
 write(f1,'Not ready as written. The close pleads instead of asking.\n');
 var k1=node('check-answer.js',[f1,'--run',run]);
-check(k1.status===1&&/FAIL no rewrite: the task asked for one/.test(k1.stdout),'first check without the fence fails with the reason; got '+k1.stdout.split('\n')[0]);
+check(k1.status===1&&/"reasons":\["no rewrite: the task asked for one/.test(k1.stdout),'first check without the fence fails with the reason; got '+k1.stdout.split('\n')[0]);
 var k2=node('check-answer.js',[f1,'--run',run]);
 var c2=logOf(run).filter(function(e){return e.event==='answer.checked'&&e.round==='01-battle'&&e.seat==='seat-1';}).pop();
 check(k2.status===0&&c2.ok===true&&c2.rewrite===false&&c2.section_notes.length===1&&/^no rewrite/.test(c2.section_notes[0]),'second check accepts and notes the missing fence; got '+JSON.stringify({status:k2.status,ok:c2.ok,rewrite:c2.rewrite,notes:c2.section_notes}));
@@ -298,7 +298,7 @@ node('packet.js',['--run',nk,'--round','02-battle','--seat','seat-1','--sn','rw.
 var nkA=path.join(nk,'rounds','02-battle','seat-1.answer.md');
 write(nkA,'Answer\n\nNot ready: the ask is still buried.\n\nTo the crew\n\nNothing more.\n');
 var nk1=node('check-answer.js',[nkA,'--run',nk]);
-check(nk1.status===1&&/rewrite/i.test(nk1.stdout.split('\n')[0]),'note kind, the ground: no fence fails the first check on the rewrite; got '+nk1.stdout.split('\n')[0]);
+check(nk1.status===1&&/"reasons":\["[^"]*rewrite/i.test(nk1.stdout),'note kind, the ground: no fence fails the first check on the rewrite; got '+nk1.stdout.split('\n')[0]);
 var nk2=node('check-answer.js',[nkA,'--run',nk]);
 var nkLine=nk2.stdout.split('\n')[0];
 check(nk2.status===0&&nkLine.indexOf('without its two sections')<0&&/accepted without its rewrite on the second check/.test(nkLine),'note kind: the second check names the missing rewrite, never the two sections; got '+nkLine);

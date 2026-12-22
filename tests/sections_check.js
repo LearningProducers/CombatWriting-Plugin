@@ -107,7 +107,7 @@ check(r3.ok&&r3.rating===8&&r3.sections===true,'checkAnswer: a labeled rated ans
 var f=path.join(run,'rounds','02-battle','seat-1.answer.md');
 fs.writeFileSync(f,'Still not ready: the ask is buried.\n\nseat-2 wrote "the ask is vague"; I agree.\n');
 var k1=node('check-answer.js',[f,'--run',run]);
-check(k1.status===1&&/^seat-1 Test Model finished round 02-battle: FAIL no Answer section: open with a line holding only "Answer", then your reply to the task; no To the crew section/.test(k1.stdout),'first check of an unlabeled answer in a sharing round fails with the reasons; got '+k1.stdout.split('\n')[0]);
+check(k1.status===1&&/^seat-1 Test Model finished round 02-battle: the answer does not keep to the form the round asks for, so this reader is being asked again\n.*"reasons":\["no Answer section: open with a line holding only \\"Answer\\", then your reply to the task","no To the crew section/.test(k1.stdout),'first check of an unlabeled answer in a sharing round fails with the reasons; got '+k1.stdout.split('\n')[0]);
 var k2=node('check-answer.js',[f,'--run',run]);
 var s2=JSON.parse(k2.stdout.trim().split('\n')[1]);
 check(k2.status===0&&/^seat-1 Test Model finished round 02-battle: OK critique, no rating this round, 15 words, accepted without its two sections on the second check \(no Answer section/.test(k2.stdout)&&s2.ok===true&&s2.sections===false&&s2.section_notes.length===2&&s2.reasons.length===0,'second check: accepted, the faults as notes; got '+k2.stdout.split('\n')[0]);

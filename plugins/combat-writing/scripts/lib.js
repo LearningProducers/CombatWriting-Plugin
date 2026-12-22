@@ -237,7 +237,7 @@ function briefFirstLine(text){
 var PROJECT_BRIEF_FILE='brief.md';
 var PROJECT_BRIEF_REL=path.join('combat-writing',PROJECT_BRIEF_FILE);
 function briefNameKeptLine(name){ return 'This brief is saved as '+name+' (combat-writing/briefs/'+name+'.md): brief: '+name+' picks it for a run, brief '+name+': replaces it and brief update '+name+': adds to it. The unnamed default, combat-writing/brief.md, is untouched. /cw:briefs lists every saved brief.'; }
-var PROJECT_BRIEF_KEPT_LINE='This brief is now the project\'s: combat-writing/brief.md serves every new run in this project that brings none, until the next brief: replaces it or brief update: adds to it (cold leaves it out of a read). Git sees it only where combat-writing/.gitignore lets it in: the file this version writes keeps it out until the # comes off its line, and an older two-line file lets it in.';
+var PROJECT_BRIEF_KEPT_LINE='This brief is now the project\'s (combat-writing/brief.md): every new run here uses it until you type a new one with brief:, and brief update: adds a line to it. Git leaves it out until you take the # off its line in combat-writing/.gitignore; an older two-line file lets it in.';
 var BRIEF_UPDATE_RE=/^Update (\d{4}-\d{2}-\d{2}): (.*)$/;
 var BRIEF_UPDATE_SHOWN=120;
 function projectBriefPath(root){ return path.join(path.resolve(root),'combat-writing',PROJECT_BRIEF_FILE); }
@@ -468,9 +468,8 @@ function matchRuns(root,word){
   return listRunSummaries(root).filter(function(s){return s.id.toLowerCase().indexOf(w)>=0;});
 }
 // THE REVISION COMES FIRST (steps 7, 8 and 13 of the method). A round's reads are there to be used on the draft, so while
-// the newest draft is the one the latest round read, the line opens with the revised draft (revise true, from
-// revisionDue) and the round's choices follow. A draft added since and not yet read, or one shipped as it stands,
-// takes the line as it was. It points at the step; what to change is the person's own.
+// the newest draft is the one the latest round read and has not shipped, a revision is due. It points at the step; what
+// to change is the person's own.
 function revisionDue(runDir,log){
   var rounds=listRounds(runDir), newest=latestDraft(runDir);
   if(!rounds.length||!newest)return false;
@@ -478,21 +477,8 @@ function revisionDue(runDir,log){
   if(read&&read.draft!==newest)return false;
   return !newestShipped(runDir);
 }
-// The run holds the draft it started with and no other: said by `shipped` and by a final round, one line each, a print
-// and never a stop, because both act on the newest draft and the person may have changed theirs elsewhere.
+// The run holds the draft it started with and no other.
 function firstDraftOnly(runDir){ return listDrafts(runDir).length===1; }
-var FIRST_DRAFT_SHIPPED_LINE='This is the draft you started with. If you sent a changed one, add it: '+CMD.battle+' draft: <the text you sent> (a round reads it), then '+CMD.champion+' shipped again.';
-var FIRST_DRAFT_FINAL_LINE='This is the draft you started with. If you have changed it since, these reads are on the old one; to read the new one: '+CMD.battle+' final draft: <your new draft>.';
-// What the forming line ends with on the screen: the readers take a while and the prompt can be free meanwhile.
-var WAIT_WORDS='Nothing to type now. If Claude Code asks for permission, answer it. The result comes by itself.';
-// The round before this one, when its packets were built and no seat's answer is there. A session closed while the seats
-// read takes them with it, and seats still reading look the same from here, so the line says both.
-function unansweredBefore(runDir,round,log){
-  var before=listRounds(runDir).filter(function(r){ return r<round&&r.slice(0,2)!==round.slice(0,2); }).pop();
-  if(!before||!(log||readLog(runDir)).some(function(e){ return e.event==='packet.built'&&e.round===before; }))return null;
-  return fs.readdirSync(path.join(runDir,'rounds',before)).some(function(n){ return /\.answer\.md$/.test(n); })?null:before;
-}
-function unansweredLine(round){ return 'Round '+round+' has no answer. If its readers are still reading, wait for them. If the session was closed, they stopped: ask for that round again.'; }
 // Under a final round's result: what a red flag is to that read (its packet's own definition), and that no final read
 // carries the brief. Null after any other round, or when neither applies.
 function finalNote(runDir,round,seats,log){
@@ -503,8 +489,9 @@ function finalNote(runDir,round,seats,log){
   return parts.length?parts.join(' '):null;
 }
 // When both final reads of a seat stand on the newest draft: there, sound, and the file as they read it. The board's foot and
-// the result's last line ask this one rule.
+// the Next line ask this one rule.
 function finalsStand(runDir,seats,log){
+  log=log||readLog(runDir);
   var newest=latestDraft(runDir); if(!newest)return false;
   return listRounds(runDir).filter(isFinalRound).some(function(r){ return seats.some(function(s){
     var f=finalCell(runDir,s,r,log);
@@ -515,11 +502,6 @@ function finalsStand(runDir,seats,log){
 function newestShipped(runDir){
   var newest=latestDraft(runDir), canon=latestCanon(runDir);
   return !!(newest&&canon&&fs.readFileSync(path.join(runDir,canon)).equals(fs.readFileSync(path.join(runDir,newest))));
-}
-// Under a final round's result, how to record the piece once it is out: only while both final reads stand on the newest
-// draft and it has not shipped. It says when, never that the draft is ready.
-function whenOutLine(runDir,round,seats,log){
-  return isFinalRound(round)&&finalsStand(runDir,seats,log)&&!newestShipped(runDir)?'When it is out: '+CMD.champion+' shipped <link, or email to whom>':null;
 }
 // A seat's latest rating: its newest sound rated answer over the table rounds, with the draft that answer read (the seat's own
 // packet line) and whether a newer one came after. `cells` is the seat's row of the grid. Null when it never rated.
@@ -534,11 +516,48 @@ function latestRating(runDir,seat,rounds,cells,log){
 }
 // The rating as every surface prints it: a number given to an older draft says so, in the final reads' own words.
 function latestRatingText(lr){ return lr?lr.rating+'/10'+(lr.earlier?' (an earlier draft)':''):'—'; }
-function nextLine(seats,runId,revise){
-  var one=seats.length<2;
-  var s='Next: '+(revise?'Change your draft, then paste it: '+CMD.battle+' draft: <your new draft>. Or stay with this draft: ':'')+CMD.battle+' fq: <question> (FQ, the same question to every seat, nothing shared) · n: <guidance> (N, the same new guidance to every seat individually) · sn: <prompt> (SN, each seat\'s synthesis shared with the others plus your new prompt) · sfq: <question> (SFQ, the crew\'s answers shared plus a new question) · seat-2: <note> (one seat only) · rerate before any of them for a new rating (rerate sn: <prompt>) · '+(revise?'':'draft: <path> for a revised draft · ')+'final for the S/N ratio and red-flag reads on the draft alone · '+CMD.sparring+' debate (the seats read each other; add rate for a rating) · '+CMD.sparring+' rate for a new read with ratings.';
-  if(one)s+=' With one seat, SN, SFQ and debate have no other seat to share: use fq: or n:, or seat the add-on.';
-  return s+thisRunLine(runId);
+// THE NEXT LINE. At most three choices in plain words, the one that fits the run's moment first, then where every other
+// command stands; the run it is about ends the line. Each choice points at a step of the method: none says what to write,
+// and none says a draft is ready. The moment, from the run alone:
+//   read    the newest draft has been read by no round;
+//   revise  the readers read the draft the run started with, and it is still the newest (steps 7 and 8);
+//   last    both final reads stand, on that first draft or with a red flag found: the changed draft leads, shipped is named;
+//   final   a changed draft was read, and its two final reads do not stand yet (step 14);
+//   ship    both final reads stand on a changed draft and found no red flag (step 15);
+//   result  the newest draft has shipped (step 16).
+// A seat's latest sound red-flag read of the newest draft, as it stands, found one or more: the seat's own count.
+function flagFound(runDir,seats,log){
+  var newest=latestDraft(runDir), finals=listRounds(runDir).filter(isFinalRound).reverse();
+  return seats.some(function(s){
+    var f=finals.map(function(r){ return finalCell(runDir,s,r,log); }).filter(function(x){ return x.redflag.ok&&x.redflag.draft===newest&&!x.draft_changed; })[0];
+    return !!f&&f.redflag.value>0;
+  });
+}
+function nextMoment(runDir,seats,log){
+  log=log||readLog(runDir);
+  var rounds=listRounds(runDir), newest=latestDraft(runDir);
+  if(newestShipped(runDir))return 'result';
+  if(!rounds.length)return 'read';
+  var read=roundDraft(runDir,rounds[rounds.length-1],log);
+  if(read&&newest&&read.draft!==newest)return 'read';
+  var stand=finalsStand(runDir,seats,log);
+  if(firstDraftOnly(runDir))return stand?'last':'revise';
+  return stand?(flagFound(runDir,seats,log)?'last':'ship'):'final';
+}
+// The two final reads in plain words, one home: the Next line and the board's cards say the same.
+var FINAL_NAMES={sn:'S/N (how much of the draft does work)',redflag:'red flags (factual errors and contradictions)'};
+var NEXT_CHOICES={
+  read:'have the readers read and rate your new draft: '+CMD.sparring+' rate.',
+  draft:'change your draft, then paste it: '+CMD.battle+' draft: <your new draft>.',
+  ask:'ask every reader a question: '+CMD.battle+' fq: <question>.',
+  final:'run the final reads, '+FINAL_NAMES.sn+' and '+FINAL_NAMES.redflag+': '+CMD.battle+' final.',
+  ship:'when it is out, record it: '+CMD.champion+' shipped <link, or email to whom>.',
+  result:'record what came back, silence included: '+CMD.champion+' result: <what came back>.'
+};
+var NEXT_ORDER={read:['read','ask','final'],revise:['draft','ask','final'],last:['draft','ship','ask'],final:['final','draft','ask'],ship:['ship','draft','ask'],result:['result','draft','ask']};
+function nextLine(moment,runId){
+  var c=NEXT_ORDER[moment].map(function(k){ return NEXT_CHOICES[k]; });
+  return 'Next: '+c[0].charAt(0).toUpperCase()+c[0].slice(1)+' Or '+c[1]+' Or '+c[2]+' Every other command: '+CMD.help+' all.'+thisRunLine(runId);
 }
 
 // THE FENCE MARK (issue 243). A packet fences the texts it did not write: the draft, the seat's
@@ -1502,7 +1521,7 @@ function nameSources(seats){
 
 // The Seats lines for a run: why the crew has fewer seats than the person expects, with the next
 // command, from the latest addon.state or crew.registered line in the log. Empty when nothing
-// is missing, and when nothing was recorded: a person with no add-on asked for none, and the crew line names the seats.
+// is missing. With no outside seat and nothing recorded, the line says so and points at the help.
 function crewStateLines(runDir,seats,log){
   log=log||readLog(runDir);
   var outside=seats.filter(function(s){return !!s.provider;}).length;
@@ -1525,6 +1544,8 @@ function crewStateLines(runDir,seats,log){
     });
   }else if(last&&last.event==='addon.state'&&!outside){
     lines.push(addonStateLine(last.state,seats)||('The add-on state recorded, '+last.state+', is not one the record knows.'));
+  }else if(!outside){
+    lines.push('No outside seat, and the add-on\'s state was not recorded in this run. Next: '+CMD.help+' crew for the three states and the command for each.');
   }
   return lines;
 }
@@ -2863,7 +2884,7 @@ function runState(runDir){
     seats:seatsOut,crew_line:crewLine(seats,log),seats_lines:crewStateLines(runDir,seats,log),models_line:modelsLine(seats,log,runDir),session_model:sessionModelOf(log),seat_key:seatKey(seats),name_sources:nameSources(seats),
     briefing:null,
     rounds:roundsOut,latest:latest,latest_turn:latestTurn,champion:championOut,
-    next_line:rounds.length?nextLine(seats,path.basename(runDir),revisionDue(runDir,log)):noRounds+thisRunLine(path.basename(runDir)),no_rounds_line:noRounds,legend:SCOREBOARD_LEGEND,
+    next_line:rounds.length?nextLine(nextMoment(runDir,seats,log),path.basename(runDir)):noRounds+thisRunLine(path.basename(runDir)),no_rounds_line:noRounds,legend:SCOREBOARD_LEGEND,
     board_file:BOARD_FILE,record_file:'record.md',board_present:fs.existsSync(path.join(runDir,BOARD_FILE)),record_present:fs.existsSync(path.join(runDir,'record.md')),
     gitignore_written:log.some(function(e){return e.event==='gitignore.written';}),log_lines:log.length
   };
@@ -2877,12 +2898,12 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   RUNS_DIR:RUNS_DIR,DEFAULT_WORD_CAP:DEFAULT_WORD_CAP,DEFAULT_SYNTHESIS_WORD_CAP:DEFAULT_SYNTHESIS_WORD_CAP,
   DEFAULT_FINAL_WORD_CAP:DEFAULT_FINAL_WORD_CAP,DEFAULT_CREW_WORD_CAP:DEFAULT_CREW_WORD_CAP,CREW_PASS_LINE:CREW_PASS_LINE,CREW_PASS_HEADING:CREW_PASS_HEADING,nameAndCompany:nameAndCompany,crewOnlyLine:crewOnlyLine,olderAnswerLine:olderAnswerLine,latestAskedAnswer:latestAskedAnswer,crewPassTitle:crewPassTitle,crewPassOf:crewPassOf,DEFAULT_COMPANY:DEFAULT_COMPANY,MODEL_UNREPORTED:MODEL_UNREPORTED,
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,
-  DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,revisionDue:revisionDue,finalsStand:finalsStand,newestShipped:newestShipped,whenOutLine:whenOutLine,latestRating:latestRating,latestRatingText:latestRatingText,firstDraftOnly:firstDraftOnly,FIRST_DRAFT_SHIPPED_LINE:FIRST_DRAFT_SHIPPED_LINE,FIRST_DRAFT_FINAL_LINE:FIRST_DRAFT_FINAL_LINE,WAIT_WORDS:WAIT_WORDS,finalNote:finalNote,unansweredBefore:unansweredBefore,unansweredLine:unansweredLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
+  DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,revisionDue:revisionDue,finalsStand:finalsStand,newestShipped:newestShipped,nextMoment:nextMoment,FINAL_NAMES:FINAL_NAMES,latestRating:latestRating,latestRatingText:latestRatingText,firstDraftOnly:firstDraftOnly,finalNote:finalNote,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
   SIGNAL_LINE:SIGNAL_LINE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,
   seatStart:seatStart,sessionModelOf:sessionModelOf,modelsLine:modelsLine,SOURCE_NAMED:SOURCE_NAMED,SOURCE_SESSION:SOURCE_SESSION,seatFallbacks:seatFallbacks,fallbackWords:fallbackWords,FALLBACK_REASON_SHOWN:FALLBACK_REASON_SHOWN,
   MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,measuredFor:measuredFor,startNote:startNote,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,
   MAX_FRESH_READERS:MAX_FRESH_READERS,READERS_FILE:READERS_FILE,READERS_REL:READERS_REL,freshReaders:freshReaders,crewAloneWords:crewAloneWords,readersPicksPath:readersPicksPath,readReaderPicks:readReaderPicks,
-  PICKER_FILE:PICKER_FILE,PICKER_REL:PICKER_REL,PICKER_OPTION:PICKER_OPTION,PICKER_ON_CMD:PICKER_ON_CMD,pickerPath:pickerPath,readPicker:readPicker,projectOfRun:projectOfRun,
+  NEXT_ORDER:NEXT_ORDER,PICKER_FILE:PICKER_FILE,PICKER_REL:PICKER_REL,PICKER_OPTION:PICKER_OPTION,PICKER_ON_CMD:PICKER_ON_CMD,pickerPath:pickerPath,readPicker:readPicker,projectOfRun:projectOfRun,
   parseArgs:parseArgs,die:die,sha256:sha256,readText:readText,holdSeats:holdSeats,isSeatName:isSeatName,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,appendLog:appendLog,loggedPath:loggedPath,readLog:readLog,logDamage:logDamage,logDamageLine:logDamageLine,readSeats:readSeats,isFreshReader:isFreshReader,isPaddedSeat:isPaddedSeat,seatLabel:seatLabel,seatShortName:seatShortName,seatKey:seatKey,askedIn:askedIn,wasAsked:wasAsked,nameSources:nameSources,
   listDrafts:listDrafts,draftNumber:draftNumber,latestDraft:latestDraft,listNumbered:listNumbered,listCanons:listCanons,latestCanon:latestCanon,publishNew:publishNew,stageWhole:stageWhole,replaceStaged:replaceStaged,listRounds:listRounds,roundKind:roundKind,isFinalRound:isFinalRound,previousRound:previousRound,
   GITIGNORE_FILE:GITIGNORE_FILE,GITIGNORE_LINES:GITIGNORE_LINES,GITIGNORE_LINE:GITIGNORE_LINE,inGitRepo:inGitRepo,writeGitignore:writeGitignore,

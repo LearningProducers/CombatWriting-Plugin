@@ -362,7 +362,7 @@ fs.rmSync(proj,{recursive:true,force:true});
   check(/: OK critique/.test(c2.stdout),'rebuilt: a second check of the same bytes is held to the packet they answered; got '+c2.stdout.trim());
   fs.writeFileSync(ra,'The ask is still weak.\n');
   var c3=nr('check-answer.js',[ra,'--run',rrun]);
-  check(/FAIL/.test(c3.stdout)&&/rating line/.test(c3.stdout),'rebuilt: an answer written after the rerate is held to the rating it asks for; got '+c3.stdout.trim());
+  check(/is being asked again/.test(c3.stdout)&&/rating line/.test(c3.stdout),'rebuilt: an answer written after the rerate is held to the rating it asks for; got '+c3.stdout.trim());
   fs.rmSync(rp,{recursive:true,force:true});
 })();
 

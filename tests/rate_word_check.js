@@ -145,7 +145,7 @@ var e4=packetLine(run,'01-sparring','seat-1');
 check(r4.status===0&&!!e4&&e4.contract==='rating','packet.js --rate alone still asks for a rating');
 
 // 3. announce.js reads --rate and --args as packet.js does.
-function forming(extra){ var r=node('announce.js',['--run',run,'--round','01-sparring','--kind','plain','--to','seat-1'].concat(extra)); return {status:r.status,out:r.stdout.trim().replace('. '+lib.WAIT_WORDS,'')}; } // the wait it ends with on the screen: tests/next_step_check.js
+function forming(extra){ var r=node('announce.js',['--run',run,'--round','01-sparring','--kind','plain','--to','seat-1'].concat(extra)); return {status:r.status,out:r.stdout.trim()}; }
 var a1=forming(['--rate']), a2=forming(['--args','option.paste.md']), a3=forming(['--args','in-draft.paste.md']), a4=forming([]);
 check(a1.status===0&&/, rate$/.test(a1.out),'announce.js --rate: the forming line says rate ('+a1.out+')');
 check(a2.status===0&&/, rate$/.test(a2.out),'announce.js --args with `rate` among the option words: the forming line says rate ('+a2.out+')');
@@ -198,15 +198,14 @@ check(typeof ownWords==='string'&&/"/.test(ownWords),'skills/sparring: the seat\
 ['rerate','RERATE','rerate sn: tighten the close','final rerate','rerate\nsn: tighten the close','rerate seat-2: the close'].forEach(function(t){ check(lib.rerateAsked(t)===true,'rerateAsked: '+JSON.stringify(t)+' asks for a rating'); });
 ['sn: please rerate the close','n: do not rerate','Hi Dana, we rerate vendors yearly.','rerate the close please','fq: rerate?','rate'].forEach(function(t){ check(lib.rerateAsked(t)===false,'rerateAsked: '+JSON.stringify(t)+' asks for no rating'); });
 check(lib.rerateAsked('n: rewrite the close, rerate')===false&&lib.rerateAsked('rerate n: rewrite the close')===true,'KL-rerate: `rerate` counts before the round\'s word and is text at the end of the prompt');
-// A seat's short name opens a seat line as its id does, in both stages, when the seats are handed over; and the line
-// printed after every round tells the person to put the word where code reads it.
+// A seat's short name opens a seat line as its id does, in both stages, when the seats are handed over.
 (function(){
   var two=[{id:'seat-1',model:'alpha 1',company:'A'},{id:'seat-2',model:'maker/beta-two-9',company:'B'}];
   ['rerate beta-two: the close','RERATE Beta-Two - the close','final rerate alpha: x','rerate seat-2: x'].forEach(function(t){ check(lib.rerateAsked(t,two)===true,'rerateAsked with the seats: '+JSON.stringify(t)+' asks for a rating'); });
   ['rerate gamma: the close','rerate beta-two the close','n: rerate beta-two: x','rerate beta-twofold: x','Hi alpha: we rerate yearly'].forEach(function(t){ check(lib.rerateAsked(t,two)===false,'rerateAsked with the seats: '+JSON.stringify(t)+' asks for no rating'); });
   check(lib.rateAsked('rate alpha: you first',two)===true&&lib.rateAsText('rate alpha: you first',two)===false&&lib.rateAsked('rate alpha: you first')===false,'rateAsked reads a short name the same way, with the seats alone');
-  var next=lib.nextLine(two,'run'), said=/rerate before any of them for a new rating \((rerate sn:) <prompt>\)/.exec(next);
-  check(!!said&&lib.rerateAsked(said[1]+' tighten it')&&!/add rerate/.test(next),'the Next line must show `rerate` where code reads it, got '+next);
+  // The help shows the word where code reads it: it is the page the Next line points at for it.
+  check(/^\| `rate` \/ `rerate` \| a rating, in sparring \/ in battle \|$/m.test(fs.readFileSync(path.join(__dirname,'..','plugins','combat-writing','skills','help','SKILL.md'),'utf8')),'the help guide carries `rerate` in its table');
   fs.writeFileSync(path.join(proj,'b-name.paste.md'),'rerate '+lib.seatShortName(lib.readSeats(run).seats[0])+': tighten the close\n'); fs.writeFileSync(path.join(proj,'b-q.md'),'tighten the close\n');
   node('packet.js',['--run',run,'--round','02-battle','--seat','seat-1','--question','b-q.md','--args','b-name.paste.md']);
   check((packetLine(run,'02-battle','seat-1')||{}).contract==='rating','packet.js --args: `rerate <short name>:` builds a rating packet');

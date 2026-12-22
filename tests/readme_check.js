@@ -138,7 +138,7 @@ function sectionOf(text,heading){ var m=new RegExp('\\n## '+heading+'\\n([\\s\\S
 var crewReadme=read('plugins/combat-writing-crew/README.md'), rootReadme=files['README.md'];
 var ciNode=(/node-version: *['"]?(\d+)/.exec(read('.github/workflows/checks.yml'))||[])[1];
 check(!!ciNode,'.github/workflows/checks.yml: no node-version to hold the READMEs to');
-[['plugins/combat-writing/README.md',sectionOf(p,'Install'),'Install'],['plugins/combat-writing-crew/README.md',sectionOf(crewReadme,'Install'),'Install'],['README.md',sectionOf(rootReadme,'Run the checks'),'Run the checks']].forEach(function(r){
+[['plugins/combat-writing/README.md',sectionOf(p,'What it needs'),'What it needs'],['plugins/combat-writing-crew/README.md',sectionOf(crewReadme,'Install'),'Install'],['README.md',sectionOf(rootReadme,'Run the checks'),'Run the checks']].forEach(function(r){
   var majors=(r[1].match(/\bNode(?:\.js)? (\d+)\b/g)||[]).map(function(x){return /(\d+)$/.exec(x)[1];});
   check(r[1].length>0,r[0]+': no "'+r[2]+'" section');
   check(/\bNode(\.js)?\b/.test(r[1]),r[0]+': the "'+r[2]+'" section does not name Node');
@@ -195,11 +195,14 @@ pluginMd.forEach(function(f){
 });
 // The manifest states the same floor (the `engines` field, a semver range under `claude-code`), and the Install
 // section says which versions read it: from ENGINES_READ on, the versions the reference names as refusing a
-// manifest that holds it, and that the ones between pass it by.
+// manifest that holds it, and that the ones between pass it by. In the listing page that detail stands under "What it
+// needs", after the first run: a person who does not program meets one plain line on install and nothing more.
+check(/\bNode\b/.test(cwInstall)&&!/`engines`|\bPATH\b|\bhook/.test(cwInstall)&&p.indexOf('\n## What it needs\n')>p.indexOf('\n## Your first run\n'),'plugins/combat-writing/README.md: Install names Node in plain words and leaves the manifest, the PATH and the hooks to "What it needs", after the first run');
 var ENGINES_READ='2.1.323', ENGINES_REFUSED='2.1.75';
 var manifest=JSON.parse(read('plugins/combat-writing/.claude-plugin/plugin.json'));
 check(!!manifest.engines&&Object.keys(manifest.engines).join()==='claude-code'&&manifest.engines['claude-code']==='>='+floor,'plugins/combat-writing/.claude-plugin/plugin.json: engines must hold the one floor, {"claude-code": ">='+floor+'"}; it holds '+JSON.stringify(manifest.engines));
-check(/`engines`/.test(cwInstall)&&cwInstall.indexOf(ENGINES_READ)>=0&&cwInstall.indexOf(ENGINES_REFUSED)>=0,'plugins/combat-writing/README.md: the Install section must say the manifest holds the floor in `engines`, read from Claude Code '+ENGINES_READ+', and that '+ENGINES_REFUSED+' and earlier refuse a manifest that holds it');
+var cwNeeds=sectionOf(p,'What it needs');
+check(/`engines`/.test(cwNeeds)&&cwNeeds.indexOf(ENGINES_READ)>=0&&cwNeeds.indexOf(ENGINES_REFUSED)>=0,'plugins/combat-writing/README.md: "What it needs" must say the manifest holds the floor in `engines`, read from Claude Code '+ENGINES_READ+', and that '+ENGINES_REFUSED+' and earlier refuse a manifest that holds it');
 var crewNeed=need(sectionOf(crewReadme,'Install'));
 check(!!crewNeed&&!newer(crewNeed,floor),'the add-on\'s README names a Claude Code version for its install line that is later than the plugin\'s floor: '+crewNeed+' against '+floor);
 
@@ -280,6 +283,14 @@ Object.keys(files).forEach(function(rel){
   var run=sectionOf(files['plugins/combat-writing/README.md'],'Your first run'), at=['`/cw:battle draft: <your new draft>`','`/cw:battle final`','`/cw:champion shipped '].map(function(c){ return run.indexOf(c); });
   check(at[0]>0&&at[0]<at[1]&&at[1]<at[2],'plugins/combat-writing/README.md: the first run must go on to a changed draft, the final reads and shipped, in that order; found at '+at.join(', '));
   check(/Claude Code may ask before/.test(run)&&/The result comes by itself\./.test(run)&&/Closing the session stops the readers, and that round is lost/.test(run),'plugins/combat-writing/README.md: the first run must say that Claude Code may ask, that the result comes by itself, and that closing the session stops the readers');
+})();
+// S/N in plain words at its first use, before any code word of the rounds, and the reasons said to be on the board.
+(function(){
+  var prose=files['plugins/combat-writing/README.md'].replace(/```[\s\S]*?```/g,''), at=prose.indexOf('S/N');
+  check(at>0&&/^S\/N, signal to noise: how much of the draft does work/.test(prose.slice(at)),'plugins/combat-writing/README.md: the first S/N outside the code blocks must say what it is; it reads '+JSON.stringify(prose.slice(at,at+60)));
+  check(/The reasons are on the board/.test(sectionOf(prose,'Your first run')),'plugins/combat-writing/README.md: the first run must say the reasons are on the board');
+  var early=prose.slice(0,prose.indexOf('\n## Commands\n'));
+  check(!/\b(seat|crew|sn:|sfq:)\b/i.test(early.replace(/Seats line/,'')),'plugins/combat-writing/README.md: seat, crew, sn: and sfq: wait until the Commands section; found '+JSON.stringify((/[^.\n]{0,40}\b(seat|crew|sn:|sfq:)\b[^.\n]{0,20}/i.exec(early.replace(/Seats line/,''))||[''])[0]));
 })();
 // The two sections of the map the READMEs point at: the paragraph ceiling holds them too.
 var mapPage=read('docs/plugin-map.md');

@@ -68,7 +68,7 @@ check(packetLine(run,R,'seat-1','synthesis').first_round===true&&packetLine(run,
 
 // 2. The announce line and the crew packets.
 var an=node('announce.js',['--run',run,'--round',R,'--kind','crew','--to','seat-1,seat-2,seat-3']);
-check(an.status===0&&an.stdout.trim()==='Round 01, second pass: to the crew, 3 seats (seat-1 Test Model, seat-2 Model Two, seat-3 Model Three). Nothing to type now. If Claude Code asks for permission, answer it. The result comes by itself.','announce --kind crew: the second-pass line, got '+an.stdout+an.stderr);
+check(an.status===0&&an.stdout.trim()==='Round 01, second pass: to the crew, 3 seats (seat-1 Test Model, seat-2 Model Two, seat-3 Model Three)','announce --kind crew: the second-pass line, got '+an.stdout+an.stderr);
 check(logOf(run).some(function(e){return e.event==='round.announced'&&e.kind==='crew'&&e.round===R;}),'announce --kind crew: logged with kind crew');
 ['seat-1','seat-2','seat-3'].forEach(function(s){ var r=node('packet.js',['--run',run,'--round',R,'--seat',s,'--crew']); check(r.status===0&&r.stdout.trim()===path.join(dir,s+'.crew.packet.md'),s+': --crew writes the crew packet, got '+r.status+' '+r.stderr); });
 var p1=read(path.join(dir,'seat-1.crew.packet.md'));
@@ -97,11 +97,11 @@ check(c1.status===0&&/^seat-1 Test Model finished round 01-battle: OK to the cre
 var s1=JSON.parse(c1.stdout.trim().split('\n')[1]);
 check(s1.contract==='crew'&&s1.word_cap===300&&s1.word_cap_source==='packet'&&s1.sections===null,'checker: the summary reads contract crew, cap 300 from the packet, got '+JSON.stringify(s1));
 var c2=node('check-answer.js',[path.join(dir,'seat-2.crew.answer.md'),'--run',run]);
-check(c2.status===1&&/FAIL 32\d words, over the cap of 300/.test(c2.stdout)&&!/rating/i.test(c2.stdout.split('\n')[0].replace(/^seat-2 Model Two finished round 01-battle: /,'')),'checker: a second pass over its cap fails, and its rating line is no reason; got '+c2.stdout.split('\n')[0]);
+check(c2.status===1&&/the answer ran too long, so this reader is being asked again for a shorter one\n.*"reasons":\["32\d words, over the cap of 300/.test(c2.stdout)&&!/rating/i.test(c2.stdout.split('\n')[0].replace(/^seat-2 Model Two finished round 01-battle: /,'')),'checker: a second pass over its cap fails, and its rating line is no reason; got '+c2.stdout.split('\n')[0]);
 var cr=lib.checkAnswer('RATING: 8/10\nI disagree with Test Model.\n',300,'crew');
 check(cr.ok===true&&cr.rating===null,'checker: a rating line on a second pass is no error and no rating; got '+JSON.stringify(cr));
 var c3=node('check-answer.js',[path.join(dir,'seat-3.crew.answer.md'),'--run',run]);
-check(c3.status===1&&/FAIL no reply to the other seats/.test(c3.stdout),'checker: an empty second pass fails, got '+c3.stdout.split('\n')[0]);
+check(c3.status===1&&/"reasons":\["no reply to the other seats/.test(c3.stdout),'checker: an empty second pass fails, got '+c3.stdout.split('\n')[0]);
 check(lib.contractOf('seat-1.crew.answer.md')==='crew'&&lib.contractOf('seat-1.answer.md')==='rating','contractOf reads the crew file name');
 fs.writeFileSync(path.join(proj,'loose.crew.answer.md'),'I agree.\n');
 check(node('check-answer.js',[path.join(proj,'loose.crew.answer.md')]).status===0&&node('check-answer.js',[path.join(proj,'loose.crew.answer.md'),'--contract','crew']).status===0,'checker: a crew file holds without a run, by name or by --contract');
