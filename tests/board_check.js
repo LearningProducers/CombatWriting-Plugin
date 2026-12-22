@@ -183,7 +183,7 @@ check(!!f3&&/<span class="badge failed">Failed read<\/span>/.test(f3[1])&&/<bloc
 check(!!f3&&/<div class="full"><div class="read failed">[^]*?<\/div><button type="button" class="fold" aria-expanded="false">\+ The failed read \(4 words\)<\/button><\/div>/.test(f3[1]),'board: seat-3\'s failed read is on the card, the fold button under it');
 // The fold (Part 117): the toggle opens the card over the whole hand with the read at reading width.
 check(/\.hand\{position:relative;/.test(html)&&/\.frame\.open\{position:absolute;top:0;left:0;right:0;bottom:0;height:auto;min-height:0;overflow:auto;z-index:2\}/.test(html)&&/\.frame\.open \.read\{overflow:visible;max-width:76ch/.test(html)&&/querySelectorAll\("\.frame \.fold"\)/.test(html)&&/classList\.toggle\("open",open\)/.test(html)&&/setAttribute\("aria-expanded",open\?"true":"false"\)/.test(html),'board: the fold button must open the card over the hand (the class, the CSS and the toggle)');
-// The final round takes the cards (card 625, the outside walk of babb54d: the cards still showed the round before, the
+// The final round takes the cards (card 625, the simulated walk of an earlier commit: the cards still showed the round before, the
 // reasons lay in closed folds under a tab). Each card: the final round's numbers, the seat's own first sentence, of the
 // red-flag read when it found one, both reads in full, and no number of an earlier round.
 var g1=/<figure class="frame critique co-anthropic" data-seat="seat-1">([\s\S]*?)<\/figure>/.exec(html);
