@@ -439,7 +439,7 @@ What is built.
 
 Owed: the CLAUDE.md sentence that says the forming line's ", rerate" shows a misread draft; the word is now ", rate".
 
-Status: built on 2026-12-21, not pushed.
+Status: built on 2026-12-21, in draft pull request 299.
 
 ## Part 185 — the method, step by step (cw 0.9.50, combat-writing-crew 0.5.38)
 
@@ -457,7 +457,7 @@ Owed: one clause of the CLAUDE.md line on the run folder, which says a seat the 
 
 Not run: a live session, a real model, the screen's tests.
 
-Status: built on 2026-12-21, not pushed.
+Status: built on 2026-12-21, in draft pull request 299.
 
 ## Part 186 — a slow pattern, logged paths, a leak and an empty brief (cw 0.9.50, combat-writing-crew 0.5.38)
 
@@ -471,7 +471,7 @@ What is built.
 
 Not run: anything on Windows. The pages still say it is not tested. A run made on Windows by an earlier version keeps its old lines, which still match nothing.
 
-Status: built on 2026-12-21, not pushed.
+Status: built on 2026-12-21, in draft pull request 299.
 
 ## Part 187 — the eval graders, before their last run (cw 0.9.50, combat-writing-crew 0.5.38)
 
@@ -487,7 +487,7 @@ Measured on Claude Code 2.1.354: `arm` takes `with-only` or `both` and refuses a
 
 Not measured: how the runner scores a case whose every check is `with-only`; the new graders on a real run; whether a judge reads the reworded date check as meant.
 
-Status: built on 2026-12-21, not pushed.
+Status: built on 2026-12-21, in draft pull request 299.
 
 ## Part 188 — the live proofs go red for what they prove (cw 0.9.50, combat-writing-crew 0.5.38)
 
@@ -527,7 +527,7 @@ Owed: a clause in CLAUDE.md, where the line on seat names says the measured mode
 
 Not run: a live session, a real model, the screen's tests.
 
-Status: built on 2026-12-21, not pushed.
+Status: built on 2026-12-21, in draft pull request 299.
 
 ## Part 190 — the result hook answers the plugin's own scripts alone (cw 0.9.50, combat-writing-crew 0.5.38)
 
@@ -547,7 +547,7 @@ What plain text gives up is KL-command in `docs/known-limits.md`. The skills wri
 
 Not run: a live session.
 
-Status: built on 2026-12-21, not pushed.
+Status: built on 2026-12-21, in draft pull request 299.
 
 ## Part 191 — the result comes from the run, never from the shell (cw 0.9.50, combat-writing-crew 0.5.38)
 
@@ -563,7 +563,7 @@ What is left: KL-command in `docs/known-limits.md`.
 
 Not run: a live session, so the live proofs' record is of the hook before this part.
 
-Status: built on 2026-12-22, not pushed.
+Status: built on 2026-12-22, in draft pull request 299.
 
 ## Part 192 — the record says who wrote, read and was asked what (cw 0.9.50, combat-writing-crew 0.5.38)
 
@@ -575,11 +575,11 @@ What is built. `packet.js` holds every round to its first packet's draft and ref
 
 Decided. An answer the log cannot tie to a start is nobody's: no earlier number is shown beside it. Both seats stay when they are one model.
 
-What is left. A restart whose host skips a write of identical words reads as one that wrote nothing. A log from before `unchanged` cannot tell two starts with the same words, and keeps the first. A prompt corrected for one seat alone before any answer is named on that seat, not stopped.
+What is left. A restart whose host skips a write of identical words reads as one that wrote nothing. A log from before `unchanged` cannot tell two starts with the same words, and keeps the first. A prompt corrected for one seat alone before any answer is named on that seat, not stopped. `docs/known-limits.md` names the first two (KL-writer) and `rerate` at the end of a prompt (KL-rerate).
 
 `tests/attribution_check.js`, `packet_check.js`, `rate_word_check.js`, `rating_contract_check.js` and `record_check.js` hold it.
 
-Status: built on 2026-12-22, not pushed.
+Status: built on 2026-12-22, in draft pull request 299.
 
 ## Part 193 — no draft goes to an outside company without a yes (cw 0.9.50, combat-writing-crew 0.5.38)
 
@@ -597,4 +597,4 @@ Measured on Claude Code 2.1.355: a session with `claude -p` declares the form di
 
 Not run: the dialog on a real screen; a real provider.
 
-Status: built on 2026-12-22, not pushed.
+Status: built on 2026-12-22, in draft pull request 299.

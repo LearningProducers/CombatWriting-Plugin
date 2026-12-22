@@ -92,6 +92,22 @@ A seat's recorded name and the model measured at its start are compared by whole
 
 Held by: `tests/attribution_check.js`
 
+### Who wrote an answer is read from the log
+
+Id: KL-writer
+
+An answer belongs to the start that wrote it, read from the log and from the instant the file was last written. Where the log cannot settle on one model, the answer is credited to none, and no earlier number stands beside the seat's next one. A second start whose host skips the write because the words are the same reads as a start that wrote nothing. An older log, whose checks carry no such instant, cannot tell two starts that gave the same words, and there the first is named.
+
+Held by: `tests/attribution_check.js`
+
+### `rerate` at the end of a prompt is text
+
+Id: KL-rerate
+
+In battle, `rerate` asks for a rating only before the round's word: `rerate n: rewrite the close`. At the end, `n: rewrite the close, rerate`, it is part of the text sent to the seats, no rating is asked and no line says so. The forming line ends ", rerate" when a rating is asked, before any seat starts.
+
+Held by: `tests/rate_word_check.js`
+
 ### The result hook reads a command as plain text
 
 Id: KL-command

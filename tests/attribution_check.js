@@ -232,6 +232,9 @@ check(answer(x2,R1,'seat-2',LONG).indexOf(G)>0&&record(x2).indexOf('*'+G+'*')>0,
 var y=newRun(); packet(y,RF,'seat-2',['--final','redflag']); start(y,RF,'seat-2.redflag','beta','beta'); answer(y,RF,'seat-2.redflag','NO RED FLAGS\n'); start(y,RF,'seat-2.redflag','gamma','beta');
 check(answer(y,RF,'seat-2.redflag','NO RED FLAGS\n').indexOf(G)>0,'two starts with the same words: the second check names the second start');
 check(recheck(y,RF,'seat-2.redflag').indexOf(G)>0&&board(y).indexOf(lib.escapeHtml(G))>0,'two starts with the same words: so does a check of the same file again, and the board');
+// A log from before the write's instant was logged cannot tell the two starts: the first is named, as it was then.
+var yf=path.join(y,'log.jsonl'); fs.writeFileSync(yf,logOf(y).map(function(e){ delete e.unchanged; delete e.answer_mtime; return JSON.stringify(e)+'\n'; }).join(''));
+check(lib.measuredFor(y,RF,second(y),'seat-2.redflag.answer.md').models.join()==='beta','KL-writer: an older log, two starts with the same words: the first is named');
 var z=newRun(); packet(z,R1,'seat-2'); start(z,R1,'seat-2','beta','beta'); answer(z,R1,'seat-2',LONG); start(z,R1,'seat-2','a name that is no id','beta');
 check(answer(z,R1,'seat-2','A short answer.\n').indexOf(none('seat-2'))>0,'a replacement no model was reported for: the answer is not the first model\'s, and the line says it is not known');
 

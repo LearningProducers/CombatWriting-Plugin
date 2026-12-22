@@ -197,6 +197,7 @@ check(typeof ownWords==='string'&&/"/.test(ownWords),'skills/sparring: the seat\
 // 3. Battle's `rerate` (the outside rating of 23bf809): read only among battle's option words, as sparring reads `rate`.
 ['rerate','RERATE','rerate sn: tighten the close','final rerate','rerate\nsn: tighten the close','rerate seat-2: the close'].forEach(function(t){ check(lib.rerateAsked(t)===true,'rerateAsked: '+JSON.stringify(t)+' asks for a rating'); });
 ['sn: please rerate the close','n: do not rerate','Hi Dana, we rerate vendors yearly.','rerate the close please','fq: rerate?','rate'].forEach(function(t){ check(lib.rerateAsked(t)===false,'rerateAsked: '+JSON.stringify(t)+' asks for no rating'); });
+check(lib.rerateAsked('n: rewrite the close, rerate')===false&&lib.rerateAsked('rerate n: rewrite the close')===true,'KL-rerate: `rerate` counts before the round\'s word and is text at the end of the prompt');
 // A seat's short name opens a seat line as its id does, in both stages, when the seats are handed over; and the line
 // printed after every round tells the person to put the word where code reads it.
 (function(){
