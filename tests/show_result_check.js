@@ -304,7 +304,7 @@ var P1=packetM('01-sparring','seat-1'), A1=answerM('01-sparring','seat-1'), P2=p
 mute('measured: seat-1 started in the background, no model passed',call(startIn(P1,A1,'test-id-1')),1);
 var l1=measuredM()[0]||{};
 check(l1.seat==='seat-1'&&l1.round==='01-sparring'&&l1.model==='test-id-1'&&l1.passed===null&&l1.at==='start'&&l1.by==='hook'&&typeof l1.ts==='string'&&!isNaN(new Date(l1.ts)),'measured: the line names the seat, the round, the model the host resolved, that none was passed, that it was read at the start, and the hook; got '+JSON.stringify(l1));
-check(Object.keys(l1).sort().join(',')==='at,by,event,model,passed,round,seat,ts','measured: the line carries the listed keys alone (no session, no list of ids, no text), got '+Object.keys(l1).sort().join(','));
+check(Object.keys(l1).sort().join(',')==='at,by,event,model,passed,read,round,seat,ts','measured: the line carries the listed keys alone (no session, no list of ids, no text), got '+Object.keys(l1).sort().join(','));
 // The same start again: nothing is written twice.
 mute('measured: the same start a second time',call(startIn(P1,A1,'test-id-1')),1);
 // seat-2, a foreground start with a model passed: the reply the host hands back is never kept.

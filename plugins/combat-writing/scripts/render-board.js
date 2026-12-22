@@ -268,7 +268,9 @@ html.push('<main class="board'+(tableRounds.length?'':' norounds')+'">');
 html.push('<header class="strip"><div class="row"><div class="left"><p class="motto kicker">Reading is Peace. Writing is War.</p><h1>Combat Writing board — '+esc(path.basename(runDir))+'</h1></div><div class="right"><div class="tabs" role="tablist" aria-label="The board"><button type="button" role="tab" class="tab" id="tab-draft" aria-selected="true" aria-controls="panel-draft">Draft</button><button type="button" role="tab" class="tab" id="tab-scoreboard" aria-selected="false" aria-controls="panel-scoreboard">Scoreboard</button><button type="button" role="tab" class="tab" id="tab-details" aria-selected="false" aria-controls="panel-details">Run details</button></div><button type="button" id="theme" aria-label="Switch light and dark">Light / dark</button></div></div>');
 if(lastShip)html.push('<p class="round shipped"><b>Shipped</b> · '+esc(lib.shippedLine(lastShip).replace(/^Shipped /,''))+(lastShip.url?' · '+esc(lib.stripScheme(lastShip.url)):'')+' · '+nResults+' result'+(nResults===1?'':'s')+' · '+nInsights+' insight'+(nInsights===1?'':'s')+'</p>');
 // A fresh reader on a model other than the session's own, in the strip, seen with nothing opened (issue 189).
-var modelsLine=lib.modelsLine(seats,log);
+var modelsLine=lib.modelsLine(seats,log,runDir);
+// The measured model beside a label (lib.startNote), or nothing.
+function startNote(round,seat,file,cls){ var n=lib.startNote(runDir,round,seat,file,log); return n?'<p class="'+cls+'">'+esc(n)+'</p>':''; }
 if(modelsLine)html.push('<p class="round models"><b>Models</b> · '+esc(modelsLine)+'</p>');
 html.push('<div class="context">'+(hasBrief?'<p><b>Brief.</b> '+esc(condense(lib.readText(path.join(runDir,'brief.md')),BRIEF_CAP))+'</p>':'')+(readerText!==null?'<p><b>Reader.</b> '+esc(condense(readerText,READER_CAP))+'</p>':'')+(!hasBrief&&readerText===null?'<p>No brief and no reader on this run.</p>':'')+'<p class="under">Measured facts, the full brief and the record are under Run details.</p></div>');
 html.push('</header>');
@@ -343,7 +345,7 @@ if(rounds.length){
         var f=finalCell(s,r);
         f.forEach(function(x){
           if(x.missing)return;
-          html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,r,s,s.id+'.'+x.c+'.answer.md',log)))+' · '+esc(r)+' · '+(x.c==='sn'?'S/N read':'red-flag read')+' ('+x.words+' words)</summary><div class="read">'+read(x.answer)+'</div></details>');
+          html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,r,s,s.id+'.'+x.c+'.answer.md',log)))+' · '+esc(r)+' · '+(x.c==='sn'?'S/N read':'red-flag read')+' ('+x.words+' words)</summary><div class="read">'+startNote(r,s,s.id+'.'+x.c+'.answer.md','mismatch')+read(x.answer)+'</div></details>');
         });
       });
     });
@@ -410,7 +412,7 @@ if(tableRounds.length){
       var only=lib.crewPassOf(runDir,t.round,s.id,log);
       if(only){
         quote='No first-pass answer this round; nothing stands in for it. The seat\'s second pass is under the fold.';
-        fold='<div class="full"><div class="read"><p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(only.text)+'</div><button type="button" class="fold" aria-expanded="false">+ The second pass ('+only.words+' words)</button></div>';
+        fold='<div class="full"><div class="read"><p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(only.text)+'</div><button type="button" class="fold" aria-expanded="false">+ The second pass ('+only.words+' words)</button></div>';
       }
     }
     else if(c.kind==='failed'){
@@ -418,7 +420,7 @@ if(tableRounds.length){
       quote='Failed read: '+c.reasons[0]+'.';
       // The failed read in full, and the seat's sound second pass under it when it gave one.
       var after=lib.crewPassOf(runDir,t.round,s.id,log);
-      fold='<div class="full"><div class="read failed">'+read(c.answer)+(after?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(after.text):'')+'</div><button type="button" class="fold" aria-expanded="false">+ The failed read ('+c.words+' words'+(after?', then '+after.words+' to the crew':'')+')</button></div>';
+      fold='<div class="full"><div class="read failed">'+read(c.answer)+(after?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(after.text):'')+'</div><button type="button" class="fold" aria-expanded="false">+ The failed read ('+c.words+' words'+(after?', then '+after.words+' to the crew':'')+')</button></div>';
     }else{
       badge=c.kind==='critique'
         ?'<span class="badge critique">'+(c.rewrite?(c.copy?'Rewrite · a copy of '+esc(c.copy.model)+'\'s':'Rewrite'):'Critique')+(c.mark&&!c.copy?'<span class="mark">'+esc(c.mark)+'</span>':c.mark&&c.copy&&c.mark!==lib.copyMark(c.copy)?'<span class="mark">'+esc(c.mark.replace(lib.copyMark(c.copy),'').replace(/^ · | · $/g,''))+'</span>':'')+'</span>'
@@ -428,7 +430,7 @@ if(tableRounds.length){
       quote=lib.verdictFrame(c.answer,c.contract);
       // The second pass of a first round (issue 88): under the read.
       var crew=t?lib.crewPassOf(runDir,t.round,s.id,log):null;
-      var crewHtml=crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(crew.text):'';
+      var crewHtml=crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(crew.text):'';
       // The rewrite (issue 103): the whole of it on the card, before the read; the quote above is its opening.
       fold=(c.rewrite?'<div class="read rewrite"><p class="meta">The rewrite, in full:</p>'+read(c.rewrite)+'</div>':'')
         +'<div class="full"><div class="read">'+read(cardText(c.answer,!!c.rewrite))+crewHtml+'</div><button type="button" class="fold" aria-expanded="false">+ The full '+(c.kind==='critique'?'critique':'read')+' ('+c.words+' words'+(crew?', then '+crew.words+' to the crew':'')+')</button></div>';
@@ -436,7 +438,7 @@ if(tableRounds.length){
     var finalLine='';
     if(finalRounds.length){ var f=finalCell(s,finalRounds[finalRounds.length-1]); finalLine='<p class="final">'+esc(finalRounds[finalRounds.length-1])+': '+esc(finalText(f))+'</p>'; }
     var note=t?seatNote(t.round,s.id):null;
-    html.push('<figure class="frame '+esc(kind)+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'">'+ix+'<span class="suit">'+esc(s.company)+'</span>'+badge+'<blockquote>'+esc(quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(t?lib.seatAt(runDir,t.round,s,null,log):s))+(t?' <span class="seat">· round '+esc(t.round)+'</span>':'')+(note?' <span class="note-line">· your note: “'+esc(note)+'”</span>':'')+'</figcaption>'+(t&&lib.startMismatch(lib.seatAt(runDir,t.round,s,null,log),t.round,log)?'<p class="final mismatch">'+esc(lib.startMismatch(lib.seatAt(runDir,t.round,s,null,log),t.round,log))+'</p>':'')+whyLine+finalLine+fold+'</figure>');
+    html.push('<figure class="frame '+esc(kind)+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'">'+ix+'<span class="suit">'+esc(s.company)+'</span>'+badge+'<blockquote>'+esc(quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(t?lib.seatAt(runDir,t.round,s,null,log):s))+(t?' <span class="seat">· round '+esc(t.round)+'</span>':'')+(note?' <span class="note-line">· your note: “'+esc(note)+'”</span>':'')+'</figcaption>'+(c&&c.kind!=='missing'?startNote(t.round,s,s.id+'.answer.md','final mismatch'):'')+whyLine+finalLine+fold+'</figure>');
   });
   html.push('</section>');
 }

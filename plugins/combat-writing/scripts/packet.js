@@ -346,12 +346,15 @@ if(shares){
   out.push(crewPass?'## The other seats\' answers (this round, first pass)':'## The other seats\' answers (round '+prev+')');
   // Each answer stands in its own fence; a second pass stands in its own under a line saying so (lib.crewPassLine),
   // outside every fence, naming the model that wrote it when that is another.
-  function passage(seatId,pass,text,by){
+  function passage(o,pass,text,by){
     if(pass==='crew'){ out.push(lib.crewPassLine(by)); out.push(''); }
+    startNote(o,o.seat.id+(pass==='crew'?'.crew':'')+'.answer.md');
     out.push(lib.fenceLine(lib.FENCES.answer,'BEGIN',mark));
     out.push(text.trimEnd());
     out.push(lib.fenceLine(lib.FENCES.answer,'END',mark));
   }
+  // The measured model beside the label (lib.startNote), outside every fence; the label is what the seats quote.
+  function startNote(o,file){ var n=lib.startNote(runDir,o.round,o.seat,file,builtLog); if(n){ out.push('*'+n+'*'); out.push(''); } }
   function olderLine(o){ if(o.round!==prev){ out.push(lib.olderAnswerLine(prev,o.round,draftOf(o.round))); out.push(''); } }
   carried.forEach(function(o){
     out.push('');
@@ -362,11 +365,11 @@ if(shares){
     // A second-pass packet carries first passes alone; every other packet carries the second pass under the
     // answer, named by the model that wrote it when that is another (a fallback between the two passes).
     var second=!!o.crew_pass;
-    passage(o.seat.id,'answer',second?o.answer_text:o.text,null);
+    passage(o,'answer',second?o.answer_text:o.text,null);
     if(second){
       var wroteCrew=lib.seatAt(runDir,o.round,o.seat,o.seat.id+'.crew.answer.md',builtLog);
       out.push('');
-      passage(o.seat.id,'crew',o.crew_pass,(wroteCrew.model||lib.MODEL_UNREPORTED)!==(wrote.model||lib.MODEL_UNREPORTED)?wroteCrew:null);
+      passage(o,'crew',o.crew_pass,(wroteCrew.model||lib.MODEL_UNREPORTED)!==(wrote.model||lib.MODEL_UNREPORTED)?wroteCrew:null);
     }
   });
   missing.forEach(function(o){
@@ -377,7 +380,7 @@ if(shares){
       olderLine(o);
       out.push(lib.crewOnlyLine(o.round,!!o.failed));
       out.push('');
-      passage(o.seat.id,'crew',secondOnly[o.seat.id].text,null);
+      passage(o,'crew',secondOnly[o.seat.id].text,null);
       return;
     }
     out.push('### '+lib.seatLabel(lib.seatAt(runDir,o.round,o.seat,null,builtLog))+' — '+(o.failed?'failed read':o.notAsked?'not asked':'missing'));

@@ -1020,7 +1020,10 @@ function sessionModelOf(log){
 // no transcript is read for it and it carries no session id. A line with no such mark was
 // written by an earlier version of the hook from the seat's own transcript: the id on its
 // replies, the choice passed and the session's own id; a run's log keeps such lines and they
-// are read as they were. The latest line per seat per round, as {seat: {round: line}}. A seat's
+// are read as they were. Every such line, in round order and, inside a round, in the order the
+// starts were logged: one read has one measurement, and a line names its read (`read`, one of
+// READS: a seat's answer, its second pass, or a final round's S/N or red-flag read). A line from
+// before reads were named names none, and no read is guessed for it. A seat's
 // record, its label and its seat key are never rewritten from it: the seats quote each other by
 // the labels their packets carry, and a label that changed between rounds would break that
 // attribution. The measured id is shown beside the label instead.
@@ -1032,11 +1035,16 @@ function sessionModelOf(log){
 // a list of ids on a line that is anything else is read as not there.
 var MODEL_ID_RE=/^[A-Za-z0-9._\/:\[\]-]{1,120}$/;
 function isModelId(v){ return typeof v==='string'&&MODEL_ID_RE.test(v); }
+var READS=['answer','crew','sn','redflag'];
+var READ_WORDS={crew:'second pass',sn:'S/N read',redflag:'red-flag read'};
+// Which read an answer file holds, by its own name.
+function readOf(answerFile){ var m=/\.(sn|redflag|crew)\.answer\.md$/.exec(String(answerFile||'')); return m?m[1]:'answer'; }
 function seatModels(log){
-  var out={};
-  (log||[]).forEach(function(e){ if(e&&e.event==='seat.model'&&typeof e.seat==='string'&&/^seat-\d+$/.test(e.seat)&&typeof e.round==='string'&&/^\d\d-[a-z][a-z0-9-]*$/.test(e.round)&&isModelId(e.model))(out[e.seat]=out[e.seat]||{})[e.round]=e; });
-  return out;
+  return (log||[]).map(function(e,i){ return {e:e,i:i}; }).filter(function(x){ var e=x.e; return !!e&&e.event==='seat.model'&&typeof e.seat==='string'&&/^seat-\d+$/.test(e.seat)&&typeof e.round==='string'&&/^\d\d-[a-z][a-z0-9-]*$/.test(e.round)&&isModelId(e.model); })
+    .sort(function(a,b){ return a.e.round<b.e.round?-1:a.e.round>b.e.round?1:a.i-b.i; }).map(function(x){ return x.e; });
 }
+// The words a measured line's read adds to its round: none for a seat's answer or a line that names no read.
+function readWords(e){ return READ_WORDS[e.read]||''; }
 // The latest round the log names, by the round folders' own order (nn-kind sorts as text).
 function latestRoundOf(log){
   var latest=null;
@@ -1048,23 +1056,22 @@ function latestRoundOf(log){
 // the recorded names, as before). session is the session's measured id from the newest such
 // line that carries one, or null: a line read at a reader's start carries none, so the first
 // sentence of the Models line is then the records'; latest is each fresh reader's newest measured line
-// in any round; changes is, per fresh reader, the newest round whose measured id differs from
-// its measured id in the measured round before.
+// in any round; changes is, per fresh reader, the newest measured line whose id differs from the
+// id on the measured line before it, the reads of one round taken one by one.
 function measuredModels(seats,log){
-  var by=seatModels(log), round=latestRoundOf(log);
-  var fresh=(seats||[]).filter(function(s){ return !s.provider; });
-  if(!round||!fresh.some(function(s){ return by[s.id]&&by[s.id][round]; }))return null;
-  var ids={}; fresh.forEach(function(s){ ids[s.id]=true; });
-  var session=null;
-  (log||[]).forEach(function(e){ if(e&&e.event==='seat.model'&&e.round===round&&ids[e.seat]&&by[e.seat]&&by[e.seat][round]===e&&isModelId(e.session))session=e.session; });
+  var lines=seatModels(log), round=latestRoundOf(log);
+  var fresh=(seats||[]).filter(isFreshReader), ids={}; fresh.forEach(function(s){ ids[s.id]=true; });
+  var here=lines.filter(function(e){ return ids[e.seat]&&e.round===round; });
+  if(!round||!here.length)return null;
+  var session=null; here.forEach(function(e){ if(isModelId(e.session))session=e.session; });
   var latest={}, changes=[];
   fresh.forEach(function(s){
-    var rounds=Object.keys(by[s.id]||{}).sort();
-    if(!rounds.length)return;
-    latest[s.id]=by[s.id][rounds[rounds.length-1]];
-    for(var i=rounds.length-1;i>0;i--){
-      var now=by[s.id][rounds[i]], before=by[s.id][rounds[i-1]];
-      if(now.model!==before.model){ changes.push({seat:s.id,round:rounds[i],model:now.model,before:before.model,ts:now.ts||null,verb:measuredVerb(now),beforeVerb:measuredVerb(before)}); break; }
+    var own=lines.filter(function(e){ return e.seat===s.id; });
+    if(!own.length)return;
+    latest[s.id]=own[own.length-1];
+    for(var i=own.length-1;i>0;i--){
+      var now=own[i], before=own[i-1];
+      if(now.model!==before.model){ changes.push({seat:s.id,round:now.round,beforeRound:before.round,read:readWords(now),model:now.model,before:before.model,ts:now.ts||null,verb:measuredVerb(now),beforeVerb:measuredVerb(before)}); break; }
     }
   });
   return {round:round,session:session,latest:latest,changes:changes};
@@ -1075,48 +1082,127 @@ function measuredVerb(e){ return e&&e.at==='start'?'started on':'answered on'; }
 // One change in words: "seat-1 started on <id> from round <round> (<YYYY-MM-DD HH:MM UTC>), where it started on <earlier id> before.",
 // each id said in its own line's word. A time that is no date is left out, as fallbackWords leaves it out: the sentence is said without it.
 function modelChangeWords(c){
-  return c.seat+' '+(c.verb||'answered on')+' '+c.model+' from round '+c.round+(c.ts&&!isNaN(new Date(c.ts))?' ('+whenUtc(c.ts)+')':'')+', where it '+(c.beforeVerb||'answered on')+' '+c.before+' before.';
+  return c.seat+' '+(c.verb||'answered on')+' '+c.model+' from round '+c.round+(c.read?', '+c.read:'')+(c.ts&&!isNaN(new Date(c.ts))?' ('+whenUtc(c.ts)+')':'')+', where it '+(c.beforeVerb||'answered on')+' '+c.before+' before.';
 }
-// THE MEASURED MISMATCH: one line beside a fresh reader's rating and answer in a round, on the record and the
-// board, when the model the host resolved at that reader's start (the round's seat.model line read at the start)
-// is not the model the seat is shown under (seat, as seatAt gives it). The two are compared by their letters and
-// digits alone, case aside, a bracketed tail of the id (a context size) dropped, and one ending with the other
-// counts as the same, so a recorded display name ("Name 5.5") agrees with its id ("maker-name-5-5"). It names the
-// three: the model recorded (intended), the choice passed at the start, and the model the host resolved. Null when
-// nothing was measured at the start for that seat and round, or the two agree.
-function modelKey(v){ return String(v||'').replace(/\[[^\]]*\]\s*$/,'').toLowerCase().replace(/[^a-z0-9]+/g,''); }
-function startMismatch(seat,round,log){
-  if(!seat||seat.provider)return null;
-  var e=(seatModels(log)[seat.id]||{})[round];
-  if(!e||e.at!=='start'||!isModelId(e.model))return null;
-  var shown=modelKey(seat.model), got=modelKey(e.model);
-  if(shown&&got&&(shown===got||got.slice(-shown.length)===shown||shown.slice(-got.length)===got))return null;
-  var was=!seat.model||seat.model===MODEL_UNREPORTED?'; the run recorded no model name for it':', not '+seat.model+' as recorded';
-  return 'Measured at its start: '+seat.id+' started on '+e.model+was+'; '
-    +(isModelId(e.passed)?'passed at start: '+e.passed:'none passed at start')+'.';
+// THE MEASURED MODEL BESIDE THE LABEL. One function answers for one read (measuredFor), and every surface that shows
+// a fresh reader's label beside an answer takes its words from it: the checker's line, the Models line, the record,
+// the board and the packet that carries the answer. The label itself is the recorded name and is never rewritten.
+//
+// The start that gave a read is found between two checks: the starts its line names it for since the check before the
+// one that binds the answer on disk. A start after that check did not write it; a start before an earlier check, or
+// before a fallback to another model, was answered for there, when another start follows. `state` is
+//   agrees   the model started on is the label's;
+//   differs  it is another;
+//   unsaid   more than one model stands there, or a line names no read: which start gave this answer is not known,
+//            so the models are named and none is chosen;
+//   none     nothing was measured for this read, in a run where another start was.
+// Null for an outside seat, named by its own provider's API, for a round measured from transcripts alone, which the
+// Models line and the measured lines speak for, and for a run that holds no measured start at all, which the Models
+// line says once (UNREPORTED_NOTE).
+//
+// Two names are the same when one stands whole in the other, word by word and number by number, in order and with
+// nothing between: a host's agent tool takes a short name ("name") for the model whose id is "maker-name-5-6", and a
+// display name ("Name 5.6 (1M context)") is that id's too. Letters inside a word never count, and a number is read
+// whole: "Name 5" is not "maker-name-5-6". Dropped first: a bracketed tail (a context size) and a date at the end.
+var NAME_READ=300; // characters of a name compared: a model id is 120 at the most
+function modelWords(v){
+  var t=String(v||'').toLowerCase().slice(0,NAME_READ).trim(), at;
+  while((/\]$/.test(t)&&(at=t.lastIndexOf('['))>=0)||(/\)$/.test(t)&&(at=t.lastIndexOf('('))>=0))t=t.slice(0,at).trim();
+  var w=t.match(/[a-z]+|\d+/g)||[];
+  return w.length>1&&/^20\d{6}$/.test(w[w.length-1])?w.slice(0,-1):w;
 }
-// The measured lines for the record and the board's Run details: one per fresh reader per round
-// with a measured model, in round order. A line read at the reader's start: the id it started
+function holdsWords(long,short){
+  var numbered=short.some(function(x){ return /^\d/.test(x); });
+  for(var i=0;short.length&&i+short.length<=long.length;i++){
+    if(short.every(function(x,k){ return long[i+k]===x; })&&!(numbered&&/^\d{1,2}$/.test(long[i+short.length]||'')))return true;
+  }
+  return false;
+}
+// The recorded name may be shorter than the id. An id shorter than the recorded name holds no version the name could be
+// checked by, unless the name ends with it.
+function sameModel(shown,got){ var a=modelWords(shown), b=modelWords(got); return holdsWords(b,a)||(b.length>0&&a.slice(-b.length).join(' ')===b.join(' '))||(b.length>1&&/^\d/.test(b[b.length-1])&&holdsWords(a,b)); }
+function measuredFor(runDir,round,seat,answerFile,log){
+  if(!seat||!isFreshReader(seat))return null;
+  log=log||readLog(runDir);
+  if(!seatModels(log).length)return null;
+  var file=answerFile||seat.id+'.answer.md', read=readOf(file), rel='rounds/'+round+'/'+path.basename(file), shown=seatAt(runDir,round,seat,file,log).model;
+  var before=log.slice(0,answerCheckedAt(runDir,round,seat.id,file,log,0));
+  var lines=seatModels(before).filter(function(e){ return e.seat===seat.id&&e.round===round; });
+  var out={seat:seat.id,round:round,read:read,shown:!shown||shown===MODEL_UNREPORTED?null:shown,models:[],passed:null,state:'none'};
+  var starts=[], closed=false;
+  before.forEach(function(e){
+    if(lines.indexOf(e)>=0&&e.read===read){ if(closed)starts=[]; closed=false; starts.push(e); }
+    else if(e.round===round&&e.seat===seat.id&&e.event==='answer.checked'&&e.file===rel)closed=true;
+    else if(e.event==='seat.fallback'&&e.seat===seat.id&&(e.round==null||e.round===round))closed=true;
+  });
+  var unnamed=lines.filter(function(e){ return READS.indexOf(e.read)<0; }), named=starts.length>0;
+  if(!named){
+    if(!unnamed.length)return out;
+    starts=unnamed.filter(function(e){ return e.at==='start'; }); if(!starts.length)return null;
+  }
+  starts.forEach(function(e){ if(!out.models.some(function(m){ return modelWords(m).join(' ')===modelWords(e.model).join(' '); }))out.models.push(e.model); });
+  var last=starts[starts.length-1]; if(named&&isModelId(last.passed))out.passed=last.passed;
+  return Object.assign(out,{state:out.models.every(function(m){ return sameModel(out.shown,m); })?'agrees':named&&out.models.length===1?'differs':'unsaid'});
+}
+function startedWords(m){ return m.seat+' started on '+m.models.join(' and on '); }
+function differsWords(m){ return startedWords(m)+(m.shown?', not '+m.shown+' as recorded':'; the run recorded no model name for it'); }
+// One read's sentence, for the line beside its label, opening on one word in every state. Null when the label's model
+// is the one measured.
+function startNote(runDir,round,seat,answerFile,log){
+  var m=measuredFor(runDir,round,seat,answerFile,log); if(!m||m.state==='agrees')return null;
+  var stands=m.shown?' is not known, and '+m.shown+' is the name as recorded.':' is not known, and the run recorded no model name for it.';
+  if(m.state==='differs')return 'Measured at its start: '+differsWords(m)+'; '+(m.passed?'passed at start: '+m.passed:'none passed at start')+'.';
+  if(m.state==='unsaid')return 'Measured in this round: '+startedWords(m)+'; which start gave this answer'+stands;
+  return 'Measured at its start: nothing; which model '+m.seat+' started on'+stands;
+}
+// The run's reads in the same words, for the Models line, which stays one line however long the run: each distinct
+// thing said once with the reads it is true of, a count in their place when more than three reads share a state, and
+// three things of a state at the most. A run that holds an answer and no measured start says that once, and nothing else.
+var UNREPORTED_NOTE='This host did not report which model each seat started on; the names are as recorded.';
+var NOTE_READS=3;
+function startNotes(runDir,seats,log){
+  var groups={differs:[],unsaid:[],none:[]}, answers=0, measured=seatModels(log).length>0;
+  listRounds(runDir).forEach(function(round){
+    (seats||[]).filter(isFreshReader).forEach(function(seat){
+      (isFinalRound(round)?['sn','redflag']:['answer','crew']).forEach(function(read){
+        var file=seat.id+(read==='answer'?'':'.'+read)+'.answer.md';
+        if(!fs.existsSync(path.join(runDir,'rounds',round,file))||!fileAsked(runDir,round,file,log))return;
+        answers++; if(!measured)return;
+        var m=measuredFor(runDir,round,seat,file,log); if(!m||m.state==='agrees')return;
+        var words=m.state==='differs'?differsWords(m):m.state==='unsaid'?startedWords(m):m.seat, list=groups[m.state];
+        var one=list.filter(function(g){ return g.words===words; })[0]; if(!one)list.push(one={words:words,reads:[]});
+        one.reads.push(round+(READ_WORDS[read]?' '+READ_WORDS[read]:''));
+      });
+    });
+  });
+  if(!measured)return answers?[UNREPORTED_NOTE]:[];
+  return [['differs','Measured at the start: '],['unsaid','Which start gave which read, the log does not say: '],['none','Not measured at the start: ']].filter(function(k){ return groups[k[0]].length; })
+    .map(function(k){
+      var list=groups[k[0]], many=list.reduce(function(n,g){ return n+g.reads.length; },0)>NOTE_READS, more=list.length-NOTE_READS;
+      return k[1]+list.slice(0,NOTE_READS).map(function(g){ return g.words+' ('+(many?g.reads.length+(g.reads.length===1?' read':' reads'):g.reads.join(', '))+')'; }).join('; ')
+        +(more>0?'; and '+more+' more':'')+(many?'; record.md says it at each read':'')+'.';
+    });
+}
+// The measured lines for the record and the board's Run details: one per measured start of a
+// fresh reader, in round order and then by seat, naming its read when it is not the round's answer. A line read at the reader's start: the id it started
 // on, the model choice passed or that none was, and that it is the model the host resolved,
 // handed to the hook with the start call. An older line, read from a transcript: the id that
 // answered (and every id its replies carry, in order, when more than one), the choice passed,
 // the session's own id, and where it was read from (and that it was the end of a long
 // transcript, when the read was partial). Empty when nothing was measured.
 var MEASURED_HEADING='Models measured';
-var MEASURED_NOTE='A seat\'s label is the name the run recorded, the host\'s word; the model beside it is measured, one line per fresh reader per round, each saying where it was read.';
+var MEASURED_NOTE='A seat\'s label is the name the run recorded, the host\'s word; the model beside it is measured, one line per start of a fresh reader, each saying where it was read.';
 var MEASURED_SOURCE='read from the seat\'s own transcript';
 var MEASURED_SOURCE_START='the model the host resolved when it started the reader, handed to the plugin\'s hook with the start call';
 function measuredLines(seats,log){
-  var by=seatModels(log), out=[];
-  (seats||[]).filter(function(s){ return !s.provider&&by[s.id]; }).forEach(function(s){
-    Object.keys(by[s.id]).forEach(function(r){ out.push(by[s.id][r]); });
-  });
-  out.sort(function(a,b){ return a.round<b.round?-1:a.round>b.round?1:0; });
+  var ids={}; (seats||[]).filter(isFreshReader).forEach(function(s){ ids[s.id]=true; });
+  var out=seatModels(log).filter(function(e){ return ids[e.seat]; }).map(function(e,i){ return {e:e,i:i}; })
+    .sort(function(a,b){ return a.e.round<b.e.round?-1:a.e.round>b.e.round?1:a.e.seat<b.e.seat?-1:a.e.seat>b.e.seat?1:a.i-b.i; }).map(function(x){ return x.e; });
   return out.map(function(e){
     var many=Array.isArray(e.models)&&e.models.length>1&&e.models.every(isModelId);
     var unread=e.meta===false||(e.passed!==null&&e.passed!==undefined&&!isModelId(e.passed));
     var choice=isModelId(e.passed)?'passed at start: '+e.passed:unread?'the start choice could not be read':'none passed at start';
-    if(e.at==='start')return e.seat+', round '+e.round+': started on '+e.model+'; '+choice+'; '+MEASURED_SOURCE_START+'.';
+    if(e.at==='start')return e.seat+', round '+e.round+(readWords(e)?', '+readWords(e):'')+': started on '+e.model+'; '+choice+'; '+MEASURED_SOURCE_START+'.';
     return e.seat+', round '+e.round+': answered on '+e.model+(many?' (its replies carry '+e.models.join(', then ')+')':'')+'; '
       +(isModelId(e.passed)?'passed at start: '+e.passed:unread?'the start choice could not be read':'none passed at start')+'; '
       +(isModelId(e.session)?'the session on '+e.session:'the session\'s own model could not be read')+'; '+MEASURED_SOURCE+(e.partial===true?', the end of a long one':'')+'.';
@@ -1138,10 +1224,22 @@ function measuredLines(seats,log){
 // "as recorded"; and a reader whose measured id changed between two rounds gets one sentence
 // naming the round, the time and the id before. When the measured lines hold no session id, the
 // first sentence speaks from the records and the change sentence still stands.
-function modelsLine(seats,log){
+// With the run folder, the line also says the reads whose measured model is not their label's and those nobody
+// measured, or once that the run holds no measured start (startNotes).
+function modelsLine(seats,log,runDir){
   var sm=sessionModelOf(log);
   function same(a,b){ return String(a).trim().toLowerCase()===String(b).trim().toLowerCase(); }
   function offByRecord(s){ return seatStart(s)==='named'&&!(sm&&same(s.model,sm)); }
+  // A recorded name that carries no version ("name") and the ids measured for it in the latest round ("maker-name-5-6"),
+  // so the line says which model of that name read the draft. None when the name has a number, or nothing was measured.
+  function versionOf(s){
+    var round=runDir?latestRoundOf(log):null, ids=[]; if(!round||modelWords(s.model).some(function(w){ return /^\d/.test(w); }))return ids;
+    (isFinalRound(round)?['.sn','.redflag']:['','.crew']).forEach(function(read){
+      var m=measuredFor(runDir,round,s,s.id+read+'.answer.md',log); if(!m||m.state!=='agrees')return;
+      m.models.forEach(function(id){ if(/\d/.test(id)&&sameModel(s.model,id)&&ids.indexOf(id)<0)ids.push(id); });
+    });
+    return ids;
+  }
   var measured=measuredModels(seats,log);
   var parts=[];
   if(measured&&measured.session){
@@ -1154,11 +1252,14 @@ function modelsLine(seats,log){
   }else{
     var off=(seats||[]).filter(offByRecord);
     if(off.length){
-      var names=off.map(function(s){return s.id+' on '+s.model;}).join(', ');
+      var names=off.map(function(s){ var ids=versionOf(s); return s.id+' on '+s.model+(ids.length?' ('+ids.join(' and ')+')':''); }).join(', ');
       parts.push(sm?'Not on this session\'s model ('+sm+'): '+names+'.':'Not left on the session\'s own model: '+names+', named at start.');
     }
   }
-  if(measured)measured.changes.forEach(function(c){ parts.push(modelChangeWords(c)); });
+  var notes=runDir?startNotes(runDir,seats,log):[]; parts=parts.concat(notes);
+  // A change inside one round is not said again when the reads' sentences already name both models.
+  function said(c){ return c.round===c.beforeRound&&[c.model,c.before].every(function(m){ return notes.some(function(n){ return n.indexOf(' on '+m+' ')>=0||n.indexOf(' on '+m+',')>=0; }); }); }
+  if(measured)measured.changes.forEach(function(c){ if(!said(c))parts.push(modelChangeWords(c)); });
   seatFallbacks(seats,log).forEach(function(e){ parts.push(fallbackWords(e)); });
   return parts.length?parts.join(' '):null;
 }
@@ -1510,6 +1611,15 @@ function seatRowLabel(runDir,seat,rounds,log){
   if(names.length<2)return seatLabel(seat);
   return names.map(function(m){ return m===MODEL_UNREPORTED?'a model not reported':m; }).join(', then ')+' ('+seat.company+(seat.served_by?', served by '+seat.served_by:'')+'), '+seat.id;
 }
+// Where in the log the answer on disk was first checked, from a given line on: its check binds it by its hash (a line
+// from before the hash was logged binds by name). The log's length when no check holds it yet. What is logged after
+// that line, a fallback or a start, did not write the answer.
+function answerCheckedAt(runDir,round,seatId,answerFile,log,from){
+  var rel='rounds/'+round+'/'+path.basename(answerFile), ap=path.join(runDir,rel);
+  var sha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
+  for(var i=from;i<log.length;i++){ var c=log[i]; if(c.event==='answer.checked'&&c.round===round&&c.seat===seatId&&c.file===rel&&(typeof c.answer_sha256!=='string'||c.answer_sha256===sha))return i; }
+  return log.length;
+}
 function seatAt(runDir,round,seat,answerFile,log){
   if(!seat||!round)return seat;
   log=log||readLog(runDir);
@@ -1527,10 +1637,7 @@ function seatAt(runDir,round,seat,answerFile,log){
   var line=packetLine(runDir,round,answerFile||seat.id+'.answer.md',log);
   if(!line||typeof line.model!=='string')return seat;
   var at={model:line.model,company:line.company||seat.company};
-  var rel='rounds/'+round+'/'+path.basename(answerFile||seat.id+'.answer.md'), ap=path.join(runDir,rel);
-  var answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
-  var from=log.indexOf(line), to=log.length;
-  for(var i=from+1;i<log.length;i++){ var c=log[i]; if(c.event==='answer.checked'&&c.round===round&&c.seat===seat.id&&c.file===rel&&(typeof c.answer_sha256!=='string'||c.answer_sha256===answerSha)){ to=i; break; } }
+  var from=log.indexOf(line), to=answerCheckedAt(runDir,round,seat.id,answerFile||seat.id+'.answer.md',log,from+1);
   for(var j=from+1;j<to;j++){ var f=log[j]; if(f.event==='seat.fallback'&&f.seat===seat.id&&(f.round==null||f.round===round))at.model=f.to||MODEL_UNREPORTED; }
   if(at.model===seat.model&&at.company===seat.company)return seat;
   return Object.assign({},seat,at,{served_by:at.model===seat.model?seat.served_by:null});
@@ -2601,7 +2708,7 @@ function runState(runDir){
     brief:{present:hasBrief,file:hasBrief?'brief.md':null,name:(runBrief(log)||{}).name||null,text:hasBrief?readText(path.join(runDir,'brief.md')).trim():null},
     reader:{present:readerText!==null,file:readerText!==null?READER_FILE:null,text:readerText,line:readerWords(readerText)},
     canons:canons,newest_canon:latestCanon(runDir),
-    seats:seatsOut,crew_line:crewLine,seats_lines:crewStateLines(runDir,seats,log),models_line:modelsLine(seats,log),session_model:sessionModelOf(log),seat_key:seatKey(seats),name_sources:nameSources(seats),
+    seats:seatsOut,crew_line:crewLine,seats_lines:crewStateLines(runDir,seats,log),models_line:modelsLine(seats,log,runDir),session_model:sessionModelOf(log),seat_key:seatKey(seats),name_sources:nameSources(seats),
     briefing:null,
     rounds:roundsOut,latest:latest,latest_turn:latestTurn,champion:championOut,
     next_line:rounds.length?nextLine(seats,path.basename(runDir)):noRounds+thisRunLine(path.basename(runDir)),no_rounds_line:noRounds,legend:SCOREBOARD_LEGEND,
@@ -2621,7 +2728,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
   SIGNAL_LINE:SIGNAL_LINE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,
   seatStart:seatStart,sessionModelOf:sessionModelOf,modelsLine:modelsLine,SOURCE_NAMED:SOURCE_NAMED,SOURCE_SESSION:SOURCE_SESSION,seatFallbacks:seatFallbacks,fallbackWords:fallbackWords,FALLBACK_REASON_SHOWN:FALLBACK_REASON_SHOWN,
-  MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,startMismatch:startMismatch,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,
+  MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,measuredFor:measuredFor,startNote:startNote,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,
   MAX_FRESH_READERS:MAX_FRESH_READERS,READERS_FILE:READERS_FILE,READERS_REL:READERS_REL,freshReaders:freshReaders,crewAloneWords:crewAloneWords,readersPicksPath:readersPicksPath,readReaderPicks:readReaderPicks,
   PICKER_FILE:PICKER_FILE,PICKER_REL:PICKER_REL,PICKER_OPTION:PICKER_OPTION,PICKER_ON_CMD:PICKER_ON_CMD,pickerPath:pickerPath,readPicker:readPicker,projectOfRun:projectOfRun,
   parseArgs:parseArgs,die:die,sha256:sha256,readText:readText,holdSeats:holdSeats,isSeatName:isSeatName,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,appendLog:appendLog,loggedPath:loggedPath,readLog:readLog,logDamage:logDamage,logDamageLine:logDamageLine,readSeats:readSeats,isFreshReader:isFreshReader,isPaddedSeat:isPaddedSeat,seatLabel:seatLabel,seatShortName:seatShortName,seatKey:seatKey,askedIn:askedIn,wasAsked:wasAsked,nameSources:nameSources,

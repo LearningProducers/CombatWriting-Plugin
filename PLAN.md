@@ -504,4 +504,47 @@ Measured on Claude Code 2.1.354, with an empty settings folder and a scripted se
 
 Named limit: a sign-in that has expired may still read as signed in to `claude auth status`. Each proof then ends on its own line that says so.
 
+## Part 189 — which model gave which read (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, findings of the outside ratings of 2026-12-21, each reproduced first.
+
+What was wrong. The log's measurement was read by seat and round, so the last start wrote over the others: an S/N read on one model and a red-flag read on another were both shown on the second. And a seat recorded on one model that started on another was shown under the recorded name alone on the terminal, on the checker's line and in the next packet; only the record and the board said more.
+
+What is built.
+- One read, one measurement. The hook's `seat.model` line names its read (`answer`, `crew`, `sn` or `redflag`) and is written once per read. `lib.seatModels` keeps every line. `lib.measuredFor` finds the start that gave one answer among the starts for that read since the check before the one that binds the answer on disk. A start logged after that check did not write it. Two starts there on two models: both are named and neither is chosen, unless a fallback logged between them says which took over.
+- One set of words. `lib.startNote` says a measured model that is not the label's, and says so when this read alone was not measured. The checker's line, the record, the board, and the packet that carries the answer all print it; the Models line says the same, each thing once with the reads it is true of. The label stays the recorded name everywhere, and the packet's line stands outside every fence, so a packet read back gives the same label and answer as before.
+- A log from before reads were named: when one of a round's starts is on another model, the models are said and none is chosen.
+- A name and an id are one when one stands whole in the other, by whole words and numbers in order (`lib.sameModel`). A host's agent tool takes a short name, so the usual second reader is recorded by one; the comparison before called that a mismatch in every ordinary run.
+- A recorded name with no version in it: the Models line gives the id measured in the round shown beside it, "seat-2 on name (maker-name-5-6)", so the person learns which one read the draft (RULINGS.md, the line on seat names). A name that carries its version gets nothing more, nor does an unmeasured seat, and the label is the same everywhere else.
+- A run that measured nothing (an older run, a host that runs no hooks) says so in one sentence on the Models line, the same for one round or ten, and nothing beside a label. The Models line stays one line: past three reads in one state it gives the count and points at the record.
+- `docs/known-limits.md` names KL-start: a reader is tied to its packet by the first file it asks for.
+
+The short form. Part 124 kept the list of measured starts off the terminal, a choice of that build. The list stays off; the Models line, on the terminal since Part 123, now carries what differs. RULINGS.md puts the measured model beside the label on that line.
+
+`tests/attribution_check.js` holds it, red on the code before in every leg but the ones that hold what must not change. `tests/start_model_live.js` expects the new field.
+
+Owed: a clause in CLAUDE.md, where the line on seat names says the measured model is shown in the record and under Run details; where it is not the label's it now stands on the checker's line, the Models line and in the packet too.
+
+Not run: a live session, a real model, the screen's tests.
+
+Status: built on 2026-12-21, not pushed.
+
+## Part 190 — the result hook answers the plugin's own scripts alone (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, a finding of the outside ratings of 2026-12-21, reproduced first.
+
+What was wrong. `hooks/show-result.js` looked for a script's name and a `--run` value anywhere in a command. A script of the same name in the person's own project, a search, an echo and a commit message each put a Combat Writing message on the screen, about a run that was never one.
+
+What is built. One condition. A command that names a result script counts only when its literal `--run` path is a real run folder, or when its text holds the plugin's own folder, compared as plain text. Neither: silence.
+
+Tried first and replaced: a small reader of shell commands that followed quotes, `cd`, variables and `sh -c`. It was right on every case tested, and too much machine for a stray line on a screen: each reader of it would find one more shell form.
+
+The message ends where the result does. When one call printed the result and then an answer, the hook read on to the last line opening `Seat key: `, so an answer holding such a line stood inside the plugin's own message. It now ends at the first one after the Crew line, which the script prints last.
+
+What plain text gives up is KL-command in `docs/known-limits.md`. The skills write the scripts' full path in every call, so none of their calls goes silent.
+
+`tests/hook_command_check.js` holds it.
+
+Not run: a live session.
+
 Status: built on 2026-12-21, not pushed.

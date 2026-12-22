@@ -50,6 +50,8 @@
 // it acts on is held to one thing: a real run folder. A command counts only when the segment that
 // names one of the scripts also carries a --run value (a backslash at a line's end joins the two
 // lines first): a command that only mentions a script's name gets no message, no context and no act.
+// Nor does one that names neither a real run folder nor the plugin's own folder (THE PLUGIN'S OWN COMMAND, at namesPlugin):
+// a script of the same name in the person's own project is not the plugin's.
 // The run a command names is its literal --run path (a token holding `$` or a backtick is no
 // path; a relative one is placed under the hook input's working folder, and is no path when that
 // is no string). A real run folder is a directory that holds seats.json and log.jsonl as plain
@@ -90,20 +92,20 @@
 // no file Claude Code keeps: the hook input's transcript_path is never read.
 //
 // The seat and the round come from the packet's place, <run>/rounds/<round>/<seat>.packet.md
-// (and the final reads' and the second pass's own names), the path placed under the hook
+// and the read from the packet's own name (the answer, the second pass, `crew`, or a final read, `sn` or `redflag`), the path placed under the hook
 // input's working folder when it is written relative, and no path when that is no string. The
 // run must be a real run folder (THE REAL RUN), the round a round of it, the packet a plain
 // file there, and the run's seats.json must hold the seat with no provider: an outside seat is
 // another company's model, named by its own API, and is never measured here.
 //
-// It appends one line to the run's log, `seat.model` {seat, round, model, passed, at: "start",
+// It appends one line to the run's log, `seat.model` {seat, round, read, model, passed, at: "start",
 // by: "hook"}: model is the id the host resolved, passed the model choice or null, and `meta:
 // false` rides when a choice was passed that is no model id, so "none passed" is never said of
 // a choice nobody could read. An id is taken only when it is of the class a model id is
 // written in (MODEL_ID_RE: letters, digits, dot, dash, underscore, slash, colon, square
 // brackets, at most 120, no space and no line break): a resolved model that is anything else
-// means no line. Nothing is written twice: a log whose latest seat.model line for that seat
-// and round holds the same model is left as it is. The hook prints nothing for it and tells
+// means no line. Nothing is written twice: a log whose latest seat.model line for that seat,
+// round and read holds the same model, with no check of that read's answer after it, is left as it is. The hook prints nothing for it and tells
 // the host nothing. A start the hook cannot place (another agent, a task with no Packet line,
 // a folder that is no run) means no line and no word: the run keeps the recorded name.
 //
@@ -121,7 +123,7 @@
 // 4,096 characters.
 //
 // Named and not cured: two starts of one seat landing at the same instant can each write the
-// line (the output reads the latest per seat and round, so it shows once). The start call's
+// line (the same model twice, which the results say once). The start call's
 // shape was read from a real session on the Claude Code version in STARTED_READ_ON, and the
 // field is in the host's hooks reference.
 //
@@ -198,6 +200,18 @@ var CONTEXT_CHAMPION='Combat Writing: the board line is on the person\'s screen 
 function segmentsOf(command){ return String(command||'').replace(/\\\r?\n/g,' ').split(/;|&&|\|\||\||\n/); } // a backslash at a line's end joins the two lines
 // THE REAL RUN: a segment that names the script and carries a --run value; a mention of the name alone is no run of it.
 function ran(command,re){ return segmentsOf(command).some(function(s){return re.test(s)&&RUN_ARG.test(s);}); }
+// THE PLUGIN'S OWN COMMAND: a command that names no real run folder is answered only when its text holds the plugin's own
+// folder, as this file's path or the host's command spells it: plain text, a backslash before a character dropped, a
+// leading ~ read as any home the path could sit in, and the folder's name ending there (a folder whose name begins with
+// the plugin's is another). The command is not parsed; what that gives up is KL-command in
+// docs/known-limits.md.
+function namesPlugin(command){
+  var texts=[String(command||''),String(command||'').replace(/\\(.)/g,'$1')];
+  return [path.dirname(__dirname),path.dirname(path.dirname(process.argv[1]||__filename))].some(function(own){
+    var parts=own.split('/'), ways=[own].concat([2,3].filter(function(k){ return parts.length>k; }).map(function(k){ return '~/'+parts.slice(k).join('/'); }));
+    return texts.some(function(t){ return ways.some(function(w){ for(var at=t.indexOf(w);at>=0;at=t.indexOf(w,at+1))if(!/[A-Za-z0-9._-]/.test(t.charAt(at+w.length)))return true; return false; }); });
+  });
+}
 // A path as written, placed: an absolute one as it is, a relative one under the working folder when that is a string, else none.
 function placed(p,cwd){ if(typeof p!=='string'||!p)return null; if(path.isAbsolute(p))return path.resolve(p); return typeof cwd==='string'&&cwd?path.resolve(cwd,p):null; }
 function plainFile(p){ try{ return fs.lstatSync(p).isFile(); }catch(e){ return false; } }
@@ -244,14 +258,15 @@ function textOf(resp){
   return '';
 }
 // The short form as the script printed it: from the scoreboard above the Crew line (a run with rounds), or from the
-// Crew line (a run with none), through the last Seat key line.
+// Crew line (a run with none), through the first Seat key line after it: the script prints that line last, so what a
+// later command of the same call prints, an answer's own words among it, is no part of the result.
 function shortFormOf(text){
   var lines=text.split('\n').map(function(l){return l.replace(/\r$/,'');}), start=-1, end=-1;
   for(var i=0;i<lines.length;i++){
     if(start<0&&/^\*\*Crew:\*\*/.test(lines[i]))start=i;
-    if(/^Seat key: /.test(lines[i]))end=i;
+    if(start>=0&&/^Seat key: /.test(lines[i])){ end=i; break; }
   }
-  if(start<0||end<start)return null;
+  if(end<0)return null;
   // The scoreboard: the table rows and the one blank line right above the Crew line, opening on its | Seat | head.
   var j=start-1; if(j>=0&&lines[j]==='')j--;
   var k=j; while(k>=0&&lines[k].indexOf('|')===0)k--;
@@ -365,7 +380,7 @@ function packetLineOf(task){
   }
   return null;
 }
-// The seat, the round and the run a task's packet belongs to, from the packet's place in the run:
+// The seat, the round, the read and the run a task's packet belongs to, from the packet's place in the run:
 // null when the Packet line names no path, when the file is not a seat's packet two levels under
 // a run's rounds folder, when that folder is no real run folder or the round no round of it,
 // when the packet is no plain file there, when the run holds no record for the seat, and for an
@@ -379,7 +394,7 @@ function seatOfTask(task,cwd){
   seats=seats&&Array.isArray(seats.seats)?seats.seats:null;
   var seat=seats?seats.filter(function(s){ return s&&s.id===m[1]; })[0]:null;
   if(!seat||seat.provider)return null;
-  return {run:run,seat:m[1],round:round};
+  return {run:run,seat:m[1],round:round,read:m[2]?m[2].slice(1):'answer'};
 }
 // THE MEASURED MODEL: after the host started the plugin's reader, one log line with the model the
 // host resolved for it. What is read of the start, and of the hook input around it, is the list
@@ -391,10 +406,12 @@ function measureStart(input){
   var model=tr.resolvedModel; if(!isModelId(model))return;
   var place=seatOfTask(ti.prompt.slice(0,TASK_CHARS),typeof input.cwd==='string'&&input.cwd?input.cwd:null); if(!place)return;
   var logFile=path.join(place.run,'log.jsonl'), log=bytesOf(logFile,LOG_BYTES,true); if(!log)return;
+  // Measured already means since the read's last check: a start after a check is another start, on the same model or not.
+  var file='rounds/'+place.round+'/'+place.seat+(place.read==='answer'?'':'.'+place.read)+'.answer.md';
   var last=null, logLines=log.text.split('\n'); if(log.partial)logLines.shift(); // the first line of a tail is a cut one
-  logLines.forEach(function(l){ if(l.indexOf('seat.model')<0)return; try{ var e=JSON.parse(l); if(e.event==='seat.model'&&e.seat===place.seat&&e.round===place.round)last=e; }catch(x){} });
+  logLines.forEach(function(l){ if(l.indexOf('seat.model')<0&&l.indexOf('answer.checked')<0)return; try{ var e=JSON.parse(l); if(e.seat!==place.seat||e.round!==place.round)return; if(e.event==='seat.model'&&e.read===place.read)last=e; else if(e.event==='answer.checked'&&e.file===file)last=null; }catch(x){} });
   if(last&&last.model===model)return; // measured already: nothing is written twice
-  var line={ts:new Date().toISOString(),event:'seat.model',seat:place.seat,round:place.round,model:model};
+  var line={ts:new Date().toISOString(),event:'seat.model',seat:place.seat,round:place.round,read:place.read,model:model};
   var passed=typeof ti.model==='string'?ti.model.trim():'';
   line.passed=isModelId(passed)?passed:null;
   if(ti.model!==undefined&&ti.model!==null&&!isModelId(passed))line.meta=false; // a choice was passed that is no model id: unknown, not none
@@ -422,6 +439,7 @@ process.stdin.on('end',function(){
   // The context is handed only then (THE SWITCH decides how it ends); a run the hook cannot place gets none.
   var named=runDirOf(command,SHORT_RE,cwd)||runDirOf(command,OPENER_RE,cwd)||runDirOf(command,BOARD_RE,cwd);
   var runDir=named&&isRun(named)?named:null;
+  if(!runDir&&!namesPlugin(command))return silent(); // a script of the same name in the person's own project, or a mention
   var context=runDir?(!wantShort&&championLast(runDir)?CONTEXT_CHAMPION:noRoundYet(runDir)?CONTEXT_NO_ROUND:pickerOff(runDir)?CONTEXT_OFF:CONTEXT):null;
   var parts=[];
   var shortForm=wantShort?shortFormOf(text):null;

@@ -111,10 +111,15 @@ var sectionOnly=sectionNotes.filter(function(r){return rewriteOnly.indexOf(r)<0;
 var headline=result.ok
   ?('OK '+(contract==='rating'?'rating '+result.rating+'/10':contract==='critique'?'critique, no rating this round':contract==='crew'?'to the crew, second pass':contract==='sn'?'S/N '+result.value+'%':(result.value===0?'no red flags':result.value+' red flag(s)'))+', '+result.words+' words'+(truncated?', truncated at '+truncated.at+' words '+lib.cutWhen(truncated).replace('on the seat\'s ','on the ')+' (cut at '+(truncated.cut_at==='sentence'?'the last sentence end':'the word')+'; the seat returned '+truncated.words_returned+')':'')+(sectionOnly.length?', accepted without its two sections on the second check ('+sectionOnly.join('; ')+')':'')+(rewriteOnly.length?', accepted without its rewrite on the second check ('+rewriteOnly.join('; ')+')':'')+(copy?'; the rewrite is a copy of '+copy.model+'\'s ('+Math.round(copy.share*100)+' in 100 of its three-word runs)':''))
   :('FAIL '+result.reasons.join('; ')+(truncated?' (cut at '+truncated.at+' words '+lib.cutWhen(truncated).replace('on the seat\'s ','on the ')+' first)':''));
-var who='';
+var who='', notes=[];
 if(runDir&&round){
   var seatRec=null; try{var sf=path.join(runDir,'seats.json'); if(fs.existsSync(sf))seatRec=(lib.holdSeats(JSON.parse(lib.readText(sf))).seats||[]).filter(function(s){return s.id===seatId;})[0]||null;}catch(e){}
   who=seatId+(seatRec?' '+lib.seatShortName(seatRec):'')+' finished round '+round+': ';
+  // The measured model beside the label (lib.startNote): this read's own, and the copied seat's when the line names one.
+  if(seatRec)notes.push(lib.startNote(runDir,round,seatRec,path.basename(file)));
+  var copied=copy&&copy.round?lib.readSeats(runDir).seats.filter(function(s){return s.id===copy.seat;})[0]:null;
+  if(copied)notes.push(lib.startNote(runDir,copy.round,copied,null));
+  notes=notes.filter(Boolean);
 }
-process.stdout.write(who+headline+'\n'+JSON.stringify(summary)+'\n');
+process.stdout.write(who+headline+(notes.length?'. '+notes.join(' '):'')+'\n'+JSON.stringify(summary)+'\n');
 process.exit(result.ok?0:1);

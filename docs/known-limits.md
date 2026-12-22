@@ -76,6 +76,30 @@ Two shapes go the other way. `rate` after a path (`letter.md rate`, `cold letter
 
 Held by: `tests/rate_word_check.js`
 
+### Two readers started together are told apart by what they ask for
+
+Id: KL-start
+
+The host tells one hook which packet a reader is started on, and another hook which reader is calling, and never both at once. So a reader is tied to its packet by the first file it asks for (`hooks/seat-scope.js`). When two readers wait and one asks first for the other's packet, it takes that packet and writes that seat's answer. The model said beside an answer is the one its packet was started with, so in that case it is the other reader's. No code tells the two apart.
+
+Held by: `tests/seat_scope_check.js`
+
+### A short name is taken as its id's
+
+Id: KL-name
+
+A seat's recorded name and the model measured at its start are compared by whole words and numbers. An id that adds a word after the version is taken as the same model: a seat recorded as "name-5" that started on "name-5-mini" is not said to differ.
+
+Held by: `tests/attribution_check.js`
+
+### The result hook reads a command as plain text
+
+Id: KL-command
+
+The hook that shows a result does not parse the shell command. A command that only quotes the plugin's own full path with a `--run` value, as a commit message can, may still bring up a Combat Writing message. A call written with both the scripts' folder and the run in shell variables set elsewhere shows nothing. The result is read from the call's output up to its first seat key line, so a text laid out as a result and printed ahead of the real one is shown in its place.
+
+Held by: `tests/hook_command_check.js`
+
 ### The stop hook has no live proof
 
 Id: KL-stop
