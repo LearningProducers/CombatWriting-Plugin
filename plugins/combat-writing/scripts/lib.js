@@ -484,7 +484,7 @@ function firstDraftOnly(runDir){ return listDrafts(runDir).length===1; }
 var FIRST_DRAFT_SHIPPED_LINE='This is the draft you started with. If you sent a changed one, add it: '+CMD.battle+' draft: <the text you sent> (a round reads it), then '+CMD.champion+' shipped again.';
 var FIRST_DRAFT_FINAL_LINE='This is the draft you started with. If you have changed it since, these reads are on the old one; to read the new one: '+CMD.battle+' final draft: <your new draft>.';
 // What the forming line ends with on the screen: the readers take a while and the prompt can be free meanwhile.
-var WAIT_WORDS='Nothing to do now. The result comes by itself.';
+var WAIT_WORDS='Nothing to type now. If Claude Code asks for permission, answer it. The result comes by itself.';
 // The round before this one, when its packets were built and no seat's answer is there. A session closed while the seats
 // read takes them with it, and seats still reading look the same from here, so the line says both.
 function unansweredBefore(runDir,round,log){

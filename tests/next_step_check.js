@@ -16,8 +16,8 @@
 //   - THE FINAL READS SAY WHAT THEY ARE: the short form after a final round says what a red flag is and
 //     that the reads did not see the brief; with the S/N read alone it says nothing of red flags, with
 //     no brief it says nothing of a brief, and after any other round it says neither.
-//   - THE WAIT IS NAMED: what announce.js prints ends its forming line with "Nothing to do now. The
-//     result comes by itself."; the log keeps the forming line alone.
+//   - THE WAIT IS NAMED: what announce.js prints ends its forming line with "Nothing to type now. If Claude Code asks for
+//     permission, answer it. The result comes by itself."; the log keeps the forming line alone.
 //   - A LOST ROUND IS NAMED: when the round before was sent and holds no answer, the next forming line
 //     is followed by one line naming it, which says both causes, because no script can tell them apart.
 //   - THE S/N READ IS ASKED SHORT: its packet asks for under 200 words, and the cap sent stays 250.
@@ -58,7 +58,7 @@ function round(run,nn,kind,args,answer,file){
 var LEAD='Next: Change your draft, then paste it: /cw:battle draft: <your new draft>.';
 var ROUND='/cw:battle fq: <question>';
 var STARTED='This is the draft you started with.';
-var WAIT='Nothing to do now. The result comes by itself.';
+var WAIT='Nothing to type now. If Claude Code asks for permission, answer it. The result comes by itself.';
 
 // 1. The revision first.
 var run=newRun('letter',['--brief','brief.md']);
@@ -122,7 +122,7 @@ check(bs.indexOf(RF)>=0&&bs.indexOf(NB)<0,'no brief: nothing is said of a brief;
 // 4. The wait is named, on the screen and not in the log.
 var w=node('announce.js',['--run',run,'--round','05-battle','--kind','FQ','--to','seat-1']);
 var wl=logOf(run).filter(function(e){return e.event==='round.announced'&&e.round==='05-battle';})[0];
-check(w.status===0&&wl&&w.stdout===wl.line+'. '+WAIT+'\n'&&wl.line.indexOf('Nothing to do')<0,'the forming line ends with the wait on the screen, and the log keeps the line alone; got '+JSON.stringify([w.stdout,wl&&wl.line]));
+check(w.status===0&&wl&&w.stdout===wl.line+'. '+WAIT+'\n'&&wl.line.indexOf('Nothing to type')<0,'the forming line ends with the wait on the screen, and the log keeps the line alone; got '+JSON.stringify([w.stdout,wl&&wl.line]));
 
 // 4b. A round sent and never answered is named when the next one forms.
 var lost=newRun('lost',['--brief','brief.md']);
