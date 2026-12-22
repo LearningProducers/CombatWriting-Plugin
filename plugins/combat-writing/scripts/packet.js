@@ -176,8 +176,11 @@ var builtLog=lib.readLog(runDir);
 // The model that reads now, as far as the run knows: a rating is stated to it only when that model gave it, and an
 // answer another model gave in this seat is never handed to it to hold.
 var readsNow=lib.readerNow(seat,builtLog);
-var ownRated=(prev&&!crewPass)?lib.latestOwnRating(runDir,seat,args.round,readsNow,builtLog):null;
-var ownHeld=!!own&&lib.sameWriter(readsNow,lib.writerOf(runDir,own.round,seat,null,builtLog));
+// The next start can also be on the seat's recorded name. Where the last start was on another model, the run cannot say which of
+// the two reads this packet, so an earlier answer is nobody's to hold and its number is not stated.
+var asRecorded=readsNow.name===lib.MODEL_UNREPORTED||lib.sameWriter(readsNow,{id:null,name:readsNow.name,known:true});
+var ownRated=(prev&&!crewPass&&asRecorded)?lib.latestOwnRating(runDir,seat,args.round,readsNow,builtLog):null;
+var ownHeld=!!own&&asRecorded&&lib.sameWriter(readsNow,lib.writerOf(runDir,own.round,seat,null,builtLog));
 var missing=others.filter(function(a){return a.missing;});
 // A seat with no first-pass answer, or a failed one, whose second pass is sound: the second pass is carried
 // alone, so the next round reads it (lib.crewOnlyLine). Never in a second-pass packet, which carries first passes.

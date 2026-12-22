@@ -282,6 +282,15 @@ check(!/was 6/.test(board(v)+record(v)),'two models in one seat: nor on the boar
 packet(v,'03-sparring','seat-2',['--rate']); check(/The latest rating in this seat was 9\/10, in round 02-sparring, by gamma \(Anthropic\), seat-2\./.test(read(path.join(v,'rounds','03-sparring','seat-2.packet.md'))),'the ground: the same model is handed its own number');
 rate(v,'03-sparring','gamma','gamma',8); check(cellOf(v,'03-sparring').mark==='was 9','the ground: and its change is shown');
 var mv=modelsOf(short(v)); check(count(mv,'from beta to gamma')===1&&!/where it started on beta before/.test(mv),'a change of model is said once, by the fallback\'s sentence, got '+mv);
+// The last start was on a model that is not the seat's recorded one: the next can be on either, so the packet hands no earlier answer
+// or number as the reader's own, and no change is shown, whichever model reads.
+['beta','gamma'].forEach(function(next){
+  var h=newRun(); packet(h,R1,'seat-2',['--rate']); rate(h,R1,'gamma','beta',6); packet(h,'02-sparring','seat-2',['--rate']);
+  var hp=read(path.join(h,'rounds','02-sparring','seat-2.packet.md')), hb=logOf(h).filter(function(e){ return e.event==='packet.built'&&e.round==='02-sparring'; })[0];
+  check(!/6\/10, in round/.test(hp)&&hb.own_rating_was==null,'recorded beta, started gamma: the next packet states no earlier number, got '+JSON.stringify(hb.own_rating_was));
+  check(/Another model gave it, or the run cannot say which did/.test(hp)&&!/Hold it/.test(hp),'recorded beta, started gamma: nor is the answer the reader\'s to hold');
+  rate(h,'02-sparring',next,'beta',9); check(cellOf(h,'02-sparring').rating===9&&cellOf(h,'02-sparring').from===null,'recorded beta, started gamma, then '+next+': no change of mind is shown');
+});
 // The change can come after the packet is built: the number it stated stands under the model's name, and the change is not shown.
 var t2=newRun(); packet(t2,R1,'seat-2',['--rate']); rate(t2,R1,'beta','beta',6); packet(t2,'02-sparring','seat-2',['--rate']); fall(t2,'gamma'); rate(t2,'02-sparring','gamma','gamma',9);
 check(/was 6\/10, in round 01-sparring, by beta/.test(read(path.join(t2,'rounds','02-sparring','seat-2.packet.md')))&&cellOf(t2,'02-sparring').from===null,'a model that falls back after its packet was built: the packet names who rated, and no change of mind is shown');
