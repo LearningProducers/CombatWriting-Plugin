@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 // seat-fallback.js: a fresh reader's start fell to another model, and the run says when.
 //
-//   node seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind>]
+//   node seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind> [--read sn|redflag|answer|crew]]
 //
 // A fresh reader starts as its seat record says (start: session, no model passed; start: named,
 // the record's model passed). When the host's agent tool refuses that start or does not offer
 // the model (the model is not offered, a usage limit is hit), the seat falls to the next most
 // capable model the tool offers, else to the session's own model, and the host runs this before
 // it starts the seat again. The script appends one line to the run's log, seat.fallback: the
-// seat, the round when one is named (else null), from (the model the record named), to (the
+// seat, the round when one is named (else null), the read when one is named or found (below), from (the model the record named), to (the
 // model named, or with --to session the session's model as run.created recorded it), start
 // (session or named, how the seat starts from here on) and the reason, kept whole on one line;
 // the line's own timestamp, the one every log line carries, is the when. It then rewrites that
@@ -18,6 +18,14 @@
 // start the seat now. The seat-scope hook
 // holds the next start to the rewritten record. lib.modelsLine reads the log line, so every
 // result names the fallback, its time and its reason, and the work after it can be reviewed.
+//
+// THE READ. A seat can have two reads in one round, each with its own packet and its own reader: the two final reads
+// (sn, redflag), and an answer and its second pass (answer, crew). A fallback takes over the read whose start failed, and
+// the other read stays the model's that started it: --read names it, with --round. Without --read the script finds it
+// when the log shows it: both packets of the seat stand in the round and exactly one read's reader has started since its
+// packet was built (the hook's seat.model line), so the other is the one taken over. Found or named, the read goes on the
+// log line, and every result names that read alone by the new model (lib.fallbackHits). With no read on the line, as when
+// neither reader had started, the fallback speaks for both.
 //
 // --to that names the session's own model is --to session (no model is passed for it). Refused,
 // with nothing written: a seat the run does not hold; an outside seat (a record with a provider:
@@ -30,7 +38,7 @@
 var fs=require('fs'), path=require('path');
 var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
-var USAGE='usage: seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind>]';
+var USAGE='usage: seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind> [--read sn|redflag|answer|crew]]';
 
 function given(v){ return v&&v!==true&&String(v).trim()?String(v).trim():null; }
 function sameModel(a,b){ return !!a&&!!b&&a.toLowerCase()===b.toLowerCase(); }
@@ -53,6 +61,20 @@ if(args.round!==undefined){
 }
 
 var log=lib.readLog(runDir);
+// The read taken over: named, or found (THE READ, above).
+var read=null, reads=round?(lib.isFinalRound(round)?['sn','redflag']:['answer','crew']):[];
+if(args.read!==undefined){
+  read=given(args.read);
+  if(!round)lib.die('--read names one read of a round; pass --round with it');
+  if(reads.indexOf(read)<0)lib.die('--read is '+reads.join(' or ')+' in round '+round);
+}else if(round){
+  var under=reads.map(function(r){
+    var packet='rounds/'+round+'/'+seatId+(r==='answer'?'':'.'+r)+'.packet.md', built=false, started=false;
+    log.forEach(function(e){ if(e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.file===packet){ built=true; started=false; }else if(built&&e.event==='seat.model'&&e.round===round&&e.seat===seatId&&e.read===r)started=true; });
+    return {read:r,built:built,started:started};
+  });
+  if(under.every(function(u){ return u.built; })&&under.filter(function(u){ return u.started; }).length===1)read=under.filter(function(u){ return !u.started; })[0].read;
+}
 var sessionModel=lib.sessionModelOf(log);
 var toSession=to.toLowerCase()==='session'||sameModel(to,sessionModel);
 var start=toSession?'session':'named';
@@ -66,7 +88,7 @@ var toModel=toSession?sessionModel:to;
 // a fallback the record does not hold.
 try{ fs.accessSync(file,fs.constants.W_OK); }catch(e){ lib.die('the run\'s seats.json cannot be written ('+file+'); nothing is recorded'); }
 // The log line first (the source of truth), then the record the next start is held to.
-lib.appendLog(runDir,{event:'seat.fallback',seat:seatId,round:round,from:from,to:toModel,start:start,reason:reason});
+lib.appendLog(runDir,{event:'seat.fallback',seat:seatId,round:round,read:read||undefined,from:from,to:toModel,start:start,reason:reason});
 seat.model=toModel||lib.MODEL_UNREPORTED;
 seat.start=start;
 seat.source='fell back from '+from+' (seat-fallback.js; the log\'s seat.fallback line holds when and why); '+(toSession?lib.SOURCE_SESSION:lib.SOURCE_NAMED);
@@ -74,4 +96,4 @@ fs.writeFileSync(file,JSON.stringify(data,null,2)+'\n');
 
 // The line for the host, from the log line as written, so the time printed is the time recorded.
 var entry=lib.readLog(runDir).filter(function(e){ return e.event==='seat.fallback'&&e.seat===seatId; }).pop();
-process.stdout.write('Fallback recorded: '+lib.fallbackWords(entry)+' Build '+seatId+'\'s packet again, then start it '+(toSession?'with no model choice':'with '+toModel+' as the agent tool\'s model choice')+'.\n');
+process.stdout.write('Fallback recorded: '+lib.fallbackWords(entry)+' Build '+seatId+'\'s packet '+(read?'for that read again ('+seatId+(read==='answer'?'':'.'+read)+'.packet.md), and no other packet of the seat':'again')+', then start it '+(toSession?'with no model choice':'with '+toModel+' as the agent tool\'s model choice')+'.\n');

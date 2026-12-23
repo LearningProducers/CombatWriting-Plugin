@@ -117,19 +117,22 @@ function readName(c){ var n=lib.FINAL_NAMES[c]; return n.charAt(0).toUpperCase()
 function readMarks(x){ return (x.truncated?' · truncated at '+x.truncated.at+' words':'')+(x.stopped?' · '+lib.stoppedMark(x.stopped):''); }
 // The card of a seat in the final round: its numbers as the badge, its own first sentence as the quote (of the red-flag
 // read when it found one, else of the S/N read; a read that failed or is missing is never the quote while the other
-// stands), and both reads in full under their names.
+// stands), and both reads in full under their names. The line under the quote names the model of the read quoted; the
+// other read's heading names its own model when that is another (a fallback took over one of the two reads).
 function finalCard(s,reads){
   var f=finalCell(s,finalNow), sound=reads.filter(function(x){ return x.ok; }), there=reads.filter(function(x){ return !x.missing; });
   var flags=sound.filter(function(x){ return x.c==='redflag'&&x.value>0; })[0], lead=flags||sound[0]||there[0]||null;
   var order=lead?[lead].concat(there.filter(function(x){ return x!==lead; })):[];
   var words=there.reduce(function(n,x){ return n+x.words; },0);
+  function by(x){ return lib.seatAt(runDir,finalNow,s,s.id+'.'+x.c+'.answer.md',log); }
+  function other(x){ return x!==lead&&by(x).model!==by(lead).model?' · '+lib.seatLabel(by(x)):''; }
   return {kind:sound.length?'critique':there.length?'failed':'missing',
     badge:'<span class="badge '+(sound.length?'critique':there.length?'failed':'missing')+'">'+esc(finalText(f))+'</span>',
     quote:!lead?'No answer this round. Nothing stands in for it.':lead.ok?lib.verdictFrame(lead.answer,lead.c):'Failed read: '+lead.reasons[0]+'.',
     file:lead?s.id+'.'+lead.c+'.answer.md':null,
     why:reads.filter(function(x){ return x.missing&&x.why; }).map(function(x){ return '<p class="final why">'+esc(readName(x.c)+': missing. '+x.why)+'</p>'; }).join(''),
     fold:!order.length?'':'<div class="full"><div class="read'+(sound.length?'':' failed')+'">'+order.map(function(x){
-      return '<p><strong>'+esc(readName(x.c)+(x.ok?'':', a failed read: '+x.reasons[0])+readMarks(x))+'</strong></p>'+(x===lead?'':startNote(finalNow,s,s.id+'.'+x.c+'.answer.md','mismatch'))+read(x.answer);
+      return '<p><strong>'+esc(readName(x.c)+other(x)+(x.ok?'':', a failed read: '+x.reasons[0])+readMarks(x))+'</strong></p>'+(x===lead?'':startNote(finalNow,s,s.id+'.'+x.c+'.answer.md','mismatch'))+read(x.answer);
     }).join('')+'</div><button type="button" class="fold" aria-expanded="false">+ The full final read'+(order.length>1?'s':'')+' ('+words+' words)</button></div>'};
 }
 

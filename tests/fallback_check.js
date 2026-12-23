@@ -35,6 +35,11 @@
 //   - The script carries the Shield header, requires fs, path and lib.js alone, names no model;
 //     the sparring and battle skills carry the fallback sentence and the command; the rules
 //     skill's script table has its row.
+//   - A fallback takes over one read: when a seat has two reads in a round (the two final reads, an answer and its
+//     second pass), the line names the read whose start failed (--read, or found from the measured starts), and the
+//     other read keeps the model that wrote it in lib.seatAt, on the checker's line, in the record and on the board's
+//     card, whose second read names its own model when that is another; a card of one model reads as it did. A line
+//     with no read speaks for both, as before. Generated cases, at the end of this file.
 //   - An outside seat whose provider returned another model id later: each answer is named by the id its own
 //     crew.answered line holds (the line that holds the answer's hash), in lib.seatAt and the record; an answer
 //     that line does not hold is named by the seat as it stands; the scoreboard row over the seat's ratings
@@ -166,7 +171,7 @@ function refused(name,args,re){
 }
 refused('a seat the run does not hold',['--seat','seat-9','--to','session','--reason','x'],/no seat-9 in this run \(it seats seat-1, seat-2, seat-3\)/);
 refused('an outside seat',['--seat','seat-3','--to','session','--reason','x'],/seat-3 is an outside seat: the add-on starts it, and an outside seat that fails is shown as missing; only a fresh reader falls back/);
-refused('no --to',['--seat','seat-2','--reason','x'],/usage: seat-fallback\.js --run <run folder> --seat <seat-1\|seat-2> --to session\|"<model name>" --reason "<one line>" \[--round <nn-kind>\]/);
+refused('no --to',['--seat','seat-2','--reason','x'],/usage: seat-fallback\.js --run <run folder> --seat <seat-1\|seat-2> --to session\|"<model name>" --reason "<one line>" \[--round <nn-kind> \[--read sn\|redflag\|answer\|crew\]\]/);
 refused('no --reason',['--seat','seat-2','--to','session'],/usage: seat-fallback\.js/);
 refused('no --seat',['--to','session','--reason','x'],/usage: seat-fallback\.js/);
 refused('an unquoted model name',['--seat','seat-2','--to','Test','Model','C','--reason','x'],/a word outside the flags: Model C; quote a model name or a reason of more than one word/);
@@ -292,7 +297,102 @@ if(have){
   check(/The plugin's hook holds each start to the seat's record/.test(skill),s+': the hook holds each start');
 });
 var rules=read(path.join(plugin,'skills','combat-writing','SKILL.md'));
-check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> --seat seat-1\\\|seat-2 --to session\\\|"<model>" --reason "<one line>" \[--round <nn-kind>\]` \| Records that a fresh reader's start fell to another model\./.test(rules),'rules skill: the seat-fallback.js row');
+check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> --seat seat-1\\\|seat-2 --to session\\\|"<model>" --reason "<one line>" \[--round <nn-kind> \[--read sn\\\|redflag\\\|answer\\\|crew\]\]` \| Records that a fresh reader's start fell to another model\./.test(rules)&&/pass `--read` for the one whose start failed, and build that packet alone again/.test(rules),'rules skill: the seat-fallback.js row, with --read');
+
+// A FALLBACK TAKES OVER ONE READ (the outside rating of bf4590b: a fallback recorded for one of a seat's two final reads
+// put the new model's name over the other). Generated cases over a seat's two reads of one round, the two final reads and
+// an answer with its second pass: which read falls back, when the other read was written and checked (checked before the
+// fallback, written before it and checked after, written and checked after), how the line comes to name the read (--read,
+// found from the measured starts, --read on a host that measures nothing) and whether the packet is built again. In every
+// case each read is named by the model that wrote it, by lib.seatAt, the checker's line, the record and the board's card,
+// and no read is said to be unmeasured.
+(function(){
+  var result=path.join(plugin,'hooks','show-result.js'), g=0, snFile=path.join(proj,'sn.txt'); fs.writeFileSync(snFile,'Where do you agree?\n');
+  var HEAD={sn:'S/N (how much of the draft does work)',redflag:'Red flags (factual errors and contradictions)'}, REC={sn:' — S/N ratio',redflag:' — red flags'};
+  var TEXT={sn:'S/N RATIO: 80%\nWORDS-sn one loose line.\n',redflag:'NO RED FLAGS\nWORDS-redflag clean.\n',answer:'WORDS-answer the ask lands.\n',crew:'WORDS-crew I part with alpha.\n'};
+  var KINDS={final:{round:'01-final',reads:['sn','redflag']},pass:{round:'01-battle',reads:['answer','crew']}};
+  function fileOf(read,seat){ return (seat||'seat-2')+(read==='answer'?'':'.'+read); }
+  function build(run,round,seat,read){ var r=node('packet.js',['--run',run,'--round',round,'--seat',seat].concat(read==='crew'?['--crew']:read==='answer'?['--sn',snFile]:['--final',read])); check(r.status===0,'packet.js '+round+' '+seat+' '+read+': exit '+r.status+' '+r.stderr.slice(0,200)); }
+  // The host started a reader: the result hook's own event, with the model the host resolved.
+  function started(run,round,read,model,seat){
+    var pk=path.join(run,'rounds',round,fileOf(read,seat)+'.packet.md');
+    var r=cp.spawnSync(process.execPath,[result],{input:JSON.stringify({cwd:proj,hook_event_name:'PostToolUse',tool_name:'Agent',tool_input:Object.assign({subagent_type:'cw:seat',prompt:'Packet: '+pk+'\nAnswer file: '+pk.replace('.packet.','.answer.')},seat?{}:{model:model}),tool_response:{status:'async_launched',resolvedModel:model}}),encoding:'utf8'});
+    check(r.status===0,'the result hook on a start: exit '+r.status+' '+r.stderr.slice(0,200));
+  }
+  function put(run,round,read,seat){ fs.writeFileSync(path.join(run,'rounds',round,fileOf(read,seat)+'.answer.md'),TEXT[read]); }
+  function chk(run,round,read,seat){ return node('check-answer.js',[path.join(run,'rounds',round,fileOf(read,seat)+'.answer.md'),'--run',run]).stdout.split('\n')[0]; }
+  function fall(run,round,more){ return fb(run,['--seat','seat-2','--to','gamma','--reason','a limit','--round',round].concat(more||[])); }
+  function card(run){ node('render-board.js',['--run',run]); return (/<figure[^>]*data-seat="seat-2"[\s\S]*?<\/figure>/.exec(read(path.join(run,'board.html')))||[''])[0]; }
+  function fresh(){ return newRun('read'+(++g),['--session-model','alpha','--model-2','beta']); }
+  // A card whose two final reads ran on one model, as it read before a read could be named: byte for byte.
+  function oneModelCard(model){ return '<figure class="frame critique co-anthropic" data-seat="seat-2"><span class="suit">Anthropic</span><span class="badge critique">S/N 80% · no red flags</span><blockquote>WORDS-sn one loose line.</blockquote><figcaption>— '+model+' (Anthropic), seat-2 <span class="seat">· round 01-final</span></figcaption><div class="full"><div class="read"><p><strong>'+HEAD.sn+'</strong></p><p>S/N RATIO: 80%<br>WORDS-sn one loose line.</p><p><strong>'+HEAD.redflag+'</strong></p><p>NO RED FLAGS<br>WORDS-redflag clean.</p></div><button type="button" class="fold" aria-expanded="false">+ The full final reads (12 words)</button></div></figure>'; }
+
+  function one(kind,fell,keptAt,how,rebuilt){
+    var K=KINDS[kind], round=K.round, kept=K.reads.filter(function(r){ return r!==fell; })[0], measured=how!=='named, nothing measured';
+    var name='['+[kind,'the '+fell+' read falls back','the other '+keptAt,how,rebuilt?'its packet built again':'the same packet'].join('; ')+'] ';
+    var run=fresh(), lines={};
+    if(kind==='pass'){ ['seat-1','seat-2'].forEach(function(s){ build(run,round,s,'answer'); }); if(measured)started(run,round,'answer','alpha','seat-1'); put(run,round,'answer','seat-1'); chk(run,round,'answer','seat-1'); }
+    else K.reads.forEach(function(r){ build(run,round,'seat-2',r); });
+    if(measured)started(run,round,kept,'beta');
+    if(keptAt!=='written and checked after')put(run,round,kept);
+    if(keptAt==='checked before')lines[kept]=chk(run,round,kept);
+    if(kind==='pass')['seat-1','seat-2'].forEach(function(s){ build(run,round,s,'crew'); });
+    var f=fall(run,round,how==='found'?[]:['--read',fell]), line=fallbacks(run).pop()||{};
+    check(f.status===0&&line.read===fell,name+'the log line names the read taken over, got exit '+f.status+' '+f.stderr+JSON.stringify(line));
+    check(f.stdout.indexOf('Build seat-2\'s packet for that read again ('+fileOf(fell)+'.packet.md), and no other packet of the seat, then start it with gamma as the agent tool\'s model choice.')>0,name+'the printed line names the one packet to build again, got '+f.stdout);
+    if(rebuilt)build(run,round,'seat-2',fell);
+    if(measured)started(run,round,fell,'gamma');
+    if(keptAt==='written and checked after')put(run,round,kept);
+    put(run,round,fell);
+    if(!lines[kept])lines[kept]=chk(run,round,kept);
+    lines[fell]=chk(run,round,fell);
+    var seat=seatsOf(run)[1], wrote={}; wrote[kept]='beta'; wrote[fell]='gamma';
+    K.reads.forEach(function(r){
+      var file=fileOf(r)+'.answer.md', at=lib.seatAt(run,round,seat,file), note=lib.startNote(run,round,seat,file);
+      check(at.model===wrote[r],name+'the '+r+' read is named by the model that wrote it, '+wrote[r]+', got '+at.model);
+      check(note===null,name+'the '+r+' read: nothing is said to be unmeasured or another model\'s, got '+note);
+      check(lines[r].indexOf('seat-2 '+wrote[r]+' finished round '+round+': OK')===0&&!/easured/.test(lines[r]),name+'the checker\'s line for the '+r+' read names '+wrote[r]+', got '+lines[r]);
+    });
+    if(kind!=='final')return;
+    node('render-record.js',['--run',run]); var rec=read(path.join(run,'record.md')), c=card(run);
+    K.reads.forEach(function(r){ var h='#### '+wrote[r]+' (Anthropic), seat-2'+REC[r]+'\n\n'+TEXT[r].split('\n')[0]; check(rec.indexOf(h)>=0,name+'record: the '+r+' read stands under '+wrote[r]+'\'s name with no note between, got '+(rec.match(/^#### .*seat-2.*$/gm)||[]).join(' | ')); });
+    // The card: the S/N read is the one quoted, so the line under the quote is its model's, and the red-flag read's heading names the other.
+    check(c.indexOf('<blockquote>WORDS-sn one loose line.</blockquote><figcaption>— '+wrote.sn+' (Anthropic), seat-2 ')>0,name+'board: the line under the quoted S/N read names '+wrote.sn+', got '+c.slice(0,400));
+    check(c.indexOf('<p><strong>'+HEAD.sn+'</strong></p><p>S/N RATIO: 80%')>0&&c.indexOf('<p><strong>'+HEAD.redflag+' · '+wrote.redflag+' (Anthropic), seat-2</strong></p><p>NO RED FLAGS')>0,name+'board: the red-flag read\'s heading names '+wrote.redflag+', the other model, got '+c.slice(400,1000));
+  }
+  var HOWS=['named','found','named, nothing measured'];
+  KINDS.final.reads.forEach(function(fell){
+    ['checked before','written before, checked after','written and checked after'].forEach(function(keptAt){ HOWS.forEach(function(how){ one('final',fell,keptAt,how,true); }); });
+    ['named','found'].forEach(function(how){ one('final',fell,'written before, checked after',how,false); });
+  });
+  ['checked before','written before, checked after'].forEach(function(keptAt){ ['named','found'].forEach(function(how){ one('pass','crew',keptAt,how,true); }); });
+
+  // The ground: no fallback, both final reads on one model. The card reads as it did, byte for byte.
+  var R='01-final', g0=fresh(); ['sn','redflag'].forEach(function(r){ build(g0,R,'seat-2',r); started(g0,R,r,'beta'); put(g0,R,r); chk(g0,R,r); });
+  check(card(g0)===oneModelCard('beta'),'two final reads on one model, no fallback: the card is byte for byte the card as it was, got '+card(g0));
+  // Neither reader had started: the fallback names no read and speaks for both, and both are the new model's. One model, so the card names none beside a read.
+  var g1=fresh(); ['sn','redflag'].forEach(function(r){ build(g1,R,'seat-2',r); });
+  var f1=fall(g1,R); check(f1.status===0&&!('read' in fallbacks(g1).pop())&&/ Build seat-2's packet again, then start it with gamma /.test(f1.stdout),'neither final reader had started: the line names no read and the printed line is as it was, got '+f1.stdout+JSON.stringify(fallbacks(g1).pop()));
+  ['sn','redflag'].forEach(function(r){ build(g1,R,'seat-2',r); started(g1,R,r,'gamma'); put(g1,R,r); chk(g1,R,r); });
+  check(card(g1)===oneModelCard('gamma'),'a fallback before either final reader started: both reads are the new model\'s and the card names no second model, got '+card(g1));
+  // Both readers had started: the log cannot say which one failed, so the line names no read unless --read does.
+  function both(more){ var run=fresh(); ['sn','redflag'].forEach(function(r){ build(run,R,'seat-2',r); started(run,R,r,'beta'); }); put(run,R,'sn'); var f=fall(run,R,more); started(run,R,'redflag','gamma'); put(run,R,'redflag'); chk(run,R,'sn'); chk(run,R,'redflag'); return {run:run,f:f,line:fallbacks(run).pop(),seat:seatsOf(run)[1]}; }
+  var b0=both([]), b1=both(['--read','redflag']);
+  check(!('read' in b0.line)&&lib.seatAt(b0.run,R,b0.seat,'seat-2.sn.answer.md').model==='gamma'&&/is not known/.test(lib.startNote(b0.run,R,b0.seat,'seat-2.sn.answer.md')||''),'both final readers had started and no read is named: the line speaks for both reads, as a line with no read always did');
+  check(b1.line.read==='redflag'&&lib.seatAt(b1.run,R,b1.seat,'seat-2.sn.answer.md').model==='beta'&&lib.startNote(b1.run,R,b1.seat,'seat-2.sn.answer.md')===null&&lib.seatAt(b1.run,R,b1.seat,'seat-2.redflag.answer.md').model==='gamma','both final readers had started and --read names the red-flag read: the S/N read stays beta\'s, got '+lib.seatAt(b1.run,R,b1.seat,'seat-2.sn.answer.md').model);
+  // A line written before reads were named holds none: it is read as it was.
+  var lp=path.join(b1.run,'log.jsonl'); fs.writeFileSync(lp,read(lp).split('\n').map(function(l){ if(!l)return l; var e=JSON.parse(l); if(e.event==='seat.fallback')delete e.read; return JSON.stringify(e); }).join('\n'));
+  check(lib.seatAt(b1.run,R,b1.seat,'seat-2.sn.answer.md').model==='gamma','a fallback line with no read, as an earlier version wrote it, speaks for every read of the seat in its round');
+  var hits=typeof lib.fallbackHits==='function'?lib.fallbackHits:function(){ return null; }; // a lib without it fails here by name
+  check(hits({event:'seat.fallback',seat:'seat-2',round:null,to:'x'},'seat-2','03-final','sn')===true&&hits({event:'seat.fallback',seat:'seat-2',round:R,read:'sn'},'seat-2','03-final','sn')===false&&hits({event:'seat.fallback',seat:'seat-2',round:R,read:'sn'},'seat-1',R,'sn')===false&&hits({event:'seat.fallback',seat:'seat-2',round:R,read:'redflag'},'seat-2',R,'sn')===false&&hits({event:'seat.fallback',seat:'seat-2',round:R,read:'other'},'seat-2',R,'sn')===true,'lib.fallbackHits: a line with no round speaks for every round, a line of another round, seat or read for none, and a read it does not know is no read');
+  // --read is held to the round: refused with nothing written.
+  var g2=fresh(); ['sn','redflag'].forEach(function(r){ build(g2,R,'seat-2',r); }); var n2=logOf(g2).length, s2=read(path.join(g2,'seats.json'));
+  [[['--seat','seat-2','--to','gamma','--reason','x','--read','sn'],/--read names one read of a round; pass --round with it/],
+   [['--seat','seat-2','--to','gamma','--reason','x','--round',R,'--read','crew'],/--read is sn or redflag in round 01-final/],
+   [['--seat','seat-2','--to','gamma','--reason','x','--round',R,'--read'],/--read is sn or redflag in round 01-final/]].forEach(function(c){
+    var r=fb(g2,c[0]); check(r.status===2&&c[1].test(r.stderr)&&logOf(g2).length===n2&&read(path.join(g2,'seats.json'))===s2,'--read '+c[0].slice(6).join(' ')+': refused with exit 2 and nothing written, got exit '+r.status+' '+r.stderr);
+  });
+})();
 
 fs.rmSync(proj,{recursive:true,force:true}); fs.rmSync(hookData,{recursive:true,force:true});
 if(failures.length){ failures.forEach(function(f){console.log('FAIL '+f);}); console.log('fallback_check: '+failures.length+' failure(s), '+checks+' checks'); process.exit(1); }

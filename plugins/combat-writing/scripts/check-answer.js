@@ -140,7 +140,8 @@ var headline=result.ok
 var who='', notes=[];
 if(runDir&&round){
   var seatRec=null; try{var sf=path.join(runDir,'seats.json'); if(fs.existsSync(sf))seatRec=(lib.holdSeats(JSON.parse(lib.readText(sf))).seats||[]).filter(function(s){return s.id===seatId;})[0]||null;}catch(e){}
-  who=seatId+(seatRec?' '+lib.seatShortName(seatRec):'')+' finished round '+round+': ';
+  // Named as the record and the board name this answer (lib.seatAt): a fallback that took over the seat's other read left this one its own model.
+  who=seatId+(seatRec?' '+lib.seatShortName(lib.seatAt(runDir,round,seatRec,path.basename(file))):'')+' finished round '+round+': ';
   // An answer that fails its check is the reader's fault and never the draft's: the line says what comes next, and the
   // reasons stand in the summary under it, for the reader's retry, and in the log.
   if(!result.ok)headline=second?'the answer still does not keep to the form the round asks for, so it stays on the board as a failed read, with the reason'
