@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 // announce.js: the line the person sees when a round is chosen, before any packet is built.
 //
-//   node announce.js --run <run folder> --round <nn-kind> --kind FQ|N|SN|SFQ|seat|plain|cold|debate|final --to <seat ids, comma-separated> [--rate | --rerate] [--args <file>] [--prompt <prompt files, comma-separated>] [--read sn|redflag]
+//   node announce.js --run <run folder> --round <nn-kind> --kind FQ|N|SN|SFQ|seat|plain|cold|debate|final --to <seat ids, comma-separated> [--rate | --rerate] [--args <file>] [--prompt <prompt files, comma-separated>] [--read sn|redflag] [--session-model <the session's model now>]
 //
 // Issue 33: nothing showed between a picker selection and the board. Now the host
 // prints this line as soon as the kind and the seats are known ("Round 03 forming: N to 3 seats
@@ -13,6 +13,9 @@
 // ", a rewrite asked" and the log line carries rewrite true, so the person reads what the round will
 // ask before any seat starts (issue 228). A prompt file that is not there is refused.
 // --read names the one read a final round runs alone (`final s/n`, `final flags`); without it a final round is both.
+// --session-model is the model the session runs on now, as packet.js takes it: the person can change it between two
+// rounds, and this line is printed before the round's first packet records the change. With it, the seats that follow the
+// session are named as the round's packets will name them (lib.sessionRoster), on the line and for the option words.
 // Prints the line. Writes nothing but the log line. Exit 2 on misuse.
 
 var fs=require('fs'), path=require('path');
@@ -20,7 +23,9 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 ['run','round','kind','to'].forEach(function(k){ if(!args[k]||args[k]===true)lib.die('--'+k+' is required'); });
 var runDir=path.resolve(args.run);
-var seats=lib.readSeats(runDir).seats||[];
+var recorded=lib.readSeats(runDir).seats||[];
+// The crew as this round's packets will name it: the seats on the session by the model it runs on now.
+var seats=lib.sessionRoster(recorded,lib.readLog(runDir),lib.sessionSaid(args['session-model'])).seats;
 var round=String(args.round).trim();
 if(!/^\d\d-(sparring|debate|battle|final)$/.test(round))lib.die('--round must be <nn>-sparring|debate|battle|final; got '+round);
 var KINDS={FQ:'FQ',N:'N',SN:'SN',SFQ:'SFQ',seat:'seat lines',plain:'the default prompt',cold:'a cold read',debate:'debate',final:'the final reads',crew:'the second pass, to the crew'};
@@ -42,13 +47,14 @@ if(args.args!==undefined&&(!fs.existsSync(path.resolve(args.args))||!fs.statSync
 var argsText=args.args!==undefined&&['sparring','debate','battle'].indexOf(lib.roundKind(round))>=0?lib.readText(path.resolve(args.args)):null;
 // The words are read against the rosters the person can have typed them against, as packet.js reads them: the names as
 // they stand, and the names before this round's change of the session's model (a session.model line of this round) when a
-// packet of the round is already built. Before that packet the new model's name is not known here.
+// packet of the round is already built. Before that packet the new model's name is known here by --session-model alone,
+// and the names the last result showed are the record's.
 function rosterAsTyped(list,log){
   var was={};
   log.forEach(function(e){ if(e.event!=='session.model'||e.round!==round)return; var names=e.recorded||e.from||{}; Object.keys(names).forEach(function(id){ if(!(id in was))was[id]=names[id]; }); });
   return list.map(function(s){ return s&&(s.id in was)?Object.assign({},s,{model:was[s.id]||undefined}):s; });
 }
-var typedAgainst=argsText!==null?rosterAsTyped(seats,lib.readLog(runDir)).concat(seats):seats;
+var typedAgainst=argsText!==null?rosterAsTyped(recorded,lib.readLog(runDir)).concat(recorded,seats):seats;
 var rateByWord=argsText!==null&&(lib.roundKind(round)==='battle'?lib.rerateAsked(argsText,typedAgainst):lib.rateAsked(argsText,typedAgainst));
 var rerate=(!!args.rerate||!!args.rate||rateByWord)&&kindKey!=='final';
 // `rate` typed before the draft on one line asks nothing; the person hears it here, before any seat starts.

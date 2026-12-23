@@ -9,7 +9,7 @@
 // capable model the tool offers, else to the session's own model, and the host runs this before
 // it starts the seat again. The script appends one line to the run's log, seat.fallback: the
 // seat, the round when one is named (else null), the read when one is named or found (below), from (the model the record named), to (the
-// model named, or with --to session the session's model as run.created recorded it), start
+// model named, or with --to session the session's model as the run knows it now, lib.sessionModelOf), start
 // (session or named, how the seat starts from here on) and the reason, kept whole on one line;
 // the line's own timestamp, the one every log line carries, is the when. It then rewrites that
 // seat's record in the run's seats.json (model, start and the source note, in the wording
@@ -27,7 +27,9 @@
 // log line, and every result names that read alone by the new model (lib.fallbackHits). With no read on the line, as when
 // neither reader had started, the fallback speaks for both.
 //
-// --to that names the session's own model is --to session (no model is passed for it). Refused,
+// --to that names the session's own model is --to session (no model is passed for it). The session's own model is the
+// newest the log holds (lib.sessionModelOf): after the person changed it, the model the run started on is a named model
+// like any other, started by its name. Refused,
 // with nothing written: a seat the run does not hold; an outside seat (a record with a provider:
 // the add-on starts it, and one that fails is shown as missing); a fallback to the model the
 // record already starts on (a seat on the session's own model has no model under it to fall

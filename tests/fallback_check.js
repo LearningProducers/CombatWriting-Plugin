@@ -35,6 +35,10 @@
 //   - The script carries the Shield header, requires fs, path and lib.js alone, names no model;
 //     the sparring and battle skills carry the fallback sentence and the command; the rules
 //     skill's script table has its row.
+//   - The session's own model is the newest the log holds: after the person changed it, --to that names the model the
+//     run started on is a named model, started by its name, and --to that names the model the session is on now, or
+//     --to session, starts the seat with no model passed; through the log line, the record, the start hook, the packet
+//     built again and the Models line. Generated cases, at the end of this file.
 //   - A fallback takes over one read: when a seat has two reads in a round (the two final reads, an answer and its
 //     second pass), the line names the read whose start failed (--read, or found from the measured starts), and the
 //     other read keeps the model that wrote it in lib.seatAt, on the checker's line, in the record and on the board's
@@ -391,6 +395,45 @@ check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> -
    [['--seat','seat-2','--to','gamma','--reason','x','--round',R,'--read','crew'],/--read is sn or redflag in round 01-final/],
    [['--seat','seat-2','--to','gamma','--reason','x','--round',R,'--read'],/--read is sn or redflag in round 01-final/]].forEach(function(c){
     var r=fb(g2,c[0]); check(r.status===2&&c[1].test(r.stderr)&&logOf(g2).length===n2&&read(path.join(g2,'seats.json'))===s2,'--read '+c[0].slice(6).join(' ')+': refused with exit 2 and nothing written, got exit '+r.status+' '+r.stderr);
+  });
+})();
+
+// THE SESSION'S MODEL NOW, IN A FALLBACK (the outside rating of bf4590b: after the person changed the session's model, a
+// fallback to the model the run started on was taken as a fallback to the session, so the seat started on the new model
+// with the old one's name on the fallback). Generated cases: where the session stands (never changed, changed once,
+// changed and changed back, changed while both readers are named at their start so no seat follows it) and what --to
+// names (the model the run started on, the model the session is on now, the word session, a third model). In each, the
+// session's own model is the newest the log holds: --to that names it, or the word, starts the seat with no model
+// passed; any other name is a named model, started by that name. Held through the next start and the result: the
+// line printed, the log line, the record, the start hook, the packet built again and the Models line.
+(function(){
+  var g=0, fq=path.join(proj,'fq-session.txt'); fs.writeFileSync(fq,'Is the ask clear?\n');
+  function build(run,round,now){ ['seat-1','seat-2'].forEach(function(s){ var r=node('packet.js',['--run',run,'--round',round,'--seat',s,'--session-model',now].concat(round==='01-sparring'?['--rate']:['--fq',fq])); check(r.status===0,'packet.js '+round+' '+s+' on '+now+': exit '+r.status+' '+r.stderr.slice(0,200)); }); }
+  function startOf(run,round,model){
+    var pk=path.join(run,'rounds',round,'seat-2.packet.md'), ti={description:'a seat reads',prompt:'Packet: '+pk+'\nAnswer file: '+pk.replace('.packet.','.answer.')+'\nRead the packet, write your answer to the answer file, reply with one line.',subagent_type:'cw:seat'};
+    if(model!==undefined)ti.model=model;
+    var r=cp.spawnSync(process.execPath,[hook],{input:JSON.stringify({session_id:'s',transcript_path:path.join(proj,'s.jsonl'),cwd:proj,hook_event_name:'PreToolUse',tool_name:'Agent',tool_input:ti}),encoding:'utf8',cwd:proj,env:Object.assign({},process.env,{CLAUDE_PLUGIN_DATA:hookData})});
+    return r.status===0&&r.stdout.trim()==='';
+  }
+  // Each: the models the session ran on, round by round, and the crew's picks.
+  var SESSIONS={'never changed':{on:['alpha']},'changed once':{on:['alpha','delta']},'changed and changed back':{on:['alpha','delta','alpha']},'changed, both readers named at their start':{on:['alpha','delta'],named:true}};
+  Object.keys(SESSIONS).forEach(function(where){
+    ['alpha','delta','session','gamma','ALPHA'].forEach(function(to){
+      var S=SESSIONS[where], now=S.on[S.on.length-1], name='['+where+', the session on '+now+'; --to '+to+'] ';
+      var run=newRun('sess'+(++g),['--session-model','alpha','--model-2','beta'].concat(S.named?['--model','epsilon']:[])), round=null;
+      S.on.forEach(function(m,i){ round=i?'0'+(i+1)+'-battle':'01-sparring'; build(run,round,m); });
+      check(lib.sessionModelOf(logOf(run))===now,name+'the log holds the session\'s newest model, got '+lib.sessionModelOf(logOf(run)));
+      var toSession=to==='session'||to.toLowerCase()===now, model=toSession?now:to, n0=fallbacks(run).length;
+      var f=fb(run,['--seat','seat-2','--to',to,'--round',round,'--reason','beta is not offered']), e=fallbacks(run)[n0]||{};
+      check(f.status===0&&e.to===model&&e.start===(toSession?'session':'named')&&e.from==='beta',name+'the log line: to '+model+', start '+(toSession?'session':'named')+'; got exit '+f.status+' '+f.stderr+JSON.stringify(e));
+      check(f.stdout.indexOf(' fell back from beta to '+model+' at ')>0&&f.stdout.indexOf(', then start it '+(toSession?'with no model choice':'with '+model+' as the agent tool\'s model choice')+'.')>0,name+'the printed line says the model and how to start, got '+f.stdout);
+      var rec=seatsOf(run)[1]; check(rec.model===model&&rec.start===(toSession?'session':'named'),name+'the record: '+model+', '+(toSession?'session':'named')+'; got '+JSON.stringify([rec.model,rec.start]));
+      check(startOf(run,round,toSession?undefined:'a-choice-string')&&!startOf(run,round,toSession?'a-choice-string':undefined),name+'the start hook allows the start '+(toSession?'with no model and denies one with a model':'with a model and denies one with none'));
+      var p=node('packet.js',['--run',run,'--round',round,'--seat','seat-2','--fq',fq,'--session-model',now]), text=read(path.join(run,'rounds',round,'seat-2.packet.md'));
+      check(p.status===0&&text.indexOf('You are '+model+' (Anthropic), seat-2.')>=0,name+'the packet built again names '+model+', got '+(/^You are [^.]*\./m.exec(text)||[''])[0]);
+      var ml=lib.modelsLine(seatsOf(run),logOf(run),run)||'', off=!toSession?'seat-2 on '+model:null;
+      check(ml.indexOf(' fell back from beta to '+model+' at ')>0&&(off?ml.indexOf('Not on this session\'s model ('+now+'): ')===0&&ml.indexOf(off)>0:ml.indexOf('seat-2 on ')<0),name+'the Models line names the session\'s model now and '+(off||'seat-2 on no other model')+', got '+ml);
+    });
   });
 })();
 

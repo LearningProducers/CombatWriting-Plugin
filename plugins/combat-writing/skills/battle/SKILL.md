@@ -79,7 +79,7 @@ The first makes a run from a pasted draft: when there is none, and when the past
 As soon as the kind and the seats are known, before any packet is built, print the forming line (issue 33), so the person sees the round start the moment it is chosen:
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/announce.js --run <folder> --round <nn>-battle --kind FQ|N|SN|SFQ|seat|plain --to <seat ids, comma-separated> [--args <the arguments file from step 1>] [--rerate] [--prompt <the round's prompt files, comma-separated>]
+node ${CLAUDE_PLUGIN_ROOT}/scripts/announce.js --run <folder> --round <nn>-battle --kind FQ|N|SN|SFQ|seat|plain --to <seat ids, comma-separated> [--args <the arguments file from step 1>] [--rerate] [--prompt <the round's prompt files, comma-separated>] --session-model "<the model this session runs on now>"
 ```
 
 It prints one line, "Round 03 forming: N to 3 seats (seat-1 <short>, seat-2 <short>, seat-3 <short>), rerate", and logs it; show that line as printed. While a round's readers are out, save the text of the next command, say so, and start it after that round's result. `--to` lists exactly the seats the round goes to (every seat, or the named seats of a round of seat lines alone); `--kind seat` is a round of seat lines alone, `plain` the default prompt. `--prompt` takes every prompt file of the round as you cut it into the inbox (the FQ, N, SN or SFQ file and each seat line), on every round that has one. How a rewrite is asked (issue 228): by the verb as an order, anywhere in the prompt ("Rewrite it.", "Please rewrite the opening.", "Rate it, then rewrite it.", also redraft, rework, revise, reword, "write it", "give me a rewrite"); a word that describes the draft asks for none ("Read this revised draft and rate it.", "Read this rewrite and rate it."), nor does "do not rewrite it". The script reads it, never you: when a prompt asks for one, the forming line ends ", a rewrite asked", and every seat will be asked to write the draft again in full. The forming line is in your reply, as printed, before any packet is built and before any seat starts, so the person can stop a round that is about to ask for what they did not mean; a line with no ", a rewrite asked" is a round that asks for none.
@@ -114,7 +114,7 @@ Never paste the draft, a question, or any seat's words into the agent's task; a 
 
 ## 6. The final reads (`final`)
 
-The round is `<nn>-final`. First the forming line, `announce.js --run <folder> --round <nn>-final --kind final --to <every seat>`, with `--read sn` or `--read redflag` when the person asked for one read alone, shown as printed. Then for each seat, two packets and two seats started, one per read; for one read alone, only its packet and its seat:
+The round is `<nn>-final`. First the forming line, `announce.js --run <folder> --round <nn>-final --kind final --to <every seat> --session-model "<the model this session runs on now>"`, with `--read sn` or `--read redflag` when the person asked for one read alone, shown as printed. Then for each seat, two packets and two seats started, one per read; for one read alone, only its packet and its seat:
 
 ```
 node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <nn>-final --seat <seat id> --final sn --session-model "<the model this session runs on now>"
@@ -140,7 +140,7 @@ The checker reads the contract the seat was sent from the packet: a rating line 
 When this round is the first of the run and the person asked `sn:` or `sfq:` (the packets carried no other seat's answer, `first_round: true`), the round runs a second pass once every first-pass check is done, so the crew is not denied each other on round one. Announce it, build one more packet per seat, start every seat again, check every reply:
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/announce.js --run <folder> --round <nn>-battle --kind crew --to <every seat id>
+node ${CLAUDE_PLUGIN_ROOT}/scripts/announce.js --run <folder> --round <nn>-battle --kind crew --to <every seat id> --session-model "<the model this session runs on now>"
 node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <nn>-battle --seat <seat id> --crew --session-model "<the model this session runs on now>"
 node ${CLAUDE_PLUGIN_ROOT}/scripts/budget.js --run <folder> --round <nn>-battle --pass crew
 node ${CLAUDE_PLUGIN_ROOT}/scripts/check-answer.js <folder>/rounds/<nn>-battle/<seat>.crew.answer.md --run <folder>

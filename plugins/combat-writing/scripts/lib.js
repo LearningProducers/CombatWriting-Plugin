@@ -1121,10 +1121,32 @@ function fallbackWords(e){
   if(cut)reason=reason.slice(0,FALLBACK_REASON_SHOWN).replace(/\s+\S*$/,'')+'…';
   return e.seat+' fell back from '+(e.from||MODEL_UNREPORTED)+' to '+(e.to||'the session\'s own model')+(e.ts&&!isNaN(new Date(e.ts))?' at '+whenUtc(e.ts):'')+': '+reason+(cut?'':'.');
 }
-// The session's model as the run recorded it (run.created's session_model), or null.
+// The session's model as the run knows it now, or null: run.created's session_model, then the model each session.model
+// line moved to (packet.js logs one when the host says the session runs on another model), the newest standing. The
+// person can change the model between two rounds, so no reader of the log takes the one the run started on.
 function sessionModelOf(log){
-  var c=(log||[]).filter(function(e){return e.event==='run.created';})[0];
-  return c&&c.session_model?String(c.session_model):null;
+  var c=(log||[]).filter(function(e){return e.event==='run.created';})[0], now=c&&c.session_model?String(c.session_model):null;
+  (log||[]).forEach(function(e){ if(e&&e.event==='session.model'&&typeof e.to==='string'&&e.to.trim())now=e.to; });
+  return now;
+}
+// The session's model as the host says it at a command (--session-model): null when it is left out or the host cannot tell.
+function sessionSaid(v){ v=typeof v==='string'?v.trim():''; return v&&v.toLowerCase()!=='unknown'&&v!==MODEL_UNREPORTED?v:null; }
+// The crew as it reads once the session runs on `sessionNow`: every seat that follows the session is named by that model,
+// one function for packet.js, which records the change, and announce.js, which speaks before the round's first packet.
+// `from` is each moved seat's model before (its record's name, else its latest measured start), `recorded` its record's
+// name as it stood, `moved` whether the session itself is on another model than the newest the log holds, which can be so
+// when no seat follows it. The same model in another spelling is no change (lib.sameWriter).
+function sessionRoster(seats,log,sessionNow){
+  var from={}, recorded={}, known=sessionModelOf(log);
+  function same(a,b){ return sameWriter({id:null,name:a,known:true},{id:b,name:b,known:true}); }
+  var now=(seats||[]).map(function(s){
+    if(!sessionNow||seatStart(s)!=='session')return s;
+    var was=s.model&&s.model!==MODEL_UNREPORTED?s.model:readerNow(s,log).id;
+    if(!was||same(was,sessionNow))return s;
+    from[s.id]=was; recorded[s.id]=s.model||null;
+    return Object.assign({},s,{model:sessionNow});
+  });
+  return {seats:now,from:from,recorded:recorded,moved:!!sessionNow&&!!known&&!same(known,sessionNow)};
 }
 // The models measured (hooks/show-result.js, the log's seat.model lines): which model a fresh
 // reader ran on in a round. A line marked `at: "start"` holds the model the host resolved when
@@ -3001,7 +3023,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,
   DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,revisionDue:revisionDue,finalsStand:finalsStand,newestShipped:newestShipped,nextMoment:nextMoment,FINAL_NAMES:FINAL_NAMES,latestRating:latestRating,latestRatingText:latestRatingText,firstDraftOnly:firstDraftOnly,finalNote:finalNote,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
   SIGNAL_LINE:SIGNAL_LINE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,
-  seatStart:seatStart,sessionModelOf:sessionModelOf,modelsLine:modelsLine,SOURCE_NAMED:SOURCE_NAMED,SOURCE_SESSION:SOURCE_SESSION,seatFallbacks:seatFallbacks,fallbackHits:fallbackHits,fallbackWords:fallbackWords,FALLBACK_REASON_SHOWN:FALLBACK_REASON_SHOWN,
+  seatStart:seatStart,sessionModelOf:sessionModelOf,sessionSaid:sessionSaid,sessionRoster:sessionRoster,modelsLine:modelsLine,SOURCE_NAMED:SOURCE_NAMED,SOURCE_SESSION:SOURCE_SESSION,seatFallbacks:seatFallbacks,fallbackHits:fallbackHits,fallbackWords:fallbackWords,FALLBACK_REASON_SHOWN:FALLBACK_REASON_SHOWN,
   MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,measuredFor:measuredFor,startNote:startNote,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,
   MAX_FRESH_READERS:MAX_FRESH_READERS,READERS_FILE:READERS_FILE,READERS_REL:READERS_REL,freshReaders:freshReaders,crewAloneWords:crewAloneWords,readersPicksPath:readersPicksPath,readReaderPicks:readReaderPicks,
   NEXT_ORDER:NEXT_ORDER,PICKER_FILE:PICKER_FILE,PICKER_REL:PICKER_REL,PICKER_OPTION:PICKER_OPTION,PICKER_ON_CMD:PICKER_ON_CMD,pickerPath:pickerPath,readPicker:readPicker,projectOfRun:projectOfRun,
