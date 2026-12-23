@@ -47,8 +47,8 @@
 //     before. With no --read the script records what the log proves (the one read not finished; both when no reader
 //     started, on a host that measures starts), asks when it cannot know (exit 2, nothing written, the three answers
 //     named) and refuses an answer the log contradicts (a finished read; one read while the other's reader has no
-//     measured start). A read is finished by a passed check held to its packet as last built; a packet built again
-//     takes no start away. Generated cases, at the end of this file.
+//     measured start). A read is finished by a passed check held to its packet as last built, until a start of its
+//     reader is logged after that check; a packet built again takes no start away. Generated cases, at the end of this file.
 //   - An outside seat whose provider returned another model id later: each answer is named by the id its own
 //     crew.answered line holds (the line that holds the answer's hash), in lib.seatAt and the record; an answer
 //     that line does not hold is named by the seat as it stands; the scoreboard row over the seat's ratings
@@ -306,15 +306,16 @@ if(have){
   check(/The plugin's hook holds each start to the seat's record/.test(skill),s+': the hook holds each start');
 });
 var rules=read(path.join(plugin,'skills','combat-writing','SKILL.md'));
-check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> --seat seat-1\\\|seat-2 --to session\\\|"<model>" --reason "<one line>" \[--round <nn-kind> \[--read sn\\\|redflag\\\|answer\\\|crew\\\|both\]\] --session-model "<the model this session runs on now>"` \| Records that a fresh reader's start fell to another model\./.test(rules)&&/`--read` says which the new model takes over: every reader of the seat that starts after the fallback is the new model's/.test(rules)&&/pass `--read both` when no started reader of the seat goes on \(both were lost, or one was lost and the other had not started\)\. Without `--read` the script records only what the log proves/.test(rules)&&/otherwise it records nothing and asks\. It refuses an answer the log contradicts, with the reason\./.test(rules),'rules skill: the seat-fallback.js row, with --read');
+check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> --seat seat-1\\\|seat-2 --to session\\\|"<model>" --reason "<one line>" \[--round <nn-kind> \[--read sn\\\|redflag\\\|answer\\\|crew\\\|both\]\] --session-model "<the model this session runs on now>"` \| Records that a fresh reader's start fell to another model\./.test(rules)&&/`--read` says which the new model takes over: every reader of the seat that starts after the fallback is the new model's/.test(rules)&&/when the other read's reader has started and was not lost, and build that packet alone again; pass `--read both` otherwise \(both were lost, or one was lost and the other had not started\)\. Without `--read` the script records only what the log proves/.test(rules)&&/or both when, on a host that measures starts, the hook measured no start of either reader; otherwise/.test(rules)&&/otherwise it records nothing and asks\. It refuses an answer the log contradicts, with the reason\./.test(rules),'rules skill: the seat-fallback.js row, with --read');
 
 // A FALLBACK TAKES OVER ONE READ (the outside rating of bf4590b: a fallback recorded for one of a seat's two final reads
 // put the new model's name over the other). After a fallback the seat's record names the new model, so every reader of the
 // seat that starts from then on is the new model's; a read stays the first model's only when its reader had started and
-// goes on, or had finished. Generated cases over a seat's two reads of one round, the two final reads and an answer with
-// its second pass. Each read stands, when the fallback is recorded, in one of five places: its reader not started; started
-// and lost; started and going on; written and not yet checked; checked (finished). Every pair with a read to take over,
-// on a host that measures starts and on one that measures nothing. In each case the script records what the log proves
+// was not lost, or had finished. Generated cases over a seat's two reads of one round, the two final reads and an answer
+// with its second pass. Each read stands, when the fallback is recorded, in one of six places: its reader not started;
+// started and lost; started and going on; written and not yet checked; checked (finished); checked, then started again and
+// lost, which opens the read again. Every pair with a read to take over, on a host that measures starts and on one that
+// measures nothing (the sixth place on a measuring host alone: the start after the check is what the log holds of it). In each case the script records what the log proves
 // (one read not finished: that read; two not finished and no reader started, on a measuring host: both), asks when it
 // cannot know (exit 2, nothing written, the three answers named) and refuses an answer the log contradicts; the host then
 // answers with the truth of the case and follows the printed line. Held: every read is named by the model that wrote it,
@@ -324,7 +325,7 @@ check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> -
   var HEAD={sn:'S/N (how much of the draft does work)',redflag:'Red flags (factual errors and contradictions)'}, REC={sn:' — S/N ratio',redflag:' — red flags'};
   var TEXT={sn:'S/N RATIO: 80%\nWORDS-sn one loose line.\n',redflag:'NO RED FLAGS\nWORDS-redflag clean.\n',answer:'WORDS-answer the ask lands.\n',crew:'WORDS-crew I part with alpha.\n'};
   var KINDS={final:{round:'01-final',reads:['sn','redflag']},pass:{round:'01-battle',reads:['answer','crew']}};
-  var PLACE={N:'not started',L:'started and lost',G:'started and going on',W:'written, not checked',C:'checked'};
+  var PLACE={N:'not started',L:'started and lost',G:'started and going on',W:'written, not checked',C:'checked',S:'checked, then started again and lost'};
   function fileOf(read,seat){ return (seat||'seat-2')+(read==='answer'?'':'.'+read); }
   function build(run,round,seat,read){ var r=node('packet.js',['--run',run,'--round',round,'--seat',seat].concat(read==='crew'?['--crew']:read==='answer'?['--sn',snFile]:['--final',read])); check(r.status===0,'packet.js '+round+' '+seat+' '+read+': exit '+r.status+' '+r.stderr.slice(0,200)); }
   // The host started a reader: the result hook's own event, with the model the host resolved.
@@ -340,7 +341,7 @@ check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> -
   function fresh(){ return newRun('read'+(++g),['--session-model','alpha','--model-2','beta']); }
   function at(run,round,r){ return lib.seatAt(run,round,seatsOf(run)[1],fileOf(r)+'.answer.md').model; }
   function note(run,round,r){ return lib.startNote(run,round,seatsOf(run)[1],fileOf(r)+'.answer.md'); }
-  function ask(round,reads){ return 'seat-2 has two reads in '+round+' that are not finished, and the log cannot say which the new model takes over; nothing is recorded. Say which: --read '+reads[0]+' or --read '+reads[1]+' when the other read\'s reader has started and goes on, --read both when no started reader of the seat goes on (both were lost, or one was lost and the other had not started)'; }
+  function ask(round,reads){ return 'seat-2 has two reads in '+round+' that are not finished, and the log cannot say which the new model takes over; nothing is recorded. Say which: --read '+reads[0]+' or --read '+reads[1]+' when the other read\'s reader has started and was not lost, --read both otherwise (both were lost, or one was lost and the other had not started)'; }
   // A refusal writes nothing: no log line, the record untouched, nothing on stdout.
   function refusal(run,more,round){ var n=logOf(run).length, s=read(path.join(run,'seats.json')), f=fall(run,round,more); f.clean=f.status===2&&f.stdout===''&&logOf(run).length===n&&read(path.join(run,'seats.json'))===s; return f; }
   // A card whose two final reads ran on one model, as it read before a read could be named: byte for byte.
@@ -350,7 +351,8 @@ check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> -
     var K=KINDS[kind], round=K.round, reads=K.reads, place={}; place[reads[0]]=places[0]; place[reads[1]]=places[1];
     var name='['+kind+'; '+reads.map(function(r){ return 'the '+r+' read '+PLACE[place[r]]; }).join(', ')+'; '+(measures?'a host that measures starts':'a host that measures nothing')+(rebuilt?'':'; started again on the same packet')+'] ';
     var run=fresh(), lines={};
-    function before(r){ var p=place[r]; if(p!=='N'&&measures)started(run,round,r,'beta'); if(p==='W'||p==='C')put(run,round,r); if(p==='C')lines[r]=chk(run,round,r); }
+    function before(r){ var p=place[r]; if(p!=='N'&&measures)started(run,round,r,'beta'); if(p==='W'||p==='C')put(run,round,r); if(p==='C')lines[r]=chk(run,round,r);
+      if(p==='S'){ put(run,round,r,undefined,TEXT[r].replace('WORDS','FIRST')); var k=chk(run,round,r); check(k.indexOf('seat-2 beta finished round '+round+': OK')===0,name+'the ground: the '+r+' read\'s first answer passes its check, got '+k); started(run,round,r,'beta'); } }
     if(kind==='pass'){ // the first pass of both seats, then the second pass's packets
       ['seat-1','seat-2'].forEach(function(s){ build(run,round,s,'answer'); }); if(measures)started(run,round,'answer','alpha','seat-1'); put(run,round,'answer','seat-1'); chk(run,round,'answer','seat-1');
       before('answer'); ['seat-1','seat-2'].forEach(function(s){ build(run,round,s,'crew'); }); before('crew');
@@ -359,12 +361,12 @@ check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> -
       reads.forEach(function(r){ build(run,round,'seat-2',r); }); reads.forEach(before);
     }
     // The truth of the case: the new model takes over each read whose reader had not started or was lost.
-    var takes=reads.filter(function(r){ return place[r]==='N'||place[r]==='L'; }), open=reads.filter(function(r){ return place[r]!=='C'; });
+    var takes=reads.filter(function(r){ return place[r]==='N'||place[r]==='L'||place[r]==='S'; }), open=reads.filter(function(r){ return place[r]!=='C'; });
     var aStart=measures&&open.some(function(r){ return place[r]!=='N'; }), wrote={}; reads.forEach(function(r){ wrote[r]=takes.indexOf(r)>=0?'gamma':'beta'; });
     // An answer the log contradicts is refused with its reason.
     reads.forEach(function(r){ if(place[r]!=='C')return; var f=refusal(run,['--read',r],round); check(f.clean&&f.stderr.indexOf('--read '+r+' names a read that is finished: its answer passed its check, and the new model does not take it over; nothing is recorded')>=0,name+'--read '+r+', a finished read: refused with the reason, nothing written; got exit '+f.status+' '+f.stderr+f.stdout); });
-    var lost=reads.filter(function(r){ return place[r]==='L'; })[0], unstarted=reads.filter(function(r){ return place[r]==='N'; })[0];
-    if(measures&&lost&&unstarted){ var f4=refusal(run,['--read',lost],round); check(f4.clean&&f4.stderr.indexOf('--read '+lost+' leaves the '+unstarted+' read to its own reader, and the log shows no start of that reader since its packet was built: it would start on the new model too; nothing is recorded. Answer --read both')>=0,name+'--read '+lost+' while the other reader has not started: refused with the reason, nothing written; got exit '+f4.status+' '+f4.stderr+f4.stdout); }
+    var lost=reads.filter(function(r){ return place[r]==='L'||place[r]==='S'; })[0], unstarted=reads.filter(function(r){ return place[r]==='N'; })[0];
+    if(measures&&lost&&unstarted){ var f4=refusal(run,['--read',lost],round); check(f4.clean&&f4.stderr.indexOf('--read '+lost+' leaves the '+unstarted+' read to its own reader, and the log shows no start of that reader: it would start on the new model too; nothing is recorded. Answer --read both')>=0,name+'--read '+lost+' while the other reader has not started: refused with the reason, nothing written; got exit '+f4.status+' '+f4.stderr+f4.stdout); }
     // No --read: what the log proves, or the question.
     var asked=open.length===2&&!(measures&&!aStart), f;
     if(asked){ f=refusal(run,[],round); check(f.clean&&f.stderr.indexOf(ask(round,reads))>=0,name+'no --read: the script asks, exit 2, the three answers named, nothing written; got exit '+f.status+' '+f.stderr+f.stdout); f=fall(run,round,['--read',takes.length===2?'both':takes[0]]); }
@@ -389,9 +391,9 @@ check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> -
     if(wrote.sn===wrote.redflag)check(c===oneModelCard(wrote.sn),name+'board: both reads are '+wrote.sn+'\'s, and the card is byte for byte a card of one model, got '+c);
     else check(c.indexOf('<blockquote>WORDS-sn one loose line.</blockquote><figcaption>— '+wrote.sn+' (Anthropic), seat-2 ')>0&&c.indexOf('<p><strong>'+HEAD.sn+'</strong></p><p>S/N RATIO: 80%')>0&&c.indexOf('<p><strong>'+HEAD.redflag+' · '+wrote.redflag+' (Anthropic), seat-2</strong></p><p>NO RED FLAGS')>0,name+'board: the line under the quoted S/N read names '+wrote.sn+' and the red-flag read\'s heading names '+wrote.redflag+', got '+c.slice(0,1000));
   }
-  var ALL=['N','L','G','W','C'], takesOver=function(p){ return p==='N'||p==='L'; };
-  ALL.forEach(function(a){ ALL.forEach(function(b){ if(!takesOver(a)&&!takesOver(b))return; [true,false].forEach(function(m){ one('final',[a,b],m,true); }); }); });
-  [['N','W'],['W','N'],['L','G'],['G','L'],['N','N'],['L','L'],['L','N'],['C','L']].forEach(function(p){ one('final',p,true,false); });
+  var ALL=['N','L','G','W','C','S'], takesOver=function(p){ return p==='N'||p==='L'||p==='S'; };
+  ALL.forEach(function(a){ ALL.forEach(function(b){ if(!takesOver(a)&&!takesOver(b))return; [true,false].forEach(function(m){ if(m||(a!=='S'&&b!=='S'))one('final',[a,b],m,true); }); }); });
+  [['N','W'],['W','N'],['L','G'],['G','L'],['N','N'],['L','L'],['L','N'],['C','L'],['S','N'],['W','S']].forEach(function(p){ one('final',p,true,false); });
   // An answer and its second pass: the answer stands before the second pass's packet is built.
   ['W','C'].forEach(function(a){ ['N','L'].forEach(function(b){ [true,false].forEach(function(m){ one('pass',[a,b],m,true); }); }); });
 
