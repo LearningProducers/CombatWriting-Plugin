@@ -2121,14 +2121,17 @@ function liveCheck(runDir,round,seatId,p,text,cap,contract,log){
 // Whether an answer's second check has run: a check logged after a failed one, or an answer the add-on cut
 // on its second overrun (crew.answered with truncated), which is a second answer by definition.
 // The check that accepts it must have read these bytes (lib.holdsAnswer): a later answer in the file is not
-// covered by an earlier check. The failed first check is the seat's being sent back, whatever it read.
+// covered by an earlier check. The failed first check is the seat's being sent back, whatever it read, under the same
+// version of the packet as the check that accepts (answer.checked's packet_sha256, as check-answer.js counts it): a
+// packet built again is a new ask. A line from before the version was logged counts by the file's name, as it did.
 function secondCheckRan(round,seatId,rel,log,answerSha){
-  var failed=false;
+  var failed=[];
+  function sameAsk(e){ return failed.some(function(f){ return typeof f!=='string'||typeof e.packet_sha256!=='string'||f===e.packet_sha256; }); }
   for(var i=0;i<log.length;i++){
     var e=log[i];
     if(e.round!==round||e.seat!==seatId||e.file!==rel)continue;
     if(e.event==='crew.answered'&&e.truncated&&holdsAnswer(e,answerSha))return true;
-    if(e.event==='answer.checked'){ if(failed&&holdsAnswer(e,answerSha))return true; if(e.ok===false)failed=true; }
+    if(e.event==='answer.checked'){ if(sameAsk(e)&&holdsAnswer(e,answerSha))return true; if(e.ok===false)failed.push(e.packet_sha256); }
   }
   return false;
 }

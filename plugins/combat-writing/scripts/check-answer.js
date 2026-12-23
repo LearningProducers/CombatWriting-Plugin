@@ -29,7 +29,7 @@
 // With --run, appends the result to the run's log.jsonl.
 //
 // The second overrun (one rule for every seat): with --run, when the log already
-// holds a failed answer.checked line for this same file (so this is the retry's check) and the answer
+// holds a failed answer.checked line for this same file under this same version of its packet (so this is the retry's check) and the answer
 // is over the cap, the file is cut at the cap, at a sentence end when one is near, with its
 // text cut as it stands, no line moved (lib.truncateAnswer, the add-on's rule for an outside seat), written back,
 // and checked as cut; the log line and the summary carry `truncated`, and the record marks the
@@ -100,12 +100,17 @@ if(runDir&&round){
   unchanged=!!before&&before.answer_sha256===readSha&&(typeof before.answer_mtime==='number'?before.answer_mtime===mtime:Math.floor(mtime)<=Date.parse(before.ts));
   // A second answer: one whose first check failed, or one the add-on already cut on the seat's second
   // overrun (crew.answered with truncated), which is a second answer by definition.
-  second=lib.readLog(runDir).some(function(e){return (e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false)||(e.event==='crew.answered'&&e.round===round&&e.seat===seatId&&e.file===relFile&&!!e.truncated);});
+  // THE SAME PACKET. The seat was sent back when a check of an answer to this version of its packet failed (the line's
+  // packet_sha256 against the version this answer is held to). A packet built again, for a new task or a new model, is
+  // a new ask, and the first answer to it is a first answer: no failure under the version before it counts. A line from
+  // before the version was logged counts by the file's name, as it did; the add-on's cut counts for the bytes it wrote.
+  function sameAsk(e){ return !heldTo||typeof e.packet_sha256!=='string'||e.packet_sha256===heldTo; }
+  second=lib.readLog(runDir).some(function(e){return (e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false&&sameAsk(e))||(e.event==='crew.answered'&&e.round===round&&e.seat===seatId&&e.file===relFile&&!!e.truncated&&(typeof e.answer_sha256!=='string'||e.answer_sha256===readSha));});
   if(second&&lib.wordCount(text)>capInForce){
     var cut=lib.truncateAnswer(text,capInForce);
     // The first answer's own fault: an overrun, or another reason (the cut then comes on a second answer, not a second
     // overrun, and the record says so).
-    var overrunBefore=lib.readLog(runDir).some(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false&&(e.reasons||[]).some(function(r){return / over the cap of /.test(String(r));});});
+    var overrunBefore=lib.readLog(runDir).some(function(e){return e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===relFile&&e.ok===false&&sameAsk(e)&&(e.reasons||[]).some(function(r){return / over the cap of /.test(String(r));});});
     if(cut){text=cut.text+'\n';bytes=Buffer.from(text,'utf8');fs.writeFileSync(file,bytes);mtime=fs.statSync(file).mtimeMs;truncated=Object.assign({by:'checker'},cut.truncated,unchanged?{after:'unchanged'}:overrunBefore?{}:{after:'other'});}
   }
 }
