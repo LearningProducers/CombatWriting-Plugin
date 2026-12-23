@@ -78,8 +78,10 @@ It prints one line, "Round 01 forming: the default prompt to 3 seats (seat-1 <sh
 Then, for each seat in `seats.json` (a seat's question file from step 1 goes in as `--question`, and a `question:` to every seat goes in to each seat as `--question <slug>.fq.md`; the script copies it into the round folder as `<seat>.question.md`):
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <round> --seat <seat id> [--args <the arguments file from step 1>] [--rate] [--question <the question file from step 1>] [--cold]
+node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <round> --seat <seat id> [--args <the arguments file from step 1>] [--rate] [--question <the question file from step 1>] [--cold] --session-model "<the model this session runs on now>"
 ```
+
+`--session-model` is the model you run on at this moment, read again at every round from what your host tells you, never copied from an earlier command: the person can change it between two rounds, and then the readers on the session are named by the new model and are handed no other model's number as their own. When you cannot tell, pass `unknown`. Left out after a first round, the script refuses and says what to pass: pass it and build the packet again.
 
 A packet asks for a rating when its `--args` file holds `rate` among the option words or it is built with `--rate`; otherwise it asks for none. Then, with every packet built and before any seat starts, measure the round (issue 95: the price of the round, before it runs):
 

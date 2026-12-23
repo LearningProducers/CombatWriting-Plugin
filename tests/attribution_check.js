@@ -20,6 +20,11 @@
 //     is said to be unknown, never the model before it.
 //   - A new model in a seat is never told another model's answer or rating is its own, on a packet built before or after
 //     the change, and no surface shows a change of number across two models; one model in the seat keeps its own number.
+//   - THE SESSION'S MODEL NOW: the person changed it between two rounds, and the first packet after names the reader by the
+//     model the host passes (--session-model), states no other model's number and hands over nothing to hold. The same
+//     model in another spelling is no change. With "unknown", no packet says which model reads it; left
+//     out after an earlier round, the packet is refused with what to pass, and nothing is written. A seat
+//     named at its start and an outside seat keep their name and their number. Every packet command in the skills passes it.
 //   - Two seats on one model are said to be one model, read twice, on the crew line of every surface.
 //   - A change of model is said once: by the fallback's sentence when there is one.
 //   - A copied rewrite is named by the label it was sent under, and the mismatch rides with it.
@@ -40,7 +45,8 @@ fs.writeFileSync(path.join(tmp,'sn.txt'),'Where do you agree?\n');
 
 var n=0;
 function newRun(){ return node('new-run.js',['--draft','draft.md','--no-brief','--stage','sparring','--name','run'+(++n),'--session-model','alpha','--model-2','beta']).stdout.trim(); }
-function packet(run,round,seat,more){ var r=node('packet.js',['--run',run,'--round',round,'--seat',seat].concat(more||[])); check(r.status===0,'packet.js '+round+' '+seat+' '+(more||[]).join(' ')+': exit '+r.status+' '+r.stderr.slice(0,200)); }
+function packet(run,round,seat,more){ if(!more||more.indexOf('--session-model')<0)more=(more||[]).concat(['--session-model','alpha']); // the session stays on its model
+  var r=node('packet.js',['--run',run,'--round',round,'--seat',seat].concat(more||[])); check(r.status===0,'packet.js '+round+' '+seat+' '+(more||[]).join(' ')+': exit '+r.status+' '+r.stderr.slice(0,200)); }
 function start(run,round,file,model,passed){
   var pk=path.join(run,'rounds',round,file+'.packet.md');
   var ti={subagent_type:'cw:seat',prompt:'Packet: '+pk+'\nAnswer file: '+pk.replace('.packet.','.answer.'),run_in_background:true}; if(passed)ti.model=passed;
@@ -291,7 +297,7 @@ var mv=modelsOf(short(v)); check(count(mv,'from beta to gamma')===1&&!/where it 
   check(/Another model gave it, or the run cannot say which did/.test(hp)&&!/Hold it/.test(hp),'recorded beta, started gamma: nor is the answer the reader\'s to hold');
   rate(h,'02-sparring',next,'beta',9); check(cellOf(h,'02-sparring').rating===9&&cellOf(h,'02-sparring').from===null,'recorded beta, started gamma, then '+next+': no change of mind is shown');
 });
-var un=node('new-run.js',['--draft','draft.md','--no-brief','--stage','sparring','--name','unnamed']).stdout.trim(); packet(un,R1,'seat-2',['--rate']); rate(un,R1,'delta',null,6); packet(un,'02-sparring','seat-2',['--rate']);
+var un=node('new-run.js',['--draft','draft.md','--no-brief','--stage','sparring','--name','unnamed']).stdout.trim(); packet(un,R1,'seat-2',['--rate']); rate(un,R1,'delta',null,6); packet(un,'02-sparring','seat-2',['--rate','--session-model','delta']);
 check(/6\/10, in round 01-sparring/.test(read(path.join(un,'rounds','02-sparring','seat-2.packet.md'))),'the ground: a seat with no recorded name is handed the number of the model that started in it');
 // The change can come after the packet is built: the number it stated stands under the model's name, and the change is not shown.
 var t2=newRun(); packet(t2,R1,'seat-2',['--rate']); rate(t2,R1,'beta','beta',6); packet(t2,'02-sparring','seat-2',['--rate']); fall(t2,'gamma'); rate(t2,'02-sparring','gamma','gamma',9);
@@ -312,6 +318,42 @@ check((/^\*\*Crew:\*\* .*$/m.exec(record(d1))||[''])[0].indexOf(ONE)>0&&short(d1
 check(lib.readSeats(d1).seats.length===2,'two seats on one model: both stay');
 var d2=newRun(); packet(d2,R1,'seat-1'); packet(d2,R1,'seat-2'); check(record(d2).indexOf('the same model')<0,'the ground: two models are not one');
 start(d2,R1,'seat-1','maker-alpha-5'); start(d2,R1,'seat-2','maker-alpha-5','beta'); check(record(d2).indexOf(ONE)>0,'two labels over one measured model: the crew line says it is one');
+
+// The session's model, changed between two rounds. Seat-1 is on the session, seat-2 on beta by name, seat-3 is outside.
+var SPELT=['alpha-5-6','Alpha 5.6 (1M context)','maker-alpha-5-6'];
+function changed(now,more){
+  var run=node('new-run.js',['--draft','draft.md','--no-brief','--stage','sparring','--name','run'+(++n),'--session-model','alpha-5-6','--model-2','beta']).stdout.trim();
+  var f=path.join(run,'seats.json'), d=JSON.parse(read(f)); d.seats.push({id:'seat-3',model:'zeta-1',company:'Zeta',provider:'zeta',served_by:'Zeta',source:'the model field of the API reply'}); fs.writeFileSync(f,JSON.stringify(d));
+  ['seat-1','seat-2','seat-3'].forEach(function(x){ packet(run,R1,x,['--rate','--session-model','alpha-5-6']); });
+  start(run,R1,'seat-1','alpha-5-6'); start(run,R1,'seat-2','beta','beta');
+  ['seat-1','seat-2','seat-3'].forEach(function(x){ answer(run,R1,x,'RATING: 8/10\nThe ask lands.\n'); });
+  return {run:run,told:function(round,seat,pass){ var say=pass||now; node('packet.js',['--run',run,'--round',round,'--seat',seat,'--rerate'].concat(more||[],say?['--session-model',say]:[])); return read(path.join(run,'rounds',round,seat+'.packet.md')); }};
+}
+function plain(t){ var m=/Fence mark: `([0-9a-f]+)`/.exec(t)||/=== DRAFT BEGIN (\S+) ===/.exec(t); return m?t.split(m[1]).join('MARK'):t; }
+var OWNS='Hold it or revise it', NUMBER='The latest rating in this seat was 8/10';
+var moved=changed('gamma-5-6'), m1=moved.told(R2,'seat-1');
+check(m1.indexOf('# Packet for gamma-5-6 (Anthropic), seat-1')===0&&m1.indexOf('You are gamma-5-6 (Anthropic), seat-1. The crew in this run: gamma-5-6 (Anthropic), seat-1; beta')>0,'a changed session: the reader is named by its own model, got '+m1.slice(0,260));
+check(m1.indexOf(NUMBER)<0&&m1.indexOf(OWNS)<0&&m1.indexOf('by alpha-5-6 (Anthropic), seat-1. Another model gave it')>0,'a changed session: the earlier number is not stated and the answer is the other model\'s');
+[['seat-2','You are beta (Anthropic), seat-2.'],['seat-3','You are zeta-1 (Zeta, served by Zeta), seat-3.']].forEach(function(x){ var t=moved.told(R2,x[0]); check(t.indexOf(x[1])>0&&t.indexOf(NUMBER)>0&&t.indexOf(OWNS)>0,'a changed session: '+x[0]+' keeps its name, its number and its answer'); });
+var seatsNow=JSON.parse(read(path.join(moved.run,'seats.json'))).seats.map(function(x){ return x.model; }).join(), told=logOf(moved.run).filter(function(e){ return e.event==='session.model'; });
+check(seatsNow==='gamma-5-6,beta,zeta-1'&&told.length===1&&told[0].from['seat-1']==='alpha-5-6'&&told[0].to==='gamma-5-6','a changed session: the seat on it is recorded on the new model, once, and no other, got '+seatsNow+' '+JSON.stringify(told));
+// It stays changed: the new model's own answer is its own, and named by it. Then back to the first, which owns neither.
+start(moved.run,R2,'seat-1','gamma-5-6'); answer(moved.run,R2,'seat-1','RATING: 6/10\nAnswer\n\nThin.\n\nTo the crew\n\nFine.\n');
+check(record(moved.run).indexOf('| alpha-5-6, then gamma-5-6 (Anthropic), seat-1 | 8/10 | 6/10 |')>0&&short(moved.run).indexOf('Seat key: seat-1 gamma')>0,'the scoreboard names each model that rated, in order, with no change of mind shown, and the seat key the one that reads now');
+var stays=moved.told('03-battle','seat-1'), back=moved.told('03-battle','seat-1','alpha-5-6'), third=moved.told('03-battle','seat-1','delta-1');
+check(stays.indexOf('was 6/10, in round '+R2+', by gamma-5-6 (Anthropic), seat-1')>0&&stays.indexOf(OWNS)>0,'it stays changed: the new model holds its own answer');
+[[back,'alpha-5-6'],[third,'delta-1']].forEach(function(x){ check(x[0].indexOf('You are '+x[1]+' (Anthropic), seat-1.')>0&&x[0].indexOf('The latest rating')<0&&x[0].indexOf(OWNS)<0&&x[0].indexOf('by gamma-5-6 (Anthropic), seat-1. Another')>0,'changed again, to '+x[1]+': it owns nobody\'s number'); });
+// No change, in any spelling: one packet, the reader's own number in it. Not known: no model is said to read it.
+var same=SPELT.map(function(x){ var c=changed(x), before=read(path.join(c.run,'seats.json')), t=plain(c.told(R2,'seat-1')); check(read(path.join(c.run,'seats.json'))===before,'no change ('+x+'): seats.json byte for byte what it was'); return t; });
+check(same.every(function(t){ return t===same[0]; })&&same[0].indexOf('You are alpha-5-6 (Anthropic), seat-1. The crew')>0&&same[0].indexOf(NUMBER)>0&&same[0].indexOf(OWNS)>0,'the same model in three spellings is no change, and keeps its number');
+['unknown'].forEach(function(x){ var u=changed(x), t=u.told(R2,'seat-1'), o=u.told(R2,'seat-2');
+  check(!/You are alpha|You are unknown|Packet for alpha/.test(t)&&t.indexOf('You are seat-1. The run cannot say which model reads this packet')>0&&t.indexOf(NUMBER)<0&&t.indexOf(OWNS)<0,'the model not known ('+x+'): the packet claims none, and hands over no number, got '+t.slice(0,300));
+  check(o.indexOf('You are beta (Anthropic), seat-2.')>0&&o.indexOf(NUMBER)>0,'the model not known ('+x+'): a seat named at its start keeps its name and number'); });
+var left=changed(), lr=node('packet.js',['--run',left.run,'--round',R2,'--seat','seat-1','--rerate']);
+check(lr.status!==0&&lr.stderr.trim().split('\n').length===1&&/--session-model/.test(lr.stderr)&&/unknown/.test(lr.stderr)&&!fs.existsSync(path.join(left.run,'rounds',R2)),'left out after an earlier round: refused in one line that says what to pass, nothing written, got '+lr.status+' '+lr.stderr);
+['seat-2','seat-3'].forEach(function(x){ check(left.told(R2,x).indexOf(NUMBER)>0,'left out: '+x+' does not move with the session, and its packet is built with its number'); });
+check(plain(left.told('02-debate','seat-1','alpha-5-6')).indexOf(NUMBER)>0,'given again: the reader has its number back');
+fs.readdirSync(path.join(plugin,'skills')).forEach(function(k){ read(path.join(plugin,'skills',k,'SKILL.md')).split('\n').forEach(function(l){ if(/scripts\/packet\.js --run/.test(l))check(/--session-model/.test(l),'skills/'+k+': a packet command that does not pass the session\'s model: '+l.slice(0,140)); }); });
 
 fs.rmSync(tmp,{recursive:true,force:true});
 failures.forEach(function(f){ console.log('FAIL '+f); });

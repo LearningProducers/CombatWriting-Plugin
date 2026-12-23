@@ -214,7 +214,7 @@ check(named('seat-1.answer.md','Critique.\n'+new Array(520).join('word ')+'\n',[
 check(lib.checkAnswer('No rating here, just the critique.\n',null,'critique').ok===true&&lib.checkAnswer('RATING: 6/10\nx\n',null,'critique').ok===true&&lib.checkAnswer('RATING: 6/10\nx\n',null,'critique').rating===null,'critique: lib.checkAnswer disagrees with the script');
 // With --run the contract comes from the packet: a <nn>-battle packet asks for no rating unless --rerate.
 fs.writeFileSync(path.join(capRun,'rounds','01-sparring','seat-1.answer.md'),good);
-var pk2=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',capRun,'--round','02-battle','--seat','seat-1'],{encoding:'utf8'});
+var pk2=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',capRun,'--round','02-battle','--seat','seat-1','--session-model','Test Model'],{encoding:'utf8'});
 check(pk2.status===0,'battle packet: exit '+pk2.status+' '+pk2.stderr);
 var bAns=path.join(capRun,'rounds','02-battle','seat-1.answer.md');
 fs.writeFileSync(bAns,'RATING: 8/10\nStill fine.\n');
@@ -223,7 +223,7 @@ check(/"contract":"critique"/.test(b1.stdout)&&/"rating":null/.test(b1.stdout)&&
 fs.writeFileSync(bAns,'Still fine. The ask lands and the close holds.\n');
 var b2=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),bAns,'--run',capRun],{encoding:'utf8'});
 check(b2.status===0&&/OK critique, no rating this round/.test(b2.stdout),'battle without rerate: a critique should pass, got '+b2.stdout.split('\n')[0]);
-var pk3=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',capRun,'--round','03-battle','--seat','seat-1','--rerate'],{encoding:'utf8'});
+var pk3=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',capRun,'--round','03-battle','--seat','seat-1','--rerate','--session-model','Test Model'],{encoding:'utf8'});
 var rAns=path.join(capRun,'rounds','03-battle','seat-1.answer.md');
 fs.writeFileSync(rAns,'Still fine. The ask lands and the close holds.\n');
 var b3=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),rAns,'--run',capRun],{encoding:'utf8'});
@@ -253,7 +253,7 @@ check(missing.status===2,'missing file: expected exit 2, got '+missing.status);
 var soProj=path.join(tmp,'so'); fs.mkdirSync(soProj);
 fs.writeFileSync(path.join(soProj,'draft.md'),'A draft.\n');
 var soRun=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','draft.md','--name','second'],{cwd:soProj,encoding:'utf8'}).stdout.trim();
-function soPacket(round,extra){ return cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',soRun,'--round',round,'--seat','seat-1'].concat(/sparring$/.test(round)?['--rate']:[]).concat(extra||[]),{encoding:'utf8'}); }
+function soPacket(round,extra){ return cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',soRun,'--round',round,'--seat','seat-1','--session-model','Test Model'].concat(/sparring$/.test(round)?['--rate']:[]).concat(extra||[]),{encoding:'utf8'}); }
 function soCheck(f){ var r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--run',soRun],{encoding:'utf8'}); var lines=r.stdout.trim().split('\n'); return {code:r.status,first:lines[0],summary:JSON.parse(lines[lines.length-1])}; }
 function soLog(){ return fs.readFileSync(path.join(soRun,'log.jsonl'),'utf8').trim().split('\n').map(function(l){return JSON.parse(l);}); }
 soPacket('01-sparring');
@@ -331,7 +331,7 @@ check(lib.checkAnswer('Example only:\nRATING: 10/10\nShort.\n',500,'rating').ok=
 // A stray answer (Astra round 11 on 2477f02): the checker never scores a file no packet asked for. Round 07 is put to
 // seat-1 alone; seat-2's file there is not asked, its exit 1, no rating, no log line. A round with no packet line at all
 // (built by hand) still checks every file, as before.
-cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',soRun,'--round','07-battle','--seat','seat-1'],{encoding:'utf8'});
+cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',soRun,'--round','07-battle','--seat','seat-1','--session-model','Test Model'],{encoding:'utf8'});
 var stray=path.join(soRun,'rounds','07-battle','seat-2.answer.md');
 fs.writeFileSync(stray,'RATING: 9/10\nOther seat.\n');
 var logBefore=soLog().length, s9=soCheck(stray);

@@ -36,7 +36,8 @@ function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
 function read(p){ return fs.readFileSync(p,'utf8'); }
 function skill(name){ return read(path.join(plugin,'skills',name,'SKILL.md')); }
 var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-budget-'));
-function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+function node(script,args){ if(script==='packet.js'&&args.indexOf('--session-model')<0)args=args.concat(['--session-model','Test Model']); // the session stays on its model
+  return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
 function logOf(run){ return read(path.join(run,'log.jsonl')).trim().split('\n').map(function(l){return JSON.parse(l);}); }
 function built(run,round,seat,pass){ return logOf(run).filter(function(e){return e.event==='packet.built'&&e.round===round&&e.seat===seat&&(pass?e.pass==='crew':e.pass!=='crew');}).pop(); }
 var BUDGET={per_minute:8000,reply_floor:1200,reply_ceiling:2800};

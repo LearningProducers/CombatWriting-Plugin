@@ -65,7 +65,8 @@ function check(ok,msg){ checks+=1; if(!ok)failures.push(msg); }
 function read(p){ return fs.readFileSync(p,'utf8'); }
 var tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-measured-'));
 var proj=path.join(tmp,'proj'); fs.mkdirSync(proj);
-function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+function node(script,args){ if(script==='packet.js'&&args.indexOf('--session-model')<0)args=args.concat(['--session-model','Test Session Model']); // the session stays on its model
+  return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
 function logOf(run){ return read(path.join(run,'log.jsonl')).trim().split('\n').map(function(l){return JSON.parse(l);}); }
 function seatsOf(run){ return JSON.parse(read(path.join(run,'seats.json'))).seats; }
 fs.writeFileSync(path.join(proj,'draft.md'),'Dear board,\n\nBuy the company. The ask lands in the first line.\n');

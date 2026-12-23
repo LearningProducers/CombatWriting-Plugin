@@ -4,7 +4,7 @@
 //   node packet.js --run <run folder> --round <nn-kind> --seat <seat id>
 //                  [--draft <draft file name in the run>] [--question <file>]
 //                  [--sfq <file>] [--sn <file>] [--n <file>] [--fq <file>] [--rate | --rerate] [--args <file>]
-//                  [--cold] [--final sn|redflag] [--word-cap <n>]
+//                  [--cold] [--final sn|redflag] [--word-cap <n>] [--session-model <the session's model now>]
 //
 // Reads the draft (the newest draft file in the run unless --draft names one), brief.md and
 // reader.md (both unless --cold or --final; the reader, Part 84, is who this one piece is for,
@@ -87,8 +87,28 @@ if(!/^\d\d-[a-z][a-z0-9-]*$/.test(args.round))lib.die('--round must look like 01
 if(!/^seat-\d+$/.test(args.seat))lib.die('--seat must be a seat id, like seat-2');
 var seatsFile=lib.readSeats(runDir);
 var seats=seatsFile.seats;
+// THE SESSION'S MODEL NOW. A reader with no model named at its start runs on the session's model, and the person can change
+// that between two rounds. The hook measures a reader only when it starts, after this packet is built, so the host says it
+// here, each time. When it is not the model the run recorded, every seat on the session is recorded on it from this packet
+// on (seats.json, and a session.model line in the log), as seat-fallback.js records a fallback: earlier answers keep the
+// name their own packet line holds, so what the model before wrote is that model's. When the host cannot tell (unknown), no packet says which model
+// reads it. Left out after an earlier round, the packet is refused: a reader would lose its own number with nothing said.
+// A seat named at its start and an outside seat do not move with the session.
+var sessionSaid=typeof args['session-model']==='string'?args['session-model'].trim():'', startLog=lib.readLog(runDir);
+var sessionNow=sessionSaid&&sessionSaid.toLowerCase()!=='unknown'&&sessionSaid!==lib.MODEL_UNREPORTED?sessionSaid:null;
+var movedFrom={};
+function onSession(s){ return lib.seatStart(s)==='session'; }
+seats=seats.map(function(s){
+  if(!sessionNow||!onSession(s))return s;
+  var was=s.model&&s.model!==lib.MODEL_UNREPORTED?s.model:lib.readerNow(s,startLog).id;
+  if(!was||lib.sameWriter({id:null,name:was,known:true},{id:sessionNow,name:sessionNow,known:true}))return s;
+  movedFrom[s.id]=was;
+  return Object.assign({},s,{model:sessionNow});
+});
 var seat=seats.filter(function(s){return s.id===args.seat;})[0];
 if(!seat)lib.die('seat '+args.seat+' is not in seats.json');
+var readerUnknown=!sessionNow&&onSession(seat), unnamed=readerUnknown&&!!seat.model&&seat.model!==lib.MODEL_UNREPORTED; // a label with no model in it stands: it claims none
+if(readerUnknown&&!sessionSaid&&lib.previousRound(runDir,args.round))lib.die('--session-model is missing: pass the model this session runs on now (the person can change it between two rounds), or --session-model unknown when you cannot tell, and build this packet again');
 // The crew is at most two fresh readers plus the outside seats, never padded (Part 87): a fresh reader past the second in seats.json,
 // left by an older run or written by hand, gets no packet.
 if(lib.isPaddedSeat(seats,seat))lib.die(seat.id+' is a fresh reader past the second; the crew is at most two fresh readers ('+lib.freshReaders(seats).slice(0,lib.MAX_FRESH_READERS).map(function(s){return s.id;}).join(', ')+') plus the outside seats the add-on registers, never padded. This seat is not seated in any round; start a new run with new-run.js');
@@ -178,7 +198,7 @@ var builtLog=lib.readLog(runDir);
 var readsNow=lib.readerNow(seat,builtLog);
 // The next start can also be on the seat's recorded name. Where the last start was on another model, the run cannot say which of
 // the two reads this packet, so an earlier answer is nobody's to hold and its number is not stated.
-var asRecorded=readsNow.name===lib.MODEL_UNREPORTED||lib.sameWriter(readsNow,{id:null,name:readsNow.name,known:true});
+var asRecorded=!readerUnknown&&(readsNow.name===lib.MODEL_UNREPORTED||lib.sameWriter(readsNow,{id:null,name:readsNow.name,known:true}));
 var ownRated=(prev&&!crewPass&&asRecorded)?lib.latestOwnRating(runDir,seat,args.round,readsNow,builtLog):null;
 var ownHeld=!!own&&asRecorded&&lib.sameWriter(readsNow,lib.writerOf(runDir,own.round,seat,null,builtLog));
 var missing=others.filter(function(a){return a.missing;});
@@ -227,9 +247,10 @@ if(question){
 // another model after its packet is built.
 function ownName(round){ return lib.seatLabel(lib.seatAt(runDir,round,seat,null,builtLog)); }
 var out=[], marks={head:0}, statedWas=null;
-out.push('# Packet for '+lib.seatLabel(seat)+' — round '+args.round+(finalMode?' ('+(finalMode==='sn'?'S/N ratio':'red flags')+')':crewPass?' (second pass: to the crew)':''));
+out.push('# Packet for '+(unnamed?seat.id:lib.seatLabel(seat))+' — round '+args.round+(finalMode?' ('+(finalMode==='sn'?'S/N ratio':'red flags')+')':crewPass?' (second pass: to the crew)':''));
 out.push('');
-out.push('You are '+lib.seatLabel(seat)+'. The crew in this run: '+seats.map(lib.seatLabel).join('; ')+'.');
+out.push('You are '+(unnamed?seat.id+'. The run cannot say which model reads this packet':lib.seatLabel(seat))+'. The crew in this run: '+seats.map(lib.seatLabel).join('; ')+'.');
+if(!sessionNow&&seats.some(onSession))out.push('The names above are as the run recorded them.');
 if(cold)out.push('This is the cold read: the draft alone, no brief, no other seat\'s answer.');
 if(finalMode)out.push('This is a final read of the draft alone. No other seat\'s answer is carried.');
 if(nav)out.push('This is a navigation round (N): the same guidance is put to every seat individually. No other seat\'s answer is carried.');
@@ -431,6 +452,13 @@ fs.writeFileSync(packetPath,packetText);
 // The packet's size by part (issue 95): characters and estimated tokens, so the budget line can say what
 // the round costs before any seat starts.
 var size=lib.packetSize(out,marks);
+if(Object.keys(movedFrom).length){
+  // Read again and replaced whole, so a packet built at the same moment never reads half a file.
+  var record=JSON.parse(lib.readText(path.join(runDir,'seats.json')));
+  record.seats.forEach(function(s){ if(s&&movedFrom[s.id])s.model=sessionNow; });
+  lib.replaceStaged(lib.stageWhole(runDir,'seats.json',Buffer.from(JSON.stringify(record,null,2)+'\n')));
+  lib.appendLog(runDir,{event:'session.model',round:args.round,from:movedFrom,to:sessionNow});
+}
 lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:seat.model,company:seat.company,
   mode:finalMode?'final-'+finalMode:crewPass?'crew':cold?'cold':nav?'navigation':fq?'focus':seatAlone?'seat':(synthesis||synthesisTerm)?'synthesis':'read',
   contract:contract,rerate:rerate,rate_by:rerate?(args.rerate===true||args.rate===true?'flag':'option word'):null,shares:shares,sections:sections,prompted:prompted,rewrite:rewrite,first_round:firstRound,pass:crewPass?'crew':null,links_unread:linked,

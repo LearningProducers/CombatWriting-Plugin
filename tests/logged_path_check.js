@@ -30,6 +30,7 @@ function runOnce(win){
   var proj=path.join(tmp,win?'win':'posix'); fs.mkdirSync(proj);
   function write(f,t){ fs.writeFileSync(path.join(proj,f),t); }
   function node(script,args,may){
+    if(script==='packet.js')args=args.concat(['--session-model','Test Model 1.0']); // the session stays on its model
     var r=cp.spawnSync(process.execPath,(win?['-r',preload]:[]).concat([path.join(scripts,script)],args),{cwd:proj,encoding:'utf8',timeout:20000});
     check(may||r.status===0,(win?'path.win32: ':'')+script+' '+args.slice(2).join(' ')+': exit '+r.status+' '+(r.stderr||r.stdout).slice(0,300));
     return r;

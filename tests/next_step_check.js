@@ -28,7 +28,8 @@ var lib=require(path.join(scripts,'lib.js'));
 var failures=[], passes=0;
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
 var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-next-step-'));
-function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+function node(script,args){ if(script==='packet.js'&&args.indexOf('--session-model')<0)args=args.concat(['--session-model','Test Model 1.0']); // the session stays on its model
+  return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
 function write(name,text){ fs.writeFileSync(path.join(proj,name),text); return name; }
 function logOf(run){ return lib.readLog(run); }
 function next(run){ return node('render-record.js',['--run',run,'--next']).stdout.trim(); }

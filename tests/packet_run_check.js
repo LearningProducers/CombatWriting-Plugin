@@ -109,7 +109,8 @@ function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
 
 var tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-packet-run-'));
 function project(name){ var p=path.join(tmp,name); fs.mkdirSync(p); return p; }
-function node(cwd,script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:cwd,encoding:'utf8',timeout:60000}); }
+function node(cwd,script,args){ if(script==='packet.js'&&args.indexOf('--session-model')<0)args=args.concat(['--session-model','Test Model']); // the session stays on its model
+  return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:cwd,encoding:'utf8',timeout:60000}); }
 // A library function this test asks for may not be there on the code as it stood: the check fails, the test goes on.
 function call(name){ var a=[].slice.call(arguments,1); try{ return typeof lib[name]==='function'?lib[name].apply(lib,a):'(lib.'+name+' is not there)'; }catch(e){ return '(lib.'+name+' threw: '+String(e&&e.message||e).split('\n')[0]+')'; } }
 function logOf(run){ return fs.readFileSync(path.join(run,'log.jsonl'),'utf8').split('\n').filter(Boolean).map(function(l){ try{ return JSON.parse(l); }catch(e){ return {event:'(unreadable)'}; } }); }
@@ -396,7 +397,7 @@ check(mq1.filter(function(x){ return x.what==='EARLIER ANSWER'; }).length===2&&m
 // the seat's own earlier answer holds (seat-1, round 02); the packet must carry the second.
 var standin=path.join(tmp,'draws.js');
 fs.writeFileSync(standin,'var c=require("crypto"),real=c.randomBytes,seq=(process.env.DRAWS||"").split(",").filter(Boolean),i=0;c.randomBytes=function(n){ return i<seq.length?Buffer.from(seq[i++],"hex"):real(n); };\n');
-function drawnFor(draws,round,seat,extra){ var r=cp.spawnSync(process.execPath,['-r',standin,path.join(scripts,'packet.js'),'--run',runF,'--round',round,'--seat',seat].concat(extra||[]),{cwd:pf,encoding:'utf8',env:Object.assign({},process.env,{DRAWS:draws}),timeout:60000}); return r.status===0?stated(fs.readFileSync(r.stdout.trim().split('\n').pop(),'utf8')):'(exit '+r.status+')'; }
+function drawnFor(draws,round,seat,extra){ var r=cp.spawnSync(process.execPath,['-r',standin,path.join(scripts,'packet.js'),'--session-model','Test Model','--run',runF,'--round',round,'--seat',seat].concat(extra||[]),{cwd:pf,encoding:'utf8',env:Object.assign({},process.env,{DRAWS:draws}),timeout:60000}); return r.status===0?stated(fs.readFileSync(r.stdout.trim().split('\n').pop(),'utf8')):'(exit '+r.status+')'; }
 check(drawnFor('0123456789ab,2222222222aa','01-sparring','seat-1')==='2222222222aa','packet.js must draw again when the draft holds the mark drawn: '+drawnFor('0123456789ab,2222222222aa','01-sparring','seat-1'));
 check(drawnFor('abcdef012345,3333333333bb','02-battle','seat-2',['--sn','sn.md'])==='3333333333bb','packet.js must draw again when a carried answer holds the mark drawn: '+drawnFor('abcdef012345,3333333333bb','02-battle','seat-2',['--sn','sn.md']));
 check(drawnFor('abcdef012345,3333333333bb','02-battle','seat-1',['--sn','sn.md'])==='3333333333bb','packet.js must draw again when the seat\'s earlier answer holds the mark drawn: '+drawnFor('abcdef012345,3333333333bb','02-battle','seat-1',['--sn','sn.md']));

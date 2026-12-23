@@ -87,8 +87,10 @@ It prints one line, "Round 03 forming: N to 3 seats (seat-1 <short>, seat-2 <sho
 Then, for each seat the round goes to (every seat in `seats.json`, or only the named seats when the round is seat lines alone):
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <nn>-battle --seat <seat id> [--args <the arguments file from step 1>] [--fq <fq file>] [--n <n file>] [--sn <sn file>] [--sfq <sfq file>] [--rerate] [--question <seat line file>]
+node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <nn>-battle --seat <seat id> [--args <the arguments file from step 1>] [--fq <fq file>] [--n <n file>] [--sn <sn file>] [--sfq <sfq file>] [--rerate] [--question <seat line file>] --session-model "<the model this session runs on now>"
 ```
+
+`--session-model` is the model you run on at this moment, read again at every round from what your host tells you, never copied from an earlier command: the person can change it between two rounds, and then the readers on the session are named by the new model and are handed no other model's number as their own. When you cannot tell, pass `unknown`. Left out after a first round, the script refuses and says what to pass: pass it and build the packet again.
 
 `--question` takes the seat's own line from the inbox; the script copies it into the round folder as `<seat>.question.md`, where the record reads it. Pass `--rerate` only when the person asked for `rerate`; a `<nn>-battle` packet without it asks for no rating, and the checker holds the seat to that. Build all packets before any seat starts: every packet reads the same previous round and the same draft (a packet of the round on another draft is refused: a revision is a new round), and no seat sees another's new answer before giving its own. An SN, SFQ or plain packet carries the draft (fenced as untrusted content), the brief and the reader when the run holds one (each fenced as the author's context), the seat's own earlier turn, its latest rating named, and the other seats' answers from the previous round labeled by model and company; a seat that round was not put to is carried by its latest answer, labeled with its own round; a seat that gave no answer is listed as missing, one never asked as not asked, and nothing stands in for either. An FQ or N packet, and a seat line alone, carries the question or guidance, the draft, the brief and the seat's own earlier turn, and no other seat's answer. On a first round there is no previous round: the packet says in one line that no seat has read the draft yet and no other seat's answer is carried, and an SN or SFQ packet asks the seat to answer the prompt or question on the draft alone. The word cap is 600 when other seats' answers are carried, because seats quote others, and 500 otherwise. A seat not in the round gets no packet and no agent: do not build one to keep it company.
 
@@ -115,8 +117,8 @@ Never paste the draft, a question, or any seat's words into the agent's task; a 
 The round is `<nn>-final`. First the forming line, `announce.js --run <folder> --round <nn>-final --kind final --to <every seat>`, with `--read sn` or `--read redflag` when the person asked for one read alone, shown as printed. Then for each seat, two packets and two seats started, one per read; for one read alone, only its packet and its seat:
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <nn>-final --seat <seat id> --final sn
-node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <nn>-final --seat <seat id> --final redflag
+node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <nn>-final --seat <seat id> --final sn --session-model "<the model this session runs on now>"
+node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <nn>-final --seat <seat id> --final redflag --session-model "<the model this session runs on now>"
 ```
 
 The answer files are `<seat>.sn.answer.md` and `<seat>.redflag.answer.md`. For an outside seat, call `crew_answer` twice, with `read: sn` and `read: redflag`, instead of starting agents (once, for one read alone). The other read, asked for later, is a new final round, on the newest draft. These reads use the app's own first lines, `S/N RATIO: XX%` and `NO RED FLAGS` or `RED FLAGS FOUND: X`; they are not ratings and the 7 rule does not apply to them. No other seat's answer is carried. Both numbers go on the scoreboard per seat and are never averaged.
@@ -139,7 +141,7 @@ When this round is the first of the run and the person asked `sn:` or `sfq:` (th
 
 ```
 node ${CLAUDE_PLUGIN_ROOT}/scripts/announce.js --run <folder> --round <nn>-battle --kind crew --to <every seat id>
-node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <nn>-battle --seat <seat id> --crew
+node ${CLAUDE_PLUGIN_ROOT}/scripts/packet.js --run <folder> --round <nn>-battle --seat <seat id> --crew --session-model "<the model this session runs on now>"
 node ${CLAUDE_PLUGIN_ROOT}/scripts/budget.js --run <folder> --round <nn>-battle --pass crew
 node ${CLAUDE_PLUGIN_ROOT}/scripts/check-answer.js <folder>/rounds/<nn>-battle/<seat>.crew.answer.md --run <folder>
 ```

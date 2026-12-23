@@ -52,7 +52,8 @@ var failures=[], checks=0;
 function check(ok,msg){ checks+=1; if(!ok)failures.push(msg); }
 function read(p){ return fs.readFileSync(p,'utf8'); }
 var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-fallback-'));
-function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
+function node(script,args){ if(script==='packet.js'&&args.indexOf('--session-model')<0)args=args.concat(['--session-model',JSON.parse(fs.readFileSync(path.join(args[args.indexOf('--run')+1],'seats.json'),'utf8')).seats[0].model]); // the session stays on its model
+  return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:proj,encoding:'utf8'}); }
 function logOf(run){ return read(path.join(run,'log.jsonl')).trim().split('\n').map(function(l){return JSON.parse(l);}); }
 function seatsOf(run){ return JSON.parse(read(path.join(run,'seats.json'))).seats; }
 function fallbacks(run){ return logOf(run).filter(function(e){return e.event==='seat.fallback';}); }
