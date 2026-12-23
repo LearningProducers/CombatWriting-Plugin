@@ -14,6 +14,10 @@
 //     (U.S.) or a short form with its number (No. 5), nor where the sentence goes on in lower case after a stop. A true
 //     end stays the cut: a name, a "No.", a month.
 //   - THE BOARD: after a final round the card's quote is that sentence (render-board.js, run as a child process).
+//   - A RATING NOBODY ASKED FOR IS NO HEADLINE: in a round that asked for no rating, an answer that opens with a RATING line
+//     is framed by the sentence under it, on the board and in the state, as the card's full read already drops that line;
+//     an answer that is that line alone has no words to frame. The answer file and the record keep the line as written.
+//     A rating that was asked for, and a line that only starts like one, are as they were.
 //
 // Run from the repo root:   node tests/headline_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -75,6 +79,30 @@ fs.writeFileSync(path.join(run,'rounds','01-final','seat-1.redflag.answer.md'),'
 var rb=node('render-board.js',['--run',run]), page=rb.status===0?fs.readFileSync(path.join(run,'board.html'),'utf8'):'';
 var quotes=page.match(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/g)||[];
 check(quotes.length===1&&quotes[0].indexOf('You name the fault in four words.')>0&&quotes[0].indexOf('Another')<0,'the card after a final round opens on a sentence; got '+JSON.stringify(quotes)+rb.stderr);
+
+// 5. A rating nobody asked for is no headline. The round asks for no rating, so the answer is under the critique contract.
+['RATING: 7/10\nAsk earlier.\n','RATING: 9/10\nAsk earlier.\n','RATING: 9/10\n\nAsk earlier.\n','\uFEFFRATING: 9/10  \r\nAsk earlier.\r\n'].forEach(function(a){
+  is(a,'critique','Ask earlier.','an unasked rating line is passed over: '+JSON.stringify(a));
+  check(lib.verdictFrame(a,'critique')==='Ask earlier.','the frame of '+JSON.stringify(a)+'; got '+JSON.stringify(lib.verdictFrame(a,'critique')));
+});
+check(lib.verdictLine('RATING: 9/10\n','critique')===''&&lib.verdictFrame('RATING: 9/10\n','critique')===lib.NO_FRAME_EMPTY,'the unasked line alone leaves no words to frame; got '+JSON.stringify(lib.verdictFrame('RATING: 9/10\n','critique')));
+is('RATING: 9/10 is what I would give it.\nAsk earlier.\n','critique','RATING: 9/10 is what I would give it. Ask earlier.','a sentence that starts like a rating line is the seat\'s sentence');
+is('Ask earlier.\nRATING: 9/10\n','critique','Ask earlier. RATING: 9/10','a rating line lower down is as it was: the full read keeps it too');
+is('RATING: 9/10\nAsk earlier.\n','rating','Ask earlier.','a rating that was asked for: the headline is the sentence under it, as before');
+var nr2=node('new-run.js',['--draft','draft.md','--name','unasked','--model','Test Model 1.0','--readers','1','--no-brief']);
+check(nr2.status===0,'new-run unasked: '+nr2.stderr);
+var run2=nr2.stdout.trim().split('\n').pop(), UNASKED='RATING: 9/10\n\nAsk earlier.\n', af=path.join(run2,'rounds','01-sparring','seat-1.answer.md');
+var pk=node('packet.js',['--run',run2,'--round','01-sparring','--seat','seat-1','--session-model','Test Model 1.0']);
+check(pk.status===0&&fs.readFileSync(path.join(run2,'rounds','01-sparring','seat-1.packet.md'),'utf8').indexOf(lib.NO_RATING_LINE)>=0,'the round asks for no rating: '+pk.stderr);
+fs.writeFileSync(af,UNASKED);
+var ck=node('check-answer.js',[af,'--run',run2]);
+check(ck.status===0&&/no rating this round/.test(ck.stdout),'the checker passes it as a read with no rating: '+ck.stdout+ck.stderr);
+var rr=node('render-record.js',['--run',run2]), rb2=node('render-board.js',['--run',run2]), st=node('render-state.js',['--run',run2]);
+check(rr.status===0&&rb2.status===0&&st.status===0,'record, board and state render: '+rr.stderr+rb2.stderr+st.stderr);
+var page2=rb2.status===0?fs.readFileSync(path.join(run2,'board.html'),'utf8'):'', quotes2=page2.match(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/g)||[];
+check(quotes2.length===1&&/>Ask earlier\.</.test(quotes2[0])&&page2.indexOf('RATING: 9/10')<0,'the board: the headline is the sentence, and no part of the page shows the unasked line; got '+JSON.stringify(quotes2));
+check(st.stdout.indexOf('"verdict_line": "Ask earlier."')>=0||st.stdout.indexOf('"verdict_line":"Ask earlier."')>=0,'the state: the cell\'s verdict_line is the sentence');
+check(fs.readFileSync(af,'utf8')===UNASKED&&fs.readFileSync(path.join(run2,'record.md'),'utf8').indexOf('RATING: 9/10')>=0,'the answer file and the record keep the line as written');
 fs.rmSync(proj,{recursive:true,force:true});
 
 if(failures.length){ failures.forEach(function(f){console.log('FAIL: '+f);}); console.log('headline_check: '+failures.length+' failure(s), '+passes+' passed'); process.exit(1); }

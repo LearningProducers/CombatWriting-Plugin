@@ -2554,12 +2554,17 @@ function sentenceEndsAt(t,at){
   if(!/[.!?]["\u201d]?$/.test(before)||/^[(\[]?\p{Ll}/u.test(next)||SHORT_FORM.test(before))return false;
   return !(/^\d/.test(next)&&NUMBERED_FORM.test(before));
 }
+// The lines a headline is read from: all but the first line, which is the contract's own (a rating, a final read). Under
+// the critique contract the first line is the seat's sentence, unless it is a RATING line nobody asked for: the card's
+// full read drops that line (cardRead), and so does the headline. The file and the record keep it as written.
+var RATING_LINE_ALONE=/^RATING: \d+\/10\s*$/;
+function headlineLines(lines,contract){ return lines.slice(contract!=='critique'||RATING_LINE_ALONE.test((lines[0]||'').trim())?1:0); }
 function verdictLine(text,contract){
   var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/);
   var sec=answerSections(text);
   // A rewrite (issue 103) is framed by its own opening, the greeting line skipped.
   var rw=rewriteOf(text);
-  var body=rw&&rw.text?rw.text.split(/\r?\n/):sec.answer!==null?lines.slice(sec.answer_at+1,sec.crew_at>sec.answer_at?sec.crew_at:lines.length):lines.slice(contract==='critique'?0:1);
+  var body=rw&&rw.text?rw.text.split(/\r?\n/):sec.answer!==null?lines.slice(sec.answer_at+1,sec.crew_at>sec.answer_at?sec.crew_at:lines.length):headlineLines(lines,contract);
   if(rw&&rw.text&&body.length>1&&body[0].trim().length<60&&/,\s*$/.test(body[0]))body=body.slice(1);
   var para='', kinds=readAnswer(body.join('\n')), heading='', listed=false;
   for(var i=0;i<body.length;i++){
@@ -2598,7 +2603,7 @@ var NO_FRAME_EMPTY='(no words after the first line)', NO_FRAME_QUOTED='(no sente
 function verdictFrame(text,contract){
   var v=verdictLine(text,contract);
   if(v)return v;
-  var rest=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/).slice(contract==='critique'?0:1).join('\n');
+  var rest=headlineLines(String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/),contract).join('\n');
   return /[\p{L}\p{N}]/u.test(rest)?NO_FRAME_QUOTED:NO_FRAME_EMPTY;
 }
 // The read on the card: the rewrite's two fence lines dropped (and the rewrite between them when the card shows it
@@ -2607,7 +2612,7 @@ function verdictFrame(text,contract){
 function cardRead(text,dropRewrite){
   var rows=readAnswer(text), out=[];
   rows.forEach(function(r){ if(r.rw||(dropRewrite&&r.kind==='rewrite'))return; out.push(r.text); });
-  if(out.length&&/^RATING: \d+\/10\s*$/.test(out[0].trim()))out.shift();
+  if(out.length&&RATING_LINE_ALONE.test(out[0].trim()))out.shift();
   return out.join('\n').replace(/^\s*\n+/,'');
 }
 // Which first-line contract an answer file is under, from its name alone. A battle answer
