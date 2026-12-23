@@ -122,7 +122,7 @@ check(/every Read and Write call/.test(privacy)&&/every start of an agent/.test(
 check(/plays no sound \(its page policy allows no media\)/.test(privacy)&&/has no read-aloud control and keeps nothing in your browser's storage/.test(privacy)&&!/browser['’]s own (?:speech )?voices?/i.test(privacy),'PRIVACY.md: must say the board plays no sound, has no read-aloud control and keeps nothing in the browser\'s storage, and no longer speak of the browser\'s own voices');
 check(/plain HTTP/.test(privacy)&&/needs no key/.test(privacy),'PRIVACY.md: must say the local Ollama seat is called over plain HTTP and needs no key');
 check(!/calls no one else|is no party/.test(privacy)&&!/until the system clears/.test(privacy)&&!/neither asks you to make an account/.test(privacy)&&!/reads two environment variables/.test(privacy),'PRIVACY.md: a sentence the read found too wide or unproved stands in it');
-check(/keeps the address as you typed it and opens nothing/.test(privacy)&&/tell Claude Code not to fetch it/.test(privacy)&&!/redirect/.test(privacy),'PRIVACY.md: the shipped link is kept as typed and opened by nobody, the host told not to fetch it; the page must say so, and no longer speak of a fetch\'s redirects');
+check(/keeps the address it finds in what you typed \(a punctuation mark at its end may be left out\) and opens nothing/.test(privacy)&&!/as you typed it/.test(privacy)&&!/less any punctuation mark that ends it/.test(privacy)&&/tell Claude Code not to fetch it/.test(privacy)&&!/redirect/.test(privacy),'PRIVACY.md: the address found in what was typed is kept, a punctuation mark at its end perhaps left out, and opened by nobody, the host told not to fetch it; the page must say so, and no longer speak of a fetch\'s redirects');
 check(/temporary folder/.test(privacy)&&/absolute/.test(privacy)&&/twenty/.test(privacy),'PRIVACY.md: must name the temporary folder, that the records\' paths are absolute, and the twenty sessions a start clears at the most');
 // Two older pages said the plugin writes nowhere but the project folder; the hooks' data folder is
 // outside it, and until issue 261 the speech script's temporary files were (it writes none now).
@@ -133,6 +133,26 @@ var listing=read(PLUGINS[0]+'/README.md'), helpSkill=read(PLUGINS[0]+'/skills/he
 check(!/the scripts write only inside/.test(listing)&&!/They write only inside/.test(rules),'the listing README and the rules skill: "write only inside combat-writing/" leaves out the hooks\' data folder, outside the project');
 check(!/Nothing is sent anywhere to speak\./.test(listing),'the listing README: "Nothing is sent anywhere to speak." speaks for every browser\'s voices; say what the plugin\'s own code does');
 
+// THE ADDRESS KEPT, held to the script. The page says the plugin keeps the address it finds in what was typed, and that a
+// punctuation mark at its end may be left out. So, whatever stands at the end of an address: what champion.js keeps opens
+// what was typed, and what it leaves out is punctuation alone, never a letter, a digit or a slash. Run on the real
+// script, 29 endings; a list of marks on the page would be one mark from false, so the page names none.
+(function(){
+  var cp=require('child_process'), os=require('os'), S=path.join(root,PLUGINS[0],'scripts'), BASE='https://example.org/a', dropped=0, kept=0;
+  ['!','!!','.',',',';',':','?','?!','/','-','_','~','*','#','=','+','%21','\u2026','\u00bb','\u2019','\u201d',')','),','"','>',']','}','|','\u3002'].forEach(function(end){
+    var typed=BASE+end, tmp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cw-truth-ship-')));
+    fs.writeFileSync(path.join(tmp,'d.md'),'We meet on Friday.\n');
+    var run=cp.spawnSync(process.execPath,[path.join(S,'new-run.js'),'--draft','d.md','--no-brief','--name','s','--model','Test Model'],{cwd:tmp,encoding:'utf8'}).stdout.trim();
+    fs.writeFileSync(path.join(tmp,'s.md'),typed+'\n');
+    cp.spawnSync(process.execPath,[path.join(S,'champion.js'),'--run',run,'--kind','shipped','--file',path.join(tmp,'s.md')],{cwd:tmp,encoding:'utf8'});
+    var e=fs.readFileSync(path.join(run,'log.jsonl'),'utf8').split('\n').filter(Boolean).map(JSON.parse).filter(function(x){ return x.event==='champion.shipped'; }).pop()||{}, url=typeof e.url==='string'?e.url:'';
+    var left=typed.indexOf(url)===0?typed.slice(url.length):null;
+    check(url.indexOf(BASE)===0&&left!==null&&!/[A-Za-z0-9\/]/.test(left),'champion.js on an address that ends in '+JSON.stringify(end)+': it must keep the address found in what was typed and leave out punctuation at its end alone (PRIVACY.md says so); kept '+JSON.stringify(e.url));
+    if(left)dropped++; else if(left==='')kept++;
+    fs.rmSync(tmp,{recursive:true,force:true});
+  });
+  check(dropped>0&&kept>0,'the address endings: some marks are left out and some are kept ('+dropped+' and '+kept+'), which is why the page names no list of them');
+})();
 // WHAT THE SECOND READ FOUND. The page was rewritten after the first read, so a second reader who
 // had not written it proved the rewrite. These are the sentences it found wider than the code or
 // resting on another party unsaid, and the gaps it found.
@@ -148,8 +168,23 @@ check(!/Nothing is sent anywhere to speak\./.test(listing),'the listing README: 
  [/are written as they came/,'the add-on strips a think block, trims line ends and cuts an answer over its cap before it writes it'],
  [/and each time it scrubs an error's text\./,'the key file is read at the scrub of any text, the server\'s own ready line among them'],
  [/the log shows no board opened in the last two minutes/,'the hook reads the log\'s last line on the board alone, and counts only an opening by the shell'],
- [/Outside your project, in two places/,'the browser\'s storage and a download are outside the project too; the count is of the scripts\' and hooks\' writes']
+ [/Outside your project, in two places/,'the browser\'s storage and a download are outside the project too; the count is of the scripts\' and hooks\' writes'],
+ // The outside rating of bf4590b, its section 6: five sentences that said what the code does not do.
+ [/your draft, your brief, your description of the reader, the round's task/,'a cold read and a final read carry no brief and no reader (packet.js); say so where the packet\'s parts are listed'],
+ [/as you typed it/,'champion.js drops the punctuation marks that end an address'],
+ [/less any punctuation mark that ends it/,'champion.js keeps a hyphen, an ellipsis, a curly quote and a square bracket at an address\'s end: say a mark may be left out, and list none'],
+ [/for that reader, round and read\./,'the result hook writes a line for a start after the read\'s check on the same model too'],
+ [/as the script printed it/,'the result hook shows a line of the shell\'s output in the opener\'s form; it cannot tell which command printed it'],
+ [/all send nothing\./,'a question closed with no choice leaves an earlier yes standing: nothing goes to the companies that question named']
 ].forEach(function(w){ check(!w[0].test(privacy),'PRIVACY.md: '+w[1]); });
+check(/\(a cold read and a final read carry neither\)/.test(privacy)&&/since that read's last check\./.test(privacy)&&/the opener's line as the shell's output holds it\./.test(privacy)&&/all send nothing to the companies that question named\./.test(privacy),'PRIVACY.md: the four corrected sentences (the packet\'s parts, the start line, the opener\'s line, the question closed with no choice) must stand as corrected');
+// The listing README, the same section: three sentences.
+var listing=read(PLUGINS[0]+'/README.md');
+[[/that round is lost/,'answers written before the session closed stay in the run and are carried to the next round'],
+ [/No rating without `rerate`/,'a rating asked in the person\'s own words is a rating too'],
+ [/acts on the plugin's own calls alone/,'the hooks tell the plugin\'s calls by name: an agent type, a script\'s name in a command']
+].forEach(function(w){ check(!w[0].test(listing),PLUGINS[0]+'/README.md: '+w[1]); });
+check(/No rating unless asked \(`rerate`\);/.test(listing)&&/tells the plugin's calls by name\./.test(listing),PLUGINS[0]+'/README.md: the two corrected sentences (a rating in battle, what the hooks act on) must stand as corrected');
 check(!/An issue is public\./.test(support),'SUPPORT.md: "An issue is public." speaks for the host of the repository; say to treat it as public');
 check(/clipboard/.test(privacy)&&/[Dd]ownload/.test(privacy),'PRIVACY.md: the board\'s Copy and Download of the shipped draft are in no sentence');
 check(/between you and that provider/.test(privacy),'PRIVACY.md: a provider\'s terms are between the person and the provider; the page must say it does not speak for them');
