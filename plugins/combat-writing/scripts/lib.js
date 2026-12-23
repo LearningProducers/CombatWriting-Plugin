@@ -2600,12 +2600,18 @@ function sentenceEndsAt(t,at){
 // The lines a headline is read from: all but the first line, which is the contract's own (a rating, a final read). Under
 // the critique contract the first line is the seat's sentence, unless the answer's first line with words is a RATING line
 // nobody asked for: the card's full read drops that line (cardRead), and so does the headline, blank lines over it or
-// none. The file and the record keep it as written.
+// none. The file and the record keep it as written. Under the Answer label the seat's words begin under the label, so the
+// first line with words there is read the same way, by the headline and by the full read (unaskedRatingAt).
 var RATING_LINE_ALONE=/^RATING: \d+\/10\s*$/;
+// Where a RATING line stands as the first line with words from `from` on, or -1.
+function unaskedRatingAt(lines,from){
+  var at=from; while(at<lines.length&&!lines[at].trim())at++;
+  return at<lines.length&&RATING_LINE_ALONE.test(lines[at].trim())?at:-1;
+}
 function headlineLines(lines,contract){
   if(contract!=='critique')return lines.slice(1);
-  var at=0; while(at<lines.length&&!lines[at].trim())at++;
-  return at<lines.length&&RATING_LINE_ALONE.test(lines[at].trim())?lines.slice(at+1):lines;
+  var at=unaskedRatingAt(lines,0);
+  return at>=0?lines.slice(at+1):lines;
 }
 function verdictLine(text,contract){
   var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/);
@@ -2613,6 +2619,8 @@ function verdictLine(text,contract){
   // A rewrite (issue 103) is framed by its own opening, the greeting line skipped.
   var rw=rewriteOf(text);
   var body=rw&&rw.text?rw.text.split(/\r?\n/):sec.answer!==null?lines.slice(sec.answer_at+1,sec.crew_at>sec.answer_at?sec.crew_at:lines.length):headlineLines(lines,contract);
+  // Under the Answer label, in a round that asked for no rating, a RATING line that opens the section is no headline.
+  if(!(rw&&rw.text)&&sec.answer!==null&&contract==='critique'){ var un=unaskedRatingAt(body,0); if(un>=0)body=body.slice(un+1); }
   if(rw&&rw.text&&body.length>1&&body[0].trim().length<60&&/,\s*$/.test(body[0]))body=body.slice(1);
   var para='', kinds=readAnswer(body.join('\n')), heading='', listed=false;
   for(var i=0;i<body.length;i++){
@@ -2659,10 +2667,18 @@ function verdictFrame(text,contract){
 // RATING line that opens the answer dropped (the number is the corner index). Under the critique contract, where no
 // rating was asked, the line goes when it is the first line with words, as the headline reads it (headlineLines); under
 // any other contract only the answer's very first line is its rating line, and a failed read keeps what it wrote.
+// Under the critique contract the line goes too when it is the first line with words under the Answer label (the label
+// answerSections reads), that line alone: the headline is read from there. A second pass (the crew contract) was asked
+// for no rating either, and the card reads it the same way.
 function cardRead(text,dropRewrite,contract){
-  var rows=readAnswer(text), out=[], at=0;
-  rows.forEach(function(r){ if(r.rw||(dropRewrite&&r.kind==='rewrite'))return; out.push(r.text); });
-  if(contract==='critique')while(at<out.length&&!out[at].trim())at++;
+  var rows=readAnswer(text), out=[], own=[], at=0, unasked=contract==='critique'||contract==='crew';
+  rows.forEach(function(r){ if(r.rw||(dropRewrite&&r.kind==='rewrite'))return; out.push(r.text); own.push(r.kind==='own'); });
+  if(unasked){
+    var label=-1; for(var i=0;i<out.length&&label<0;i++)if(own[i]&&sectionLabelOf(out[i])==='answer')label=i;
+    var under=label>=0?unaskedRatingAt(out,label+1):-1;
+    if(under>=0)out.splice(under,1);
+  }
+  if(unasked)while(at<out.length&&!out[at].trim())at++;
   if(at<out.length&&RATING_LINE_ALONE.test(out[at].trim()))out.splice(0,at+1);
   return out.join('\n').replace(/^\s*\n+/,'');
 }

@@ -21,6 +21,14 @@
 //     line change nothing: the first line with words is the line read, by the headline and by the full read alike
 //     (lib.cardRead, told the contract). In a round that did ask, a read that failed for a blank first line keeps
 //     its rating line on the board.
+//   - THE SAME RULE UNDER THE ANSWER LABEL AND IN A SECOND PASS, on generated answers: the line is built into every layout
+//     (the plain answer and the answer under its Answer label, in each form the label is read in, blank lines over the label,
+//     between the two and under the line, a To the crew section after or none, both line ends, a byte-order mark), and the
+//     headline and the card's read are those of the same answer with the line taken out, under the critique contract and,
+//     for the read, under the crew contract. Where a rating was asked the same answers are as they were. A rating line under
+//     the seat's first words, one that opens the To the crew section and a sentence that starts like one stay text. On the
+//     board, through the real scripts: the card of a sharing round, and a second pass in each place the page prints one
+//     (under a sound read, under a failed read, alone, and before the final reads).
 //
 // Run from the repo root:   node tests/headline_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -136,6 +144,65 @@ fs.writeFileSync(af4,BLANK);
 var ck4=node('check-answer.js',[af4,'--run',run4]), rb4=node('render-board.js',['--run',run4]);
 var page4=rb4.status===0?fs.readFileSync(path.join(run4,'board.html'),'utf8'):'';
 check(ck4.status===1&&page4.indexOf('Failed read')>=0&&page4.indexOf('RATING: 9/10')>=0,'a round that asked: the read fails for its blank first line and the board keeps the line it wrote: '+ck4.stdout.split('\n')[0]);
+
+// 6. The same rule under the Answer label and in a second pass, on generated answers. Each answer is built with the unasked
+// line and without it: the card shows the two alike.
+var G_LABELS=[null,'Answer','## Answer','**Answer**','Answer:','### Answer:','ANSWER'], G_OVER=['','\n','\n\n'], G_GAP=['\n','\n\n','\n  \n\n'], G_RATING=['RATING: 7/10','RATING: 9/10  ','RATING: 10/10'], G_AFTER=['\n','\n\n'], G_TAIL=['','\nTo the crew\nI agree with the other seat.\n'];
+function layout(over,label,gap,rating,after,tail,end,bom){ return (bom?'\uFEFF':'')+(over+(label===null?'':label+gap)+(rating===null?'':rating+'\n')+after.slice(1)+'Needs a date.\n'+tail).replace(/\n/g,end); }
+var built=0, shown=[];
+G_LABELS.forEach(function(label){ G_OVER.forEach(function(over){ (label===null?['']:G_GAP).forEach(function(gap){ G_RATING.forEach(function(rating){ G_AFTER.forEach(function(after){ G_TAIL.forEach(function(tail){ ['\n','\r\n'].forEach(function(end){ [false,true].forEach(function(bom){
+  var a=layout(over,label,gap,rating,after,tail,end,bom), b=layout(over,label,gap,null,after,tail,end,bom); built++;
+  var head=lib.verdictLine(a,'critique'), frame=lib.verdictFrame(a,'critique');
+  if(head!=='Needs a date.'||head!==lib.verdictLine(b,'critique')||frame!==lib.verdictFrame(b,'critique'))shown.push('headline '+JSON.stringify(head)+' of '+JSON.stringify(a));
+  ['critique','crew'].forEach(function(c){
+    var read=lib.cardRead(a,false,c);
+    if(/RATING: \d/.test(read)||lib.renderLite(read)!==lib.renderLite(lib.cardRead(b,false,c)))shown.push('the read under '+c+' '+JSON.stringify(read)+' of '+JSON.stringify(a));
+  });
+  // Where a rating was asked, the answer under its own rating line is as it was: the read keeps every line under the first.
+  if(end==='\n'&&!bom){
+    var asked='RATING: 6/10\n'+a, kept=lib.cardRead(asked,false,'rating');
+    if(kept!==a.replace(/^\s*\n+/,''))shown.push('an asked rating: the read '+JSON.stringify(kept)+' of '+JSON.stringify(asked));
+  }
+}); }); }); }); }); }); }); });
+check(built>1000&&!shown.length,'an unasked rating line shows on no card, in '+built+' generated answers; '+shown.length+' show it or read otherwise, the first: '+shown[0]);
+// What stays text, under the label as in a plain answer.
+var LOWER='Answer\n\nNeeds a date.\nRATING: 7/10\n\nTo the crew\nI agree.\n', CREW_OPENS='Answer\nNeeds a date.\n\nTo the crew\nRATING: 7/10\nI agree.\n', LIKE='Answer\n\nRATING: 7/10 is what I would give it.\nNeeds a date.\n';
+is(LOWER,'critique','Needs a date. RATING: 7/10','under the label, a rating line under the first words stays text');
+check(lib.cardRead(LOWER,false,'critique')===LOWER&&lib.cardRead(CREW_OPENS,false,'critique')===CREW_OPENS&&lib.cardRead(LIKE,false,'critique')===LIKE,'the full read keeps a rating line under the first words, one that opens the To the crew section and a sentence that starts like one');
+is(LIKE,'critique','RATING: 7/10 is what I would give it. Needs a date.','under the label, a sentence that starts like a rating line is the seat\'s sentence');
+check(lib.verdictFrame('Answer\n\nRATING: 7/10\n','critique')!=='RATING: 7/10'&&lib.cardRead('Answer\n\nRATING: 7/10\n',false,'critique').trim()==='Answer','the label and the unasked line alone: no rating is framed, and the read is the label');
+check(lib.cardRead('I agree.\nRATING: 7/10\n',false,'crew')==='I agree.\nRATING: 7/10\n','a second pass keeps a rating line under its first words');
+// The board, through the real scripts. A sharing round: the card of an answer under its Answer label.
+function fresh(name,stage){ var r=node('new-run.js',['--draft','draft.md','--name',name,'--model','Test Model 1.0','--model-2','Test Model 2.0','--no-brief','--stage',stage]); check(r.status===0,'new-run '+name+': '+r.stderr); return r.stdout.trim().split('\n').pop(); }
+function pkt(runDir,round,seat,extra){ var r=node('packet.js',['--run',runDir,'--round',round,'--seat',seat,'--session-model','Test Model 1.0'].concat(extra||[])); check(r.status===0,'packet '+round+' '+seat+': '+r.stderr); }
+function put(runDir,round,name,text){ var f=path.join(runDir,'rounds',round,name); fs.writeFileSync(f,text); return node('check-answer.js',[f,'--run',runDir]); }
+function pages(runDir){ var a=node('render-record.js',['--run',runDir]), b=node('render-board.js',['--run',runDir]), c=node('render-state.js',['--run',runDir]); check(a.status===0&&b.status===0&&c.status===0,'the pages render: '+a.stderr+b.stderr+c.stderr); return {board:fs.readFileSync(path.join(runDir,'board.html'),'utf8'),record:fs.readFileSync(path.join(runDir,'record.md'),'utf8'),state:c.stdout}; }
+var LABELED='Answer\n\nRATING: 7/10\n\nNeeds a date.\n\nTo the crew\nI agree.\n', run6=fresh('labeled','sparring');
+['seat-1','seat-2'].forEach(function(s){ pkt(run6,'01-sparring',s); check(put(run6,'01-sparring',s+'.answer.md','The ask has no date.\n').status===0,'a first read, '+s); });
+['seat-1','seat-2'].forEach(function(s){ pkt(run6,'02-battle',s); });
+check(fs.readFileSync(path.join(run6,'rounds','02-battle','seat-1.packet.md'),'utf8').indexOf(lib.NO_RATING_LINE)>=0,'the sharing round asks for no rating and for the two sections');
+['seat-1','seat-2'].forEach(function(s){ var k=put(run6,'02-battle',s+'.answer.md',LABELED); check(k.status===0&&/no rating this round/.test(k.stdout),'the checker passes the labeled answer as a read with no rating: '+k.stdout.split('\n')[0]); });
+var p6=pages(run6), quotes6=p6.board.match(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/g)||[];
+check(quotes6.length===2&&quotes6.every(function(q){ return />Needs a date\.</.test(q); })&&!/RATING: \d/.test(p6.board),'the board, an unasked line under the Answer label: both headlines are the sentence and no part of the page shows the line; got '+JSON.stringify(quotes6));
+check((p6.state.match(/"verdict_line": ?"Needs a date\."/g)||[]).length===2,'the state: each cell\'s verdict_line is the sentence');
+check(fs.readFileSync(path.join(run6,'rounds','02-battle','seat-1.answer.md'),'utf8')===LABELED&&p6.record.indexOf('RATING: 7/10')>=0,'the answer file and the record keep the labeled answer as written');
+// A second pass that opens with the line, in each place the page prints one: under a sound read (seat-1), under a failed
+// read (seat-2, an empty first pass) and alone (seat-2 again, its first pass gone), then before the final reads.
+var SECOND='\nRATING: 7/10\n\nI agree with the other seat.\n', run7=fresh('second','battle');
+fs.writeFileSync(path.join(proj,'sn.md'),'Where is the ask weakest?\n');
+['seat-1','seat-2'].forEach(function(s){ pkt(run7,'01-battle',s,['--sn','sn.md']); });
+check(put(run7,'01-battle','seat-1.answer.md','The ask has no date.\n').status===0&&put(run7,'01-battle','seat-2.answer.md','\n').status===1,'a sound first pass and a failed one');
+['seat-1','seat-2'].forEach(function(s){ pkt(run7,'01-battle',s,['--crew']); var k=put(run7,'01-battle',s+'.crew.answer.md',SECOND); check(k.status===0&&/second pass/.test(k.stdout),'the checker passes the second pass: '+k.stdout.split('\n')[0]); });
+var p7=pages(run7);
+check(p7.board.indexOf('Failed read')>=0&&(p7.board.match(/I agree with the other seat\./g)||[]).length>=2&&!/RATING: \d/.test(p7.board),'the board, a second pass that opens with an unasked line, under a sound read and under a failed one: no part of the page shows the line');
+check(p7.record.indexOf('RATING: 7/10')>=0&&fs.readFileSync(path.join(run7,'rounds','01-battle','seat-1.crew.answer.md'),'utf8')===SECOND,'the record and the file keep the second pass as written');
+fs.unlinkSync(path.join(run7,'rounds','01-battle','seat-2.answer.md'));
+var p7b=pages(run7);
+check(p7b.board.indexOf('The seat\'s second pass is under the fold')>=0&&!/RATING: \d/.test(p7b.board),'the board, a second pass alone: no part of the page shows the line');
+['sn','redflag'].forEach(function(k){ pkt(run7,'02-final','seat-1',['--final',k]); });
+check(put(run7,'02-final','seat-1.sn.answer.md','S/N RATIO: 90%\nThe ask is plain.\n').status===0&&put(run7,'02-final','seat-1.redflag.answer.md','NO RED FLAGS\n').status===0,'the final reads');
+var p7c=pages(run7);
+check(p7c.board.indexOf('Before the final reads')>=0&&p7c.board.indexOf('I agree with the other seat.')>=0&&!/RATING: \d/.test(p7c.board),'the board, a second pass before the final reads: no part of the page shows the line');
 fs.rmSync(proj,{recursive:true,force:true});
 
 if(failures.length){ failures.forEach(function(f){console.log('FAIL: '+f);}); console.log('headline_check: '+failures.length+' failure(s), '+passes+' passed'); process.exit(1); }

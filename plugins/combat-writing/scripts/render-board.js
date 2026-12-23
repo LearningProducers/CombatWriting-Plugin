@@ -74,6 +74,7 @@ function paras(text){
 // The rewrite block (the fences and the lines between them) leaves the read on the card when the card shows it above (Part 118): one copy.
 // The fences and the rewrite are read as the checker reads them (lib.cardRead): a pair of fence lines in a code example
 // or a quotation is the seat's text and stays.
+// A second pass (the crew contract) is read the same way wherever the page prints one.
 function cardText(t,dropRewrite,contract){ return lib.cardRead(t,dropRewrite,contract); }
 // One seat in one round, and one seat in a final round: the state's own cells (lib.roundCell, lib.finalCell),
 // the one place a cell's word and marks are decided; the board adds the reason a missing seat is missing.
@@ -387,7 +388,7 @@ if(rounds.length){
     html.push('<h2>Before the final reads</h2>');
     before.forEach(function(b){
       var c=b.t.cell, crew=lib.crewPassOf(runDir,b.t.round,b.s.id,log);
-      html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,b.t.round,b.s,null,log)))+' · '+esc(b.t.round)+' · '+esc(c.text)+(c.mark?' · '+esc(c.mark):'')+' ('+c.words+' words)</summary><div class="read">'+startNote(b.t.round,b.s,b.s.id+'.answer.md','mismatch')+read(cardText(c.answer,false,c.contract))+(crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,b.t.round,b.s,log))+'</strong></p>'+startNote(b.t.round,b.s,b.s.id+'.crew.answer.md','mismatch')+read(crew.text):'')+'</div></details>');
+      html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,b.t.round,b.s,null,log)))+' · '+esc(b.t.round)+' · '+esc(c.text)+(c.mark?' · '+esc(c.mark):'')+' ('+c.words+' words)</summary><div class="read">'+startNote(b.t.round,b.s,b.s.id+'.answer.md','mismatch')+read(cardText(c.answer,false,c.contract))+(crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,b.t.round,b.s,log))+'</strong></p>'+startNote(b.t.round,b.s,b.s.id+'.crew.answer.md','mismatch')+read(cardText(crew.text,false,'crew')):'')+'</div></details>');
     });
   }
 }else{
@@ -460,7 +461,7 @@ if(rounds.length){
       var only=lib.crewPassOf(runDir,t.round,s.id,log);
       if(only){
         quote='No first-pass answer this round; nothing stands in for it. The seat\'s second pass is under the fold.';
-        fold='<div class="full"><div class="read"><p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(only.text)+'</div><button type="button" class="fold" aria-expanded="false">+ The second pass ('+only.words+' words)</button></div>';
+        fold='<div class="full"><div class="read"><p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(cardText(only.text,false,'crew'))+'</div><button type="button" class="fold" aria-expanded="false">+ The second pass ('+only.words+' words)</button></div>';
       }
     }
     else if(c.kind==='failed'){
@@ -468,7 +469,7 @@ if(rounds.length){
       quote='Failed read: '+c.reasons[0]+'.';
       // The failed read in full, and the seat's sound second pass under it when it gave one.
       var after=lib.crewPassOf(runDir,t.round,s.id,log);
-      fold='<div class="full"><div class="read failed">'+read(c.answer)+(after?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(after.text):'')+'</div><button type="button" class="fold" aria-expanded="false">+ The failed read ('+c.words+' words'+(after?', then '+after.words+' to the crew':'')+')</button></div>';
+      fold='<div class="full"><div class="read failed">'+read(c.answer)+(after?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(cardText(after.text,false,'crew')):'')+'</div><button type="button" class="fold" aria-expanded="false">+ The failed read ('+c.words+' words'+(after?', then '+after.words+' to the crew':'')+')</button></div>';
     }else{
       var lr=latestRating(s), old=!!(lr&&lr.earlier); // the card's own number is of an older draft
       badge=c.kind==='critique'
@@ -479,7 +480,7 @@ if(rounds.length){
       quote=lib.verdictFrame(c.answer,c.contract);
       // The second pass of a first round (issue 88): under the read.
       var crew=t?lib.crewPassOf(runDir,t.round,s.id,log):null;
-      var crewHtml=crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(crew.text):'';
+      var crewHtml=crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(cardText(crew.text,false,'crew')):'';
       // The rewrite (issue 103): the whole of it on the card, before the read; the quote above is its opening.
       fold=(c.rewrite?'<div class="read rewrite"><p class="meta">The rewrite, in full:</p>'+read(c.rewrite)+'</div>':'')
         +'<div class="full"><div class="read">'+read(cardText(c.answer,!!c.rewrite,c.contract))+crewHtml+'</div><button type="button" class="fold" aria-expanded="false">+ The full '+(c.kind==='critique'?'critique':'read')+' ('+c.words+' words'+(crew?', then '+crew.words+' to the crew':'')+')</button></div>';
