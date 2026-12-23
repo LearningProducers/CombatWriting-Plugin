@@ -14,8 +14,9 @@
 //     "about" otherwise; em and en dashes and double hyphens; each link by paragraph, line,
 //     alone-on-its-line, last-in-draft and in-sentence, never its address; the full line's wording.
 //   - A TITLE BEFORE A NAME ENDS NO SENTENCE: "Ms. Rivera approved the grant." is one sentence. Inside a line the rule
-//     passes over the stop of a title that stands before a name (Mr., Mrs., Ms., Mx., Mt., Dr., Drs.) and of a short form
-//     with its number ("No. 5", "Dec. 5"), and no other: a count it passed a stop over prints as "about". Every other
+//     passes over the stop of a title the code lists (Mr., Mrs., Ms., Mx., Mt., Dr., Drs.), whatever word follows it, and
+//     of a short form it lists before a number ("No. 5", "Dec. 5"), and no other: a count it passed a stop over prints as
+//     "about", the two shapes it counts one low among them ("I asked the Dr. Then I left."). Every other
 //     short form ends a sentence as before ("at 5 p.m. Bring it.", "posts, etc. Then we ship."), and so does a stop at the
 //     end of a line. Sixty-four pairs written by a reader outside the build, each two sentences on one line with the
 //     first closing on a short form, count two; four of them the rule miscounted before this and may not count worse.
@@ -91,6 +92,8 @@ function count(t){ var f=lib.draftFacts(t); return f.sentences+(f.sentences_exac
  ['We wrote to Mr. Lee and Mrs. Diaz. Both said yes.\n','2 about'],['Mx. Reed and Drs. Hale and Diaz climbed Mt. Hood.\n','1 about'],['He met "Dr." Diaz and (Ms.) Reed today.\n','1 about'],
  ['See No. 5 on the list.\n','1 about'],['It is due on Dec. 5 with the rest.\n','1 about'],['See Fig. 3 and pp. 12 to 14.\n','1 about'],
  ['Ask Ms.\nRivera today.\n','2 about'],['See Dr.  Lee (the dean.) Then go.\n','2 about'],['Go to www.example.invalid/a. Then ask Ms. Lee.\n','2 about'],
+ // The cost that is left: a title with no name after it, and a numbered form before a sentence that opens with a number, are passed over; the count says "about", never a number as a fact.
+ ['I asked the Dr. Then I left.\n','1 about'],['We closed in Dec. 5 firms signed.\n','1 about'],
  // Every other short form ends a sentence, as it did: a time, a company, a rank, a letter.
  ['We meet at 5 p.m. Bring the contract.\n','2 exact'],['We sell signs, posts, etc. Then we ship them.\n','2 exact'],['Send it to Acme Inc. They will sign.\n','2 exact'],
  ['Our guest is the new Prof. Students love the class.\n','2 exact'],['He was promoted to Sgt. We are proud.\n','2 exact'],['That was plan B. Then the grant arrived.\n','2 exact'],

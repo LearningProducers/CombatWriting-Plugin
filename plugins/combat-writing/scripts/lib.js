@@ -2303,9 +2303,9 @@ var NO_WORDS='the draft has no words: ';
 // Part 21 (no claims checker): the same counter also measures what the seats
 // misread on the run of 2026-10-15, and every packet carries the result as facts, not a verdict:
 //   sentences: an end mark (. ! ?) followed by a space or a line end ends a sentence, but not, inside
-//     a line, the stop of a title that stands before a name ("Ms. Rivera" is no sentence "Ms.") or of
-//     a short form with its number ("No. 5"; draftStopEnds); a line with no end mark is not a
-//     sentence; addresses are taken out before counting. The count is exact (sentences_exact true)
+//     a line, the stop of a listed title, whatever word follows it ("Ms. Rivera" is no sentence
+//     "Ms."), or of a listed short form before a number ("No. 5"; draftStopEnds); a line with no
+//     end mark is not a sentence; addresses are taken out before counting. The count is exact (sentences_exact true)
 //     when the rule passed over no such stop and the text holds no abbreviation or decimal the rule
 //     miscounts ("Dr.", "e.g.", "U.S.", "3.5"); else it is given as "about N" with that reason.
 //   em_dashes (U+2014), en_dashes (U+2013), double_hyphens (" -- " or "--" inside a line).
@@ -2319,11 +2319,14 @@ var URL_TAIL='(?:[^\\s<>()"\']|\\([^\\s<>()"\']*\\))*(?:[^\\s<>()"\'.,;:!?]|\\([
 var URL_RE=new RegExp('\\bhttps?:\\/\\/'+URL_TAIL+'|\\bwww\\.'+URL_TAIL,'gi');
 // THE DRAFT'S SENTENCE RULE, one home for the counts (draftFacts) and the parts (sentenceSpans). A stop is an end mark with
 // any closing marks behind it, followed by white space or the end of the text (DRAFT_STOP). At the end of a line a stop
-// ends its sentence. Inside a line it ends one unless a sentence cannot well end there: at a title that stands before a
-// name and nowhere else (NAME_TITLE: Mr., Mrs., Ms., Mx., Mt., Dr., Drs., the first of the headline's short forms), or at
-// a short form with its number after it (NUMBERED_FORM, as the headline reads it: "No. 5", "Dec. 5"). Every other short
-// form ends a sentence here, as it can in a draft ("at 5 p.m. Bring it.", "posts, etc. Then we ship."): a rank or an
-// office can close one too ("the new Prof. Students came."), and an initial cannot be told from a letter ("plan B.").
+// ends its sentence. Inside a line it ends one unless it is the stop of a title, whatever word follows it (NAME_TITLE:
+// Mr., Mrs., Ms., Mx., Mt., Dr., Drs., the first of the headline's short forms, which stand before a name and almost
+// nowhere else), or of a short form before a number (NUMBERED_FORM, as the headline reads it: "No. 5", "Dec. 5"). Every
+// other short form ends a sentence here, as it can in a draft ("at 5 p.m. Bring it.", "posts, etc. Then we ship."): a
+// rank or an office can close one too ("the new Prof. Students came."), and an initial cannot be told from a letter
+// ("plan B."). The cost that is left: a title with no name after it that closes a sentence inside a line ("I asked the
+// Dr. Then I left.") and a numbered form that closes one before a number ("We closed in Dec. 5 firms signed.") are passed
+// over too, and the count then says "about".
 // `t` is the line or the block with every address made a plain word, `m` the stop's match in it. The form is looked for
 // in the last characters before the stop alone, so a long line costs each stop the same. A combining mark there is read
 // as a letter: the end of a word that follows one (an accent written apart) is no form standing alone.
@@ -2392,9 +2395,9 @@ var FACTS_HEADING='Measured by code (facts, not a judgment)';
 //   greeting: the first block when it is one line of at most six words ending in a comma or a
 //     colon and no question or exclamation mark ("Dana,", "Hi Dana,", "Dear Dr. Smith:"); else none.
 //   opening: the first sentence of the first block after the greeting, by the facts' sentence rule
-//     (draftStopEnds: an end mark followed by a space or the line end, the stop of a title before a
-//     name or of a short form with its number passed over inside a line, addresses skipped); a block
-//     with no end mark is one sentence.
+//     (draftStopEnds: an end mark followed by a space or the line end, the stop of a listed title
+//     or of a listed short form before a number passed over inside a line, addresses skipped); a
+//     block with no end mark is one sentence.
 //   closer: the last block after the greeting when two or more remain, a block that is only an
 //     address folded into the block before it when three or more remain; with two remaining and
 //     the last a bare address, the first block's last sentence (the call to action) with the
