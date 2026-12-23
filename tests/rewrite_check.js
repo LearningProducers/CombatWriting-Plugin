@@ -21,6 +21,9 @@
 //   - render-board.js: the Rewrite badge, the opening framed, the whole rewrite under the frame.
 //   - The add-on: the two mirrored lines equal the plugin's; packetRules reads rewrite and
 //     verdict_first; the server's system line says the fence.
+//   - A rewrite has room (card 625, row W1-4): when a rewrite is asked the packet's cap is the draft's words plus the room
+//     the rest of the answer takes, never under the round's own cap; a full rewrite of a long draft passes its first check
+//     and stands on the record whole; with no rewrite asked, and for a short draft, the cap is what it was.
 //   - The text: the seat agent, the battle, rules and help skills, CLAUDE.md.
 //
 // Run from the repo root:   node tests/rewrite_check.js
@@ -321,6 +324,50 @@ var nrA=path.join(nr,'rounds','01-battle','seat-1.answer.md');
 fs.writeFileSync(nrA,'The opening needs evidence.\n');
 var nrC=node('check-answer.js',[nrA,'--run',nr]);
 check(nrC.status===0&&/OK critique/.test(nrC.stdout),'finding 5: a critique to "Do not try to rewrite this." passes with no rewrite; got '+nrC.stdout.split('\n')[0]);
+// A REWRITE HAS ROOM (card 625, row W1-4). A rewrite was asked "in full" under "Under 500 words": a full rewrite of an
+// 850-word draft failed its first check, was cut inside its fence on the second and read "no rewrite". What a rewrite needs
+// is the draft's words plus 150 (100 more in a sharing round), and the cap is the smallest whose sent-back target is that.
+(function(){
+  function words(n){ var o=[]; for(var i=0;i<n;i++)o.push('w'+i+(i%12===11?'.':'')); return o.join(' ')+'.'; }
+  function capLine(p){ return (/Under (\d+) words( in all)?\./.exec(contractOf(p))||[])[1]; }
+  write(path.join(proj,'rw-n.md'),'Rewrite the draft so it is ready to send.\n'); write(path.join(proj,'plain-n.md'),'Is the ask clear?\n');
+  function begin(n,name){ write(path.join(proj,name+'.md'),words(n)+'\n'); return node('new-run.js',['--readers','1','--draft',name+'.md','--no-brief','--stage','battle','--name',name,'--model','Test Model']).stdout.trim(); }
+  function built(r,round,more){ var p=node('packet.js',['--run',r,'--round',round,'--seat','seat-1'].concat(more)); check(p.status===0,'room: packet.js '+more.join(' ')+': '+p.stderr); return {path:path.join(r,'rounds',round,'seat-1.packet.md'),line:packetLine(r,round,'seat-1')}; }
+  function answer(r,round,text){ var a=path.join(r,'rounds',round,'seat-1.answer.md'); write(a,text); return node('check-answer.js',[a,'--run',r]); }
+  function fenced(n,why){ return lib.REWRITE_BEGIN+'\n'+words(n)+'\n'+lib.REWRITE_END+'\n\n'+words(why)+'\n'; }
+  var long=begin(850,'room-long'), k=built(long,'01-battle',['--n','rw-n.md']);
+  check(capLine(k.path)==='1250'&&k.line.word_cap===1250&&contractOf(k.path).indexOf(lib.REWRITE_LINE+' Under 1250 words.')>=0&&lib.retryTarget(1250)===1000&&lib.retryTarget(1249)<1000,'room: an 850-word draft and a rewrite asked: the cap is 1250, the smallest whose sent-back target holds the draft\'s words and the room (1000); got '+capLine(k.path)+' / '+k.line.word_cap);
+  // Over the cap, the reader is sent back with a target that still holds the rewrite in full, and the second answer stands.
+  var over=answer(long,'01-battle',fenced(1200,119)), sent=JSON.parse(over.stdout.split('\n')[1]).reasons.join(' ');
+  check(over.status===1&&/over the cap of 1250; write it again under 1000 words/.test(sent),'room: an answer over the cap is sent back with a target that holds a rewrite of the draft\'s length in full, 1000 for 850 words; got '+sent);
+  var full=answer(long,'01-battle',fenced(850,119)), fl=logOf(long).filter(function(e){ return e.event==='answer.checked'; }).pop();
+  check(full.status===0&&/: OK critique/.test(full.stdout)&&fl.rewrite===true&&fl.truncated===null&&fl.word_cap===1250,'room: a full rewrite of the draft\'s length, with a rationale of 119 words, stands uncut; got '+full.stdout.split('\n')[0]);
+  var row=node('render-record.js',['--run',long,'--short']).stdout.split('\n').filter(function(l){ return /seat-1 \|/.test(l); })[0]||''; node('render-record.js',['--run',long]);
+  check(!/no rewrite|truncated/.test(row)&&read(path.join(long,'record.md')).indexOf('w849.')>=0,'room: the scoreboard marks nothing and the record holds the rewrite to its last word; got '+row);
+  // With a rating asked, the rating line fits too; in a sharing round the To the crew section keeps its room.
+  var rated=built(long,'02-battle',['--n','rw-n.md','--rerate']), ra=answer(long,'02-battle','RATING: 8/10\n'+fenced(850,119));
+  check(rated.line.word_cap===1250&&ra.status===0&&/: OK rating 8\/10/.test(ra.stdout),'room: the same with a rating asked, passed on its first check; got '+ra.stdout.split('\n')[0]);
+  var shared=built(long,'03-battle',['--sn','rw-n.md']);
+  check(shared.line.shares===true&&shared.line.word_cap===1375&&capLine(shared.path)==='1375'&&lib.retryTarget(1375)===1100,'room: a sharing round keeps the 100 words it gives the To the crew section (target 1100, cap 1375); got '+shared.line.word_cap);
+  // What stays as it was: no rewrite asked, a short draft, and --word-cap. The cap grows from the first draft that needs it.
+  check(built(long,'04-battle',['--n','plain-n.md']).line.word_cap===500,'room: no rewrite asked of the long draft: the cap is the round\'s own');
+  var short=begin(250,'room-short'), sk=built(short,'01-battle',['--n','rw-n.md']);
+  check(sk.line.word_cap===500&&contractOf(sk.path).indexOf(lib.REWRITE_LINE+' Under 500 words.')>=0,'room: a 250-word draft keeps the round\'s own cap, 500, whose target of 400 holds it; got '+sk.line.word_cap);
+  // Six sizes, a read alone and a sharing round: the sent-back target holds the rewrite in full with its two fence lines, the
+  // rewrite with all its room is under the cap, and the cap is the smallest that does both or the round's own.
+  [230,250,251,300,400,850,3000].forEach(function(d){
+    var r=begin(d,'room-'+d), alone=built(r,'01-battle',['--n','rw-n.md']); write(path.join(r,'rounds','01-battle','seat-1.answer.md'),fenced(5,5));
+    var sharing=built(r,'02-battle',['--sn','rw-n.md']);
+    [[alone,500,150,'a read alone'],[sharing,600,250,'a sharing round']].forEach(function(x){
+      var c=x[0].line.word_cap, need=d+x[2], smallest=lib.retryTarget(x[1])>=need?x[1]:(function(){ var n=need; while(lib.retryTarget(n)<need)n++; return n; })();
+      check(c===smallest&&c>=x[1]&&lib.retryTarget(c)>=d+8&&need<=c&&capLine(x[0].path)===String(c),'room: '+d+' words, '+x[3]+': the cap holds the rewrite and its room, and so does its sent-back target; got cap '+c+', target '+lib.retryTarget(c)+', wanted '+smallest);
+    });
+    if(d===250)check(alone.line.word_cap===500&&sharing.line.word_cap===625,'room: 250 words keeps the round\'s own cap in a read alone and passes it in a sharing round; got '+alone.line.word_cap+' / '+sharing.line.word_cap);
+    if(d===230)check(alone.line.word_cap===500&&sharing.line.word_cap===600,'room: 230 words keeps the round\'s own cap in both; got '+alone.line.word_cap+' / '+sharing.line.word_cap);
+    if(d===251)check(alone.line.word_cap===502,'room: the cap grows from the first draft that needs it, 251 words; got '+alone.line.word_cap);
+  });
+  check(built(long,'05-battle',['--n','rw-n.md','--word-cap','400']).line.word_cap===400,'room: --word-cap still wins');
+})();
 fs.rmSync(proj,{recursive:true,force:true});
 if(failures.length){ console.log('rewrite_check: '+failures.length+' failure(s), '+(passes+failures.length)+' checks'); failures.forEach(function(f){console.log('FAIL '+f);}); process.exit(1); }
 console.log('rewrite_check: all passed, '+passes+' checks');

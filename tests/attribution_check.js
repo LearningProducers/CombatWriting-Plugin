@@ -28,6 +28,12 @@
 //   - Two seats on one model are said to be one model, read twice, on the crew line of every surface.
 //   - A change of model is said once: by the fallback's sentence when there is one.
 //   - A copied rewrite is named by the label it was sent under, and the mismatch rides with it.
+//   - A seat's own two passes stand in the next packet each in its own fence, the second under the line that names the
+//     model that wrote it when that is another (a fallback, or a change of the session's model, between the passes),
+//     with its own measured start: no model is handed another's second pass under its own name, or its own under another's.
+//   - The option word (`rate`, `rerate`) before a seat's short name is read against the names the last result showed: after a
+//     change of the session's model, `rerate alpha: ...` still asks the seat the result called alpha for a rating, in every
+//     packet of the round and on the forming line, before the packets or after. The new model's name asks too.
 // Run from the repository root:   node tests/attribution_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
 
@@ -354,6 +360,67 @@ check(lr.status!==0&&lr.stderr.trim().split('\n').length===1&&/--session-model/.
 ['seat-2','seat-3'].forEach(function(x){ check(left.told(R2,x).indexOf(NUMBER)>0,'left out: '+x+' does not move with the session, and its packet is built with its number'); });
 check(plain(left.told('02-debate','seat-1','alpha-5-6')).indexOf(NUMBER)>0,'given again: the reader has its number back');
 fs.readdirSync(path.join(plugin,'skills')).forEach(function(k){ read(path.join(plugin,'skills',k,'SKILL.md')).split('\n').forEach(function(l){ if(/scripts\/packet\.js --run/.test(l))check(/--session-model/.test(l),'skills/'+k+': a packet command that does not pass the session\'s model: '+l.slice(0,140)); }); });
+
+// 11. A seat's own two passes, each under the model that wrote it (card 625, row W1-1).
+var B1='01-battle', B2='02-battle', SN=['--sn',path.join(tmp,'sn.txt')], PLAINLY='This seat\'s second pass, written after it read the other seats.';
+function byLine(model){ return 'This seat\'s second pass, written by '+model+' (Anthropic) after it read the other seats. The seat changed models between the two passes.'; }
+function ownBlock(run,round,seat){ var t=read(path.join(run,'rounds',round,seat+'.packet.md')), i=t.indexOf('\n## This seat\'s earlier turn'), j=t.indexOf('\n## The other seats\' answers'); return i<0?'':t.slice(i,j<0?t.length:j); }
+function fenced(block){ var out=[], re=/^=== EARLIER ANSWER BEGIN [0-9a-f]{12} ===\n([\s\S]*?)\n=== EARLIER ANSWER END [0-9a-f]{12} ===$/gm, m; while((m=re.exec(block))!==null)out.push(m[1]); return out; }
+function firstPass(run){ ['seat-1','seat-2'].forEach(function(s){ packet(run,B1,s,SN); }); start(run,B1,'seat-1','alpha'); start(run,B1,'seat-2','beta','beta'); answer(run,B1,'seat-1','ALPHA-FIRST the price is claimed.\n'); answer(run,B1,'seat-2','BETA-FIRST the ask lands.\n'); }
+function secondPass(run,session,one,two,passed){ ['seat-1','seat-2'].forEach(function(s){ packet(run,B1,s,['--crew','--session-model',session]); }); start(run,B1,'seat-1.crew',one); start(run,B1,'seat-2.crew',two,passed);
+  answer(run,B1,'seat-1.crew','ONE-SECOND I hold.\n'); answer(run,B1,'seat-2.crew','TWO-SECOND I part with alpha.\n'); }
+// A fallback between the two passes: the new model's second pass is named as its own, apart from the first model's answer.
+var k1=newRun(); firstPass(k1);
+check(node('seat-fallback.js',['--run',k1,'--seat','seat-2','--to','gamma','--reason','a limit','--round',B1]).status===0,'seat-fallback.js between the two passes: exit 0');
+secondPass(k1,'alpha','alpha','gamma','gamma'); packet(k1,B2,'seat-1',SN); packet(k1,B2,'seat-2',SN);
+var o2=ownBlock(k1,B2,'seat-2'), f2=fenced(o2);
+check(f2.length===2&&f2[0]==='BETA-FIRST the ask lands.'&&f2[1]==='TWO-SECOND I part with alpha.','a fallback between the passes: the seat\'s own block holds each pass in its own fence, got '+JSON.stringify(f2));
+check(between(o2,byLine('gamma'),'BETA-FIRST','TWO-SECOND')&&o2.indexOf('by beta (Anthropic), seat-2. Another model gave it')>0&&o2.indexOf(OWNS)<0,'a fallback between the passes: the second pass is named as gamma\'s, under the first pass named as beta\'s, got '+o2.slice(0,700));
+// The ground: one model wrote both, and the line names nobody.
+var o1=ownBlock(k1,B2,'seat-1'), f1=fenced(o1);
+check(f1.length===2&&f1[1]==='ONE-SECOND I hold.'&&between(o1,PLAINLY,'ALPHA-FIRST','ONE-SECOND')&&o1.indexOf('changed models')<0&&o1.indexOf(OWNS)>0,'the ground: one model in the seat for both passes, two fences and no model named over the second, got '+o1.slice(0,700));
+// The session's model changed between the two passes: the same, for the seat that follows the session.
+var k2=newRun(); firstPass(k2); secondPass(k2,'gamma','gamma','beta','beta'); packet(k2,B2,'seat-1',SN.concat(['--session-model','gamma']));
+var o3=ownBlock(k2,B2,'seat-1');
+check(between(o3,byLine('gamma'),'ALPHA-FIRST','ONE-SECOND')&&o3.indexOf('by alpha (Anthropic), seat-1. Another model gave it')>0,'the session\'s model changed between the passes: the second pass is named as the new model\'s, got '+o3.slice(0,700));
+// The label stayed and the measured start moved: the second pass has its own measured line, over it.
+var k3=newRun(); firstPass(k3); secondPass(k3,'alpha','alpha','delta','beta'); packet(k3,B2,'seat-2',SN);
+var o4=ownBlock(k3,B2,'seat-2');
+check(fenced(o4).length===2&&between(o4,D,PLAINLY,'TWO-SECOND')&&count(o4,'started on')===1,'a second pass started on another model than its label: its measured line stands over it in the seat\'s own block, got '+o4.slice(0,700));
+
+// 12. The option word and a seat's short name, after a change of the session's model (card 625, row W1-3).
+fs.writeFileSync(path.join(tmp,'ask.txt'),'Can this be funded?\n');
+function typed(text){ var f=path.join(tmp,'typed'+(++n)+'.md'); fs.writeFileSync(f,text+'\n'); return f; }
+function forming(run,round,to,f){ return node('announce.js',['--run',run,'--round',round,'--kind','seat','--to',to,'--args',f,'--prompt',path.join(tmp,'ask.txt')]).stdout.split('\n')[0]; }
+function lineTo(run,round,seat,f,now){ var r=node('packet.js',['--run',run,'--round',round,'--seat',seat,'--args',f,'--question',path.join(tmp,'ask.txt'),'--session-model',now]); check(r.status===0,'packet.js with --args, '+round+' '+seat+': exit '+r.status+' '+r.stderr.slice(0,200)); return logOf(run).filter(function(e){ return e.event==='packet.built'&&e.round===round&&e.seat===seat; }).pop()||{}; }
+var w3=changed('gamma-5-6').run, t3=typed('rerate alpha: Can this be funded?\nseat-2: And you?');
+check(short(w3).indexOf('Seat key: seat-1 alpha')>0,'the ground: the last result called seat-1 alpha');
+var said=forming(w3,R2,'seat-1,seat-2',t3), l1=lineTo(w3,R2,'seat-1',t3,'gamma-5-6'), l2=lineTo(w3,R2,'seat-2',t3,'gamma-5-6');
+check(/, rerate$/.test(said)&&l1.contract==='rating'&&l1.rate_by==='option word'&&l1.model==='gamma-5-6','a changed session: `rerate <the name the result showed>:` asks the seat for its rating, and the packet names the new model; got '+JSON.stringify([said,l1.contract,l1.model]));
+check(l2.contract==='rating','a changed session: the round\'s next packet, built after the seat was renamed, reads the same words the same way; got '+l2.contract);
+check(/, rerate$/.test(forming(w3,R2,'seat-1,seat-2',t3)),'a changed session: the forming line run again after the packets still says the rating was asked');
+check(lineTo(w3,R2,'seat-1',t3,'gamma-5-6').contract==='rating','a changed session: the same packet built again still asks for the rating');
+var moved3=logOf(w3).filter(function(e){ return e.event==='session.model'; });
+check(moved3.length===1&&moved3[0].recorded&&moved3[0].recorded['seat-1']==='alpha-5-6','a changed session: the log line keeps the name the seat\'s record held; got '+JSON.stringify(moved3));
+// Sparring's `rate` takes the same road.
+var w4=changed('gamma-5-6').run, t4=typed('rate alpha: Can this be funded?');
+check(lineTo(w4,'02-sparring','seat-1',t4,'gamma-5-6').contract==='rating'&&lineTo(w4,'02-sparring','seat-1',t4,'gamma-5-6').contract==='rating','a changed session, sparring: `rate <the name the result showed>:` asks for the rating, on the first build and the next');
+// The new model's name asks too: a person who has just changed the model can type it. The packet reads the words against
+// both rosters, in battle and in sparring, for each packet of the round; the forming line cannot know the new name before
+// the round's first packet, and agrees with the packet once that packet is built.
+var w5=changed('gamma-5-6').run, t5=typed('rerate gamma: Can this be funded?\nseat-2: And you?'), before5=forming(w5,R2,'seat-1,seat-2',t5);
+var n1=lineTo(w5,R2,'seat-1',t5,'gamma-5-6'), n2=lineTo(w5,R2,'seat-2',t5,'gamma-5-6');
+check(n1.contract==='rating'&&n2.contract==='rating'&&lineTo(w5,R2,'seat-1',t5,'gamma-5-6').contract==='rating','a changed session: `rerate <the new model\'s name>:` asks for the rating in every packet of the round; got '+JSON.stringify([n1.contract,n2.contract]));
+check(!/rerate/.test(before5)&&/, rerate$/.test(forming(w5,R2,'seat-1,seat-2',t5)),'a changed session, the new name: the forming line cannot know it before the first packet, and says the rating once that packet is built; got '+before5);
+var w7=changed('gamma-5-6').run, t7=typed('rate gamma: Can this be funded?');
+check(lineTo(w7,'02-sparring','seat-1',t7,'gamma-5-6').contract==='rating'&&lineTo(w7,'02-sparring','seat-2',t7,'gamma-5-6').contract==='rating','a changed session, sparring: `rate <the new model\'s name>:` asks for the rating in every packet of the round');
+// A word that is neither name, before or after the change, is text as it was.
+var w8=changed('gamma-5-6').run, t8=typed('rerate delta: Can this be funded?');
+check(!/rerate/.test(forming(w8,R2,'seat-1',t8))&&lineTo(w8,R2,'seat-1',t8,'gamma-5-6').contract==='critique'&&!/rerate/.test(forming(w8,R2,'seat-1',t8)),'a changed session: a word that names no seat, before the change or after it, asks for nothing');
+// A seat whose record held no name was called by its company, and still is for the words of that round.
+var w6=node('new-run.js',['--draft','draft.md','--no-brief','--stage','sparring','--name','noname']).stdout.trim(), t6=typed('rerate anthropic: Can this be funded?');
+packet(w6,R1,'seat-1',['--rate','--session-model','unknown']); start(w6,R1,'seat-1','delta-1'); answer(w6,R1,'seat-1','RATING: 6/10\nThin.\n');
+check(lineTo(w6,R2,'seat-1',t6,'epsilon-2').contract==='rating'&&lineTo(w6,R2,'seat-1',t6,'epsilon-2').contract==='rating'&&lib.readSeats(w6).seats[0].model==='epsilon-2','a seat with no recorded name: the company the result called it by still names it after the session moved; got '+JSON.stringify(logOf(w6).filter(function(e){ return e.event==='session.model'; })));
 
 fs.rmSync(tmp,{recursive:true,force:true});
 failures.forEach(function(f){ console.log('FAIL '+f); });

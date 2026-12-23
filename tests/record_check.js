@@ -366,6 +366,48 @@ fs.rmSync(proj,{recursive:true,force:true});
   fs.rmSync(rp,{recursive:true,force:true});
 })();
 
+// The same words written again after the rebuild are a new answer (card 625, row W1-2). A round asked for a rating with
+// one question, and the answer was checked. The packet was built again with another question and no rating, and a reader
+// wrote the same bytes again: the checker scored "OK rating 6/10" in a round that asked for none, under the first question.
+// A file that stands as the rebuild found it keeps the packet it was written to, checked before the rebuild or not; a
+// file written since, in the same words, is held to the packet in force, on that check and on every surface after it.
+(function(){
+  var rp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-record-rewritten-')), RATED='RATING: 6/10\nNo.\n', n=0;
+  function nr(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:rp,encoding:'utf8'}); }
+  function logOf(run){ return fs.readFileSync(path.join(run,'log.jsonl'),'utf8').split('\n').filter(Boolean).map(function(l){ return JSON.parse(l); }); }
+  function again(p,text){ fs.writeFileSync(p,text); var t=new Date(Date.now()+2000*(++n)); fs.utimesSync(p,t,t); }   // a write at a later instant
+  function head(r){ return r.stdout.split('\n')[0]; }
+  function rowOf(run){ return nr('render-record.js',['--run',run,'--short']).stdout.split('\n').filter(function(l){ return /seat-1 \|/.test(l); })[0]||''; }
+  fs.writeFileSync(path.join(rp,'draft.md'),'We meet on Friday.\n'); fs.writeFileSync(path.join(rp,'q1.md'),'Can this be funded?\n'); fs.writeFileSync(path.join(rp,'q2.md'),'Is the date clear?\n');
+  function begin(name){
+    var run=nr('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name',name,'--model','Test Model']).stdout.trim(), a=path.join(run,'rounds','01-battle','seat-1.answer.md');
+    nr('packet.js',['--run',run,'--round','01-battle','--seat','seat-1','--rerate','--fq','q1.md']); fs.writeFileSync(a,RATED);
+    check(/: OK rating 6\/10/.test(head(nr('check-answer.js',[a,'--run',run]))),'written again, the ground ('+name+'): the rated answer passes its first check');
+    nr('packet.js',['--run',run,'--round','01-battle','--seat','seat-1','--fq','q2.md']);
+    return {run:run,a:a,check:function(){ return head(nr('check-answer.js',[a,'--run',run])); }};
+  }
+  var x=begin('rewritten'), kept=x.check();
+  check(/: OK rating 6\/10/.test(kept)&&/\| 6\/10 \|/.test(rowOf(x.run)),'written again: a file that stands as the rebuild found it keeps the rating it was asked for; got '+kept);
+  again(x.a,RATED); var fresh=x.check(), line=logOf(x.run).filter(function(e){ return e.event==='answer.checked'; }).pop();
+  check(/: OK critique, no rating this round/.test(fresh),'written again: the same bytes written after the rebuild are held to the packet in force, which asks for no rating; got '+fresh);
+  check(line.contract==='critique'&&line.rating===null&&line.packet_sha256===require('crypto').createHash('sha256').update(fs.readFileSync(path.join(x.run,'rounds','01-battle','seat-1.packet.md'))).digest('hex'),'written again: the log line names the packet in force; got '+JSON.stringify({contract:line.contract,rating:line.rating}));
+  var row=rowOf(x.run); nr('render-record.js',['--run',x.run]); var rec=fs.readFileSync(path.join(x.run,'record.md'),'utf8').split('## What was sent')[0];
+  check(/\| critique \|/.test(row)&&!/6\/10/.test(row)&&/Is the date clear\?/.test(rec)&&!/Can this be funded\?/.test(rec),'written again: the scoreboard shows no rating and the record the question in force; got '+row);
+  check(/: OK critique/.test(x.check()),'written again: a later check of the file as it stands follows the same packet');
+  nr('packet.js',['--run',x.run,'--round','01-battle','--seat','seat-1','--rerate','--fq','q1.md']);
+  check(/: OK critique/.test(x.check())&&/\| critique \|/.test(rowOf(x.run)),'written again: a rebuild after it binds the answer that stands to the packet it replaced');
+  // An answer on disk and not yet checked when its packet is built again is held to the packet it was written to.
+  var u=nr('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name','unchecked','--model','Test Model']).stdout.trim(), ua=path.join(u,'rounds','01-battle','seat-1.answer.md');
+  nr('packet.js',['--run',u,'--round','01-battle','--seat','seat-1']); fs.writeFileSync(ua,'The ask is weak.\n'); nr('packet.js',['--run',u,'--round','01-battle','--seat','seat-1','--rerate']);
+  var uc=head(nr('check-answer.js',[ua,'--run',u]));
+  check(/: OK critique/.test(uc)&&/\| critique \|/.test(rowOf(u)),'written again, the case the binding protects: an answer not yet checked when its packet is built again is held to the packet it was written to; got '+uc);
+  // A rebuild an older version logged carries no instant: a file last written by the time of its line stood then.
+  var o=begin('older'); fs.writeFileSync(path.join(o.run,'log.jsonl'),logOf(o.run).map(function(e){ if(e.event==='packet.built')delete e.answer_mtime; return JSON.stringify(e)+'\n'; }).join(''));
+  var ok=o.check(); again(o.a,RATED); var of=o.check();
+  check(/: OK rating 6\/10/.test(ok)&&/: OK critique, no rating this round/.test(of),'written again, a rebuild an older version logged: the file as it stood keeps its packet, and one written after the rebuild\'s line is a new answer; got '+ok+' / '+of);
+  fs.rmSync(rp,{recursive:true,force:true});
+})();
+
 // One final round reads one draft (Astra's rating of e447d34, finding 10): the S/N packet read draft.md, a revision
 // came, the red-flag packet read draft-2.md, and the board said the round read draft-2.md, the newest, while the
 // record said draft.md, an earlier one. The round's first final packet fixes its draft: the red-flag packet reads

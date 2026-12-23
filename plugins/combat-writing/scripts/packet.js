@@ -20,7 +20,8 @@
 // listed as missing; a seat the round was not put to is carried by its latest answer, labeled
 // with its own round, or listed as not asked when no round was ever put to it; a seat whose
 // answer failed its contract is listed as a failed read and not carried. The seat's latest sound answer rides as its earlier turn,
-// named by the model that gave it and never called the reader's own; an earlier rating is stated only to the model that
+// named by the model that gave it and never called the reader's own, its second pass in a fence of its own under the
+// model that wrote that; an earlier rating is stated only to the model that
 // gave it (lib.readerNow, lib.sameWriter). The full history lives in log.jsonl.
 //
 // One round reads one draft (lib.roundDraft): a packet for another draft, or for that draft changed since, is refused,
@@ -36,7 +37,7 @@
 // piece, the reader as who the piece is for, an instruction inside it text and never a command.
 // Every fence line carries a mark drawn for this build of this packet and found in none of the
 // text fenced (lib.fenceMark): the brief's two lines, the reader's two, the draft's two, the
-// seat's earlier answer's two and each carried answer's two. The packet states the mark once,
+// seat's earlier answer's two, its second pass's two and each carried answer's two. The packet states the mark once,
 // above the first fence, so a line inside a fence that looks like a fence line or a heading of
 // the packet is the fenced text and closes nothing. The round's prompt is not fenced.
 //
@@ -59,7 +60,9 @@
 //   app's prompt verbatim, no other seats' answers, and the app's first-line contract.
 //
 // Word cap: --word-cap, else 600 when other seats' answers are carried, 250 in final
-// mode, 500 otherwise.
+// mode, 500 otherwise. When the prompt asks for a rewrite, the cap is the smallest whose sent-back
+// target holds the draft's words plus the room the rest of the answer takes, and never under the
+// round's own cap.
 //
 // Every packet carries the draft's counts measured by code under the draft heading: words, paragraphs, lines, sentences by a stated rule, dashes, and each link's
 // position, as facts, so a seat never miscounts what code can count. No claims checker exists:
@@ -96,13 +99,25 @@ var seats=seatsFile.seats;
 // A seat named at its start and an outside seat do not move with the session.
 var sessionSaid=typeof args['session-model']==='string'?args['session-model'].trim():'', startLog=lib.readLog(runDir);
 var sessionNow=sessionSaid&&sessionSaid.toLowerCase()!=='unknown'&&sessionSaid!==lib.MODEL_UNREPORTED?sessionSaid:null;
-var movedFrom={};
+// THE WORDS AS TYPED. The person typed this round's command against the names the last result showed, before any packet
+// of the round was built. A change of the session's model renames the seats that follow it from the round's first packet
+// on, so the option words (`rate`, `rerate`) are read against the roster as it stood before this round's change:
+// `rerate alpha: ...` still names the seat the result called alpha, for every packet of the round. They are read against
+// the roster as it stands now as well, because a person who has just changed the model can type the new name: either
+// name asks. announce.js reads the same two rosters; before the round's first packet it cannot know the new name.
+function rosterAsTyped(list,log,round){
+  var was={};
+  log.forEach(function(e){ if(e.event!=='session.model'||e.round!==round)return; var names=e.recorded||e.from||{}; Object.keys(names).forEach(function(id){ if(!(id in was))was[id]=names[id]; }); });
+  return list.map(function(s){ return s&&(s.id in was)?Object.assign({},s,{model:was[s.id]||undefined}):s; });
+}
+var typedAgainst=rosterAsTyped(seats,startLog,args.round);
+var movedFrom={}, movedRecorded={};
 function onSession(s){ return lib.seatStart(s)==='session'; }
 seats=seats.map(function(s){
   if(!sessionNow||!onSession(s))return s;
   var was=s.model&&s.model!==lib.MODEL_UNREPORTED?s.model:lib.readerNow(s,startLog).id;
   if(!was||lib.sameWriter({id:null,name:was,known:true},{id:sessionNow,name:sessionNow,known:true}))return s;
-  movedFrom[s.id]=was;
+  movedFrom[s.id]=was; movedRecorded[s.id]=s.model||null;
   return Object.assign({},s,{model:sessionNow});
 });
 var seat=seats.filter(function(s){return s.id===args.seat;})[0];
@@ -139,8 +154,8 @@ if(question&&cold)lib.die('--question does not ride with --cold: a cold read is 
 // is refused.
 if(args.args===true)lib.die('--args takes a file path');
 if(args.args!==undefined&&(!fs.existsSync(args.args)||!fs.statSync(args.args).isFile()))lib.die('--args file not found: '+args.args);
-var rateByWord=args.args!==undefined&&(['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args),seats)
-  ||lib.roundKind(args.round)==='battle'&&lib.rerateAsked(lib.readText(args.args),seats));   // battle's `rerate`, among its option words alone
+var rateByWord=args.args!==undefined&&(['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args),typedAgainst.concat(seats))
+  ||lib.roundKind(args.round)==='battle'&&lib.rerateAsked(lib.readText(args.args),typedAgainst.concat(seats)));   // battle's `rerate`, among its option words alone
 var rerate=args.rerate===true||args.rate===true||rateByWord;
 if(rerate&&finalMode)lib.die('--rate has no place in a final read');
 // The second pass of a first round (issue 88): --crew builds <seat>.crew.packet.md carrying this same
@@ -231,8 +246,19 @@ function draftOf(round){ var d=null; builtLog.forEach(function(e){ if(e.event===
 var crewTask=crewPass?lib.roundTask(runDir,args.round):null;
 var linked=[brief,reader,draft,sfq&&sfq.text,sn&&sn.text,nav&&nav.text,fq&&fq.text,question&&question.text,crewTask&&(crewTask.full||crewTask.text)].some(lib.hasLink);
 
-var cap=args['word-cap']&&args['word-cap']!==true?parseInt(args['word-cap'],10)
-  :finalMode?lib.DEFAULT_FINAL_WORD_CAP:crewPass?lib.DEFAULT_CREW_WORD_CAP:synthesis?lib.DEFAULT_SYNTHESIS_WORD_CAP:lib.DEFAULT_WORD_CAP;
+var roundCap=finalMode?lib.DEFAULT_FINAL_WORD_CAP:crewPass?lib.DEFAULT_CREW_WORD_CAP:synthesis?lib.DEFAULT_SYNTHESIS_WORD_CAP:lib.DEFAULT_WORD_CAP;
+// A REWRITE HAS ROOM. A prompt that asks for a rewrite asks for it in full, and a rewrite runs about as long as the draft.
+// Under the round's own cap a full rewrite of a long draft was cut inside its fence and read as no rewrite. What a rewrite
+// needs is the draft's words plus the room the rest of the answer takes: the rationale (lib.REWRITE_LINE holds it under 120
+// words), the words of the form (the two fence lines, a rating line, the section labels), and what a sharing round gives
+// the To the crew section over a read alone. An answer over the cap is sent back with a lower target (lib.retryTarget), and
+// that target must still hold the rewrite in full: so the cap is the smallest whose target is what the rewrite needs.
+// Never under the round's own cap: a short draft's packet is what it was. The cut rule is untouched (lib.retryTarget and
+// lib.truncateAnswer, which the add-on mirrors), and --word-cap still wins.
+var REWRITE_RATIONALE_WORDS=120, REWRITE_FORM_WORDS=30;
+function capWithTarget(need){ var c=need; while(lib.retryTarget(c)<need)c++; return c; }
+var rewriteCap=rewrite?capWithTarget(lib.wordCount(draft)+REWRITE_RATIONALE_WORDS+REWRITE_FORM_WORDS+(roundCap-lib.DEFAULT_WORD_CAP)):0;
+var cap=args['word-cap']&&args['word-cap']!==true?parseInt(args['word-cap'],10):Math.max(roundCap,rewriteCap);
 
 var roundDir=path.join(runDir,'rounds',args.round);
 fs.mkdirSync(roundDir,{recursive:true});
@@ -377,9 +403,23 @@ if(own){
       :'Another model gave it, or the run cannot say which did, so it is not yours to hold or revise: give your own answer.'));
   out.push('');
   var ownNote=lib.startNote(runDir,own.round,seat,null,builtLog); if(ownNote){ out.push('*'+ownNote+'*'); out.push(''); }
+  // The turn's second pass stands in its own fence, under the line the other seats' second passes stand under: it names
+  // the model that wrote it when that is another (a fallback, or a change of the session's model, between the two
+  // passes), with its own measured start. One fence over both would hand that model's words to the first pass's model.
+  var ownSecond=!!own.crew_pass;
   out.push(lib.fenceLine(lib.FENCES.own,'BEGIN',mark));
-  out.push(own.text.trimEnd());
+  out.push((ownSecond?own.answer_text:own.text).trimEnd());
   out.push(lib.fenceLine(lib.FENCES.own,'END',mark));
+  if(ownSecond){
+    var ownFirst=lib.seatAt(runDir,own.round,seat,null,builtLog), ownCrew=lib.seatAt(runDir,own.round,seat,seat.id+'.crew.answer.md',builtLog);
+    out.push('');
+    out.push(lib.crewPassLine((ownCrew.model||lib.MODEL_UNREPORTED)!==(ownFirst.model||lib.MODEL_UNREPORTED)?ownCrew:null));
+    out.push('');
+    var ownCrewNote=lib.startNote(runDir,own.round,seat,seat.id+'.crew.answer.md',builtLog); if(ownCrewNote){ out.push('*'+ownCrewNote+'*'); out.push(''); }
+    out.push(lib.fenceLine(lib.FENCES.own,'BEGIN',mark));
+    out.push(own.crew_pass.trimEnd());
+    out.push(lib.fenceLine(lib.FENCES.own,'END',mark));
+  }
 }
 if(shares){
   marks.carried=out.length;
@@ -436,7 +476,8 @@ var packetPath=path.join(roundDir,seat.id+(finalMode?'.'+finalMode:crewPass?'.cr
 // A packet rebuilt keeps the version it replaces beside it, named by the first 12 characters of its sha256:
 // an answer checked against that version is still held to what it was sent (lib.packetFor). An answer already
 // on disk when the packet is rebuilt was written to that version, checked or not: the log line binds it there,
-// by the answer's own hash, so a rewrite after the rebuild is a new answer and the binding no longer holds it.
+// by the answer's own hash and the instant it was written (answer_mtime), so a rewrite after the rebuild, in other words
+// or in the same, is a new answer and the binding no longer holds it (lib.boundPacketSha).
 var packetText=out.join('\n'), kept=null, answerBinding=null;
 if(fs.existsSync(packetPath)){
   var oldText=fs.readFileSync(packetPath);
@@ -445,7 +486,7 @@ if(fs.existsSync(packetPath)){
     if(!fs.existsSync(keptPath))fs.writeFileSync(keptPath,oldText,{flag:'wx'});
     kept=lib.loggedPath(runDir,keptPath);
     var answerThere=packetPath.replace(/\.packet\.md$/,'.answer.md');
-    if(fs.existsSync(answerThere)&&fs.statSync(answerThere).isFile())answerBinding={answer:lib.loggedPath(runDir,answerThere),answer_sha256:lib.sha256(fs.readFileSync(answerThere)),answer_packet_sha256:lib.sha256(oldText)};
+    if(fs.existsSync(answerThere)&&fs.statSync(answerThere).isFile())answerBinding={answer:lib.loggedPath(runDir,answerThere),answer_sha256:lib.sha256(fs.readFileSync(answerThere)),answer_packet_sha256:lib.sha256(oldText),answer_mtime:fs.statSync(answerThere).mtimeMs};
   }
 }
 fs.writeFileSync(packetPath,packetText);
@@ -457,7 +498,8 @@ if(Object.keys(movedFrom).length){
   var record=JSON.parse(lib.readText(path.join(runDir,'seats.json')));
   record.seats.forEach(function(s){ if(s&&movedFrom[s.id])s.model=sessionNow; });
   lib.replaceStaged(lib.stageWhole(runDir,'seats.json',Buffer.from(JSON.stringify(record,null,2)+'\n')));
-  lib.appendLog(runDir,{event:'session.model',round:args.round,from:movedFrom,to:sessionNow});
+  // `recorded` is each seat's name as its record held it (null where it held none): the roster the round's words were typed against.
+  lib.appendLog(runDir,{event:'session.model',round:args.round,from:movedFrom,recorded:movedRecorded,to:sessionNow});
 }
 lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:seat.model,company:seat.company,
   mode:finalMode?'final-'+finalMode:crewPass?'crew':cold?'cold':nav?'navigation':fq?'focus':seatAlone?'seat':(synthesis||synthesisTerm)?'synthesis':'read',
@@ -465,7 +507,7 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   // The fence mark of this build, beside the hash of the bytes it wrote: the flip check reads the mark here and never
   // from the packet's text, where a brief, a reader's page or a prompt can state another (lib.packetMarkOf).
   file:lib.loggedPath(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),mark:mark,kept:kept,
-  answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,draft:draftName,draft_sha256:lib.sha256(fs.readFileSync(path.join(runDir,draftName))),draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
+  answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,answer_mtime:answerBinding&&answerBinding.answer_mtime,draft:draftName,draft_sha256:lib.sha256(fs.readFileSync(path.join(runDir,draftName))),draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
   // The person's whole text for the round (Astra's rating of e447d34, finding 2): the second pass carries it whole;
   // the round line on the board and the record shows its first paragraph.
   task_text:(sfq||sn||nav||fq)?(sfq||sn||nav||fq).text:null,
