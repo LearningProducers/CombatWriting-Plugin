@@ -33,7 +33,7 @@
 //     with its own measured start: no model is handed another's second pass under its own name, or its own under another's.
 //   - The option word (`rate`, `rerate`) before a seat's short name is read against the names the last result showed: after a
 //     change of the session's model, `rerate alpha: ...` still asks the seat the result called alpha for a rating, in every
-//     packet of the round and on the forming line, before the packets or after.
+//     packet of the round and on the forming line, before the packets or after. The new model's name asks too.
 // Run from the repository root:   node tests/attribution_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
 
@@ -405,9 +405,18 @@ check(moved3.length===1&&moved3[0].recorded&&moved3[0].recorded['seat-1']==='alp
 // Sparring's `rate` takes the same road.
 var w4=changed('gamma-5-6').run, t4=typed('rate alpha: Can this be funded?');
 check(lineTo(w4,'02-sparring','seat-1',t4,'gamma-5-6').contract==='rating'&&lineTo(w4,'02-sparring','seat-1',t4,'gamma-5-6').contract==='rating','a changed session, sparring: `rate <the name the result showed>:` asks for the rating, on the first build and the next');
-// The new model's name is not a name any result showed yet: the forming line and the packet read it alike, as text.
-var w5=changed('gamma-5-6').run, t5=typed('rerate gamma: Can this be funded?'), said5=forming(w5,R2,'seat-1',t5), l5=lineTo(w5,R2,'seat-1',t5,'gamma-5-6');
-check(!/rerate/.test(said5)&&l5.contract==='critique'&&lineTo(w5,R2,'seat-1',t5,'gamma-5-6').contract==='critique','a changed session: a name no result has shown is read alike by the forming line and the packet; got '+JSON.stringify([said5,l5.contract]));
+// The new model's name asks too: a person who has just changed the model can type it. The packet reads the words against
+// both rosters, in battle and in sparring, for each packet of the round; the forming line cannot know the new name before
+// the round's first packet, and agrees with the packet once that packet is built.
+var w5=changed('gamma-5-6').run, t5=typed('rerate gamma: Can this be funded?\nseat-2: And you?'), before5=forming(w5,R2,'seat-1,seat-2',t5);
+var n1=lineTo(w5,R2,'seat-1',t5,'gamma-5-6'), n2=lineTo(w5,R2,'seat-2',t5,'gamma-5-6');
+check(n1.contract==='rating'&&n2.contract==='rating'&&lineTo(w5,R2,'seat-1',t5,'gamma-5-6').contract==='rating','a changed session: `rerate <the new model\'s name>:` asks for the rating in every packet of the round; got '+JSON.stringify([n1.contract,n2.contract]));
+check(!/rerate/.test(before5)&&/, rerate$/.test(forming(w5,R2,'seat-1,seat-2',t5)),'a changed session, the new name: the forming line cannot know it before the first packet, and says the rating once that packet is built; got '+before5);
+var w7=changed('gamma-5-6').run, t7=typed('rate gamma: Can this be funded?');
+check(lineTo(w7,'02-sparring','seat-1',t7,'gamma-5-6').contract==='rating'&&lineTo(w7,'02-sparring','seat-2',t7,'gamma-5-6').contract==='rating','a changed session, sparring: `rate <the new model\'s name>:` asks for the rating in every packet of the round');
+// A word that is neither name, before or after the change, is text as it was.
+var w8=changed('gamma-5-6').run, t8=typed('rerate delta: Can this be funded?');
+check(!/rerate/.test(forming(w8,R2,'seat-1',t8))&&lineTo(w8,R2,'seat-1',t8,'gamma-5-6').contract==='critique'&&!/rerate/.test(forming(w8,R2,'seat-1',t8)),'a changed session: a word that names no seat, before the change or after it, asks for nothing');
 // A seat whose record held no name was called by its company, and still is for the words of that round.
 var w6=node('new-run.js',['--draft','draft.md','--no-brief','--stage','sparring','--name','noname']).stdout.trim(), t6=typed('rerate anthropic: Can this be funded?');
 packet(w6,R1,'seat-1',['--rate','--session-model','unknown']); start(w6,R1,'seat-1','delta-1'); answer(w6,R1,'seat-1','RATING: 6/10\nThin.\n');

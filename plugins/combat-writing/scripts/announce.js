@@ -40,14 +40,15 @@ if(unknown.length)lib.die('--to names a seat not in seats.json: '+unknown.join('
 if(args.args===true)lib.die('--args takes a file path');
 if(args.args!==undefined&&(!fs.existsSync(path.resolve(args.args))||!fs.statSync(path.resolve(args.args)).isFile()))lib.die('--args names a file that is not there: '+args.args);
 var argsText=args.args!==undefined&&['sparring','debate','battle'].indexOf(lib.roundKind(round))>=0?lib.readText(path.resolve(args.args)):null;
-// The words are read against the roster the person typed them against, as packet.js reads them: the names before this
-// round's change of the session's model (a session.model line of this round), when a packet of the round is already built.
+// The words are read against the rosters the person can have typed them against, as packet.js reads them: the names as
+// they stand, and the names before this round's change of the session's model (a session.model line of this round) when a
+// packet of the round is already built. Before that packet the new model's name is not known here.
 function rosterAsTyped(list,log){
   var was={};
   log.forEach(function(e){ if(e.event!=='session.model'||e.round!==round)return; var names=e.recorded||e.from||{}; Object.keys(names).forEach(function(id){ if(!(id in was))was[id]=names[id]; }); });
   return list.map(function(s){ return s&&(s.id in was)?Object.assign({},s,{model:was[s.id]||undefined}):s; });
 }
-var typedAgainst=argsText!==null?rosterAsTyped(seats,lib.readLog(runDir)):seats;
+var typedAgainst=argsText!==null?rosterAsTyped(seats,lib.readLog(runDir)).concat(seats):seats;
 var rateByWord=argsText!==null&&(lib.roundKind(round)==='battle'?lib.rerateAsked(argsText,typedAgainst):lib.rateAsked(argsText,typedAgainst));
 var rerate=(!!args.rerate||!!args.rate||rateByWord)&&kindKey!=='final';
 // `rate` typed before the draft on one line asks nothing; the person hears it here, before any seat starts.

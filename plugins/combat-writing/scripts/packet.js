@@ -102,8 +102,9 @@ var sessionNow=sessionSaid&&sessionSaid.toLowerCase()!=='unknown'&&sessionSaid!=
 // THE WORDS AS TYPED. The person typed this round's command against the names the last result showed, before any packet
 // of the round was built. A change of the session's model renames the seats that follow it from the round's first packet
 // on, so the option words (`rate`, `rerate`) are read against the roster as it stood before this round's change:
-// `rerate alpha: ...` still names the seat the result called alpha, for every packet of the round. announce.js reads the
-// same roster.
+// `rerate alpha: ...` still names the seat the result called alpha, for every packet of the round. They are read against
+// the roster as it stands now as well, because a person who has just changed the model can type the new name: either
+// name asks. announce.js reads the same two rosters; before the round's first packet it cannot know the new name.
 function rosterAsTyped(list,log,round){
   var was={};
   log.forEach(function(e){ if(e.event!=='session.model'||e.round!==round)return; var names=e.recorded||e.from||{}; Object.keys(names).forEach(function(id){ if(!(id in was))was[id]=names[id]; }); });
@@ -153,8 +154,8 @@ if(question&&cold)lib.die('--question does not ride with --cold: a cold read is 
 // is refused.
 if(args.args===true)lib.die('--args takes a file path');
 if(args.args!==undefined&&(!fs.existsSync(args.args)||!fs.statSync(args.args).isFile()))lib.die('--args file not found: '+args.args);
-var rateByWord=args.args!==undefined&&(['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args),typedAgainst)
-  ||lib.roundKind(args.round)==='battle'&&lib.rerateAsked(lib.readText(args.args),typedAgainst));   // battle's `rerate`, among its option words alone
+var rateByWord=args.args!==undefined&&(['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args),typedAgainst.concat(seats))
+  ||lib.roundKind(args.round)==='battle'&&lib.rerateAsked(lib.readText(args.args),typedAgainst.concat(seats)));   // battle's `rerate`, among its option words alone
 var rerate=args.rerate===true||args.rate===true||rateByWord;
 if(rerate&&finalMode)lib.die('--rate has no place in a final read');
 // The second pass of a first round (issue 88): --crew builds <seat>.crew.packet.md carrying this same
