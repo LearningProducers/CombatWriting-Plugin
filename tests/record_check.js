@@ -495,6 +495,15 @@ fs.rmSync(proj,{recursive:true,force:true});
   check(o1.code===1&&/ran too long, so this reader is being asked again for a shorter one/.test(o1.first)&&o1.sum.truncated===null&&fs.readFileSync(a2.a,'utf8')===long1,'a new ask: a first overrun under a packet built again is sent back and the file is as the seat wrote it; got '+o1.first);
   var o2=a2.write(words(516));
   check(o2.code===0&&/truncated at 500 words on the second overrun/.test(o2.first),'a new ask: the second overrun under that packet is cut; got '+o2.first);
+  // A6: a fallback (seat-fallback.js). The first model's answer fails its check, the seat falls back to another model and its
+  // packet is built again: the new model's first answer, an overrun, is sent back with the target, and the file is not cut.
+  var a6=begin('fallback',['--rerate','--fq','q1.md']), fb6=nr('seat-fallback.js',['--run',a6.run,'--round','01-battle','--seat','seat-1','--to','Test Model Two','--reason','the model is not offered']);
+  check(fb6.status===0&&/Fallback recorded: seat-1 fell back from Test Model to Test Model Two/.test(fb6.stdout),'a new ask, the ground (fallback): the fallback is recorded; got exit '+fb6.status+' '+fb6.stderr+fb6.stdout);
+  a6.build(['--rerate','--fq','q1.md']);
+  var long6='RATING: 6/10\n'+words(522), o6=a6.write(long6);
+  check(o6.code===1&&/^seat-1 Test Model Two finished round 01-battle: the answer ran too long, so this reader is being asked again for a shorter one$/.test(o6.first)&&o6.sum.truncated===null&&fs.readFileSync(a6.a,'utf8')===long6,'a new ask: after a fallback the new model\'s first overrun is sent back, named by the new model, and the file is as it wrote it; got '+o6.first);
+  var s6=a6.write('RATING: 6/10\n'+words(516));
+  check(s6.code===0&&/truncated at 500 words on the second overrun/.test(s6.first),'a new ask: the new model\'s second overrun is cut; got '+s6.first);
   // A3: the two labels, in a sharing round built again.
   var a3run=nr('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name','labels','--model','Test Model']).stdout.trim(), a3first=path.join(a3run,'rounds','01-sparring','seat-1.answer.md'), a3a=path.join(a3run,'rounds','02-battle','seat-1.answer.md');
   nr('packet.js',['--run',a3run,'--round','01-sparring','--seat','seat-1']); fs.writeFileSync(a3first,'The date is clear.\n'); nr('check-answer.js',[a3first,'--run',a3run]);
