@@ -10,8 +10,9 @@
 // a multi-line update keeps its lines), after a blank line:
 //   - to the project's brief, <root>/combat-writing/brief.md, created from the update alone when
 //     there is none (a missing brief never errors: the update is then the whole brief);
-//   - to the run's brief.md when --run names a run, so the next packet of that run carries it; a
-//     run with no brief.md gets the project's brief, update included, as its brief.md.
+//   - to the run's brief.md when --run names a run, so the run's next round carries it (a round already
+//     begun keeps the brief its first packet read, packet.js); a run with no brief.md gets the project's
+//     brief, update included, as its brief.md.
 // An append never removes: an earlier update stays above the new one, dated, so a seat reads the
 // order; a whole `brief:` replaces the file when the pile is long (new-run.js). The short form's
 // Brief line names the newest update (lib.briefLine). Logs brief.updated in the run when --run is

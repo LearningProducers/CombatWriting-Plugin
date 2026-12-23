@@ -2923,6 +2923,30 @@ function earlierDraftMark(f){
 function roundDraft(runDir,round,log){
   return (log||readLog(runDir)).filter(function(e){ return e.event==='packet.built'&&e.round===round&&typeof e.draft==='string'; })[0]||null;
 }
+// The packet line that fixes a round's brief and reader: the round's first packet that carries them (a cold read and a
+// final read carry neither), when it logged the hash of each as it carried it (brief_sha256, reader_sha256; null for
+// none). Null before that packet, and for a round an older version began: it logged no hash and holds nothing.
+function roundContext(runDir,round,log){
+  var first=(log||readLog(runDir)).filter(function(e){ return e.event==='packet.built'&&e.round===round&&e.mode!=='cold'&&!/^final-/.test(String(e.mode)); })[0]||null;
+  return first&&'brief_sha256' in first&&'reader_sha256' in first?first:null;
+}
+// The brief or the reader as that packet carried it, from the packet's own bytes: the file the line names, or the copy
+// kept beside it when the packet was built again, whichever holds the bytes the line logged (sha256); then the text
+// between that build's own fence lines (its mark, as logged), held to the hash the line logged for it. Null when those
+// bytes are not on disk, or the text between the lines is not the one logged.
+function contextHeld(runDir,line,what){
+  var base=typeof line.file==='string'?path.basename(line.file):'', want=line[what+'_sha256'];
+  if(!PACKET_FILE_RE.test(base)||typeof line.sha256!=='string'||typeof line.mark!=='string'||!line.mark||typeof want!=='string')return null;
+  var p=path.join(runDir,'rounds',line.round,base), text=null;
+  [p,p.replace(/\.packet\.md$/,'.packet.'+line.sha256.slice(0,12)+'.md')].forEach(function(f){
+    if(text!==null||!fs.existsSync(f)||!fs.statSync(f).isFile())return;
+    var bytes=fs.readFileSync(f); if(sha256(bytes)===line.sha256)text=bytes.toString('utf8');
+  });
+  if(text===null)return null;
+  var lines=text.split('\n'), a=lines.indexOf(fenceLine(FENCES[what],'BEGIN',line.mark)), b=a<0?-1:lines.indexOf(fenceLine(FENCES[what],'END',line.mark),a+1);
+  var held=b<0?null:lines.slice(a+1,b).join('\n');
+  return held!==null&&sha256(Buffer.from(held,'utf8'))===want?held:null;
+}
 // Whether the draft a packet line names has changed since that packet read it: the line's draft_sha256 against
 // the file as it stands. A line from before the hash was logged, or a draft gone, says nothing.
 function draftChangedSince(runDir,line){
@@ -3030,5 +3054,5 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   URL_RE:URL_RE,liveCheck:liveCheck,crewPassRead:crewPassRead,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,vaultCount:vaultCount,vaultLine:vaultLine,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,canonSentences:canonSentences,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
   DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rateAsText:rateAsText,RATE_AS_TEXT_LINE:RATE_AS_TEXT_LINE,rateAsked:rateAsked,rerateAsked:rerateAsked,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipOf:flipOf,packetPathOf:packetPathOf,fileAsked:fileAsked,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetBuildOf:packetBuildOf,statedRating:statedRating,packetFor:packetFor,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,cutWhen:cutWhen,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
   verdictFrame:verdictFrame,cardRead:cardRead,NO_FRAME_QUOTED:NO_FRAME_QUOTED,NO_FRAME_EMPTY:NO_FRAME_EMPTY,bareLine:bareLine,readAnswer:readAnswer,holdCodeSpans:holdCodeSpans,codeBody:codeBody,
-  earlierDraftMark:earlierDraftMark,roundDraft:roundDraft,writerOf:writerOf,readerNow:readerNow,sameWriter:sameWriter,crewLine:crewLine,askedOf:askedOf,roundLine:roundLine,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,finalAsked:finalAsked,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
+  earlierDraftMark:earlierDraftMark,roundDraft:roundDraft,roundContext:roundContext,contextHeld:contextHeld,writerOf:writerOf,readerNow:readerNow,sameWriter:sameWriter,crewLine:crewLine,askedOf:askedOf,roundLine:roundLine,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,finalAsked:finalAsked,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
 };

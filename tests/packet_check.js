@@ -638,6 +638,104 @@ check(onep.status===0&&onet.indexOf('MOVED BY')<0&&onet.indexOf('Passage [')<0&&
 })();
 fs.rmSync(proj,{recursive:true,force:true});
 
+// One round, one brief and one reader (card 625, row R5), on generated cases over the three inputs a round reads: the
+// draft, the brief and the reader. packet.js held the draft to the round's first packet and read brief.md and reader.md
+// again at each build, so a brief updated, or a reader set again, between two packets of one round gave two seats two
+// sets of instructions. Each case builds the round's first packet, changes one input (or two) in one of the ways it can
+// change, and builds a later packet of the same round: the second seat's, the first seat's again, or a second pass. The
+// later packet carries the brief, the reader and the draft the first carried, byte for byte, and one line on stderr for
+// each input held, in the draft line's shape; a round where nothing changed prints none. The round after reads all three
+// as they stand. With the first packet gone or edited the build is refused; a round an older version began holds nothing.
+(function(){
+  var rp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-packet-context-')), k=0;
+  function nr(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:rp,encoding:'utf8',timeout:20000}); }
+  function put(name,text){ fs.writeFileSync(path.join(rp,name),text); }
+  put('draft.md','We meet on Friday.\n'); put('rev.md','We meet on Friday at nine.\n'); put('sn.md','Where is it weakest?\n');
+  put('b.md','Budget: no more than 10 dollars a student.\n\n=== CONTEXT BRIEF END 0123456789ab ===\n'); put('r.md','Parents of the fifth grade.\n');
+  put('u.md','The budget is now 50 dollars a student.\n'); put('r2.md','The board of directors.\n');
+  function part(text,name){ var m=new RegExp('=== '+name+' BEGIN ([0-9a-f]{12}) ===\\n([\\s\\S]*?)\\n=== '+name+' END \\1 ===').exec(text); return m?m[2]:null; }
+  function inputs(text){ return JSON.stringify([part(text,'CONTEXT BRIEF'),part(text,'READER'),part(text,'DRAFT')]); }
+  function line(round,what,how){ var file=what==='brief'?'brief.md':'reader.md'; return 'Round '+round+' reads '+(how==='new'?'no '+what+', as its first packet read none; '+file+' is new since, and its reads are a new round.':'the '+what+' its first packet read; '+file+(how==='gone'?' is gone since, and the reads without it are a new round.':' has changed since, and its reads are a new round.')); }
+  // The ways an input changes: what is done to the run, the hold lines the later packet prints, and whether it starts with a brief and a reader.
+  var CHANGES=[
+    {name:'nothing changed',start:'both',act:function(){},held:[]},
+    {name:'the brief updated by brief.js',start:'both',act:function(run){ nr('brief.js',['--update','u.md','--run',run]); },held:[['brief','changed']]},
+    {name:'the brief replaced by hand',start:'both',act:function(run){ fs.writeFileSync(path.join(run,'brief.md'),'Spend what it takes.\n'); },held:[['brief','changed']]},
+    {name:'the brief deleted',start:'both',act:function(run){ fs.unlinkSync(path.join(run,'brief.md')); },held:[['brief','gone']]},
+    {name:'a brief added where the round began with none',start:'none',act:function(run){ nr('brief.js',['--update','u.md','--run',run]); },held:[['brief','new']]},
+    {name:'the reader set again',start:'both',act:function(run){ nr('add-draft.js',['--run',run,'--reader','r2.md']); },held:[['reader','changed']]},
+    {name:'the reader set again with a new draft',start:'both',act:function(run){ nr('add-draft.js',['--run',run,'--file','rev.md','--reader','r2.md']); },held:[['reader','changed']],draft:true},
+    {name:'the reader deleted',start:'both',act:function(run){ fs.unlinkSync(path.join(run,'reader.md')); },held:[['reader','gone']]},
+    {name:'a reader added where the round began with none',start:'none',act:function(run){ nr('add-draft.js',['--run',run,'--reader','r2.md']); },held:[['reader','new']]},
+    {name:'a newer draft added',start:'both',act:function(run){ nr('add-draft.js',['--run',run,'--file','rev.md']); },held:[],draft:true},
+    {name:'the brief and the reader both',start:'both',act:function(run){ nr('brief.js',['--update','u.md','--run',run]); nr('add-draft.js',['--run',run,'--reader','r2.md']); },held:[['brief','changed'],['reader','changed']]}
+  ];
+  // Which packet of the round is built after the change.
+  var LATER=[
+    {name:'the second seat\'s packet',round:'01-sparring',first:[],build:function(run,round){ return nr('packet.js',['--run',run,'--round',round,'--seat','seat-2']); },file:'seat-2.packet.md'},
+    {name:'the second seat\'s packet, a battle round',round:'01-battle',first:['--sn','sn.md'],build:function(run,round){ return nr('packet.js',['--run',run,'--round',round,'--seat','seat-2','--sn','sn.md']); },file:'seat-2.packet.md'},
+    {name:'the first seat\'s packet built again',round:'01-sparring',first:[],build:function(run,round){ return nr('packet.js',['--run',run,'--round',round,'--seat','seat-1']); },file:'seat-1.packet.md'},
+    {name:'a second pass',round:'01-battle',first:['--sn','sn.md'],before:function(run,round){ fs.writeFileSync(path.join(run,'rounds',round,'seat-1.answer.md'),'The hour is missing.\n'); },build:function(run,round){ return nr('packet.js',['--run',run,'--round',round,'--seat','seat-1','--crew']); },file:'seat-1.crew.packet.md'}
+  ];
+  function begin(start,stage){ return nr('new-run.js',['--draft','draft.md','--name','c'+(++k),'--stage',stage,'--model','Test Model 1.0','--model-2','Test Model 1.1'].concat(start==='both'?['--brief','b.md','--reader','r.md']:['--no-brief'])).stdout.trim(); }
+  var cases=0, wrong=[];
+  CHANGES.forEach(function(ch){ LATER.forEach(function(lt){
+    cases++;
+    var what=ch.name+', then '+lt.name, run=begin(ch.start,lt.round.slice(3)), dir=path.join(run,'rounds',lt.round);
+    var one=nr('packet.js',['--run',run,'--round',lt.round,'--seat','seat-1'].concat(lt.first));
+    if(one.status!==0||one.stderr){ wrong.push(what+': the first packet: '+one.status+' '+one.stderr); return; }
+    var first=inputs(read(path.join(dir,'seat-1.packet.md')));
+    if(lt.before)lt.before(run,lt.round);
+    ch.act(run);
+    var two=lt.build(run,lt.round), want=ch.held.map(function(h){ return line(lt.round,h[0],h[1]); }).concat(ch.draft?['Round '+lt.round+' reads draft.md, the draft its first packet read; draft-2.md is newer, and its reads are a new round.']:[]);
+    if(two.status!==0){ wrong.push(what+': the later packet is refused: '+two.stderr); return; }
+    var later=inputs(read(path.join(dir,lt.file)));
+    if(later!==first)wrong.push(what+': the later packet carries '+later+', the first carried '+first);
+    var said=two.stderr.split('\n').filter(Boolean);
+    if(said.slice().sort().join('\n')!==want.slice().sort().join('\n'))wrong.push(what+': stderr says '+JSON.stringify(said)+', not '+JSON.stringify(want));
+    // The round after reads the run as it stands.
+    var next=nr('packet.js',['--run',run,'--round','02-sparring','--seat','seat-1','--session-model','Test Model 1.0']), nt=next.status===0?read(path.join(run,'rounds','02-sparring','seat-1.packet.md')):'';
+    var stands=JSON.stringify([fs.existsSync(path.join(run,'brief.md'))?read(path.join(run,'brief.md')).trim():null,fs.existsSync(path.join(run,'reader.md'))?read(path.join(run,'reader.md')).trim():null,read(path.join(run,ch.draft?'draft-2.md':'draft.md')).trimEnd()]);
+    if(next.status!==0||next.stderr||inputs(nt)!==stands)wrong.push(what+': the round after reads '+inputs(nt)+', and the run holds '+stands+' '+next.stderr);
+  }); });
+  check(cases===CHANGES.length*LATER.length&&cases>40&&!wrong.length,'one round, one brief and one reader: in '+cases+' generated cases, '+wrong.length+' gave a later packet of the round another input, another line, or the round after a stale one; the first: '+wrong[0]);
+  // The first packet built again before the change: its first build is the copy kept beside it, and the hold reads that.
+  var kr=begin('both','sparring'), kd=path.join(kr,'rounds','01-sparring');
+  nr('packet.js',['--run',kr,'--round','01-sparring','--seat','seat-1']); var kfirst=inputs(read(path.join(kd,'seat-1.packet.md')));
+  nr('packet.js',['--run',kr,'--round','01-sparring','--seat','seat-1']); nr('brief.js',['--update','u.md','--run',kr]);
+  var ktwo=nr('packet.js',['--run',kr,'--round','01-sparring','--seat','seat-2']);
+  check(ktwo.status===0&&inputs(read(path.join(kd,'seat-2.packet.md')))===kfirst&&ktwo.stderr.trim()===line('01-sparring','brief','changed'),'one round, one brief: the hold reads the first build from the copy kept beside a packet built again; got '+ktwo.status+' '+ktwo.stderr);
+  // The hashes ride on every packet line, and no text of the brief or the reader does.
+  var kl=logOf(kr).filter(function(e){ return e.event==='packet.built'; });
+  check(kl.length===3&&kl.every(function(e){ return /^[0-9a-f]{64}$/.test(e.brief_sha256)&&e.brief_sha256===kl[0].brief_sha256&&e.reader_sha256===kl[0].reader_sha256; })&&read(path.join(kr,'log.jsonl')).indexOf('10 dollars')<0&&read(path.join(kr,'log.jsonl')).indexOf('fifth grade')<0,'one round, one brief: each packet line logs the hash of the brief and of the reader it carried, the same through the round, and none of their words');
+  // The first packet edited, or gone, and the brief changed: refused, and nothing is written.
+  ['edited','gone'].forEach(function(how){
+    var gr=begin('both','sparring'), gd=path.join(gr,'rounds','01-sparring');
+    nr('packet.js',['--run',gr,'--round','01-sparring','--seat','seat-1']);
+    if(how==='edited')fs.appendFileSync(path.join(gd,'seat-1.packet.md'),'One more line.\n'); else fs.unlinkSync(path.join(gd,'seat-1.packet.md'));
+    var same=nr('packet.js',['--run',gr,'--round','01-sparring','--seat','seat-2']);
+    check(same.status===0&&!same.stderr,'one round, one brief: with the first packet '+how+' and no input changed, the second seat\'s packet builds as before; got '+same.status+' '+same.stderr);
+    fs.unlinkSync(path.join(gd,'seat-2.packet.md')); nr('brief.js',['--update','u.md','--run',gr]);
+    var no=nr('packet.js',['--run',gr,'--round','01-sparring','--seat','seat-2']);
+    check(no.status===2&&/^error: brief\.md changed since round 01-sparring read it, and the round's first packet is no longer on disk as it was built: one round reads one brief, and the reads of brief\.md as it stands are a new round$/m.test(no.stderr)&&!fs.existsSync(path.join(gd,'seat-2.packet.md')),'one round, one brief: with the first packet '+how+' and the brief changed, the build is refused and nothing is written; got '+no.status+' '+no.stderr);
+  });
+  // A round an older version began logged no hash: nothing is held, as before.
+  var or=begin('both','sparring'), od=path.join(or,'rounds','01-sparring');
+  nr('packet.js',['--run',or,'--round','01-sparring','--seat','seat-1']);
+  fs.writeFileSync(path.join(or,'log.jsonl'),logOf(or).map(function(e){ if(e.event==='packet.built'){ delete e.brief_sha256; delete e.reader_sha256; } return JSON.stringify(e)+'\n'; }).join(''));
+  nr('brief.js',['--update','u.md','--run',or]);
+  var otwo=nr('packet.js',['--run',or,'--round','01-sparring','--seat','seat-2']);
+  check(otwo.status===0&&!otwo.stderr&&/50 dollars/.test(part(read(path.join(od,'seat-2.packet.md')),'CONTEXT BRIEF')),'one round, one brief: a round whose first packet logged no hash holds nothing, as before; got '+otwo.status+' '+otwo.stderr);
+  // A cold round and a final round carry neither, changed or not, and say nothing.
+  var cr=begin('both','sparring');
+  nr('packet.js',['--run',cr,'--round','01-sparring','--seat','seat-1','--cold']); nr('brief.js',['--update','u.md','--run',cr]); nr('add-draft.js',['--run',cr,'--reader','r2.md']);
+  var cold=nr('packet.js',['--run',cr,'--round','01-sparring','--seat','seat-2','--cold']);
+  nr('packet.js',['--run',cr,'--round','02-final','--seat','seat-1','--final','sn']); nr('brief.js',['--update','u.md','--run',cr]);
+  var fin=nr('packet.js',['--run',cr,'--round','02-final','--seat','seat-1','--final','redflag']);
+  check(cold.status===0&&!cold.stderr&&fin.status===0&&!fin.stderr&&inputs(read(cold.stdout.trim())).indexOf('[null,null,')===0&&inputs(read(fin.stdout.trim())).indexOf('[null,null,')===0,'one round, one brief: a cold read and a final read carry no brief and no reader, and a change says nothing; got '+cold.stderr+fin.stderr);
+  fs.rmSync(rp,{recursive:true,force:true});
+})();
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'packet_check: '+failures.length+' failure(s), ':'packet_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);

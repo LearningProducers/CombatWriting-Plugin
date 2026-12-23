@@ -25,7 +25,9 @@
 // gave it (lib.readerNow, lib.sameWriter). The full history lives in log.jsonl.
 //
 // One round reads one draft (lib.roundDraft): a packet for another draft, or for that draft changed since, is refused,
-// and a revision is a new round.
+// and a revision is a new round. One round reads one brief and one reader too (lib.roundContext): the round's first packet
+// that carries them fixes both, and every later packet of the round carries the same, taken from that packet's own bytes
+// when brief.md or reader.md is no longer as it read them, with one line on stderr saying so.
 //
 // Nothing in the packet comes from the command line except file paths and flags. The
 // host never retypes a seat's words: the other seats' answers are copied from their
@@ -185,6 +187,21 @@ var draft=lib.readText(path.join(runDir,draftName));
 var brief=(!cold&&!finalMode&&fs.existsSync(path.join(runDir,'brief.md')))?lib.readText(path.join(runDir,'brief.md')).trim():null;
 // The reader (Part 84): who this piece is for, from the author; it rides where the brief rides.
 var reader=(!cold&&!finalMode)?lib.readReader(runDir):null;
+// One round reads one brief and one reader, as it reads one draft: the round's first packet that carries them fixes both,
+// by the hash of each as it carried it (lib.roundContext), so no two seats of a round, and no two passes of one seat, are
+// given two briefs or two readers. Where brief.md or reader.md is no longer as that packet read it (updated, set again,
+// added or gone), this packet takes the text from that packet's own bytes (lib.contextHeld), and says so at the packet
+// step, on stderr, as it does for a newer draft: the change is read by the next round. With that packet gone or changed on
+// disk, the build is refused, as for a draft changed on disk. A round an older version began logged no hash and holds nothing.
+var heldContext=(cold||finalMode)?null:lib.roundContext(runDir,args.round,startLog);
+if(heldContext)[['brief','brief.md'],['reader',lib.READER_FILE]].forEach(function(c){
+  var what=c[0], file=c[1], now=(what==='brief'?brief:reader)||null, was=heldContext[what+'_sha256'];
+  if((now===null?null:lib.sha256(Buffer.from(now,'utf8')))===was)return;
+  var held=was===null?null:lib.contextHeld(runDir,heldContext,what);
+  if(was!==null&&held===null)lib.die(file+' changed since round '+args.round+' read it, and the round\'s first packet is no longer on disk as it was built: one round reads one '+what+', and the reads of '+file+' as it stands are a new round');
+  if(what==='brief')brief=held; else reader=held;
+  process.stderr.write('Round '+args.round+' reads '+(was===null?'no '+what+', as its first packet read none; '+file+' is new since, and its reads are a new round.':'the '+what+' its first packet read; '+file+(now===null?' is gone since, and the reads without it are a new round.':' has changed since, and its reads are a new round.'))+'\n');
+});
 
 // The previous round feeds the seat's own earlier turn in every non-cold, non-final packet;
 // the other seats' answers are carried only when the round shares them: not in an N or FQ
@@ -508,6 +525,8 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   // from the packet's text, where a brief, a reader's page or a prompt can state another (lib.packetMarkOf).
   file:lib.loggedPath(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),mark:mark,kept:kept,
   answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,answer_mtime:answerBinding&&answerBinding.answer_mtime,draft:draftName,draft_sha256:lib.sha256(fs.readFileSync(path.join(runDir,draftName))),draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
+  // The brief and the reader as this packet carried them, by their hash (null for none): what holds the round's later packets to them.
+  brief_sha256:brief?lib.sha256(Buffer.from(brief,'utf8')):null,reader_sha256:reader?lib.sha256(Buffer.from(reader,'utf8')):null,
   // The person's whole text for the round (Astra's rating of e447d34, finding 2): the second pass carries it whole;
   // the round line on the board and the record shows its first paragraph.
   task_text:(sfq||sn||nav||fq)?(sfq||sn||nav||fq).text:null,
