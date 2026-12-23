@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 // seat-fallback.js: a fresh reader's start fell to another model, and the run says when.
 //
-//   node seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind> [--read sn|redflag|answer|crew]]
+//   node seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind> [--read sn|redflag|answer|crew|both]]
 //
 // A fresh reader starts as its seat record says (start: session, no model passed; start: named,
 // the record's model passed). When the host's agent tool refuses that start or does not offer
@@ -25,7 +25,10 @@
 // when the log shows it: both packets of the seat stand in the round and exactly one read's reader has started since its
 // packet was built (the hook's seat.model line), so the other is the one taken over. Found or named, the read goes on the
 // log line, and every result names that read alone by the new model (lib.fallbackHits). With no read on the line, as when
-// neither reader had started, the fallback speaks for both.
+// neither reader had started, the fallback speaks for both. When both readers have started, the log cannot say which one
+// was lost and the script guesses neither: with no --read it is refused, nothing written, and its line names the three
+// answers, the round's two reads and `both`. --read both is the host saying both readers were lost: the line then names no
+// read and speaks for both. `both` is an answer the host gives, never what the script takes when nothing is said.
 //
 // --to that names the session's own model is --to session (no model is passed for it). The session's own model is the
 // newest the log holds (lib.sessionModelOf): after the person changed it, the model the run started on is a named model
@@ -40,7 +43,7 @@
 var fs=require('fs'), path=require('path');
 var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
-var USAGE='usage: seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind> [--read sn|redflag|answer|crew]]';
+var USAGE='usage: seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind> [--read sn|redflag|answer|crew|both]]';
 
 function given(v){ return v&&v!==true&&String(v).trim()?String(v).trim():null; }
 function sameModel(a,b){ return !!a&&!!b&&a.toLowerCase()===b.toLowerCase(); }
@@ -68,14 +71,17 @@ var read=null, reads=round?(lib.isFinalRound(round)?['sn','redflag']:['answer','
 if(args.read!==undefined){
   read=given(args.read);
   if(!round)lib.die('--read names one read of a round; pass --round with it');
-  if(reads.indexOf(read)<0)lib.die('--read is '+reads.join(' or ')+' in round '+round);
+  if(read==='both')read=null; // both readers were lost: the line names no read and speaks for both
+  else if(reads.indexOf(read)<0)lib.die('--read is '+reads.join(', ')+' or both in round '+round);
 }else if(round){
   var under=reads.map(function(r){
     var packet='rounds/'+round+'/'+seatId+(r==='answer'?'':'.'+r)+'.packet.md', built=false, started=false;
     log.forEach(function(e){ if(e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.file===packet){ built=true; started=false; }else if(built&&e.event==='seat.model'&&e.round===round&&e.seat===seatId&&e.read===r)started=true; });
     return {read:r,built:built,started:started};
   });
-  if(under.every(function(u){ return u.built; })&&under.filter(function(u){ return u.started; }).length===1)read=under.filter(function(u){ return !u.started; })[0].read;
+  var going=under.filter(function(u){ return u.started; }).length;
+  if(going===2)lib.die('both of '+seatId+'\'s readers in '+round+' have started, and the log cannot say which one was lost; nothing is recorded. Say which: --read '+reads[0]+', --read '+reads[1]+', or --read both when both were lost');
+  if(under.every(function(u){ return u.built; })&&going===1)read=under.filter(function(u){ return !u.started; })[0].read;
 }
 var sessionModel=lib.sessionModelOf(log);
 var toSession=to.toLowerCase()==='session'||sameModel(to,sessionModel);

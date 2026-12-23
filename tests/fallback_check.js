@@ -43,7 +43,9 @@
 //     second pass), the line names the read whose start failed (--read, or found from the measured starts), and the
 //     other read keeps the model that wrote it in lib.seatAt, on the checker's line, in the record and on the board's
 //     card, whose second read names its own model when that is another; a card of one model reads as it did. A line
-//     with no read speaks for both, as before. Generated cases, at the end of this file.
+//     with no read speaks for both, as before. When both readers have started and no --read is given, the script
+//     guesses neither: refused, nothing written, the three answers named (the two reads and `both`); --read both
+//     writes the line with no read. Generated cases, at the end of this file.
 //   - An outside seat whose provider returned another model id later: each answer is named by the id its own
 //     crew.answered line holds (the line that holds the answer's hash), in lib.seatAt and the record; an answer
 //     that line does not hold is named by the seat as it stands; the scoreboard row over the seat's ratings
@@ -175,7 +177,7 @@ function refused(name,args,re){
 }
 refused('a seat the run does not hold',['--seat','seat-9','--to','session','--reason','x'],/no seat-9 in this run \(it seats seat-1, seat-2, seat-3\)/);
 refused('an outside seat',['--seat','seat-3','--to','session','--reason','x'],/seat-3 is an outside seat: the add-on starts it, and an outside seat that fails is shown as missing; only a fresh reader falls back/);
-refused('no --to',['--seat','seat-2','--reason','x'],/usage: seat-fallback\.js --run <run folder> --seat <seat-1\|seat-2> --to session\|"<model name>" --reason "<one line>" \[--round <nn-kind> \[--read sn\|redflag\|answer\|crew\]\]/);
+refused('no --to',['--seat','seat-2','--reason','x'],/usage: seat-fallback\.js --run <run folder> --seat <seat-1\|seat-2> --to session\|"<model name>" --reason "<one line>" \[--round <nn-kind> \[--read sn\|redflag\|answer\|crew\|both\]\]/);
 refused('no --reason',['--seat','seat-2','--to','session'],/usage: seat-fallback\.js/);
 refused('no --seat',['--to','session','--reason','x'],/usage: seat-fallback\.js/);
 refused('an unquoted model name',['--seat','seat-2','--to','Test','Model','C','--reason','x'],/a word outside the flags: Model C; quote a model name or a reason of more than one word/);
@@ -301,7 +303,7 @@ if(have){
   check(/The plugin's hook holds each start to the seat's record/.test(skill),s+': the hook holds each start');
 });
 var rules=read(path.join(plugin,'skills','combat-writing','SKILL.md'));
-check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> --seat seat-1\\\|seat-2 --to session\\\|"<model>" --reason "<one line>" \[--round <nn-kind> \[--read sn\\\|redflag\\\|answer\\\|crew\]\]` \| Records that a fresh reader's start fell to another model\./.test(rules)&&/pass `--read` for the one whose start failed, and build that packet alone again/.test(rules),'rules skill: the seat-fallback.js row, with --read');
+check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> --seat seat-1\\\|seat-2 --to session\\\|"<model>" --reason "<one line>" \[--round <nn-kind> \[--read sn\\\|redflag\\\|answer\\\|crew\\\|both\]\]` \| Records that a fresh reader's start fell to another model\./.test(rules)&&/pass `--read` for the one whose start failed, and build that packet alone again/.test(rules)&&/when both had started it records nothing and asks which reader was lost: answer with that read, or with `--read both` when both were\./.test(rules),'rules skill: the seat-fallback.js row, with --read');
 
 // A FALLBACK TAKES OVER ONE READ (the outside rating of bf4590b: a fallback recorded for one of a seat's two final reads
 // put the new model's name over the other). Generated cases over a seat's two reads of one round, the two final reads and
@@ -379,21 +381,42 @@ check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> -
   var f1=fall(g1,R); check(f1.status===0&&!('read' in fallbacks(g1).pop())&&/ Build seat-2's packet again, then start it with gamma /.test(f1.stdout),'neither final reader had started: the line names no read and the printed line is as it was, got '+f1.stdout+JSON.stringify(fallbacks(g1).pop()));
   ['sn','redflag'].forEach(function(r){ build(g1,R,'seat-2',r); started(g1,R,r,'gamma'); put(g1,R,r); chk(g1,R,r); });
   check(card(g1)===oneModelCard('gamma'),'a fallback before either final reader started: both reads are the new model\'s and the card names no second model, got '+card(g1));
-  // Both readers had started: the log cannot say which one failed, so the line names no read unless --read does.
-  function both(more){ var run=fresh(); ['sn','redflag'].forEach(function(r){ build(run,R,'seat-2',r); started(run,R,r,'beta'); }); put(run,R,'sn'); var f=fall(run,R,more); started(run,R,'redflag','gamma'); put(run,R,'redflag'); chk(run,R,'sn'); chk(run,R,'redflag'); return {run:run,f:f,line:fallbacks(run).pop(),seat:seatsOf(run)[1]}; }
-  var b0=both([]), b1=both(['--read','redflag']);
-  check(!('read' in b0.line)&&lib.seatAt(b0.run,R,b0.seat,'seat-2.sn.answer.md').model==='gamma'&&/is not known/.test(lib.startNote(b0.run,R,b0.seat,'seat-2.sn.answer.md')||''),'both final readers had started and no read is named: the line speaks for both reads, as a line with no read always did');
-  check(b1.line.read==='redflag'&&lib.seatAt(b1.run,R,b1.seat,'seat-2.sn.answer.md').model==='beta'&&lib.startNote(b1.run,R,b1.seat,'seat-2.sn.answer.md')===null&&lib.seatAt(b1.run,R,b1.seat,'seat-2.redflag.answer.md').model==='gamma','both final readers had started and --read names the red-flag read: the S/N read stays beta\'s, got '+lib.seatAt(b1.run,R,b1.seat,'seat-2.sn.answer.md').model);
-  // A line written before reads were named holds none: it is read as it was.
-  var lp=path.join(b1.run,'log.jsonl'); fs.writeFileSync(lp,read(lp).split('\n').map(function(l){ if(!l)return l; var e=JSON.parse(l); if(e.event==='seat.fallback')delete e.read; return JSON.stringify(e); }).join('\n'));
-  check(lib.seatAt(b1.run,R,b1.seat,'seat-2.sn.answer.md').model==='gamma','a fallback line with no read, as an earlier version wrote it, speaks for every read of the seat in its round');
+  // Both readers had started: the log cannot say which one was lost, and the script guesses neither. With no --read it is
+  // refused, nothing written, and its line names the three answers; --read <a read> takes over that read alone; --read both,
+  // the host saying both readers were lost, writes the line with no read, which speaks for both. For the two final reads and
+  // for an answer with its second pass alike.
+  function bothStarted(kind){
+    var K=KINDS[kind], round=K.round, run=fresh();
+    if(kind==='pass'){ ['seat-1','seat-2'].forEach(function(s){ build(run,round,s,'answer'); }); started(run,round,'answer','alpha','seat-1'); put(run,round,'answer','seat-1'); chk(run,round,'answer','seat-1'); started(run,round,'answer','beta'); put(run,round,'answer'); ['seat-1','seat-2'].forEach(function(s){ build(run,round,s,'crew'); }); started(run,round,'crew','beta'); }
+    else{ K.reads.forEach(function(r){ build(run,round,'seat-2',r); started(run,round,r,'beta'); }); put(run,round,K.reads[0]); }
+    return run;
+  }
+  ['final','pass'].forEach(function(kind){
+    var K=KINDS[kind], round=K.round, first=K.reads[0], second=K.reads[1], name='['+kind+', both readers had started] ';
+    function at(run,r){ return lib.seatAt(run,round,seatsOf(run)[1],fileOf(r)+'.answer.md').model; }
+    function note(run,r){ return lib.startNote(run,round,seatsOf(run)[1],fileOf(r)+'.answer.md'); }
+    // No --read: refused, with the three answers named.
+    var r0=bothStarted(kind), n0=logOf(r0).length, s0=read(path.join(r0,'seats.json')), f0=fall(r0,round);
+    check(f0.status===2&&f0.stdout===''&&f0.stderr.indexOf('both of seat-2\'s readers in '+round+' have started, and the log cannot say which one was lost; nothing is recorded. Say which: --read '+first+', --read '+second+', or --read both when both were lost')>=0&&logOf(r0).length===n0&&read(path.join(r0,'seats.json'))===s0,name+'no --read: refused with exit 2, the three answers named, nothing written; got exit '+f0.status+' '+f0.stderr+f0.stdout);
+    // --read <the second read>: that read alone is taken over, and the first stays the model's that started it.
+    var f1=fall(r0,round,['--read',second]); started(r0,round,second,'gamma'); put(r0,round,second); var c1=chk(r0,round,first), c2=chk(r0,round,second);
+    check(f1.status===0&&fallbacks(r0).pop().read===second&&at(r0,first)==='beta'&&note(r0,first)===null&&at(r0,second)==='gamma'&&note(r0,second)===null&&c1.indexOf('seat-2 beta finished')===0&&c2.indexOf('seat-2 gamma finished')===0,name+'--read '+second+': the '+first+' read stays beta\'s and the '+second+' read is gamma\'s, got '+[at(r0,first),at(r0,second),note(r0,first),note(r0,second)].join(' | '));
+    // A line written before reads were named holds none: it is read as it was, and speaks for both.
+    var lp=path.join(r0,'log.jsonl'); fs.writeFileSync(lp,read(lp).split('\n').map(function(l){ if(!l)return l; var e=JSON.parse(l); if(e.event==='seat.fallback')delete e.read; return JSON.stringify(e); }).join('\n'));
+    check(at(r0,first)==='gamma'&&/is not known/.test(note(r0,first)||''),name+'a fallback line with no read, as an earlier version wrote it, speaks for every read of the seat in its round, got '+at(r0,first));
+    // --read both: both readers were lost. The line names no read, both packets are built again, and both reads are the new model's.
+    var r2=bothStarted(kind), f2=fall(r2,round,['--read','both']), l2=fallbacks(r2).pop()||{};
+    check(f2.status===0&&!('read' in l2)&&l2.to==='gamma'&&/ Build seat-2's packet again, then start it with gamma /.test(f2.stdout),name+'--read both: the line names no read and the printed line is the one for the whole seat, got exit '+f2.status+' '+f2.stderr+JSON.stringify(l2));
+    if(kind==='final'){ K.reads.forEach(function(r){ build(r2,round,'seat-2',r); started(r2,round,r,'gamma'); put(r2,round,r); chk(r2,round,r); });
+      K.reads.forEach(function(r){ check(at(r2,r)==='gamma'&&note(r2,r)===null,name+'--read both: the '+r+' read is gamma\'s, with nothing said to be unknown, got '+at(r2,r)+' | '+note(r2,r)); }); }
+  });
   var hits=typeof lib.fallbackHits==='function'?lib.fallbackHits:function(){ return null; }; // a lib without it fails here by name
   check(hits({event:'seat.fallback',seat:'seat-2',round:null,to:'x'},'seat-2','03-final','sn')===true&&hits({event:'seat.fallback',seat:'seat-2',round:R,read:'sn'},'seat-2','03-final','sn')===false&&hits({event:'seat.fallback',seat:'seat-2',round:R,read:'sn'},'seat-1',R,'sn')===false&&hits({event:'seat.fallback',seat:'seat-2',round:R,read:'redflag'},'seat-2',R,'sn')===false&&hits({event:'seat.fallback',seat:'seat-2',round:R,read:'other'},'seat-2',R,'sn')===true,'lib.fallbackHits: a line with no round speaks for every round, a line of another round, seat or read for none, and a read it does not know is no read');
   // --read is held to the round: refused with nothing written.
   var g2=fresh(); ['sn','redflag'].forEach(function(r){ build(g2,R,'seat-2',r); }); var n2=logOf(g2).length, s2=read(path.join(g2,'seats.json'));
   [[['--seat','seat-2','--to','gamma','--reason','x','--read','sn'],/--read names one read of a round; pass --round with it/],
-   [['--seat','seat-2','--to','gamma','--reason','x','--round',R,'--read','crew'],/--read is sn or redflag in round 01-final/],
-   [['--seat','seat-2','--to','gamma','--reason','x','--round',R,'--read'],/--read is sn or redflag in round 01-final/]].forEach(function(c){
+   [['--seat','seat-2','--to','gamma','--reason','x','--round',R,'--read','crew'],/--read is sn, redflag or both in round 01-final/],
+   [['--seat','seat-2','--to','gamma','--reason','x','--round',R,'--read'],/--read is sn, redflag or both in round 01-final/]].forEach(function(c){
     var r=fb(g2,c[0]); check(r.status===2&&c[1].test(r.stderr)&&logOf(g2).length===n2&&read(path.join(g2,'seats.json'))===s2,'--read '+c[0].slice(6).join(' ')+': refused with exit 2 and nothing written, got exit '+r.status+' '+r.stderr);
   });
 })();
