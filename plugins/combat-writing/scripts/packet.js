@@ -97,13 +97,24 @@ var seats=seatsFile.seats;
 // A seat named at its start and an outside seat do not move with the session.
 var sessionSaid=typeof args['session-model']==='string'?args['session-model'].trim():'', startLog=lib.readLog(runDir);
 var sessionNow=sessionSaid&&sessionSaid.toLowerCase()!=='unknown'&&sessionSaid!==lib.MODEL_UNREPORTED?sessionSaid:null;
-var movedFrom={};
+// THE WORDS AS TYPED. The person typed this round's command against the names the last result showed, before any packet
+// of the round was built. A change of the session's model renames the seats that follow it from the round's first packet
+// on, so the option words (`rate`, `rerate`) are read against the roster as it stood before this round's change:
+// `rerate alpha: ...` still names the seat the result called alpha, for every packet of the round. announce.js reads the
+// same roster.
+function rosterAsTyped(list,log,round){
+  var was={};
+  log.forEach(function(e){ if(e.event!=='session.model'||e.round!==round)return; var names=e.recorded||e.from||{}; Object.keys(names).forEach(function(id){ if(!(id in was))was[id]=names[id]; }); });
+  return list.map(function(s){ return s&&(s.id in was)?Object.assign({},s,{model:was[s.id]||undefined}):s; });
+}
+var typedAgainst=rosterAsTyped(seats,startLog,args.round);
+var movedFrom={}, movedRecorded={};
 function onSession(s){ return lib.seatStart(s)==='session'; }
 seats=seats.map(function(s){
   if(!sessionNow||!onSession(s))return s;
   var was=s.model&&s.model!==lib.MODEL_UNREPORTED?s.model:lib.readerNow(s,startLog).id;
   if(!was||lib.sameWriter({id:null,name:was,known:true},{id:sessionNow,name:sessionNow,known:true}))return s;
-  movedFrom[s.id]=was;
+  movedFrom[s.id]=was; movedRecorded[s.id]=s.model||null;
   return Object.assign({},s,{model:sessionNow});
 });
 var seat=seats.filter(function(s){return s.id===args.seat;})[0];
@@ -140,8 +151,8 @@ if(question&&cold)lib.die('--question does not ride with --cold: a cold read is 
 // is refused.
 if(args.args===true)lib.die('--args takes a file path');
 if(args.args!==undefined&&(!fs.existsSync(args.args)||!fs.statSync(args.args).isFile()))lib.die('--args file not found: '+args.args);
-var rateByWord=args.args!==undefined&&(['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args),seats)
-  ||lib.roundKind(args.round)==='battle'&&lib.rerateAsked(lib.readText(args.args),seats));   // battle's `rerate`, among its option words alone
+var rateByWord=args.args!==undefined&&(['sparring','debate'].indexOf(lib.roundKind(args.round))>=0&&lib.rateAsked(lib.readText(args.args),typedAgainst)
+  ||lib.roundKind(args.round)==='battle'&&lib.rerateAsked(lib.readText(args.args),typedAgainst));   // battle's `rerate`, among its option words alone
 var rerate=args.rerate===true||args.rate===true||rateByWord;
 if(rerate&&finalMode)lib.die('--rate has no place in a final read');
 // The second pass of a first round (issue 88): --crew builds <seat>.crew.packet.md carrying this same
@@ -473,7 +484,8 @@ if(Object.keys(movedFrom).length){
   var record=JSON.parse(lib.readText(path.join(runDir,'seats.json')));
   record.seats.forEach(function(s){ if(s&&movedFrom[s.id])s.model=sessionNow; });
   lib.replaceStaged(lib.stageWhole(runDir,'seats.json',Buffer.from(JSON.stringify(record,null,2)+'\n')));
-  lib.appendLog(runDir,{event:'session.model',round:args.round,from:movedFrom,to:sessionNow});
+  // `recorded` is each seat's name as its record held it (null where it held none): the roster the round's words were typed against.
+  lib.appendLog(runDir,{event:'session.model',round:args.round,from:movedFrom,recorded:movedRecorded,to:sessionNow});
 }
 lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:seat.model,company:seat.company,
   mode:finalMode?'final-'+finalMode:crewPass?'crew':cold?'cold':nav?'navigation':fq?'focus':seatAlone?'seat':(synthesis||synthesisTerm)?'synthesis':'read',
