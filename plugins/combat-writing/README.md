@@ -85,7 +85,7 @@ Then run the two final reads. S/N, signal to noise: how much of the draft does w
 
 - `/cw:champion shipped email to Ms. Rivera`
 
-Claude Code may ask before a step; a no stops it. The result comes by itself. Closing the session stops the readers, and that round is lost.
+Claude Code may ask before a step; a no stops it. The result comes by itself. Closing the session stops the readers; answers already written are kept.
 
 To ask both readers one question:
 
@@ -146,7 +146,7 @@ A seat is one reader, the crew is all of them, the host is the Claude you talk t
 - `/cw:help` prints the card, then one keypress picks a stage. `/cw:help all` is the guide; `/cw:help <topic>` one section.
 - `/cw:strategy` stores your draft and brief. A brief you type is the project's from then on; `brief update:` adds a line.
 - `/cw:sparring`: `rate` on its own line asks for ratings.
-- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No rating without `rerate`; an asked rewrite comes first, in full, under a Rewrite badge.
+- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No rating unless asked (`rerate`); an asked rewrite comes first, in full, under a Rewrite badge.
 - `/cw:briefs` lists your briefs.
 - `/cw:runs` lists every run in the project.
 
@@ -167,7 +167,7 @@ Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and
 ## What it runs, sends and fetches
 
 - **Runs** eight skills (seven commands and `combat-writing`), one agent, Node scripts and four hooks; an agent of your own named `seat` is yours.
-- **The hooks** ([the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md)) run at session start (it runs `claude plugin list` and prints nothing to the person), before every Read, Write and start of an agent (the fence), when a fresh reader ends its turn, and after every shell command and start of an agent (the result hook; after a start, the fence too). Each is one `node` command and acts on the plugin's own calls alone.
+- **The hooks** ([the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md)) run at session start (it runs `claude plugin list` and prints nothing to the person), before every Read, Write and start of an agent (the fence), when a fresh reader ends its turn, and after every shell command and start of an agent (the result hook; after a start, the fence too). Each is one `node` command and tells the plugin's calls by name.
 - **Starts** Node and the system's file opener, for the board.
 - **Sends** nothing outside your session, and holds no keys.
 - **Fetches** nothing. A link you give `/cw:champion shipped` is recorded and never opened.

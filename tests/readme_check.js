@@ -283,7 +283,7 @@ Object.keys(files).forEach(function(rel){
   var run=sectionOf(files['plugins/combat-writing/README.md'],'Your first run'), at=['`/cw:battle draft: <your new draft>`','`/cw:battle final`','`/cw:champion shipped '].map(function(c){ return run.indexOf(c); });
   check(run.indexOf('(`rerate draft:` rates it too)')>0,'the first run says how a changed draft is rated again');
   check(at[0]>0&&at[0]<at[1]&&at[1]<at[2],'plugins/combat-writing/README.md: the first run must go on to a changed draft, the final reads and shipped, in that order; found at '+at.join(', '));
-  check(/Claude Code may ask before/.test(run)&&/The result comes by itself\./.test(run)&&/Closing the session stops the readers, and that round is lost/.test(run),'plugins/combat-writing/README.md: the first run must say that Claude Code may ask, that the result comes by itself, and that closing the session stops the readers');
+  check(/Claude Code may ask before/.test(run)&&/The result comes by itself\./.test(run)&&/Closing the session stops the readers; answers already written are kept\./.test(run),'plugins/combat-writing/README.md: the first run must say that Claude Code may ask, that the result comes by itself, and that closing the session stops the readers');
 })();
 // S/N in plain words at its first use, before any code word of the rounds, and the reasons said to be on the board.
 (function(){
