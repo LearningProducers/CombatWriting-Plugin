@@ -95,33 +95,31 @@ var seats=seatsFile.seats;
 // THE SESSION'S MODEL NOW. A reader with no model named at its start runs on the session's model, and the person can change
 // that between two rounds. The hook measures a reader only when it starts, after this packet is built, so the host says it
 // here, each time. When it is not the model the run recorded, every seat on the session is recorded on it from this packet
-// on (seats.json, and a session.model line in the log), as seat-fallback.js records a fallback: earlier answers keep the
+// on (seats.json, and a session.model line in the log, which is written also when no seat follows the session, so
+// lib.sessionModelOf reads the session's newest model there), as seat-fallback.js records a fallback: earlier answers keep the
 // name their own packet line holds, so what the model before wrote is that model's. When the host cannot tell (unknown), no packet says which model
 // reads it. Left out after an earlier round, the packet is refused: a reader would lose its own number with nothing said.
 // A seat named at its start and an outside seat do not move with the session.
 var sessionSaid=typeof args['session-model']==='string'?args['session-model'].trim():'', startLog=lib.readLog(runDir);
-var sessionNow=sessionSaid&&sessionSaid.toLowerCase()!=='unknown'&&sessionSaid!==lib.MODEL_UNREPORTED?sessionSaid:null;
+var sessionNow=lib.sessionSaid(sessionSaid);
 // THE WORDS AS TYPED. The person typed this round's command against the names the last result showed, before any packet
 // of the round was built. A change of the session's model renames the seats that follow it from the round's first packet
 // on, so the option words (`rate`, `rerate`) are read against the roster as it stood before this round's change:
 // `rerate alpha: ...` still names the seat the result called alpha, for every packet of the round. They are read against
 // the roster as it stands now as well, because a person who has just changed the model can type the new name: either
-// name asks. announce.js reads the same two rosters; before the round's first packet it cannot know the new name.
+// name asks. announce.js reads the same two rosters; before the round's first packet it knows the new name by its own
+// --session-model (lib.sessionRoster, the one function that names the seats on the session for both scripts).
 function rosterAsTyped(list,log,round){
   var was={};
   log.forEach(function(e){ if(e.event!=='session.model'||e.round!==round)return; var names=e.recorded||e.from||{}; Object.keys(names).forEach(function(id){ if(!(id in was))was[id]=names[id]; }); });
   return list.map(function(s){ return s&&(s.id in was)?Object.assign({},s,{model:was[s.id]||undefined}):s; });
 }
 var typedAgainst=rosterAsTyped(seats,startLog,args.round);
-var movedFrom={}, movedRecorded={};
+// The seats that follow the session, named by its model now (lib.sessionRoster, which announce.js reads too). The change is
+// logged also when no seat follows the session (both readers named at their start), so the log holds the session's newest model.
+var roster=lib.sessionRoster(seats,startLog,sessionNow), movedFrom=roster.from, movedRecorded=roster.recorded;
 function onSession(s){ return lib.seatStart(s)==='session'; }
-seats=seats.map(function(s){
-  if(!sessionNow||!onSession(s))return s;
-  var was=s.model&&s.model!==lib.MODEL_UNREPORTED?s.model:lib.readerNow(s,startLog).id;
-  if(!was||lib.sameWriter({id:null,name:was,known:true},{id:sessionNow,name:sessionNow,known:true}))return s;
-  movedFrom[s.id]=was; movedRecorded[s.id]=s.model||null;
-  return Object.assign({},s,{model:sessionNow});
-});
+seats=roster.seats;
 var seat=seats.filter(function(s){return s.id===args.seat;})[0];
 if(!seat)lib.die('seat '+args.seat+' is not in seats.json');
 var readerUnknown=!sessionNow&&onSession(seat), unnamed=readerUnknown&&!!seat.model&&seat.model!==lib.MODEL_UNREPORTED; // a label with no model in it stands: it claims none
@@ -515,9 +513,9 @@ if(Object.keys(movedFrom).length){
   var record=JSON.parse(lib.readText(path.join(runDir,'seats.json')));
   record.seats.forEach(function(s){ if(s&&movedFrom[s.id])s.model=sessionNow; });
   lib.replaceStaged(lib.stageWhole(runDir,'seats.json',Buffer.from(JSON.stringify(record,null,2)+'\n')));
-  // `recorded` is each seat's name as its record held it (null where it held none): the roster the round's words were typed against.
-  lib.appendLog(runDir,{event:'session.model',round:args.round,from:movedFrom,recorded:movedRecorded,to:sessionNow});
 }
+// `recorded` is each seat's name as its record held it (null where it held none): the roster the round's words were typed against.
+if(Object.keys(movedFrom).length||roster.moved)lib.appendLog(runDir,{event:'session.model',round:args.round,from:movedFrom,recorded:movedRecorded,to:sessionNow});
 lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:seat.model,company:seat.company,
   mode:finalMode?'final-'+finalMode:crewPass?'crew':cold?'cold':nav?'navigation':fq?'focus':seatAlone?'seat':(synthesis||synthesisTerm)?'synthesis':'read',
   contract:contract,rerate:rerate,rate_by:rerate?(args.rerate===true||args.rate===true?'flag':'option word'):null,shares:shares,sections:sections,prompted:prompted,rewrite:rewrite,first_round:firstRound,pass:crewPass?'crew':null,links_unread:linked,

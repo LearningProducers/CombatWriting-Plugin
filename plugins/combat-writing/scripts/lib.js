@@ -1108,6 +1108,10 @@ function seatFallbacks(seats,log){
   (log||[]).forEach(function(e){ if(e&&e.event==='seat.fallback'&&e.seat)latest[e.seat]=e; });
   return (seats||[]).filter(function(s){ return !s.provider&&latest[s.id]; }).map(function(s){ return latest[s.id]; });
 }
+// A fallback takes over one read when its line names the read (`read`, one of READS: seat-fallback.js --read, or the
+// read it found): the seat's other read of that round keeps the model its own packet and its own start name. A line that
+// names none speaks for every read of the seat in its round, as every line did before reads were named.
+function fallbackHits(e,seatId,round,read){ return !!e&&e.event==='seat.fallback'&&e.seat===seatId&&(e.round==null||e.round===round)&&(READS.indexOf(e.read)<0||e.read===read); }
 // One fallback in words: "seat-2 fell back from <from> to <to> at 2026-10-19 14:02 UTC: <reason>."
 // The log line keeps the reason whole; the sentence cuts a long one at a word, so the line stays a line.
 var FALLBACK_REASON_SHOWN=160;
@@ -1117,10 +1121,32 @@ function fallbackWords(e){
   if(cut)reason=reason.slice(0,FALLBACK_REASON_SHOWN).replace(/\s+\S*$/,'')+'…';
   return e.seat+' fell back from '+(e.from||MODEL_UNREPORTED)+' to '+(e.to||'the session\'s own model')+(e.ts&&!isNaN(new Date(e.ts))?' at '+whenUtc(e.ts):'')+': '+reason+(cut?'':'.');
 }
-// The session's model as the run recorded it (run.created's session_model), or null.
+// The session's model as the run knows it now, or null: run.created's session_model, then the model each session.model
+// line moved to (packet.js logs one when the host says the session runs on another model), the newest standing. The
+// person can change the model between two rounds, so no reader of the log takes the one the run started on.
 function sessionModelOf(log){
-  var c=(log||[]).filter(function(e){return e.event==='run.created';})[0];
-  return c&&c.session_model?String(c.session_model):null;
+  var c=(log||[]).filter(function(e){return e.event==='run.created';})[0], now=c&&c.session_model?String(c.session_model):null;
+  (log||[]).forEach(function(e){ if(e&&e.event==='session.model'&&typeof e.to==='string'&&e.to.trim())now=e.to; });
+  return now;
+}
+// The session's model as the host says it at a command (--session-model): null when it is left out or the host cannot tell.
+function sessionSaid(v){ v=typeof v==='string'?v.trim():''; return v&&v.toLowerCase()!=='unknown'&&v!==MODEL_UNREPORTED?v:null; }
+// The crew as it reads once the session runs on `sessionNow`: every seat that follows the session is named by that model,
+// one function for packet.js, which records the change, and announce.js, which speaks before the round's first packet.
+// `from` is each moved seat's model before (its record's name, else its latest measured start), `recorded` its record's
+// name as it stood, `moved` whether the session itself is on another model than the newest the log holds, which can be so
+// when no seat follows it. The same model in another spelling is no change (lib.sameWriter).
+function sessionRoster(seats,log,sessionNow){
+  var from={}, recorded={}, known=sessionModelOf(log);
+  function same(a,b){ return sameWriter({id:null,name:a,known:true},{id:b,name:b,known:true}); }
+  var now=(seats||[]).map(function(s){
+    if(!sessionNow||seatStart(s)!=='session')return s;
+    var was=s.model&&s.model!==MODEL_UNREPORTED?s.model:readerNow(s,log).id;
+    if(!was||same(was,sessionNow))return s;
+    from[s.id]=was; recorded[s.id]=s.model||null;
+    return Object.assign({},s,{model:sessionNow});
+  });
+  return {seats:now,from:from,recorded:recorded,moved:!!sessionNow&&!!known&&!same(known,sessionNow)};
 }
 // The models measured (hooks/show-result.js, the log's seat.model lines): which model a fresh
 // reader ran on in a round. A line marked `at: "start"` holds the model the host resolved when
@@ -1247,7 +1273,7 @@ function measuredFor(runDir,round,seat,answerFile,log){
     if(lines.indexOf(e)>=0&&e.read===read){ if(closed)starts=[]; closed=spent=false; starts.push(e); }
     else if(e.round===round&&e.seat===seat.id&&e.event==='answer.checked'&&e.file===rel){ closed=true; crossed=false; if(typeof e.unchanged==='boolean')spent=true; }
     else if(e.event==='seat.crossed'&&e.round===round&&e.seat===seat.id&&e.read===read)crossed=true;
-    else if(e.event==='seat.fallback'&&e.seat===seat.id&&(e.round==null||e.round===round))closed=spent=true;
+    else if(fallbackHits(e,seat.id,round,read))closed=spent=true;
   });
   if(crossed)return Object.assign(out,{crossed:true});
   if(spent&&starts.length)return out;
@@ -1749,8 +1775,8 @@ function packetLine(runDir,round,answerFile,log,answerSha){
 // The seat as it was when it gave one answer (Astra's rating of e447d34, finding 1): seats.json holds the seat as
 // it starts next, and a fallback rewrites it, so an earlier answer is named from its own packet's packet.built line
 // (model and company as the packet named them), then from a seat.fallback logged for this seat after that line and
-// before the answer's check, in this round or with no round: the host starts the seat again on the same packet
-// after a fallback, so the answer is the new model's. The seat as it stands where no packet line names it, and for an
+// before the answer's check, in this round or with no round, and for this read when the line names one
+// (lib.fallbackHits): the host starts the seat again on the same packet after a fallback, so the answer is the new model's. The seat as it stands where no packet line names it, and for an
 // outside seat with no line of the add-on for that answer; an outside seat never falls back, and is named by the
 // model id its provider returned with each answer.
 // A scoreboard row's label (lpi-ops-17's cross-read of #288, note 1): a row holds a seat's answers across rounds, so a
@@ -1810,7 +1836,7 @@ function seatAt(runDir,round,seat,answerFile,log){
   if(!line||typeof line.model!=='string')return seat;
   var at={model:line.model,company:line.company||seat.company};
   var from=log.indexOf(line), to=answerCheckedAt(runDir,round,seat.id,answerFile||seat.id+'.answer.md',log,from+1);
-  for(var j=from+1;j<to;j++){ var f=log[j]; if(f.event==='seat.fallback'&&f.seat===seat.id&&(f.round==null||f.round===round))at.model=f.to||MODEL_UNREPORTED; }
+  for(var j=from+1;j<to;j++){ var f=log[j]; if(fallbackHits(f,seat.id,round,readOf(answerFile)))at.model=f.to||MODEL_UNREPORTED; }
   if(at.model===seat.model&&at.company===seat.company)return seat;
   return Object.assign({},seat,at,{served_by:at.model===seat.model?seat.served_by:null});
 }
@@ -3040,7 +3066,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   SN_PROMPT:SN_PROMPT,REDFLAG_PROMPT:REDFLAG_PROMPT,DEFAULT_READ_PROMPT:DEFAULT_READ_PROMPT,DEFAULT_SYNTHESIS_PROMPT:DEFAULT_SYNTHESIS_PROMPT,
   DEFAULT_SYNTHESIS_RERATE_PROMPT:DEFAULT_SYNTHESIS_RERATE_PROMPT,DEFAULT_FIRST_CRITIQUE_PROMPT:DEFAULT_FIRST_CRITIQUE_PROMPT,FIRST_ROUND_LINE:FIRST_ROUND_LINE,CMD:CMD,startedAtLine:startedAtLine,nextLine:nextLine,revisionDue:revisionDue,finalsStand:finalsStand,newestShipped:newestShipped,nextMoment:nextMoment,FINAL_NAMES:FINAL_NAMES,latestRating:latestRating,latestRatingText:latestRatingText,firstDraftOnly:firstDraftOnly,finalNote:finalNote,runSlug:runSlug,thisRunLine:thisRunLine,runSummary:runSummary,runsLine:runsLine,listRunSummaries:listRunSummaries,matchRuns:matchRuns,NO_RATING_LINE:NO_RATING_LINE,
   SIGNAL_LINE:SIGNAL_LINE,SCOREBOARD_LEGEND:SCOREBOARD_LEGEND,BOARD_FILE:BOARD_FILE,WIN_UNSAFE:WIN_UNSAFE,WIN_REFUSED:WIN_REFUSED,verdictLine:verdictLine,escapeHtml:escapeHtml,renderLite:renderLite,ADDON_INSTALL:ADDON_INSTALL,ADDON_CONFIGURE:ADDON_CONFIGURE,ADDON_STATE:ADDON_STATE,addonStateLine:addonStateLine,crewStateLines:crewStateLines,
-  seatStart:seatStart,sessionModelOf:sessionModelOf,modelsLine:modelsLine,SOURCE_NAMED:SOURCE_NAMED,SOURCE_SESSION:SOURCE_SESSION,seatFallbacks:seatFallbacks,fallbackWords:fallbackWords,FALLBACK_REASON_SHOWN:FALLBACK_REASON_SHOWN,
+  seatStart:seatStart,sessionModelOf:sessionModelOf,sessionSaid:sessionSaid,sessionRoster:sessionRoster,modelsLine:modelsLine,SOURCE_NAMED:SOURCE_NAMED,SOURCE_SESSION:SOURCE_SESSION,seatFallbacks:seatFallbacks,fallbackHits:fallbackHits,fallbackWords:fallbackWords,FALLBACK_REASON_SHOWN:FALLBACK_REASON_SHOWN,
   MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,measuredFor:measuredFor,startNote:startNote,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,
   MAX_FRESH_READERS:MAX_FRESH_READERS,READERS_FILE:READERS_FILE,READERS_REL:READERS_REL,freshReaders:freshReaders,crewAloneWords:crewAloneWords,readersPicksPath:readersPicksPath,readReaderPicks:readReaderPicks,
   NEXT_ORDER:NEXT_ORDER,PICKER_FILE:PICKER_FILE,PICKER_REL:PICKER_REL,PICKER_OPTION:PICKER_OPTION,PICKER_ON_CMD:PICKER_ON_CMD,pickerPath:pickerPath,readPicker:readPicker,projectOfRun:projectOfRun,

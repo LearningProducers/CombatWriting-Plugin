@@ -34,6 +34,11 @@
 //   - The option word (`rate`, `rerate`) before a seat's short name is read against the names the last result showed: after a
 //     change of the session's model, `rerate alpha: ...` still asks the seat the result called alpha for a rating, in every
 //     packet of the round and on the forming line, before the packets or after. The new model's name asks too.
+//   - THE SESSION'S MODEL NOW, the newest the log holds (lib.sessionModelOf): the forming line, told the model as packet.js
+//     is (--session-model), names the seats on the session as the round's packets will and reads the option words against
+//     both names before any packet is built, and writes nothing but its own log line; the Models line and the state name
+//     the model the session is on now, also after it changed to the second reader's model or changed back; the change is
+//     logged once also when both readers are named at their start. Every forming-line command in the skills passes it.
 // Run from the repository root:   node tests/attribution_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
 
@@ -406,7 +411,8 @@ check(moved3.length===1&&moved3[0].recorded&&moved3[0].recorded['seat-1']==='alp
 var w4=changed('gamma-5-6').run, t4=typed('rate alpha: Can this be funded?');
 check(lineTo(w4,'02-sparring','seat-1',t4,'gamma-5-6').contract==='rating'&&lineTo(w4,'02-sparring','seat-1',t4,'gamma-5-6').contract==='rating','a changed session, sparring: `rate <the name the result showed>:` asks for the rating, on the first build and the next');
 // The new model's name asks too: a person who has just changed the model can type it. The packet reads the words against
-// both rosters, in battle and in sparring, for each packet of the round; the forming line cannot know the new name before
+// both rosters, in battle and in sparring, for each packet of the round; the forming line, called here with no
+// --session-model (section 13 passes it), cannot know the new name before
 // the round's first packet, and agrees with the packet once that packet is built.
 var w5=changed('gamma-5-6').run, t5=typed('rerate gamma: Can this be funded?\nseat-2: And you?'), before5=forming(w5,R2,'seat-1,seat-2',t5);
 var n1=lineTo(w5,R2,'seat-1',t5,'gamma-5-6'), n2=lineTo(w5,R2,'seat-2',t5,'gamma-5-6');
@@ -421,6 +427,64 @@ check(!/rerate/.test(forming(w8,R2,'seat-1',t8))&&lineTo(w8,R2,'seat-1',t8,'gamm
 var w6=node('new-run.js',['--draft','draft.md','--no-brief','--stage','sparring','--name','noname']).stdout.trim(), t6=typed('rerate anthropic: Can this be funded?');
 packet(w6,R1,'seat-1',['--rate','--session-model','unknown']); start(w6,R1,'seat-1','delta-1'); answer(w6,R1,'seat-1','RATING: 6/10\nThin.\n');
 check(lineTo(w6,R2,'seat-1',t6,'epsilon-2').contract==='rating'&&lineTo(w6,R2,'seat-1',t6,'epsilon-2').contract==='rating'&&lib.readSeats(w6).seats[0].model==='epsilon-2','a seat with no recorded name: the company the result called it by still names it after the session moved; got '+JSON.stringify(logOf(w6).filter(function(e){ return e.event==='session.model'; })));
+
+// 13. The session's model now, in the three places that spoke of the model the run started on (the outside rating of
+// bf4590b): the forming line, which is printed before the round's first packet and is told the model as packet.js is
+// (--session-model); the Models line; and the log, which holds the change also when no seat follows the session.
+function formingNow(run,round,to,f,now){ return node('announce.js',['--run',run,'--round',round,'--kind','seat','--to',to,'--args',f,'--prompt',path.join(tmp,'ask.txt')].concat(now?['--session-model',now]:[])).stdout.trim().split('\n'); }
+// The new model's name, typed before any packet of the round: the forming line and the packet agree, in sparring and in battle.
+[['02-sparring','rate',', rate'],[R2,'rerate',', rerate']].forEach(function(c){
+  var w=changed('gamma-5-6').run, t=typed(c[1]+' gamma: Can this be funded?'), seatsBefore=read(path.join(w,'seats.json')), linesBefore=logOf(w).length;
+  var said=formingNow(w,c[0],'seat-1',t,'gamma-5-6');
+  check(said.length===1&&said[0].indexOf('(seat-1 gamma)')>0&&said[0].slice(-c[2].length)===c[2],c[0]+', the new model\'s name before the first packet: the forming line names the seat by the model the session runs on now and says the rating, got '+said.join(' || '));
+  check(read(path.join(w,'seats.json'))===seatsBefore&&logOf(w).length===linesBefore+1&&logOf(w).pop().event==='round.announced','the forming line writes its own log line and nothing else: the record and the session.model line are the packet\'s to write');
+  check(lineTo(w,c[0],'seat-1',t,'gamma-5-6').contract==='rating',c[0]+': the packet asks for the rating the forming line said');
+  // The name the last result showed still asks, and a word that names no seat asks nothing, on the line as in the packet.
+  var w2=changed('gamma-5-6').run, old=formingNow(w2,c[0],'seat-1',typed(c[1]+' alpha: Can this be funded?'),'gamma-5-6'), none=formingNow(w2,c[0],'seat-1',typed(c[1]+' delta: Can this be funded?'),'gamma-5-6');
+  check(old[0].slice(-c[2].length)===c[2]&&old.length===1,c[0]+', the name the last result showed: it still asks on the forming line, got '+old.join(' || '));
+  check(!/, re?rate$/.test(none[0])&&(c[1]==='rate'?none[1]===lib.RATE_AS_TEXT_LINE:none.length===1),c[0]+', a word that names no seat: no rating on the forming line, as in the packet, got '+none.join(' || '));
+  // The same model in another spelling, the host that cannot tell, and the flag left out: the names stand as recorded.
+  var w3=changed('gamma-5-6').run, t3=typed(c[1]+' alpha: Can this be funded?');
+  ['Alpha 5.6 (1M context)','unknown',null].forEach(function(now){ var l=formingNow(w3,c[0],'seat-1',t3,now); check(l[0].indexOf('(seat-1 alpha)')>0&&l[0].slice(-c[2].length)===c[2],c[0]+', --session-model '+now+': the seat keeps the recorded name on the forming line, got '+l[0]); });
+});
+// A seat named at its start and an outside seat do not move with the session on the forming line either.
+var w9=changed('gamma-5-6').run, l9=node('announce.js',['--run',w9,'--round',R2,'--kind','plain','--to','seat-1,seat-2,seat-3','--session-model','gamma-5-6']).stdout.trim();
+check(l9.indexOf('(seat-1 gamma, seat-2 beta, seat-3 zeta)')>0,'the forming line after a change: the seat on the session is renamed, the named seat and the outside seat are not, got '+l9);
+// Every forming-line command in the skills passes the session's model.
+fs.readdirSync(path.join(plugin,'skills')).forEach(function(k){ read(path.join(plugin,'skills',k,'SKILL.md')).split('\n').forEach(function(l){ if(/announce\.js --run/.test(l))check(/announce\.js --run [^`\n]*--session-model "<the model this session runs on now>"/.test(l),'skills/'+k+': a forming-line command that does not pass --session-model: '+l.slice(0,160)); }); });
+
+// The Models line and the state name the model the session is on now.
+function sessionOf(run){ return lib.sessionModelOf(logOf(run)); }
+var y1=newRun(); packet(y1,R1,'seat-1',['--rate']); packet(y1,R1,'seat-2',['--rate']); answer(y1,R1,'seat-1','RATING: 6/10\nThin.\n'); answer(y1,R1,'seat-2','RATING: 8/10\nThe ask lands.\n');
+check(sessionOf(y1)==='alpha'&&modelsOf(short(y1)).indexOf('Not on this session\'s model (alpha): seat-2 on beta.')===0,'the ground: a session that never changed is the one the run started on');
+packet(y1,R2,'seat-1',['--session-model','delta']); packet(y1,R2,'seat-2',['--session-model','delta']);
+check(sessionOf(y1)==='delta'&&modelsOf(short(y1)).indexOf('Not on this session\'s model (delta): seat-2 on beta.')===0&&modelsOf(short(y1)).indexOf('(alpha)')<0,'a changed session: the Models line names the model the session is on now, got '+modelsOf(short(y1)));
+check(JSON.parse(node('render-state.js',['--run',y1]).stdout).session_model==='delta','a changed session: the state\'s session_model is the newest');
+// Changed to the second reader's own model: no reader is off the session's model, and the crew line says they are one.
+packet(y1,'03-battle','seat-1',['--session-model','beta']); packet(y1,'03-battle','seat-2',['--session-model','beta']);
+check(sessionOf(y1)==='beta'&&!/Not on this session's model/.test(modelsOf(short(y1)))&&short(y1).indexOf('seat-1 and seat-2 are the same model, read twice.')>0,'a session changed to the second reader\'s model: the Models line names no reader as off it, got '+modelsOf(short(y1)));
+// Changed back: the newest stands, not the first and not the one before.
+packet(y1,'04-battle','seat-1',['--session-model','alpha']); packet(y1,'04-battle','seat-2',['--session-model','alpha']);
+check(sessionOf(y1)==='alpha'&&modelsOf(short(y1)).indexOf('Not on this session\'s model (alpha): seat-2 on beta.')===0,'a session changed back: the newest model stands, got '+modelsOf(short(y1)));
+check(logOf(y1).filter(function(e){ return e.event==='session.model'; }).length===3,'three changes, three session.model lines: the second packet of a round logs none');
+
+// Both readers named at their start: no seat follows the session, and the log still holds its change, once.
+var y2=node('new-run.js',['--draft','draft.md','--no-brief','--stage','sparring','--name','run'+(++n),'--session-model','alpha','--model','epsilon','--model-2','beta']).stdout.trim();
+packet(y2,R1,'seat-1',['--rate']); packet(y2,R1,'seat-2',['--rate']);
+check(logOf(y2).filter(function(e){ return e.event==='session.model'; }).length===0,'both readers named, the session unchanged: no session.model line');
+['Alpha','unknown'].forEach(function(now){ packet(y2,R2,'seat-1',['--session-model',now]); });
+check(logOf(y2).filter(function(e){ return e.event==='session.model'; }).length===0&&sessionOf(y2)==='alpha','both readers named: the same model in another spelling, and a host that cannot tell, are no change');
+var seats2=read(path.join(y2,'seats.json')); packet(y2,R2,'seat-1',['--session-model','delta']); packet(y2,R2,'seat-2',['--session-model','delta']);
+var lines2=logOf(y2).filter(function(e){ return e.event==='session.model'; });
+check(lines2.length===1&&lines2[0].to==='delta'&&lines2[0].round===R2&&JSON.stringify(lines2[0].from)==='{}'&&read(path.join(y2,'seats.json'))===seats2,'both readers named, the session changed: one session.model line with no seat moved, and the record untouched; got '+JSON.stringify(lines2));
+check(sessionOf(y2)==='delta'&&(lib.modelsLine(lib.readSeats(y2).seats,logOf(y2),y2)||'').indexOf('Not on this session\'s model (delta): seat-1 on epsilon, seat-2 on beta.')===0,'both readers named, the session changed: the Models line names the model the session is on now, got '+lib.modelsLine(lib.readSeats(y2).seats,logOf(y2),y2));
+// A run that recorded no session model logs no change of one, as before.
+var y3=node('new-run.js',['--draft','draft.md','--no-brief','--stage','sparring','--name','run'+(++n),'--model','epsilon','--model-2','beta']).stdout.trim(); packet(y3,R1,'seat-1',['--rate','--session-model','delta']);
+check(sessionOf(y3)===null&&logOf(y3).filter(function(e){ return e.event==='session.model'; }).length===0,'a run that recorded no session model: nothing is logged as a change of it');
+// lib.sessionModelOf by itself: the newest line that names a model; a line that names none changes nothing.
+check(lib.sessionModelOf([])===null&&lib.sessionModelOf([{event:'run.created',session_model:'a'},{event:'session.model',to:'b'},{event:'session.model',to:''},{event:'session.model'},{event:'run.created',session_model:'z'}])==='b'&&lib.sessionModelOf([{event:'session.model',to:'c'}])==='c','lib.sessionModelOf: run.created, then the newest session.model line that names a model');
+var saidOf=typeof lib.sessionSaid==='function'?lib.sessionSaid:function(){ return undefined; }; // a lib without it fails here by name
+check(saidOf(' delta ')==='delta'&&saidOf('Unknown')===null&&saidOf(lib.MODEL_UNREPORTED)===null&&saidOf(true)===null&&saidOf(undefined)===null,'lib.sessionSaid: the model the host names, null for unknown or nothing');
 
 fs.rmSync(tmp,{recursive:true,force:true});
 failures.forEach(function(f){ console.log('FAIL '+f); });
