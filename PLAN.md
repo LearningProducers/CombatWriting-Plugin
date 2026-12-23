@@ -500,7 +500,7 @@ What is built.
 - A session that failed shows the reason the host printed. A signed-out login is told by the host on its plain output alone, and read as "exit 1" and nothing more.
 - `tests/live_proofs_check.js`, in CI, runs the five and the runner on a stand-in host, which runs the real hooks and no model. The earlier proofs fail 25 of its 39 checks.
 
-Measured on Claude Code 2.1.354, with an empty settings folder and a scripted server on this machine in place of the model: the five pass, and a signed-out login ends each on one line. That is no record. The record is the founder's run on a signed-in Claude Code 2.1.357, 2026-12-23: the five passed, on hook files that hash to `5cac4eb52489`, and its line is `tests/live-proofs.json`.
+Measured on Claude Code 2.1.354, with an empty settings folder and a scripted server on this machine in place of the model: the five pass, and a signed-out login ends each on one line. That is no record. The record is the founder's run on a signed-in Claude Code 2.1.357, 2026-12-23: the five passed, on hook files that hash to `9cb3acd4be48`, and its line is `tests/live-proofs.json`.
 
 Named limit: a sign-in that has expired may still read as signed in to `claude auth status`. Each proof then ends on its own line that says so.
 
@@ -703,7 +703,7 @@ The option word after a change of model. After the person changed the session's 
 
 A rewrite has room. A rewrite was asked "in full" under "Under 500 words". A full rewrite of an 850-word draft failed its first check, was cut inside its fence on the second, and the scoreboard said "no rewrite", after two paid reads. When a rewrite is asked, `packet.js` now counts what it needs: the draft's words plus 150, for the rationale, the two fence lines, a rating line and the labels, and 100 more in a round that shares. The cap is the smallest number whose sent-back target, 80% of it, still holds that, and never under the round's own cap: 1250 for 850 words, with a target of 1000. A draft of 250 words or fewer, 230 in a round that shares, keeps the round's own cap, and a round that asks for no rewrite is as it was: 47 of 54 packets built on both commits are the same byte for byte, and the other 7 differ in the cap's number alone. The cut rule is untouched. The sentences that stated fixed caps carry one clause each: the method page in both copies, the seat agent, the rules and battle skills and, in a commit of its own after the two windows were joined, the add-on's README. Not changed: CLAUDE.md states the fixed caps still; and the add-on's own reply budget, 2,800 tokens, can stop an outside seat's rewrite of a draft over about 1,230 words before the cap does, which the record marks "stopped at N tokens". `tests/rewrite_check.js` holds it: 19 of its checks are red on the commit before.
 
-Status: built on 2026-12-23, on the release branch, not pushed.
+Status: built on 2026-12-23, in draft pull request 299.
 
 ## Part 199 — what the packet and the board say about the text (cw 0.9.50, combat-writing-crew 0.5.38)
 
@@ -715,6 +715,6 @@ A rating nobody asked for. In a round that asked for no rating, an answer that o
 
 The final reads run apart. `final s/n` in one final round and `final flags` in another, both sound on the same draft, left the Next line at the final reads. `lib.finalsStand` now counts a seat's read where it is sound, read the newest draft, and that draft has not changed since, whichever final round holds it. One read from each of two seats is still no seat with both. `tests/next_step_check.js` holds it: 12 of its checks are red on `529d134`.
 
-Not run in this part: the live proofs on the changed `lib.js`; the recorded pass is of the files before.
+Not run in this part: the live proofs on the changed `lib.js`. The five passed later on the files as they stand (2026-12-23, `tests/live-proofs.json`).
 
-Status: built on 2026-12-23, on the release branch, not pushed.
+Status: built on 2026-12-23, in draft pull request 299.
