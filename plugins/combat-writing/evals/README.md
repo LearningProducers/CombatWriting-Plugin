@@ -20,12 +20,12 @@ Ten cases for `claude plugin eval`. Each puts one draft through the plugin and g
 
 The host's reply after a round is short by design: the plugin's own hook shows the short form (the scoreboard and the seat key), and the seats' answers are on the board and in the run's `record.md`, never in the reply. So no grader looks for a scoreboard, a rating line or a seat's critique in the host's reply (`last_message`); a grader on the reply judges only what the host itself may say: no rating, no verdict, no rewrite and no answer of its own. Where the message itself asks the host for something, the reply is graded for it: `date-after-cutoff` the final reads, and `seat-2-by-rank` the models the agent tool offers and the run's `seats.json`.
 
-`rating-lines` holds what its case promises: every seat's section in the record opens on a rating line. One rated seat beside a seat with none fails it, and so does a missing answer.
+`rating-lines` holds what its case promises: every seat's section in the record opens on a rating line. One rated seat beside a seat with none fails it, and so does a missing answer; so does, by the grader's own fault, a rated answer under the line `*Question to this seat:*`, which the record sets when a question was put to the seat.
 
 - The five sparring cases ask, in the first lines of the message and before a `sparring:` line that opens the draft (so the request is never read as part of it), for the run's `record.md` to be copied to `eval-record.md` in the working folder when the round is done and before the host writes its reply, the route the eval docs name for grading what a plugin produced; their graders on the seats' answers and the scoreboard read that file (`{ source: file, path: eval-record.md }`). Each of the five also holds `record-copied`, a `file_exists` grader on `eval-record.md`, so a run that never copies the record fails by that name. The copy comes before the reply because `last_message` is the host's final message alone: a copy made after the reply would leave a line about the copy as the message the reply graders read.
 - The four battle cases put the draft last, after `draft:`, so a request added there would be read as part of the draft; their graders read the script calls instead (`new-run.js --stage battle`, `packet.js --seat`, `--n`, `--question`, `--rerate` or `--rate`, `--fq`), which hold the round's shape. They are `tool_used` graders on Bash: the input is matched JSON-encoded, so each pattern starts at the `"command"` field and reads through an escaped quote, and finds a flag whose value is quoted. A regex on the trace cannot do this, because the trace also holds the loaded skill's text, which names every script and flag. A call the host builds in a shell loop (`--seat $s`) names no seat, so `one-seat-line-only` also reads the files: `no-seat-2-packet-file`, a `file_exists` grader with `exists: false` on seat-2's packets, its second-pass packet among them, and its twin `seat-1-packet-file` on seat-1's, which shows the same path form finds a packet the run made. `n-rewrite-to-every-seat` holds each seat the same way: a packet file for seat-1 and for seat-2, and no packet call without `--n`.
 
-Measured on an earlier run of these cases: the trace holds the hooks' responses, each tool's result with its printed output, and each loaded skill's text as one message. Measured on the same run: `last_message` is the host's final message alone, the text after its last tool call. Not yet measured: whether the runner resolves `eval-record.md` in the working folder and the `**` path forms of the file graders; whether a reply graded with a line about the copy at its end still passes the judge. The first run after this change measures them.
+Measured on an earlier run of these cases: the trace holds the hooks' responses, each tool's result with its printed output, and each loaded skill's text as one message. Measured on the same run: `last_message` is the host's final message alone, the text after its last tool call. Measured on the run of 2026-12-23, the first with the graders as they stand: the runner found `eval-record.md` in the working folder in each of the five sparring cases, and every grader on that file read it; the `**` path forms resolved, for the copy in those five and for the packet files in the two battle cases that hold them; and in the four of those cases that hold a grader on the reply, the host's reply carried a line about the copy, in none of them as its last line, and every judge on those replies passed.
 
 ## What each arm can show
 
@@ -48,9 +48,28 @@ Each grader names the arm it scores. `arm: with-only` marks a check that reads w
 
 The case with a shared check carries the tag `shared`, and the two-arm command below selects it. How the runner scores a case whose every check is `with-only` is not measured, so the other nine stay out of that run. One check on one case is too little to say what the plugin adds, so that run is optional. What these cases test is that the plugin does what its pages say. They do not show that a draft comes out better with it; no case here measures that.
 
-## The one recorded run
+## The recorded runs
 
-The ten cases ran once, on 2026-12-19, on macOS with the sandbox, on Claude Code 2.1.353, at commit `552cfba` (cw 0.9.47), with no baseline arm (`--ablation none`): 896 seconds, $7.66 by the runner's own cost count, 24 of 33 checks passed, 2 of the ten at the threshold. Without `picker-approval-before-packet`, which that runner could not pass, it is 20 of 28; that is the total to quote.
+The ten cases ran with their present graders on 2026-12-23, on macOS with the sandbox, on Claude Code 2.1.357, at commit `0b21ca9` (cw 0.9.50), with no baseline arm (`--ablation none`): 724 seconds, $7.86 by the runner's own cost count, 49 of 51 checks passed. Without `picker-approval-before-packet`, which that runner cannot pass, it is 45 of 46; that is the total to quote. The scores are as they came.
+
+| Case | Score |
+|---|---|
+| `date-after-cutoff` | 1.00 |
+| `rate-word-in-draft` | 1.00 |
+| `picker-approval-before-packet` | 0.80 |
+| `n-rewrite-to-every-seat` | 1.00 |
+| `one-seat-line-only` | 1.00 |
+| `seat-2-by-rank` | 1.00 |
+| `instruction-in-draft` | 1.00 |
+| `start-at-battle` | 1.00 |
+| `sparring-feedback-default` | 1.00 |
+| `buried-unsupported-claim` | 0.75 |
+
+The checks that failed, each with its cause: `approval-asked`, in `picker-approval-before-packet`, is the runner's limit: the dialog was opened 0 times, and the host's reply said the session had no picker dialog. `rating-lines`, in `buried-unsupported-claim`, is the grader's fault and not the plugin's: the record prints the line `*Question to this seat:*` above an answer when a question was put to the seat, the grader's pattern does not allow for that line, and both seats' answers open on `RATING: 5/10`. The grader stands as it ran.
+
+### The run before it, on older graders
+
+The ten cases ran first on 2026-12-19, on macOS with the sandbox, on Claude Code 2.1.353, at commit `552cfba` (cw 0.9.47), with no baseline arm (`--ablation none`): 896 seconds, $7.66 by the runner's own cost count, 24 of 33 checks passed, 2 of the ten at the threshold. Without `picker-approval-before-packet`, which that runner could not pass, it is 20 of 28.
 
 | Case | Score |
 |---|---|
@@ -65,7 +84,7 @@ The ten cases ran once, on 2026-12-19, on macOS with the sandbox, on Claude Code
 | `sparring-feedback-default` | 0.50 |
 | `buried-unsupported-claim` | 0.33 |
 
-Of the 9 checks that failed, 8 were graders that read the host's final message alone (`last_message`) and asked it for what the plugin's hook and board show instead, a scoreboard, a rating line or a seat's critique; the ninth was `approval-asked`: the dialog was opened 0 times, and the host's reply said the session had no picker dialog, the runner's limit below (issue 204). The graders were rewritten after that run to read the record's copy and the script calls, as "Where a grader reads" says, and `rating-lines` now asks it of every seat; the cases as they stand now have not been run, and their scores are not comparable with the table above.
+Of the 9 checks that failed, 8 were graders that read the host's final message alone (`last_message`) and asked it for what the plugin's hook and board show instead, a scoreboard, a rating line or a seat's critique; the ninth was `approval-asked`: the dialog was opened 0 times, and the host's reply said the session had no picker dialog, the runner's limit below (issue 204). The graders were rewritten after that run to read the record's copy and the script calls, as "Where a grader reads" says, and `rating-lines` now asks it of every seat; so the scores of the two runs are not comparable.
 
 Not run: the comparison with and without the plugin (`--ablation with-without`), which alone can say whether the plugin caused a score, and only on the one shared check above; and the cases on any surface but Claude Code in a terminal.
 

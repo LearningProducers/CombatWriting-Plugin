@@ -500,7 +500,7 @@ What is built.
 - A session that failed shows the reason the host printed. A signed-out login is told by the host on its plain output alone, and read as "exit 1" and nothing more.
 - `tests/live_proofs_check.js`, in CI, runs the five and the runner on a stand-in host, which runs the real hooks and no model. The earlier proofs fail 25 of its 39 checks.
 
-Measured on Claude Code 2.1.354, with an empty settings folder and a scripted server on this machine in place of the model: the five pass, and a signed-out login ends each on one line. That is no record: `tests/live-proofs.json` waits for the run on a signed-in Claude Code.
+Measured on Claude Code 2.1.354, with an empty settings folder and a scripted server on this machine in place of the model: the five pass, and a signed-out login ends each on one line. That is no record. The record is the founder's run on a signed-in Claude Code 2.1.357, 2026-12-23: the five passed, on hook files that hash to `5cac4eb52489`, and its line is `tests/live-proofs.json`.
 
 Named limit: a sign-in that has expired may still read as signed in to `claude auth status`. Each proof then ends on its own line that says so.
 
@@ -561,7 +561,7 @@ What is left: KL-command in `docs/known-limits.md`.
 
 `tests/show_result_check.js`, `hook_command_check.js`, `help_check.js`, `eval_graders_check.js`, `live_proofs_check.js` and `fallback_check.js` hold it.
 
-Not run: a live session, so the live proofs' record is of the hook before this part.
+Not run in this part: a live session. The five live proofs passed later on the hook as it stands (2026-12-23, `tests/live-proofs.json`).
 
 Status: built on 2026-12-22, in draft pull request 299.
 
@@ -573,7 +573,7 @@ What was wrong. Two seats could read two drafts in one round while the record na
 
 What is built. `packet.js` holds every round to its first packet's draft and refuses `--cold` with `--question`; the earlier answer in a seat is named by the model that gave it, and a rating is stated only to the model the host says reads now, when that model gave it (`lib.writerOf`, `readerNow`, `sameWriter`; `--session-model` on every packet). As first built, the run knew a new model only from the start before, so in the first round after the person changed the session's model the new one was called by the old name and handed its number; a live pair of rounds showed it on 2026-12-23. On a change `packet.js` records the new model on the seats that follow the session, as a fallback is recorded, with a `session.model` line in the log. When the host says `unknown`, the packet names no model as its reader and hands over no number; with the flag left out after a first round, `packet.js` refuses and says what to pass. The question and the prompt shown come from the packet an answer was written to (`lib.askedOf`, `roundLine`). `check-answer.js` logs `answer_mtime` and `unchanged`, and `lib.answerCheckedAt` binds an answer to its own start by them. `rerate <short name>:` reads as `rerate seat-2:`, and the Next line shows the word first. The crew line is one function and says when two seats are one model, read twice. A final round that asked one read names and counts that read. `render-record.js --print` repeats the last short form whole.
 
-Decided. An answer the log cannot tie to a start is nobody's: no earlier number is shown beside it. After a start on a model that is not the seat's recorded one, the next start can be on either, so the packet states no earlier number and hands no answer to hold. The cost: a seat named at its start that stays on the other model loses its own number too; a seat on the session keeps it, since the host says the session's model. Both seats stay when they are one model.
+Decided. An answer the log cannot tie to a start is nobody's: no earlier number is shown beside it. After a seat named at its start started on a model that is not its recorded one, the next start can be on either, so the packet states no earlier number and hands no answer to hold. The cost: a seat named at its start that stays on the other model loses its own number too; a seat on the session keeps it, since the host says the session's model. Both seats stay when they are one model.
 
 What is left. A restart whose host skips a write of identical words reads as one that wrote nothing. A log from before `unchanged` cannot tell two starts with the same words, and keeps the first. The first check after an update reads the older line's own time, so a restart that wrote nothing gets no credit there either. A prompt corrected for one seat alone before any answer is named on that seat, not stopped. `docs/known-limits.md` names the first two (KL-writer) and `rerate` at the end of a prompt (KL-rerate).
 
@@ -595,7 +595,7 @@ Measured on Claude Code 2.1.355: a session with `claude -p` declares the form di
 
 `tests/send_question_check.js` and `tests/crew_state_check.js` hold it.
 
-Not run: the dialog on a real screen, over Remote Control or on a phone; a real provider.
+Not run in this part: the dialog on a real screen, over Remote Control or on a phone; a real provider. Later, on a real screen with a real key, the question came; left with no answer it closed after two minutes and nothing was sent; and on a later run two models of one outside company answered. Remote Control and a phone are still not run.
 
 What is left. KL-question: the add-on cannot tell that nobody sees its question, so each round of a session left alone can wait two minutes.
 
@@ -659,7 +659,7 @@ The cards. While the final round is the run's last, each card shows that reader'
 
 The Next line gives at most three choices in plain words, the one that fits the moment first, then `/cw:help all`. The moments (`lib.nextMoment`): a changed draft after a round; the final reads once a changed draft was read; shipped once both final reads stand on it, and the changed draft still first when a reader's red-flag read found one (step 14 asks for the adjustments before the piece goes out); a read once a draft was added that no round read; the result once the newest draft has shipped. The board's foot shows the same three in the same order, and debate after them. What left the line, and stands in the guide that `/cw:help all` prints: `n:`, `sn:`, `sfq:`, `seat-2:`, `rerate`, debate, and the note that a one-seat crew has nothing to share. The Next line no longer shows `rerate`; the guide does. The separate line "When it is out" left the result; shipped is now a choice on the Next line.
 
-A card's headline passes over a line that is only a heading and never stops inside a quotation, at a short form ("Ms. Rivera") or where the sentence goes on in lower case; the board's Next items are plain text; the README says how a changed draft is rated again. `tests/headline_check.js` holds the headline.
+A card's headline passes over a line that is only a heading. It is cut where a sentence ends, and passes over a quotation, the short forms the code lists ("Ms. Rivera") and a stop the sentence goes on after in lower case. A short form not on the list still stops it, "Messrs." and "ca." for two; the board's Next items are plain text; the README says how a changed draft is rated again. `tests/headline_check.js` holds the headline.
 
 The checker's line. An answer that fails its check says what comes next: "the answer ran too long, so this reader is being asked again for a shorter one". The reason, with its target, stands in the JSON line under it, where the retry takes it, and in the log. RULINGS.md, "The packet and the run", carries the dated bracket.
 
@@ -685,7 +685,7 @@ Measured on Claude Code 2.1.355, no outside company called. With a scripted mode
 
 The choice first named its companies and then its scope. On a real screen, Claude Code 2.1.357 showed 47 characters of it and three dots, and the scope was lost. It is 41 characters now, whatever the companies, and the question above it names them.
 
-Not run: this shorter choice, read by a person on a real screen. `docs/release-runbook.md`, section 3, has the step.
+Not run in this part: this shorter choice, read by a person on a real screen. It was read later, on `0b21ca9`, and no cut was seen. `docs/release-runbook.md`, section 3, has the step.
 
 `tests/send_question_check.js` holds it, with the 47.
 
