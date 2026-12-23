@@ -38,7 +38,8 @@
 //   - The session's own model is the newest the log holds: after the person changed it, --to that names the model the
 //     run started on is a named model, started by its name, and --to that names the model the session is on now, or
 //     --to session, starts the seat with no model passed; through the log line, the record, the start hook, the packet
-//     built again and the Models line. Generated cases, at the end of this file.
+//     built again and the Models line. The host says the model it runs on now at the fallback too (--session-model),
+//     which stands over the log; with unknown, only the word session is the session. Generated cases, at the end of this file.
 //   - A fallback takes over one read: when a seat has two reads in a round (the two final reads, an answer and its
 //     second pass), the line names the read whose start failed (--read, or found from the measured starts), and the
 //     other read keeps the model that wrote it in lib.seatAt, on the checker's line, in the record and on the board's
@@ -177,7 +178,7 @@ function refused(name,args,re){
 }
 refused('a seat the run does not hold',['--seat','seat-9','--to','session','--reason','x'],/no seat-9 in this run \(it seats seat-1, seat-2, seat-3\)/);
 refused('an outside seat',['--seat','seat-3','--to','session','--reason','x'],/seat-3 is an outside seat: the add-on starts it, and an outside seat that fails is shown as missing; only a fresh reader falls back/);
-refused('no --to',['--seat','seat-2','--reason','x'],/usage: seat-fallback\.js --run <run folder> --seat <seat-1\|seat-2> --to session\|"<model name>" --reason "<one line>" \[--round <nn-kind> \[--read sn\|redflag\|answer\|crew\|both\]\]/);
+refused('no --to',['--seat','seat-2','--reason','x'],/usage: seat-fallback\.js --run <run folder> --seat <seat-1\|seat-2> --to session\|"<model name>" --reason "<one line>" \[--round <nn-kind> \[--read sn\|redflag\|answer\|crew\|both\]\] \[--session-model "<the session's model now>"\]/);
 refused('no --reason',['--seat','seat-2','--to','session'],/usage: seat-fallback\.js/);
 refused('no --seat',['--to','session','--reason','x'],/usage: seat-fallback\.js/);
 refused('an unquoted model name',['--seat','seat-2','--to','Test','Model','C','--reason','x'],/a word outside the flags: Model C; quote a model name or a reason of more than one word/);
@@ -299,11 +300,11 @@ if(have){
 }
 ['battle','sparring'].forEach(function(s){
   var skill=read(path.join(plugin,'skills',s,'SKILL.md'));
-  check(/A start your agent tool refuses or does not offer \(the model is not offered, a usage limit is hit\) falls to the next most capable model it offers, else to this session's own: run `node \$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <run folder> --seat <seat> --to "<that model>" --reason "<one line, in plain words>" --round <round>` \(`--to session` for this session's own model\) before you start the seat again/.test(skill),s+': the fallback sentence and the command');
+  check(/A start your agent tool refuses or does not offer \(the model is not offered, a usage limit is hit\) falls to the next most capable model it offers, else to this session's own: run `node \$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <run folder> --seat <seat> --to "<that model>" --reason "<one line, in plain words>" --round <round> --session-model "<the model this session runs on now>"` \(`--to session` for this session's own model\) before you start the seat again/.test(skill),s+': the fallback sentence and the command');
   check(/The plugin's hook holds each start to the seat's record/.test(skill),s+': the hook holds each start');
 });
 var rules=read(path.join(plugin,'skills','combat-writing','SKILL.md'));
-check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> --seat seat-1\\\|seat-2 --to session\\\|"<model>" --reason "<one line>" \[--round <nn-kind> \[--read sn\\\|redflag\\\|answer\\\|crew\\\|both\]\]` \| Records that a fresh reader's start fell to another model\./.test(rules)&&/pass `--read` for the one whose start failed, and build that packet alone again/.test(rules)&&/when both had started it records nothing and asks which reader was lost: answer with that read, or with `--read both` when both were\./.test(rules),'rules skill: the seat-fallback.js row, with --read');
+check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> --seat seat-1\\\|seat-2 --to session\\\|"<model>" --reason "<one line>" \[--round <nn-kind> \[--read sn\\\|redflag\\\|answer\\\|crew\\\|both\]\] --session-model "<the model this session runs on now>"` \| Records that a fresh reader's start fell to another model\./.test(rules)&&/pass `--read` for the one whose start failed, and build that packet alone again/.test(rules)&&/when both had started it records nothing and asks which reader was lost: answer with that read, or with `--read both` when both were\./.test(rules),'rules skill: the seat-fallback.js row, with --read');
 
 // A FALLBACK TAKES OVER ONE READ (the outside rating of bf4590b: a fallback recorded for one of a seat's two final reads
 // put the new model's name over the other). Generated cases over a seat's two reads of one round, the two final reads and
@@ -457,6 +458,21 @@ check(/\| `\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/seat-fallback\.js --run <folder> -
       var ml=lib.modelsLine(seatsOf(run),logOf(run),run)||'', off=!toSession?'seat-2 on '+model:null;
       check(ml.indexOf(' fell back from beta to '+model+' at ')>0&&(off?ml.indexOf('Not on this session\'s model ('+now+'): ')===0&&ml.indexOf(off)>0:ml.indexOf('seat-2 on ')<0),name+'the Models line names the session\'s model now and '+(off||'seat-2 on no other model')+', got '+ml);
     });
+  });
+  // The host says the model it runs on now at the fallback too (--session-model): the log learns it only when a packet is
+  // built, and the person can change it after the round's packets are. Generated: what the log holds (the model the run
+  // started on, or a change), what the host says at the fallback (nothing, the other model, unknown) and what --to names.
+  // What the host says stands over the log; with unknown no name is the session's, and only the word session is.
+  [{log:'alpha',says:[undefined,'delta','unknown']},{log:'delta',says:[undefined,'alpha','unknown']}].forEach(function(L){
+    L.says.forEach(function(say){ ['alpha','delta','session','gamma'].forEach(function(to){
+      var name='[the log holds '+L.log+', the host says '+(say===undefined?'nothing':say)+' at the fallback; --to '+to+'] ';
+      var run=newRun('said'+(++g),['--session-model','alpha','--model-2','beta']); build(run,'01-sparring','alpha'); var round='01-sparring'; if(L.log!=='alpha'){ round='02-battle'; build(run,round,L.log); }
+      var session=say===undefined?L.log:say==='unknown'?null:say, toSession=to==='session'||to===session, model=toSession?session:to;
+      var f=fb(run,['--seat','seat-2','--to',to,'--round',round,'--reason','beta is not offered'].concat(say===undefined?[]:['--session-model',say])), e=fallbacks(run).pop()||{}, rec=seatsOf(run)[1];
+      check(f.status===0&&e.to===model&&e.start===(toSession?'session':'named'),name+'the log line: to '+model+', start '+(toSession?'session':'named')+'; got exit '+f.status+' '+f.stderr+JSON.stringify(e));
+      check(f.stdout.indexOf(', then start it '+(toSession?'with no model choice':'with '+model+' as the agent tool\'s model choice')+'.')>0,name+'the printed line says how to start, got '+f.stdout);
+      check(rec.start===(toSession?'session':'named')&&rec.model===(model||lib.MODEL_UNREPORTED),name+'the record: '+(model||'no model reported')+', '+(toSession?'session':'named')+'; got '+JSON.stringify([rec.model,rec.start]));
+    }); });
   });
 })();
 

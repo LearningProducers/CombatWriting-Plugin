@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 // seat-fallback.js: a fresh reader's start fell to another model, and the run says when.
 //
-//   node seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind> [--read sn|redflag|answer|crew|both]]
+//   node seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind> [--read sn|redflag|answer|crew|both]] [--session-model "<the session's model now>"]
 //
 // A fresh reader starts as its seat record says (start: session, no model passed; start: named,
 // the record's model passed). When the host's agent tool refuses that start or does not offer
@@ -31,8 +31,11 @@
 // read and speaks for both. `both` is an answer the host gives, never what the script takes when nothing is said.
 //
 // --to that names the session's own model is --to session (no model is passed for it). The session's own model is the
-// newest the log holds (lib.sessionModelOf): after the person changed it, the model the run started on is a named model
-// like any other, started by its name. Refused,
+// one the host says it runs on now (--session-model, as packet.js takes it), else the newest the log holds
+// (lib.sessionModelOf): after the person changed it, the model the run started on is a named model like any other,
+// started by its name. The log learns the session's model when a packet is built, so the host says it here too: the
+// person can change it after the round's packets are built. With --session-model unknown the host cannot tell which
+// model it runs on, no name is taken as the session's, and only the word session starts the seat with no model passed. Refused,
 // with nothing written: a seat the run does not hold; an outside seat (a record with a provider:
 // the add-on starts it, and one that fails is shown as missing); a fallback to the model the
 // record already starts on (a seat on the session's own model has no model under it to fall
@@ -43,7 +46,7 @@
 var fs=require('fs'), path=require('path');
 var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
-var USAGE='usage: seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind> [--read sn|redflag|answer|crew|both]]';
+var USAGE='usage: seat-fallback.js --run <run folder> --seat <seat-1|seat-2> --to session|"<model name>" --reason "<one line>" [--round <nn-kind> [--read sn|redflag|answer|crew|both]] [--session-model "<the session\'s model now>"]';
 
 function given(v){ return v&&v!==true&&String(v).trim()?String(v).trim():null; }
 function sameModel(a,b){ return !!a&&!!b&&a.toLowerCase()===b.toLowerCase(); }
@@ -83,7 +86,8 @@ if(args.read!==undefined){
   if(going===2)lib.die('both of '+seatId+'\'s readers in '+round+' have started, and the log cannot say which one was lost; nothing is recorded. Say which: --read '+reads[0]+', --read '+reads[1]+', or --read both when both were lost');
   if(under.every(function(u){ return u.built; })&&going===1)read=under.filter(function(u){ return !u.started; })[0].read;
 }
-var sessionModel=lib.sessionModelOf(log);
+// The session's own model: as the host says it now, else the newest the log holds (above).
+var sessionModel=args['session-model']===undefined?lib.sessionModelOf(log):lib.sessionSaid(args['session-model']);
 var toSession=to.toLowerCase()==='session'||sameModel(to,sessionModel);
 var start=toSession?'session':'named';
 var from=seat.model||lib.MODEL_UNREPORTED;
