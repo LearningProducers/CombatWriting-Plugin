@@ -1704,16 +1704,28 @@ function latestAskedAnswer(runDir,seat,beforeRound){
 // binds the answer as it stands, as for an answer not yet written or not yet checked.
 // answerSha, when given, is the hash of the bytes the caller read (check-answer.js reads the answer once), so the
 // binding is of those bytes and the file is not read again.
-function boundPacketSha(runDir,round,answerFile,log,answerSha){
+// A binding is of an answer as it stood: its bytes, written at one instant. The same bytes written again are a new answer,
+// to the packet in force when they are checked, so a rebuild's binding ends at a check that read them at another instant
+// (answer.checked's answer_mtime against the rebuild's), and a rebuild that finds them at another instant binds anew.
+// writtenAt, when given, is the instant the bytes the caller read were written (check-answer.js, before its own line is
+// logged): only a rebuild that found them at that instant, or a check that read them at it, binds them, and null means the
+// packet as it stands. A line logged before the instant was is read by its time: a file last written by then stood.
+function boundPacketSha(runDir,round,answerFile,log,answerSha,writtenAt){
   var name=path.basename(answerFile), seatId=name.replace(/(\.sn|\.redflag|\.crew)?\.answer\.md$/,'');
   var rel='rounds/'+round+'/'+name, ap=path.join(runDir,rel);
   if(typeof answerSha!=='string')answerSha=fs.existsSync(ap)&&fs.statSync(ap).isFile()?sha256(fs.readFileSync(ap)):null;
   var bound=null, rebuilt=null;
+  function stoodAt(e,at){ return typeof e.answer_mtime==='number'?e.answer_mtime===at:Math.floor(at)<=Date.parse(e.ts); }
   (log||readLog(runDir)).forEach(function(e){
-    if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===rel&&typeof e.packet_sha256==='string'&&(typeof e.answer_sha256!=='string'||e.answer_sha256===answerSha))bound=e.packet_sha256;
-    if(!rebuilt&&answerSha&&e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.answer===rel&&e.answer_sha256===answerSha&&typeof e.answer_packet_sha256==='string')rebuilt=e.answer_packet_sha256;
+    if(e.event==='answer.checked'&&e.round===round&&e.seat===seatId&&e.file===rel&&typeof e.packet_sha256==='string'&&(typeof e.answer_sha256!=='string'||e.answer_sha256===answerSha)){
+      if(rebuilt&&typeof e.answer_mtime==='number'&&!stoodAt(rebuilt,e.answer_mtime))rebuilt=null;
+      bound=e;
+    }
+    if(answerSha&&e.event==='packet.built'&&e.round===round&&e.seat===seatId&&e.answer===rel&&e.answer_sha256===answerSha&&typeof e.answer_packet_sha256==='string'
+      &&(!rebuilt||typeof e.answer_mtime==='number'&&typeof rebuilt.answer_mtime==='number'&&e.answer_mtime!==rebuilt.answer_mtime))rebuilt=e;
   });
-  return rebuilt||bound;
+  if(typeof writtenAt==='number'){ if(rebuilt&&!stoodAt(rebuilt,writtenAt))rebuilt=null; if(bound&&!stoodAt(bound,writtenAt))bound=null; }
+  return rebuilt?rebuilt.answer_packet_sha256:bound?bound.packet_sha256:null;
 }
 // The packet.built log line for one answer file, if any: the line of the packet version the answer was written to
 // (boundPacketSha), else the round's latest line for that packet. A packet rebuilt after the answer (a rerate, a

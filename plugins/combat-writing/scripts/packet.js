@@ -451,7 +451,8 @@ var packetPath=path.join(roundDir,seat.id+(finalMode?'.'+finalMode:crewPass?'.cr
 // A packet rebuilt keeps the version it replaces beside it, named by the first 12 characters of its sha256:
 // an answer checked against that version is still held to what it was sent (lib.packetFor). An answer already
 // on disk when the packet is rebuilt was written to that version, checked or not: the log line binds it there,
-// by the answer's own hash, so a rewrite after the rebuild is a new answer and the binding no longer holds it.
+// by the answer's own hash and the instant it was written (answer_mtime), so a rewrite after the rebuild, in other words
+// or in the same, is a new answer and the binding no longer holds it (lib.boundPacketSha).
 var packetText=out.join('\n'), kept=null, answerBinding=null;
 if(fs.existsSync(packetPath)){
   var oldText=fs.readFileSync(packetPath);
@@ -460,7 +461,7 @@ if(fs.existsSync(packetPath)){
     if(!fs.existsSync(keptPath))fs.writeFileSync(keptPath,oldText,{flag:'wx'});
     kept=lib.loggedPath(runDir,keptPath);
     var answerThere=packetPath.replace(/\.packet\.md$/,'.answer.md');
-    if(fs.existsSync(answerThere)&&fs.statSync(answerThere).isFile())answerBinding={answer:lib.loggedPath(runDir,answerThere),answer_sha256:lib.sha256(fs.readFileSync(answerThere)),answer_packet_sha256:lib.sha256(oldText)};
+    if(fs.existsSync(answerThere)&&fs.statSync(answerThere).isFile())answerBinding={answer:lib.loggedPath(runDir,answerThere),answer_sha256:lib.sha256(fs.readFileSync(answerThere)),answer_packet_sha256:lib.sha256(oldText),answer_mtime:fs.statSync(answerThere).mtimeMs};
   }
 }
 fs.writeFileSync(packetPath,packetText);
@@ -480,7 +481,7 @@ lib.appendLog(runDir,{event:'packet.built',round:args.round,seat:seat.id,model:s
   // The fence mark of this build, beside the hash of the bytes it wrote: the flip check reads the mark here and never
   // from the packet's text, where a brief, a reader's page or a prompt can state another (lib.packetMarkOf).
   file:lib.loggedPath(runDir,packetPath),sha256:lib.sha256(Buffer.from(packetText,'utf8')),mark:mark,kept:kept,
-  answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,draft:draftName,draft_sha256:lib.sha256(fs.readFileSync(path.join(runDir,draftName))),draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
+  answer:answerBinding&&answerBinding.answer,answer_sha256:answerBinding&&answerBinding.answer_sha256,answer_packet_sha256:answerBinding&&answerBinding.answer_packet_sha256,answer_mtime:answerBinding&&answerBinding.answer_mtime,draft:draftName,draft_sha256:lib.sha256(fs.readFileSync(path.join(runDir,draftName))),draft_facts:facts,brief_included:!!brief,reader_included:!!reader,
   // The person's whole text for the round (Astra's rating of e447d34, finding 2): the second pass carries it whole;
   // the round line on the board and the record shows its first paragraph.
   task_text:(sfq||sn||nav||fq)?(sfq||sn||nav||fq).text:null,
