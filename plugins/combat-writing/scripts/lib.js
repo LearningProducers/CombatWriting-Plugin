@@ -490,15 +490,18 @@ function finalNote(runDir,round,seats,log){
   if(fs.existsSync(path.join(runDir,'brief.md')))parts.push('The final reads did not see your brief.');
   return parts.length?parts.join(' '):null;
 }
-// When both final reads of a seat stand on the newest draft: there, sound, and the file as they read it. The board's foot and
-// the Next line ask this one rule.
+// When both final reads of a seat stand on the newest draft: there, sound, and the file as they read it. The two may come
+// from two final rounds, the S/N read in one and the red-flag read in another, as the battle skill lets a person run them:
+// each is counted where it is sound, read the newest draft, and that draft has not changed since. Both must be one
+// seat's: one read from each of two seats is no seat with both. The board's foot and the Next line ask this one rule.
 function finalsStand(runDir,seats,log){
   log=log||readLog(runDir);
   var newest=latestDraft(runDir); if(!newest)return false;
-  return listRounds(runDir).filter(isFinalRound).some(function(r){ return seats.some(function(s){
-    var f=finalCell(runDir,s,r,log);
-    return [f.sn,f.redflag].every(function(x){ return !x.missing&&x.ok; })&&f.draft===newest&&!f.draft_changed;
-  }); });
+  var finals=listRounds(runDir).filter(isFinalRound);
+  return seats.some(function(s){
+    var cells=finals.map(function(r){ return finalCell(runDir,s,r,log); });
+    return ['sn','redflag'].every(function(c){ return cells.some(function(f){ return !f[c].missing&&f[c].ok&&f[c].draft===newest&&!f.draft_changed; }); });
+  });
 }
 // The newest canon holds the newest draft, byte for byte: that draft has shipped.
 function newestShipped(runDir){

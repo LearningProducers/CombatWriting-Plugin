@@ -10,7 +10,10 @@
 //     (lib.nextMoment): a changed draft after a round; the final reads once a changed draft was read; `shipped` once both
 //     stand on it; a read once a draft is added that no round read; `result:` once the newest draft has shipped. On the
 //     draft a run started with the change leads, the final reads done or not. A failed or missing final read, one read
-//     alone, or a draft changed since, never makes `shipped` lead.
+//     alone, or a draft changed since, never makes `shipped` lead. The two reads may be run apart, each in a final round
+//     of its own (`final s/n`, `final flags`): one seat's two sound reads of the newest draft, as it stands, are both
+//     final reads standing; one read from each of two seats, a read of an older draft, and a draft edited between the
+//     two are not.
 //   - WHAT LEFT THE LINE IS IN THE HELP: every command the line no longer names stands in the guide `/cw:help all` prints.
 //   - THE FINAL READS HAVE ONE PLAIN NAME EACH (lib.FINAL_NAMES), the same in the Next line.
 //   - A RATING BELONGS TO THE DRAFT THAT WAS READ: where an older draft's rating is a seat's latest, the result, the
@@ -131,6 +134,52 @@ check(lib.nextMoment(pair,lib.readSeats(pair).seats)==='ship','both seats hold b
 fs.copyFileSync(path.join(proj,'draft-b.md'),path.join(proj,'draft-c.md')); fs.appendFileSync(path.join(proj,'draft-c.md'),'The date is one.\n'); node('add-draft.js',['--run',pair,'--file','draft-c.md']);
 finals(pair,'03',SN,RF);
 check(lib.nextMoment(pair,lib.readSeats(pair).seats)==='ship','a flag on an older draft does not hold the newest one');
+// The two final reads run apart, each in a final round of its own, as `final s/n` and `final flags` let a person run them:
+// one seat's two sound reads of the newest draft, as it stands, are both final reads standing.
+var split=newRun('split',['--no-brief','--readers','2']);
+function moment(r){ return lib.nextMoment(r,lib.readSeats(r).seats); }
+round(split,'01','sparring',[],'The ask is weak.\n');
+check(node('add-draft.js',['--run',split,'--file','draft-b.md']).status===0,'add-draft to split: draft-b.md');
+round(split,'02','battle',['--fq','fq.md'],'Clearer.\n');
+finals(split,'03',SN,null);
+is(split,'final',FINAL,DRAFT,ASK,'the S/N read alone, in a final round of its own');
+node('packet.js',['--run',split,'--round','04-final','--seat','seat-2','--final','redflag']); fs.writeFileSync(path.join(split,'rounds','04-final','seat-2.redflag.answer.md'),RF);
+check(moment(split)==='final','one read from each of two seats, in two final rounds: neither seat has both; got '+moment(split));
+finals(split,'05',null,'No first line here.\n');
+check(moment(split)==='final','the seat\'s red-flag read in a later round failed its first line: it stands for nothing; got '+moment(split));
+finals(split,'06',null,RF);
+is(split,'ship',SHIP,DRAFT,ASK,'one seat\'s two reads, run in two final rounds, stand together');
+check(lib.runState(split).next_line===next(split)&&node('picker.js',['--run',split,'--off']).stdout.split('\n')[0]===next(split),'the state and picker.js --off carry the same line after the two rounds');
+node('picker.js',['--run',split,'--on']);
+finals(split,'07',null,'RED FLAGS FOUND: 1\n- Two dates for one visit.\n');
+is(split,'last',DRAFT,SHIP,ASK,'a red flag found by a later read alone leads with the change');
+finals(split,'08',null,RF);
+is(split,'ship',SHIP,DRAFT,ASK,'the red-flag read run again with none found');
+// The draft edited where it lies between the two reads: the S/N read was of other words.
+var apart=newRun('apart',['--no-brief']);
+round(apart,'01','sparring',[],'The ask is weak.\n');
+check(node('add-draft.js',['--run',apart,'--file','draft-b.md']).status===0,'add-draft to apart: draft-b.md');
+round(apart,'02','battle',['--fq','fq.md'],'Clearer.\n');
+finals(apart,'03',SN,null);
+fs.appendFileSync(path.join(apart,'draft-2.md'),'One more line.\n');
+finals(apart,'04',null,RF);
+check(moment(apart)==='final','the draft was edited between the two reads: they do not stand together; got '+moment(apart));
+finals(apart,'05',SN,null);
+is(apart,'ship',SHIP,DRAFT,ASK,'the S/N read run again on the draft as it stands');
+// A new draft between the two reads: the S/N read read an older draft.
+check(node('add-draft.js',['--run',apart,'--file','draft.md']).status===0,'add-draft to apart: draft.md');
+round(apart,'06','battle',['--fq','fq.md'],'As before.\n');
+finals(apart,'07',null,RF);
+check(moment(apart)==='final','the S/N read read an older draft: one read of the newest is one read alone; got '+moment(apart));
+finals(apart,'08',SN,null);
+is(apart,'ship',SHIP,DRAFT,ASK,'both reads of the newest draft, the red flags first and the S/N after');
+// On the draft the run started with, two reads run apart are the final reads done: the change still leads.
+var firstApart=newRun('first-apart',['--no-brief']);
+round(firstApart,'01','sparring',[],'The ask is weak.\n');
+finals(firstApart,'02',SN,null);
+is(firstApart,'revise',DRAFT,ASK,FINAL,'the first draft, one final read alone');
+finals(firstApart,'03',null,RF);
+is(firstApart,'last',DRAFT,SHIP,ASK,'the first draft, both final reads in two rounds');
 
 // 2. What left the line is in the guide, and no line is long or written in the rounds' code.
 var help=fs.readFileSync(path.join(scripts,'..','skills','help','SKILL.md'),'utf8'), guide=help.slice(help.indexOf('<!-- THE GUIDE BEGIN -->'),help.indexOf('<!-- THE GUIDE END -->'));
