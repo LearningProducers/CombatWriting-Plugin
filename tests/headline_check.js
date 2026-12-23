@@ -17,7 +17,10 @@
 //   - A RATING NOBODY ASKED FOR IS NO HEADLINE: in a round that asked for no rating, an answer that opens with a RATING line
 //     is framed by the sentence under it, on the board and in the state, as the card's full read already drops that line;
 //     an answer that is that line alone has no words to frame. The answer file and the record keep the line as written.
-//     A rating that was asked for, and a line that only starts like one, are as they were.
+//     A rating that was asked for, and a line that only starts like one, are as they were. Blank lines over the unasked
+//     line change nothing: the first line with words is the line read, by the headline and by the full read alike
+//     (lib.cardRead, told the contract). In a round that did ask, a read that failed for a blank first line keeps
+//     its rating line on the board.
 //
 // Run from the repo root:   node tests/headline_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -103,6 +106,36 @@ var page2=rb2.status===0?fs.readFileSync(path.join(run2,'board.html'),'utf8'):''
 check(quotes2.length===1&&/>Ask earlier\.</.test(quotes2[0])&&page2.indexOf('RATING: 9/10')<0,'the board: the headline is the sentence, and no part of the page shows the unasked line; got '+JSON.stringify(quotes2));
 check(st.stdout.indexOf('"verdict_line": "Ask earlier."')>=0||st.stdout.indexOf('"verdict_line":"Ask earlier."')>=0,'the state: the cell\'s verdict_line is the sentence');
 check(fs.readFileSync(af,'utf8')===UNASKED&&fs.readFileSync(path.join(run2,'record.md'),'utf8').indexOf('RATING: 9/10')>=0,'the answer file and the record keep the line as written');
+// Blank lines over the unasked line: the first line with words is the line read, in the headline and in the full read.
+['\nRATING: 9/10\nAsk earlier.\n','\n\nRATING: 9/10\n\nAsk earlier.\n','  \n\t\r\nRATING: 9/10\r\nAsk earlier.\r\n','\uFEFF\n  RATING: 9/10  \nAsk earlier.\n'].forEach(function(a){
+  is(a,'critique','Ask earlier.','blank lines over an unasked rating line: '+JSON.stringify(a));
+  check(lib.verdictFrame(a,'critique')==='Ask earlier.'&&lib.cardRead(a,false,'critique').trim()==='Ask earlier.','the frame and the full read of '+JSON.stringify(a)+'; got '+JSON.stringify(lib.verdictFrame(a,'critique'))+' and '+JSON.stringify(lib.cardRead(a,false,'critique')));
+});
+check(lib.verdictFrame('\n\nRATING: 9/10\n','critique')===lib.NO_FRAME_EMPTY&&lib.cardRead('\n\nRATING: 9/10\n',false,'critique').trim()==='','blank lines and the unasked line alone leave no words');
+is('\nAsk earlier.\nRATING: 9/10\n','critique','Ask earlier. RATING: 9/10','a rating line under the first words stays text, blank line over them or not');
+check(lib.cardRead('\nAsk earlier.\nRATING: 9/10\n',false,'critique').trim()==='Ask earlier.\nRATING: 9/10','the full read keeps a rating line under the first words');
+// Where a rating was asked, the full read is as it was: only the very first line is the rating line.
+check(lib.cardRead('RATING: 9/10\nAsk earlier.\n',false,'rating')==='Ask earlier.\n'&&lib.cardRead('RATING: 9/10\nAsk earlier.\n',false)==='Ask earlier.\n','a rating that was asked for: the full read drops its first line, as before');
+check(lib.cardRead('\nRATING: 9/10\nAsk earlier.\n',false,'rating')==='RATING: 9/10\nAsk earlier.\n'&&lib.cardRead('\nRATING: 9/10\nAsk earlier.\n',false)==='RATING: 9/10\nAsk earlier.\n','a rated read with a blank first line keeps its rating line in the full read, as before');
+// The board, through the real scripts: a round that asked for none, and a round that asked.
+var BLANK='\n\nRATING: 9/10\nAsk earlier.\n';
+var nr3=node('new-run.js',['--draft','draft.md','--name','blank','--model','Test Model 1.0','--readers','1','--no-brief']);
+var run3=nr3.stdout.trim().split('\n').pop(), af3=path.join(run3,'rounds','01-sparring','seat-1.answer.md');
+check(nr3.status===0&&node('packet.js',['--run',run3,'--round','01-sparring','--seat','seat-1','--session-model','Test Model 1.0']).status===0,'new-run and packet, blank: '+nr3.stderr);
+fs.writeFileSync(af3,BLANK);
+var ck3=node('check-answer.js',[af3,'--run',run3]), rr3=node('render-record.js',['--run',run3]), rb3=node('render-board.js',['--run',run3]);
+check(ck3.status===0&&/no rating this round/.test(ck3.stdout)&&rr3.status===0&&rb3.status===0,'blank lines over the unasked line: the checker passes it and the pages render: '+ck3.stdout+rr3.stderr+rb3.stderr);
+var page3=rb3.status===0?fs.readFileSync(path.join(run3,'board.html'),'utf8'):'', quotes3=page3.match(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/g)||[];
+check(quotes3.length===1&&/>Ask earlier\.</.test(quotes3[0])&&page3.indexOf('RATING: 9/10')<0,'the board, blank lines over the unasked line: the headline is the sentence and no part of the page shows the line; got '+JSON.stringify(quotes3));
+check(fs.readFileSync(af3,'utf8')===BLANK&&fs.readFileSync(path.join(run3,'record.md'),'utf8').indexOf('RATING: 9/10')>=0,'the answer file and the record keep the line, blank lines and all');
+var nr4=node('new-run.js',['--draft','draft.md','--name','asked','--model','Test Model 1.0','--readers','1','--no-brief','--stage','battle']);
+var run4=nr4.stdout.trim().split('\n').pop(), af4=path.join(run4,'rounds','01-battle','seat-1.answer.md');
+var pk4=node('packet.js',['--run',run4,'--round','01-battle','--seat','seat-1','--rerate','--session-model','Test Model 1.0']);
+check(nr4.status===0&&pk4.status===0&&fs.readFileSync(path.join(run4,'rounds','01-battle','seat-1.packet.md'),'utf8').indexOf(lib.NO_RATING_LINE)<0,'a round that asks for a rating: '+nr4.stderr+pk4.stderr);
+fs.writeFileSync(af4,BLANK);
+var ck4=node('check-answer.js',[af4,'--run',run4]), rb4=node('render-board.js',['--run',run4]);
+var page4=rb4.status===0?fs.readFileSync(path.join(run4,'board.html'),'utf8'):'';
+check(ck4.status===1&&page4.indexOf('Failed read')>=0&&page4.indexOf('RATING: 9/10')>=0,'a round that asked: the read fails for its blank first line and the board keeps the line it wrote: '+ck4.stdout.split('\n')[0]);
 fs.rmSync(proj,{recursive:true,force:true});
 
 if(failures.length){ failures.forEach(function(f){console.log('FAIL: '+f);}); console.log('headline_check: '+failures.length+' failure(s), '+passes+' passed'); process.exit(1); }

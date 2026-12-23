@@ -2583,10 +2583,15 @@ function sentenceEndsAt(t,at){
   return !(/^\d/.test(next)&&NUMBERED_FORM.test(before));
 }
 // The lines a headline is read from: all but the first line, which is the contract's own (a rating, a final read). Under
-// the critique contract the first line is the seat's sentence, unless it is a RATING line nobody asked for: the card's
-// full read drops that line (cardRead), and so does the headline. The file and the record keep it as written.
+// the critique contract the first line is the seat's sentence, unless the answer's first line with words is a RATING line
+// nobody asked for: the card's full read drops that line (cardRead), and so does the headline, blank lines over it or
+// none. The file and the record keep it as written.
 var RATING_LINE_ALONE=/^RATING: \d+\/10\s*$/;
-function headlineLines(lines,contract){ return lines.slice(contract!=='critique'||RATING_LINE_ALONE.test((lines[0]||'').trim())?1:0); }
+function headlineLines(lines,contract){
+  if(contract!=='critique')return lines.slice(1);
+  var at=0; while(at<lines.length&&!lines[at].trim())at++;
+  return at<lines.length&&RATING_LINE_ALONE.test(lines[at].trim())?lines.slice(at+1):lines;
+}
 function verdictLine(text,contract){
   var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/);
   var sec=answerSections(text);
@@ -2636,11 +2641,14 @@ function verdictFrame(text,contract){
 }
 // The read on the card: the rewrite's two fence lines dropped (and the rewrite between them when the card shows it
 // above, dropRewrite), read by readAnswer, so a pair of fence lines in a code example or a quotation stays; the
-// RATING line that opens the answer dropped (the number is the corner index).
-function cardRead(text,dropRewrite){
-  var rows=readAnswer(text), out=[];
+// RATING line that opens the answer dropped (the number is the corner index). Under the critique contract, where no
+// rating was asked, the line goes when it is the first line with words, as the headline reads it (headlineLines); under
+// any other contract only the answer's very first line is its rating line, and a failed read keeps what it wrote.
+function cardRead(text,dropRewrite,contract){
+  var rows=readAnswer(text), out=[], at=0;
   rows.forEach(function(r){ if(r.rw||(dropRewrite&&r.kind==='rewrite'))return; out.push(r.text); });
-  if(out.length&&RATING_LINE_ALONE.test(out[0].trim()))out.shift();
+  if(contract==='critique')while(at<out.length&&!out[at].trim())at++;
+  if(at<out.length&&RATING_LINE_ALONE.test(out[at].trim()))out.splice(0,at+1);
   return out.join('\n').replace(/^\s*\n+/,'');
 }
 // Which first-line contract an answer file is under, from its name alone. A battle answer

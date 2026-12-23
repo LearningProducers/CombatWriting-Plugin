@@ -74,7 +74,7 @@ function paras(text){
 // The rewrite block (the fences and the lines between them) leaves the read on the card when the card shows it above (Part 118): one copy.
 // The fences and the rewrite are read as the checker reads them (lib.cardRead): a pair of fence lines in a code example
 // or a quotation is the seat's text and stays.
-function cardText(t,dropRewrite){ return lib.cardRead(t,dropRewrite); }
+function cardText(t,dropRewrite,contract){ return lib.cardRead(t,dropRewrite,contract); }
 // One seat in one round, and one seat in a final round: the state's own cells (lib.roundCell, lib.finalCell),
 // the one place a cell's word and marks are decided; the board adds the reason a missing seat is missing.
 function cell(seat,round){
@@ -387,7 +387,7 @@ if(rounds.length){
     html.push('<h2>Before the final reads</h2>');
     before.forEach(function(b){
       var c=b.t.cell, crew=lib.crewPassOf(runDir,b.t.round,b.s.id,log);
-      html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,b.t.round,b.s,null,log)))+' · '+esc(b.t.round)+' · '+esc(c.text)+(c.mark?' · '+esc(c.mark):'')+' ('+c.words+' words)</summary><div class="read">'+startNote(b.t.round,b.s,b.s.id+'.answer.md','mismatch')+read(cardText(c.answer,false))+(crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,b.t.round,b.s,log))+'</strong></p>'+startNote(b.t.round,b.s,b.s.id+'.crew.answer.md','mismatch')+read(crew.text):'')+'</div></details>');
+      html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,b.t.round,b.s,null,log)))+' · '+esc(b.t.round)+' · '+esc(c.text)+(c.mark?' · '+esc(c.mark):'')+' ('+c.words+' words)</summary><div class="read">'+startNote(b.t.round,b.s,b.s.id+'.answer.md','mismatch')+read(cardText(c.answer,false,c.contract))+(crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,b.t.round,b.s,log))+'</strong></p>'+startNote(b.t.round,b.s,b.s.id+'.crew.answer.md','mismatch')+read(crew.text):'')+'</div></details>');
     });
   }
 }else{
@@ -482,7 +482,7 @@ if(rounds.length){
       var crewHtml=crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(crew.text):'';
       // The rewrite (issue 103): the whole of it on the card, before the read; the quote above is its opening.
       fold=(c.rewrite?'<div class="read rewrite"><p class="meta">The rewrite, in full:</p>'+read(c.rewrite)+'</div>':'')
-        +'<div class="full"><div class="read">'+read(cardText(c.answer,!!c.rewrite))+crewHtml+'</div><button type="button" class="fold" aria-expanded="false">+ The full '+(c.kind==='critique'?'critique':'read')+' ('+c.words+' words'+(crew?', then '+crew.words+' to the crew':'')+')</button></div>';
+        +'<div class="full"><div class="read">'+read(cardText(c.answer,!!c.rewrite,c.contract))+crewHtml+'</div><button type="button" class="fold" aria-expanded="false">+ The full '+(c.kind==='critique'?'critique':'read')+' ('+c.words+' words'+(crew?', then '+crew.words+' to the crew':'')+')</button></div>';
     }
     var finalLine='';
     if(finalRounds.length){ var f=finalCell(s,finalRounds[finalRounds.length-1]); finalLine='<p class="final">'+esc(finalRounds[finalRounds.length-1])+': '+esc(finalText(f))+(f.some(function(x){ return !x.missing; })?' · the reasons: Scoreboard tab':'')+'</p>'; }
