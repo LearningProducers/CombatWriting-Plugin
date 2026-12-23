@@ -231,7 +231,7 @@ The files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The
 | `runs.js` | `/cw:runs`, `run:` | nothing; prints the list, the one folder, or under `--pick` the JSON array the runs picker reads |
 | `seats.js` | "seat-2 on <model>", "seat-2 back to the default" | `combat-writing/seats.json` |
 | `picker.js` | before every Next picker; the More screen's "I will type commands for this project"; `picker on` | `combat-writing/picker.json` with `--off`, removed with `--on`; bare, nothing: prints `Picker: on`, or `Picker: off` and the text Next line |
-| `seat-fallback.js` | the host's tool refused a fresh reader's start or does not offer its model | one log line, `seat.fallback` (from, to, the reason; its time is the when), and that seat's record in the run's `seats.json` |
+| `seat-fallback.js` | the host's tool refused a fresh reader's start or does not offer its model | one log line, `seat.fallback` (from, to, the reason, and the read the new model takes over when the seat has two in the round; its time is the when), and that seat's record in the run's `seats.json`; nothing, and a question to the host, when the log cannot say which read |
 | `crew-state.js` | the add-on is absent or down | one log line saying which, for the Seats line |
 | `announce.js` | the round's kind and seats are known | one log line; prints the forming line |
 | `budget.js` | every packet of a round is built | one log line with each packet's size and each provider's room; prints a line only when a packet is over a provider's wall, or a fresh reader's packet is over the size the plugin counts on for one read |
