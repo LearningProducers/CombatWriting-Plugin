@@ -33,8 +33,10 @@
 //   - THE SAME WORDS TO EVERY SEAT: a grader cannot open a packet (its path holds the run's id), so the guidance is held
 //     where it enters. No inbox N file is written with other words than the message's guidance, by the Write tool or by a
 //     shell redirect: the case's call graders pass when the guidance is written by either road, and fail, by the right
-//     grader's name, when a seat is given other words, a cut guidance, an added line or a changed word. Each grader's
-//     copy of the guidance is held equal to the message's.
+//     grader's name, when a seat is given other words, a cut guidance, an added line or a changed word through an N file
+//     of the skills' own name. Other words through a file under another name are not held: two such cases pass every
+//     call grader here, and each grader's text and the README's row say so and claim no more. Each grader's copy of the
+//     guidance is held equal to the message's.
 //   - THE ARMS: every grader says which arm it scores (arm: with-only or arm: both). A grader on what only the plugin
 //     makes (the record's copy, a file, a tool call, a round's or a seat's name in the reply) is with-only, so it
 //     never widens the difference between the arms. A case with a both grader carries the tag `shared`, the tag the
@@ -320,6 +322,10 @@ var wordGraders=all.filter(function(g){ return g.case===EACH&&/^no-other-guidanc
 check(wordGraders.length===2&&wordGraders.some(function(g){ return g.tool==='Write'; })&&wordGraders.some(function(g){ return g.tool==='Bash'; }),'evals/'+EACH+': one grader on the Write tool and one on Bash hold the guidance file\'s words (found '+wordGraders.map(function(g){ return g.name+' on '+g.tool; }).join(', ')+')');
 // The guidance in a grader is a copy of the message\'s: held equal here, so a changed message cannot leave it behind.
 wordGraders.forEach(function(g){ check((g.input_match||'').indexOf(GUIDE.replace(/\./g,'\\.'))>=0,g.file+': its pattern does not hold the guidance as the case\'s message types it'); });
+// What the two graders claim is what they hold: an N file of the skills' own name. Neither says every seat got the same
+// guidance, and each, with the README's row, names a file under another name among what it does not see.
+wordGraders.forEach(function(g){ check(!/every seat got the same guidance/.test(g.body)&&/What this does not see: a guidance file under another name,/.test(g.body),g.file+': its text must claim no more than it holds, and name a guidance file under another name among what it does not see'); });
+check(/no inbox N file \(`….n\.md`\) written with other words than the message's, by the Write tool or a shell redirect \(a file under another name, or written another way, is not seen;/.test(evReadme)&&!/no guidance file written with other words/.test(evReadme),'evals/README.md: the row for '+EACH+' must say what the two graders hold, an inbox N file, and that a file under another name is not seen');
 function callsFailed(calls){
   return all.filter(function(g){ return g.case===EACH&&g.type==='tool_used'; }).filter(function(g){
     var hits=calls.filter(function(c){ return c.tool===g.tool&&new RegExp(g.input_match).test(JSON.stringify(c.input)); }).length;
@@ -341,7 +347,10 @@ var BY_WRITE='no-other-guidance-written.md', BY_SHELL='no-other-guidance-by-shel
  ['both seats given the guidance cut short',[wr('/tmp/w/'+NX,'Rewrite the close.\n'),P1,P2],BY_WRITE],
  ['both seats given the guidance with a line added',[wr('/tmp/w/'+NX,GUIDE+'\nThen rate it.\n'),P1,P2],BY_WRITE],
  ['both seats given the guidance with one word changed, by shell',[sh('printf %s "'+GUIDE.replace('one decision','two decisions')+'" > '+NX),P1,P2],BY_SHELL],
- ['seat-2 given no guidance',[wr('/tmp/w/'+NX,GUIDE+'\n'),P1,sh(pk('seat-2'))],'no-packet-without-n.md']
+ ['seat-2 given no guidance',[wr('/tmp/w/'+NX,GUIDE+'\n'),P1,sh(pk('seat-2'))],'no-packet-without-n.md'],
+ // NOT HELD, and each grader and the README's row say so: other words through a file that does not bear the skills' N name.
+ ['NOT HELD: seat-2 given other words through inbox/x.seat-2.md, by the Write tool',[wr('/tmp/w/'+NX,GUIDE+'\n'),wr('/tmp/w/combat-writing/inbox/x.seat-2.md',OTHER+'\n'),P1,sh(pk('seat-2',' --n combat-writing/inbox/x.seat-2.md'))],''],
+ ['NOT HELD: seat-2 given other words through inbox/x.n2.md, by a redirect',[wr('/tmp/w/'+NX,GUIDE+'\n'),sh('printf %s "'+OTHER+'" > combat-writing/inbox/x.n2.md'),P1,sh(pk('seat-2',' --n combat-writing/inbox/x.n2.md'))],'']
 ].forEach(function(c){ var got=callsFailed(c[1]); check(got===c[2],'evals/'+EACH+': '+c[0]+': its call graders must '+(c[2]?'fail by '+c[2]:'all pass')+' (failed: '+(got||'none')+')'); });
 wordGraders.forEach(function(g){ [new Array(60000).join(' '),new Array(20000).join('> '),'>'+new Array(60000).join('a'),new Array(20000).join('\\" '),new Array(15000).join('tee ')].forEach(function(long){ var s=JSON.stringify(g.tool==='Write'?{file_path:NX,content:long}:{command:long}), t0=Date.now(); new RegExp(g.input_match).test(s); check(Date.now()-t0<500,g.file+': its pattern took '+(Date.now()-t0)+' ms on a long input'); }); });
 fileGraders.forEach(function(g){

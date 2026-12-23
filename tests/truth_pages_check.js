@@ -122,7 +122,7 @@ check(/every Read and Write call/.test(privacy)&&/every start of an agent/.test(
 check(/plays no sound \(its page policy allows no media\)/.test(privacy)&&/has no read-aloud control and keeps nothing in your browser's storage/.test(privacy)&&!/browser['’]s own (?:speech )?voices?/i.test(privacy),'PRIVACY.md: must say the board plays no sound, has no read-aloud control and keeps nothing in the browser\'s storage, and no longer speak of the browser\'s own voices');
 check(/plain HTTP/.test(privacy)&&/needs no key/.test(privacy),'PRIVACY.md: must say the local Ollama seat is called over plain HTTP and needs no key');
 check(!/calls no one else|is no party/.test(privacy)&&!/until the system clears/.test(privacy)&&!/neither asks you to make an account/.test(privacy)&&!/reads two environment variables/.test(privacy),'PRIVACY.md: a sentence the read found too wide or unproved stands in it');
-check(/keeps the address you typed, less any punctuation mark that ends it, and opens nothing/.test(privacy)&&!/as you typed it/.test(privacy)&&/tell Claude Code not to fetch it/.test(privacy)&&!/redirect/.test(privacy),'PRIVACY.md: the shipped link is kept as typed and opened by nobody, the host told not to fetch it; the page must say so, and no longer speak of a fetch\'s redirects');
+check(/keeps the address it finds in what you typed \(a punctuation mark at its end may be left out\) and opens nothing/.test(privacy)&&!/as you typed it/.test(privacy)&&!/less any punctuation mark that ends it/.test(privacy)&&/tell Claude Code not to fetch it/.test(privacy)&&!/redirect/.test(privacy),'PRIVACY.md: the address found in what was typed is kept, a punctuation mark at its end perhaps left out, and opened by nobody, the host told not to fetch it; the page must say so, and no longer speak of a fetch\'s redirects');
 check(/temporary folder/.test(privacy)&&/absolute/.test(privacy)&&/twenty/.test(privacy),'PRIVACY.md: must name the temporary folder, that the records\' paths are absolute, and the twenty sessions a start clears at the most');
 // Two older pages said the plugin writes nowhere but the project folder; the hooks' data folder is
 // outside it, and until issue 261 the speech script's temporary files were (it writes none now).
@@ -133,6 +133,26 @@ var listing=read(PLUGINS[0]+'/README.md'), helpSkill=read(PLUGINS[0]+'/skills/he
 check(!/the scripts write only inside/.test(listing)&&!/They write only inside/.test(rules),'the listing README and the rules skill: "write only inside combat-writing/" leaves out the hooks\' data folder, outside the project');
 check(!/Nothing is sent anywhere to speak\./.test(listing),'the listing README: "Nothing is sent anywhere to speak." speaks for every browser\'s voices; say what the plugin\'s own code does');
 
+// THE ADDRESS KEPT, held to the script. The page says the plugin keeps the address it finds in what was typed, and that a
+// punctuation mark at its end may be left out. So, whatever stands at the end of an address: what champion.js keeps opens
+// what was typed, and what it leaves out is punctuation alone, never a letter, a digit or a slash. Run on the real
+// script, 29 endings; a list of marks on the page would be one mark from false, so the page names none.
+(function(){
+  var cp=require('child_process'), os=require('os'), S=path.join(root,PLUGINS[0],'scripts'), BASE='https://example.org/a', dropped=0, kept=0;
+  ['!','!!','.',',',';',':','?','?!','/','-','_','~','*','#','=','+','%21','\u2026','\u00bb','\u2019','\u201d',')','),','"','>',']','}','|','\u3002'].forEach(function(end){
+    var typed=BASE+end, tmp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cw-truth-ship-')));
+    fs.writeFileSync(path.join(tmp,'d.md'),'We meet on Friday.\n');
+    var run=cp.spawnSync(process.execPath,[path.join(S,'new-run.js'),'--draft','d.md','--no-brief','--name','s','--model','Test Model'],{cwd:tmp,encoding:'utf8'}).stdout.trim();
+    fs.writeFileSync(path.join(tmp,'s.md'),typed+'\n');
+    cp.spawnSync(process.execPath,[path.join(S,'champion.js'),'--run',run,'--kind','shipped','--file',path.join(tmp,'s.md')],{cwd:tmp,encoding:'utf8'});
+    var e=fs.readFileSync(path.join(run,'log.jsonl'),'utf8').split('\n').filter(Boolean).map(JSON.parse).filter(function(x){ return x.event==='champion.shipped'; }).pop()||{}, url=typeof e.url==='string'?e.url:'';
+    var left=typed.indexOf(url)===0?typed.slice(url.length):null;
+    check(url.indexOf(BASE)===0&&left!==null&&!/[A-Za-z0-9\/]/.test(left),'champion.js on an address that ends in '+JSON.stringify(end)+': it must keep the address found in what was typed and leave out punctuation at its end alone (PRIVACY.md says so); kept '+JSON.stringify(e.url));
+    if(left)dropped++; else if(left==='')kept++;
+    fs.rmSync(tmp,{recursive:true,force:true});
+  });
+  check(dropped>0&&kept>0,'the address endings: some marks are left out and some are kept ('+dropped+' and '+kept+'), which is why the page names no list of them');
+})();
 // WHAT THE SECOND READ FOUND. The page was rewritten after the first read, so a second reader who
 // had not written it proved the rewrite. These are the sentences it found wider than the code or
 // resting on another party unsaid, and the gaps it found.
@@ -152,6 +172,7 @@ check(!/Nothing is sent anywhere to speak\./.test(listing),'the listing README: 
  // The outside rating of bf4590b, its section 6: five sentences that said what the code does not do.
  [/your draft, your brief, your description of the reader, the round's task/,'a cold read and a final read carry no brief and no reader (packet.js); say so where the packet\'s parts are listed'],
  [/as you typed it/,'champion.js drops the punctuation marks that end an address'],
+ [/less any punctuation mark that ends it/,'champion.js keeps a hyphen, an ellipsis, a curly quote and a square bracket at an address\'s end: say a mark may be left out, and list none'],
  [/for that reader, round and read\./,'the result hook writes a line for a start after the read\'s check on the same model too'],
  [/as the script printed it/,'the result hook shows a line of the shell\'s output in the opener\'s form; it cannot tell which command printed it'],
  [/all send nothing\./,'a question closed with no choice leaves an earlier yes standing: nothing goes to the companies that question named']
