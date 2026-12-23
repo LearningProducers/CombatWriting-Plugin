@@ -2519,8 +2519,8 @@ function renderLite(text){
 
 // The opening the board frames: the seat's first paragraph after its rating line (the whole answer under the critique
 // contract; the Answer section when the answer carries the two labels, issue 80), cut at a sentence end before 200
-// characters where no quotation is open, else at a word with an ellipsis. Markdown list and heading marks are dropped. A
-// line that is only a heading is passed over for the words under it. It is shown as the seat wrote it, never read for
+// characters where no quotation is open (sentenceEndsAt), else at a word with an ellipsis. Markdown list and heading
+// marks are dropped. A line that is only a heading is passed over for the words under it. It is shown as the seat wrote it, never read for
 // what it says.
 var VERDICT_MAX=200, HEADING_WORDS=4;
 var LIST_ITEM=/^\s{0,3}(?:[-*+\u2022]|\d{1,9}[.)])\s/;
@@ -2542,6 +2542,17 @@ function quoteOpen(t){
     else if(c==='"')open=open?'':(i&&/\d/.test(t[i-1])?'':'"');
   }
   return open;
+}
+// Whether a sentence ends at a stop the headline may be cut after: at is the space behind the stop. A sentence that goes on
+// in lower case has not ended ("Please come." is the ask; a quotation in lower case may open the next one), nor has one
+// at a title or another short form (Ms. Rivera), an initial, dotted letters (U.S.), or a short form with its number
+// (No. 5). A short form that does close a sentence costs only an earlier cut.
+var SHORT_FORM=/(?:^|[^\p{L}\p{N}.'\u2019])(?:(?:\p{L}\.)+\p{L}|(?!I\.)\p{L}|Ph\.D|M(?:r|rs|s|x|t)|Drs?|Prof|Rev|Hon|Gen|Col|Capt|Lt|Sgt|Sen|Rep|Gov|St|Jr|Sr|Inc|Ltd|Co|Corp|Bros|Dept|dept|[Aa]pprox|[Ee]tc|vs|cf|al)\.["\u201d]?$/u;
+var NUMBERED_FORM=/(?:^|[^\p{L}\p{N}.'\u2019])(?:Nos?|[Vv]ol|[Ff]igs?|[Cc]h|[Ss]ec|[Aa]rt|[Ee]q|pp|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.$/u;
+function sentenceEndsAt(t,at){
+  var before=t.slice(0,at), next=t.slice(at+1,at+9);
+  if(!/[.!?]["\u201d]?$/.test(before)||/^[(\[]?\p{Ll}/u.test(next)||SHORT_FORM.test(before))return false;
+  return !(/^\d/.test(next)&&NUMBERED_FORM.test(before));
 }
 function verdictLine(text,contract){
   var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/);
@@ -2574,7 +2585,7 @@ function verdictLine(text,contract){
   if(para.length<=VERDICT_MAX)return para;
   var head=para.slice(0,VERDICT_MAX+1);
   for(var at=head.length-1;at>40;at--){
-    if(head[at]!==' '||!/[.!?]["\u201d]?$/.test(head.slice(at-2,at)))continue;
+    if(head[at]!==' '||!sentenceEndsAt(para,at))continue;
     if(!quoteOpen(head.slice(0,at)))return para.slice(0,at);
   }
   var sp=head.lastIndexOf(' '), short=para.slice(0,sp>40?sp:VERDICT_MAX).replace(/[\s,;:]+$/,'');

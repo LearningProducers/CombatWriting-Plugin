@@ -659,7 +659,7 @@ The cards. While the final round is the run's last, each card shows that reader'
 
 The Next line gives at most three choices in plain words, the one that fits the moment first, then `/cw:help all`. The moments (`lib.nextMoment`): a changed draft after a round; the final reads once a changed draft was read; shipped once both final reads stand on it, and the changed draft still first when a reader's red-flag read found one (step 14 asks for the adjustments before the piece goes out); a read once a draft was added that no round read; the result once the newest draft has shipped. The board's foot shows the same three in the same order, and debate after them. What left the line, and stands in the guide that `/cw:help all` prints: `n:`, `sn:`, `sfq:`, `seat-2:`, `rerate`, debate, and the note that a one-seat crew has nothing to share. The Next line no longer shows `rerate`; the guide does. The separate line "When it is out" left the result; shipped is now a choice on the Next line.
 
-A card's headline passes over a line that is only a heading and never stops inside a quotation; the board's Next items are plain text; the README says how a changed draft is rated again. `tests/headline_check.js` holds the headline.
+A card's headline passes over a line that is only a heading and never stops inside a quotation, at a short form ("Ms. Rivera") or where the sentence goes on in lower case; the board's Next items are plain text; the README says how a changed draft is rated again. `tests/headline_check.js` holds the headline.
 
 The checker's line. An answer that fails its check says what comes next: "the answer ran too long, so this reader is being asked again for a shorter one". The reason, with its target, stands in the JSON line under it, where the retry takes it, and in the log. RULINGS.md, "The packet and the run", carries the dated bracket.
 
@@ -675,7 +675,7 @@ Status: built on 2026-12-22, in draft pull request 299.
 
 Card 625, decided by the founder, with one line of CLAUDE.md.
 
-What is built. The question before a draft goes out has a third choice, "Yes, and never ask again for Groq and xAI, in any project on this computer", naming the companies it asks about. Their ids and the date are kept in `send-without-asking.json` in the data folder Claude Code gives the add-on. A later run sends to those with no question and asks about any other. `crew_ask_again` turns the question on again.
+What is built. The question before a draft goes out has a third choice, "Yes, and never ask again on this computer", for the companies the question names. Their ids and the date are kept in `send-without-asking.json` in the data folder Claude Code gives the add-on. A later run sends to those with no question and asks about any other. `crew_ask_again` turns the question on again.
 
 A no in a run ends every kept choice for that run. `maySend` in `server.js` is the one rule; it is asked before the packet is read and again as the last act before each request, because a packet can wait a minute.
 
@@ -683,8 +683,10 @@ A reader of the first version found that a run holding a no for one company coul
 
 Measured on Claude Code 2.1.355, no outside company called. With a scripted model in place of a real one, in a settings folder of the try's own: the choice was written to the folder Claude Code gives the add-on, a second project read it and was not asked, and `crew_ask_again` removed it. Where that folder could not be written, the choice held for the run and the result said so. Asked in plain words to ask again, a real model called `crew_ask_again` in 0 of 6 sessions, promising it all the same; after the add-on's own words to the host named the tool, in 6 of 6.
 
-Not run: the choice made by a person on a real screen.
+The choice first named its companies and then its scope. On a real screen, Claude Code 2.1.357 showed 47 characters of it and three dots, and the scope was lost. It is 41 characters now, whatever the companies, and the question above it names them.
 
-`tests/send_question_check.js` holds it.
+Not run: this shorter choice, read by a person on a real screen. `docs/release-runbook.md`, section 3, has the step.
+
+`tests/send_question_check.js` holds it, with the 47.
 
 Status: built on 2026-12-22, in draft pull request 299.

@@ -10,6 +10,9 @@
 //   - A HEADLINE NEVER STOPS INSIDE A QUOTATION: the cut before 200 characters falls at a sentence end where every quotation
 //     is closed, the closing mark kept; with no such end it falls at a word, and an open quotation is closed after the
 //     ellipsis. An inch mark opens nothing.
+//   - A HEADLINE STOPS WHERE A SENTENCE ENDS: never at a title or another short form (Ms. Rivera), an initial, dotted letters
+//     (U.S.) or a short form with its number (No. 5), nor where the sentence goes on in lower case after a stop. A true
+//     end stays the cut: a name, a "No.", a month.
 //   - THE BOARD: after a final round the card's quote is that sentence (render-board.js, run as a child process).
 //
 // Run from the repo root:   node tests/headline_check.js
@@ -47,7 +50,19 @@ is('RATING: 9/10\n\nThe 12" sign hangs over a shed door that sticks whenever it 
 is('RATING: 9/10\n\n'+LONG.trim()+'\n','rating',LONG.trim(),'a short paragraph stays whole');
 var t0=Date.now(); lib.verdictLine('RATING: 9/10\n\n**'+' '.repeat(60000)+'\n\n'+'"a '.repeat(30000)+'\n','rating'); check(Date.now()-t0<1500,'a long run of spaces or quotation marks does not stall the headline: '+(Date.now()-t0)+' ms');
 
-// 3. The board.
+// 3. A headline stops where a sentence ends. The first is the answer a real reader gave.
+var TRUE_END='Yes, the request is clear; who is making it is not.', REST=' the action, the amount, the deadline and the purpose, all in one question that can be answered with a yes or with a no and nothing else at all.';
+is(TRUE_END+' "Will you give 200 dollars by Friday for a new garden gate?" gives Ms. Rivera'+REST+'\n','critique',TRUE_END,'a title, then a question the sentence goes on after');
+['the letter gives Ms. Rivera','it goes to Dr. Rivera','the club asks J. Rivera','the club wrote to Prof. Rivera','it reached the U.S. Senate','see No. 5 on the list','it is due on Dec. 5 with','some of it, e.g. Friday,','it is for Acme Inc. Chairman Lee','the line "Buy now!" sells','the line \u201cPlease come.\u201d is','the gate... then the club','is it cheap? or is it'].forEach(function(x){
+  is(TRUE_END+' Now '+x+REST+'\n','critique',TRUE_END,'inside a sentence: '+x);
+  var alone=lib.verdictLine('For a person who has never heard of you, '+x+REST+REST+'\n','critique');
+  check(/\u2026"?$/.test(alone)&&alone.length>150,'inside a sentence with no end before it, a word and an ellipsis: '+x+'; got '+JSON.stringify(alone));
+});
+['You ask Sam.','It says No.','It is due in May.','She can answer yes or no.','That gate is the club\'s.','It was written by you and I.','You ask for 200.','You ask \u201cwill you come?\u201d','Please, a date!'].forEach(function(x){
+  ['The rest','200 dollars','"the gate sticks" tells','\u201cthe gate sticks\u201d tells'].forEach(function(n){ if(/No\.$/.test(x)&&/^2/.test(n))return; /* reads as a number: No. 200 */ is(TRUE_END+' '+x+' '+n+REST+REST+'\n','critique',TRUE_END+' '+x,'a true end stays, '+n+' after it'); });
+});
+
+// 4. The board.
 var proj=fs.mkdtempSync(path.join(os.tmpdir(),'cw-headline-'));
 function node(s,args){ return cp.spawnSync(process.execPath,[path.join(scripts,s)].concat(args),{cwd:proj,encoding:'utf8'}); }
 fs.writeFileSync(path.join(proj,'draft.md'),'The shed door sticks.\n\nPlease send someone to look at it.\n');
