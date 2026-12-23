@@ -13,11 +13,13 @@
 //   - Part 21: sentences by the stated rule, exact when no abbreviation or decimal is present and
 //     "about" otherwise; em and en dashes and double hyphens; each link by paragraph, line,
 //     alone-on-its-line, last-in-draft and in-sentence, never its address; the full line's wording.
-//   - A SHORT FORM INSIDE A LINE ENDS NO SENTENCE: "Ms. Rivera approved the grant." is one sentence, by the rule
-//     the card's headline is cut by (a title or another short form, an initial, dotted letters, a short form with its
-//     number). A count the rule passed a stop over prints as "about", since a short form can close a sentence too. A
-//     stop at the end of a line ends its sentence as before, and so does a true end before a capital. The last letter
-//     of a word is no initial when a combining mark stands before it (an accent written apart, a vowel sign).
+//   - A TITLE BEFORE A NAME ENDS NO SENTENCE: "Ms. Rivera approved the grant." is one sentence. Inside a line the rule
+//     passes over the stop of a title that stands before a name (Mr., Mrs., Ms., Mx., Mt., Dr., Drs.) and of a short form
+//     with its number ("No. 5", "Dec. 5"), and no other: a count it passed a stop over prints as "about". Every other
+//     short form ends a sentence as before ("at 5 p.m. Bring it.", "posts, etc. Then we ship."), and so does a stop at the
+//     end of a line. Sixty-four pairs written by a reader outside the build, each two sentences on one line with the
+//     first closing on a short form, count two; four of them the rule miscounted before this and may not count worse.
+//     The end of a word is no form when a combining mark stands before it (an accent written apart).
 //
 // Run from the repo root:   node tests/draft_facts_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -82,21 +84,94 @@ var u12=function(t){var m=new RegExp(lib.URL_RE.source,'i').exec(t);return m?m[0
 check(u12('see https://example.org/wiki/Workshop_(Chicago) today')==='https://example.org/wiki/Workshop_(Chicago)','item 12: a balanced pair of parentheses stays in the address; got '+u12('see https://example.org/wiki/Workshop_(Chicago) today'));
 check(u12('(see https://example.org/a)')==='https://example.org/a'&&u12('Go to www.example.org/b, then call.')==='www.example.org/b'&&u12('https://example.org/x?y=1!')==='https://example.org/x?y=1','item 12: an unbalanced closing parenthesis and a closing comma or mark stay out of the address');
 
-// A short form inside a line ends no sentence. The first two are the drafts a reviewer measured as two sentences.
+// A title before a name ends no sentence. The first two are the drafts a reviewer measured as two sentences.
 function count(t){ var f=lib.draftFacts(t); return f.sentences+(f.sentences_exact?' exact':' about'); }
 [['Ms. Rivera approved the grant.\n','1 about'],['Dr. Lee will call.\n','1 about'],['The grant was approved. Rivera will call.\n','2 exact'],
- ['Hi Sam,\n\nMs. Rivera approved the grant. We start Monday.\n\nCan you call today?\n','3 about'],
- ['We wrote to Prof. Lee and Mrs. Diaz. Both said yes.\n','2 about'],['The club asked J. Rivera to speak.\n','1 about'],['It reached the U.S. Senate in May.\n','1 about'],
- ['Acme Inc. Chairman Lee signed. So did we.\n','2 about'],['See No. 5 on the list.\n','1 about'],['It is due on Dec. 5 with the rest.\n','1 about'],
- ['He wrote (cf. Lee) and "Dr." Diaz came.\n','1 about'],['We sell signs, posts, etc. Then we ship them.\n','1 about'],
- ['We sell signs, posts, etc.\nThen we ship them.\n','2 about'],['Ask Ms.\nRivera today.\n','2 about'],
+ ['Hi Sam,\n\nMs. Rivera approved the grant. We start Monday.\n\nCan you call today?\n','3 about'],['Dear Dr. Lee,\n\nThe grant was approved.\n','1 about'],
+ ['We wrote to Mr. Lee and Mrs. Diaz. Both said yes.\n','2 about'],['Mx. Reed and Drs. Hale and Diaz climbed Mt. Hood.\n','1 about'],['He met "Dr." Diaz and (Ms.) Reed today.\n','1 about'],
+ ['See No. 5 on the list.\n','1 about'],['It is due on Dec. 5 with the rest.\n','1 about'],['See Fig. 3 and pp. 12 to 14.\n','1 about'],
+ ['Ask Ms.\nRivera today.\n','2 about'],['See Dr.  Lee (the dean.) Then go.\n','2 about'],['Go to www.example.invalid/a. Then ask Ms. Lee.\n','2 about'],
+ // Every other short form ends a sentence, as it did: a time, a company, a rank, a letter.
+ ['We meet at 5 p.m. Bring the contract.\n','2 exact'],['We sell signs, posts, etc. Then we ship them.\n','2 exact'],['Send it to Acme Inc. They will sign.\n','2 exact'],
+ ['Our guest is the new Prof. Students love the class.\n','2 exact'],['He was promoted to Sgt. We are proud.\n','2 exact'],['That was plan B. Then the grant arrived.\n','2 exact'],
+ ['Meet me on Main St. The cafe is open.\n','2 exact'],['We sell signs, posts, etc.\nThen we ship them.\n','2 about'],
  ['It was. Then it rained.\n','2 exact'],['It says No. Then we go.\n','2 exact'],['So do I. Then we go.\n','2 exact'],['You ask Sam. Sam says yes!\n','2 exact'],['It is due in May. Pay then.\n','2 exact'],
- ['Noe\u0308l came. Then we ate.\n','2 exact'],['\u092e\u0947\u0930\u0940 \u0915\u093f\u0924\u093e\u092c. \u0905\u0917\u0932\u093e \u0926\u093f\u0928.\n','2 exact'],['Noe\u0308l. Then we ate.\n','2 exact'],
- ['Ask him. "Really?" she said. Yes!\n','4 exact'],['See Dr.  Lee (the dean.) Then go.\n','2 about'],['Go to www.example.invalid/a. Then ask Ms. Lee.\n','2 about']
-].forEach(function(x){ check(count(x[0])===x[1],'a short form inside a line: '+JSON.stringify(x[0])+' is '+x[1]+'; got '+count(x[0])); });
+ ['Ask him. "Really?" she said. Yes!\n','4 exact'],
+ // A combining mark before the end of a word: an accent written apart. The first is a word that ends in the letters of a numbered form.
+ ['Ba\u0301ch. 5 came.\n','2 exact'],['Noe\u0308l came. Then we ate.\n','2 exact'],['\u092e\u0947\u0930\u0940 \u0915\u093f\u0924\u093e\u092c. \u0905\u0917\u0932\u093e \u0926\u093f\u0928.\n','2 exact']
+].forEach(function(x){ check(count(x[0])===x[1],'the sentence rule: '+JSON.stringify(x[0])+' is '+x[1]+'; got '+count(x[0])); });
 check(lib.draftFactsFull(lib.draftFacts('Ms. Rivera approved the grant.\n'))==='5 words · 1 paragraph · 1 line · about 1 sentence (the rule may miscount abbreviations or decimals) · 0 em dashes, 0 en dashes, 0 double hyphens · no link','the full line of the title draft; got '+lib.draftFactsFull(lib.draftFacts('Ms. Rivera approved the grant.\n')));
+// Sixty-four pairs, each two sentences on one line, the first closing on a short form: written by a reader outside the
+// build, with invented names. Each counts two, and the parts number two.
+var PAIRS=[
+ 'We ship posts, emails, etc. Then we bill.',
+ 'We sell in the U.S. Then we expand to Canada.',
+ 'That was plan B. Then the grant arrived.',
+ 'The call is at 5 p.m. Please dial in early.',
+ 'Doors open at 9 a.m. Lunch is at noon.',
+ 'Send it to Acme Inc. They will sign.',
+ 'I now work at Baker & Co. The hours are good.',
+ 'Ask for Sam Reed Jr. He runs the desk.',
+ 'We bought it from Lakeside Ltd. The invoice is attached.',
+ 'She has a Ph.D. We should cite it.',
+ 'Meet me on Main St. The cafe is open.',
+ 'Our biggest client is Harbor Corp. Renewal is in May.',
+ 'The firm is now Hale Bros. Everyone knows it.',
+ 'I passed it to the Sales Dept. They reply fast.',
+ 'Please see section A. It covers fees.',
+ 'We closed our Series A. Now we hire.',
+ 'She got an A. He got a B.',
+ 'He takes vitamin C. It helps.',
+ 'Turn to Appendix B. The table is there.',
+ 'Join Team A. Practice starts Monday.',
+ 'The winner is option C. We start Friday.',
+ 'Our office moved to Washington, D.C. Visit any time.',
+ 'The team flew in from the U.K. They land tonight.',
+ 'We support the E.U. Our policy says so.',
+ 'Bring snacks, drinks, etc. We have plates.',
+ 'The fee covers travel, meals, etc. Receipts are needed.',
+ 'It was signed by the Gov. Nobody expected that.',
+ 'He was promoted to Sgt. We are proud.',
+ 'Talk to the Sen. She has time today.',
+ 'Our guest is the new Prof. Students love the class.',
+ 'The offer ends at 11:59 p.m. Do not miss it.',
+ 'Payment is due by 5 p.m. EST works for us.',
+ 'I got my M.B.A. It paid off.',
+ 'The package came from the U.S.A. Customs cleared it.',
+ 'She is our new V.P. Welcome her warmly.',
+ 'The meeting moved to 3 P.M. Bring the deck.',
+ 'Sincerely yours, Sam Q. I will follow up.',
+ 'We rate it grade A. Ship it.',
+ 'The bug is in module X. Fix it today.',
+ 'My flight leaves from Gate C. Text me.',
+ 'Reply with Y or N. We will tally.',
+ 'Our rival is Northfield Inc. Their pitch is weak.',
+ 'I report to Ms. Hale and Mr. Lee Sr. Both agreed.',
+ 'The study was led by Reed et al. The sample was small.',
+ 'Chapter two ends with Part V. Read it tonight.',
+ 'Grab your gear, maps, etc. The bus leaves soon.',
+ 'We serve parents, teachers, etc. Everyone is welcome.',
+ 'Our HQ is in L.A. Come by.',
+ 'The shipment is for Summit Corp. Mark it urgent.',
+ 'Pick a day, Monday, Tuesday, etc. I am flexible.',
+ 'He asked about R&D. We showed him the lab.',
+ 'I scheduled the Q&A. Send your questions.',
+ 'The answer is no, per the Rev. He was firm.',
+ 'Thanks to all at Miller Co. You made it happen.',
+ 'The draft is due Friday, not Sat. Keep that in mind.',
+ 'Our new hire is from M.S.U. She starts Monday.',
+ 'That concludes Phase I. Phase two begins now.',
+ 'Upgrade to Plan A. It includes support.',
+ 'Everything is set for 8 a.m. See you there.',
+ 'We now ship to the U.A.E. Orders open today.'
+];
+PAIRS.forEach(function(t){ var f=lib.draftFacts(t+'\n'), c=lib.draftParts(t+'\n').closer; check(f.sentences===2&&c&&c.sentence===2,'a pair of two sentences: '+JSON.stringify(t)+'; counted '+f.sentences+', the parts '+(c&&c.sentence)); });
+// Four the rule miscounted before this build, by a short form in the middle that is none of its titles: they count no worse.
+[['We cover the basics, e.g. SEO, i.e. All of it, etc. Book now.',4],['We compared us vs. them, and Reds vs. Blues, etc. You win.',4],['The clinic is on St. Anne St. Parking is free.',3],['The team won 3 to 1 vs. Hill High, the champs, etc. What a night.',3]
+].forEach(function(x){ var n=lib.draftFacts(x[0]+'\n').sentences; check(n>=2&&n<=x[1],'a pair the old rule miscounted counts no worse than '+x[1]+': '+JSON.stringify(x[0])+'; got '+n); });
+check(PAIRS.length===60,'sixty pairs and four: '+PAIRS.length);
 var t0=Date.now(); ['Go.'+new Array(60001).join(' ')+'Now.\n',new Array(30001).join('a.  ')+'\n',new Array(30001).join('a.')+' B\n',new Array(20001).join('Ms. Rivera came. ')+'\n','He said.'+new Array(60001).join('"')+' Then.\n',new Array(100001).join('a')+'. B. C\n'].forEach(function(t){ lib.draftFacts(t); lib.draftParts(t); });
-check(Date.now()-t0<3000,'long runs of spaces, stops, short forms and marks do not stall the sentence rule: '+(Date.now()-t0)+' ms');
+check(Date.now()-t0<3000,'long runs of spaces, stops, titles and marks do not stall the sentence rule: '+(Date.now()-t0)+' ms');
 
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'draft_facts_check: '+failures.length+' failure(s), ':'draft_facts_check: all passed, ')+passes+' checks');

@@ -18,9 +18,10 @@
 //   - An address inside the opening sentence does not end it.
 //   - The rendered lines name parts by position and carry at most eight words of each, with an
 //     ellipsis when the sentence runs longer; an empty draft renders every part as none.
-//   - A short form inside a line ends no sentence: a draft that opens "Ms. Rivera approved the grant." has that whole
-//     sentence for its opening, never "Ms.", and the parts number the sentences as the counts count them; the packet
-//     the real scripts build says so (new-run.js and packet.js, run as child processes).
+//   - A title before a name ends no sentence: a draft that opens "Ms. Rivera approved the grant." has that whole
+//     sentence for its opening, never "Ms.", and the parts number the sentences as the counts count them; a sentence
+//     that closes on another short form ("at 5 p.m.") ends there as before; the packet the real scripts build says
+//     so (new-run.js and packet.js, run as child processes).
 //
 // Run from the repo root:   node tests/draft_parts_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -74,19 +75,21 @@ check(lib.draftPartsLines(empty).slice(1).every(function(l){return /: none/.test
 check(lib.draftParts('Dana,\n').opening===null&&lib.draftParts('Dana,\n').greeting.text==='Dana,','greeting only: greeting found, no opening');
 check(typeof lib.PARTS_LINE==='string'&&/OPENING SENTENCE/.test(lib.PARTS_LINE)&&/never the greeting/.test(lib.PARTS_LINE),'PARTS_LINE names the opening sentence and bars the greeting');
 
-// A short form inside a line ends no sentence, in the parts as in the counts.
+// A title before a name ends no sentence, in the parts as in the counts.
 var ms=lib.draftParts('Ms. Rivera approved the grant.\n');
 check(ms.opening.words==='Ms. Rivera approved the grant.'&&ms.body===null&&ms.closer===null,'a title opens the draft: the opening is the whole sentence, with no closer cut out of it: '+J(ms));
 check(lib.draftParts('Dr. Lee will call.\n').opening.words==='Dr. Lee will call.'&&lib.draftParts('Dr. Lee will call.\n').closer===null,'"Dr. Lee will call." is one sentence');
 var ms3=lib.draftParts('Hi Sam,\n\nMs. Rivera approved the grant. We start Monday.\n\nCan you call today?\n');
 check(ms3.greeting.text==='Hi Sam,'&&ms3.opening.paragraph===2&&ms3.opening.words==='Ms. Rivera approved the grant.'&&ms3.body.paragraph_from===2&&ms3.body.sentence_from===2&&ms3.closer.paragraph_from===3,'a title in a normal email: '+J(ms3));
-var ms1=lib.draftParts('We met in May. Then Dr. Lee and J. Diaz signed. Please call Ms. Rivera at the U.S. office today.\n');
-check(ms1.opening.words==='We met in May.'&&ms1.body.sentence_from===2&&ms1.body.sentence_to===2&&ms1.closer.sentence===3&&ms1.closer.words==='Please call Ms. Rivera at the U.S. office …','short forms inside later sentences: three sentences, as the counts say: '+J(ms1));
-check(lib.draftFacts('We met in May. Then Dr. Lee and J. Diaz signed. Please call Ms. Rivera at the U.S. office today.\n').sentences===3,'the counts number the same three');
+var ms1=lib.draftParts('We met in May. Then Dr. Lee and Mrs. Diaz signed. Please call Ms. Rivera at the office today.\n');
+check(ms1.opening.words==='We met in May.'&&ms1.body.sentence_from===2&&ms1.body.sentence_to===2&&ms1.closer.sentence===3&&ms1.closer.words==='Please call Ms. Rivera at the office today.','titles inside later sentences: three sentences, as the counts say: '+J(ms1));
+check(lib.draftFacts('We met in May. Then Dr. Lee and Mrs. Diaz signed. Please call Ms. Rivera at the office today.\n').sentences===3,'the counts number the same three');
+var pm=lib.draftParts('We meet at 5 p.m. Bring the contract.\n');
+check(pm.opening.words==='We meet at 5 p.m.'&&pm.closer.sentence===2&&pm.closer.words==='Bring the contract.','a sentence that closes on another short form ends there, as before: '+J(pm));
 var cta=lib.draftParts('Sam,\n\nMs. Rivera approved it. See No. 5 on the list. Ask Dr. Lee here:\n\nhttps://example.invalid/cw\n');
 check(cta.opening.words==='Ms. Rivera approved it.'&&cta.body.sentence_from===2&&cta.body.sentence_to===2&&cta.closer.sentence===3&&cta.closer.words==='Ask Dr. Lee here:','a call to action after short forms is sentence 3: '+J(cta));
-var wrapped=lib.draftParts('We sell signs, posts, etc.\nThen we ship them.\n');
-check(wrapped.opening.words==='We sell signs, posts, etc.'&&wrapped.closer.sentence===2,'a stop at the end of a line ends its sentence as before: '+J(wrapped));
+var wrapped=lib.draftParts('Ask Ms.\nRivera today.\n');
+check(wrapped.opening.words==='Ask Ms.'&&wrapped.closer.sentence===2,'a stop at the end of a line ends its sentence as before, a title\'s too: '+J(wrapped));
 check(lib.draftParts('It was. Then it rained.\n').opening.words==='It was.'&&lib.draftParts('Ask him. "Really?" she said. Yes!\n').closer.sentence===4,'a true end before a capital, and a stop before a closing quote, are as they were');
 // The packet the real scripts build.
 var fs=require('fs'), os=require('os'), cp=require('child_process'), scripts=path.join(__dirname,'..','plugins','combat-writing','scripts');
