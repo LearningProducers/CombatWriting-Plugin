@@ -62,9 +62,9 @@
 // THE QUESTION. No draft goes to a provider the person has not said yes to. crew_register asks, in a dialog the
 // host's program shows the person (MCP elicitation), so the model that calls the tool neither sees the question
 // first nor answers it. "Yes, this time" holds for this run and the companies it named; "No, Claude only", or a
-// declined dialog, ends sending for this run to every company, one with an earlier yes included. "Yes, and never ask again" names its companies too, and is kept outside every
-// project (crew-lib.js, NEVER ASK AGAIN): a later run sends to those companies without the question, and asks about any
-// other. A no in a run ends every kept choice for that run too: from then on only a yes given in the run itself, for that
+// declined dialog, ends sending for this run to every company, one with an earlier yes included. "Yes, and never ask
+// again on this computer" covers the companies its question named, and is kept outside every project (crew-lib.js,
+// NEVER ASK AGAIN): a later run sends to those companies without the question, and asks about any other. A no in a run ends every kept choice for that run too: from then on only a yes given in the run itself, for that
 // company, sends. A dialog closed with no choice, a host that shows no dialog and a session with
 // nobody at it are no yes: nothing is sent, and the next crew_register asks again. The answer is a crew.consent line
 // in the run's log, and crew_answer reads it there, or the kept choice, whatever seats.json holds: once before it reads
@@ -251,8 +251,9 @@ function seatThose(runDir,seats,ready){
 // ---- the question ---------------------------------------------------------------------------
 
 var YES_RUN='Yes, this time', NO='No, Claude only';
-// The kept choice names the companies it covers, on the screen, where it is chosen.
-function yesAlways(companies){ return 'Yes, and never ask again for '+lib.listWords(companies)+', in any project on this computer'; }
+// Claude Code cuts a long choice on the screen: it showed 47 characters of one and three dots. So a choice stays within 47,
+// its scope included, whatever companies there are; the question above it names them.
+var YES_ALWAYS='Yes, and never ask again on this computer';
 // How long a question stands. A person at the screen reads it and its choices in well under a minute; two leave time to
 // come back from another window, and a run started where nobody sees the dialog (a phone) goes on after them. The host's
 // own limit on a waiting call is half an hour or more.
@@ -264,7 +265,7 @@ function askPerson(companies,requestId){
   if(!canAsk)return Promise.resolve('none');
   return new Promise(function(resolve){
     var id='ask-'+(++askCount);
-    var always=yesAlways(companies), offered=lib.standingPath()?[YES_RUN,always,NO]:[YES_RUN,NO];
+    var offered=lib.standingPath()?[YES_RUN,YES_ALWAYS,NO]:[YES_RUN,NO];
     var limit=setTimeout(function(){
       delete asks[id];
       send({jsonrpc:'2.0',method:'notifications/cancelled',params:{requestId:id,reason:'no answer in two minutes'}});
@@ -273,7 +274,7 @@ function askPerson(companies,requestId){
     limit.unref();
     asks[id]={requestId:requestId,limit:limit,done:function(m){
       var r=m.result||{}, choice=r.action==='accept'&&r.content?r.content.choice:null;
-      resolve(choice===YES_RUN?'run':choice===always&&offered.length===3?'always':choice===NO||r.action==='decline'?'no':'none');
+      resolve(choice===YES_RUN?'run':choice===YES_ALWAYS&&offered.length===3?'always':choice===NO||r.action==='decline'?'no':'none');
     }};
     send({jsonrpc:'2.0',id:id,method:'elicitation/create',params:{message:'Send this draft to '+lib.listWords(companies)+'?',
       requestedSchema:{type:'object',properties:{choice:{type:'string',title:'Your choice',description:'With the draft go your brief and, when a round shares them, the other seats\' answers.',enum:offered}},required:['choice']}}});

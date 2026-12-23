@@ -14,7 +14,9 @@
 //   - crew_answer sends nothing without a yes, whatever seats.json holds (a run made by an older version).
 //   - The question stands for two minutes. Then the host is told to drop it, the call comes back with nobody seated, a yes
 //     that comes later sends nothing, no choice is kept, and the next round asks again. An answer in time ends the limit.
-//   - "Yes, and never ask again" names its companies on the screen and is one file in the data folder the host names, their
+//   - Every choice is at most 47 characters, what a real screen showed of a longer one before it cut, however many companies
+//     the question names; the kept one says "on this computer" inside them.
+//   - "Yes, and never ask again on this computer" is for the companies its question names, and is one file in the data folder the host names, their
 //     ids and the date alone: a second project is sent to with no question for those, and a company whose key came later is
 //     asked about, there and then added. Offered only where that folder is named; kept nowhere else; crew_ask_again turns
 //     the question on again, and the add-on's own words to the host name it beside the sentence a person says.
@@ -34,12 +36,12 @@ function check(c,m){ if(c)passes++; else failures.push(m); }
 var tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-ask-')), proj=path.join(tmp,'proj'), dir=path.join(tmp,'crew');
 fs.mkdirSync(proj); fs.cpSync(path.join(root,'plugins','combat-writing-crew'),dir,{recursive:true});
 var YES='Yes, this time', NO='No, Claude only', sent=[], busy={};
-function ALWAYS(names){ return 'Yes, and never ask again for '+names+', in any project on this computer'; }
+var ALWAYS='Yes, and never ask again on this computer', SCREEN=47;
 var fake=http.createServer(function(req,res){
   var b=''; req.on('data',function(d){b+=d;}); req.on('end',function(){
     res.setHeader('content-type','application/json');
     if(req.headers.authorization==='Bearer test-key-gone'){ res.statusCode=503; return res.end('{}'); }
-    if(req.method==='GET')return res.end(JSON.stringify({data:[{id:'qwen/qwen3-32b',owned_by:'Alibaba Cloud',context_window:131072,created:2,active:true},{id:'openai/gpt-oss-120b',owned_by:'OpenAI',context_window:131072,created:1,active:true},{id:'grok-4',owned_by:'xai',context_window:131072,created:1}]}));
+    if(req.method==='GET')return res.end(JSON.stringify({data:[{id:'qwen/qwen3-32b',owned_by:'Alibaba Cloud',context_window:131072,created:2,active:true},{id:'openai/gpt-oss-120b',owned_by:'OpenAI',context_window:131072,created:1,active:true},{id:'grok-4',owned_by:'xai',context_window:131072,created:1},{id:'gpt-5.1',owned_by:'openai',context_window:131072,created:1},{id:'mistral-large-latest',owned_by:'mistralai',context_window:131072,created:1}]}));
     sent.push(b);
     // A provider that is full: the first request of a run named in busy is told to come back.
     var full=Object.keys(busy).filter(function(t){ return busy[t]&&b.indexOf(t)>=0; })[0];
@@ -152,7 +154,7 @@ async function limit(){
   var pre=path.join(tmp,'short.js'); fs.writeFileSync(pre,"var t=setTimeout; global.setTimeout=function(f,ms){ return t(f,ms===120000?500:ms); };\n");
   var d=dataDir(), env={CLAUDE_PLUGIN_DATA:d,NODE_OPTIONS:'--require '+JSON.stringify(pre)}, run=newRun(), h=await host([null,pick(YES)],env), r=await h.call('crew_register',{run:run});
   check(h.asked.length===1&&h.dropped.join()===h.asked[0].id&&twoReaders(run)&&(r.not_sent||{}).answer==='none','KL-question: nobody answers: the question is dropped and the call comes back with nobody seated, got '+JSON.stringify([h.dropped,r.not_sent]));
-  h.put(Object.assign({id:(h.asked[0]||{}).id},pick(ALWAYS('Groq')))); packet(run,'01-sparring','seat-2');
+  h.put(Object.assign({id:(h.asked[0]||{}).id},pick(ALWAYS))); packet(run,'01-sparring','seat-2');
   var a=await h.call('crew_answer',{run:run,round:'01-sparring',seat:'seat-2'}), log=fs.readFileSync(path.join(run,'log.jsonl'),'utf8');
   check(!a.ok&&sentOf(run)===0&&twoReaders(run)&&!/"answer":"(run|no)"/.test(log)&&!fs.readdirSync(d).length,'the limit: a yes that comes later sends nothing and is kept nowhere, got '+JSON.stringify(a));
   await h.call('crew_register',{run:run});
@@ -167,20 +169,24 @@ function good(ids){ return '{"never_ask_about":["'+ids.join('","')+'"],"since":"
 var GOOD=good(['groq']);
 function ids(d){ try{ return JSON.parse(fs.readFileSync(kept(d),'utf8')).never_ask_about.join(); }catch(e){ return 'none'; } }
 async function always(){
-  var d=dataDir(), run=newRun(), h=await host([pick(ALWAYS('Groq'))],{CLAUDE_PLUGIN_DATA:d}), r=await h.call('crew_register',{run:run});
+  var d=dataDir(), run=newRun(), h=await host([pick(ALWAYS)],{CLAUDE_PLUGIN_DATA:d}), r=await h.call('crew_register',{run:run});
   // What the host's model is told at the start: without it, a real one promised to ask and called nothing, and the kept choice stood.
   check(/"ask me again before sending to outside models"/.test(h.says)&&/call crew_ask_again/.test(h.says),'the add-on tells the host which words turn the question on again, got '+h.says);
-  check(h.asked.length===1&&h.asked[0].params.requestedSchema.properties.choice.enum.join('|')===[YES,ALWAYS('Groq'),NO].join('|'),'never ask again: the three choices in order, the kept one naming its company, got '+JSON.stringify(h.asked));
+  check(h.asked.length===1&&h.asked[0].params.requestedSchema.properties.choice.enum.join('|')===[YES,ALWAYS,NO].join('|'),'never ask again: the three choices in order, got '+JSON.stringify(h.asked));
   check(outside(run)==='groq,groq'&&!r.never_ask_again&&fs.readdirSync(d).join()==='send-without-asking.json','never ask again: seated, and one file in the data folder, got '+fs.readdirSync(d));
   var text=fs.existsSync(kept(d))?fs.readFileSync(kept(d),'utf8'):'';
   check(/^\{"never_ask_about":\["groq"\],"since":"[0-9TZ:.-]+"\}\n$/.test(text)&&!/test-key|board/.test(text),'never ask again: the company and the date alone, got '+text); h.stop();
+  // Four companies: the question names each, and no choice grows past what the screen shows.
+  var many=await host([{result:{action:'cancel'}}],Object.assign({CLAUDE_PLUGIN_DATA:dataDir(),CW_CREW_OPENAI_KEY:'test-key-3',CW_CREW_MISTRAL_KEY:'test-key-4'},XAI)); await many.call('crew_register',{run:newRun()});
+  var said=many.asked[0]?many.asked[0].params:{message:'',requestedSchema:{properties:{choice:{enum:[]}}}}, offered=said.requestedSchema.properties.choice.enum; many.stop();
+  check(['Groq','xAI','OpenAI','Mistral AI'].every(function(n){ return said.message.indexOf(n)>0; })&&offered.length===3&&offered.every(function(c){ return c.length<=SCREEN; })&&/never ask again.* on this computer$/.test(offered[1]),'the choices are whole on the screen, 47 characters at most, the scope inside, got '+JSON.stringify([said.message,offered]));
   // Another project, the same company: no question, and the packet goes.
   var two=path.join(tmp,'two'); fs.mkdirSync(two); var both=Object.assign({CLAUDE_PLUGIN_DATA:d},XAI);
   var run2=newRun(two), h2=await host([pick(NO)],{CLAUDE_PLUGIN_DATA:d},undefined,two); await h2.call('crew_register',{run:run2}); packet(run2,'01-sparring','seat-2');
   var a=await h2.call('crew_answer',{run:run2,round:'01-sparring',seat:'seat-2'});
   check(h2.asked.length===0&&outside(run2)==='groq,groq'&&a.ok&&sentOf(run2)===1,'never ask again: a second project is sent to with no question, asked '+h2.asked.length+', got '+JSON.stringify(a)); h2.stop();
   // A company whose key came later is asked about on its own; closing that question leaves the kept company seated.
-  var run3=newRun(two), h3=await host([{result:{action:'cancel'}},pick(ALWAYS('xAI')),pick(NO)],both,undefined,two), r3=await h3.call('crew_register',{run:run3});
+  var run3=newRun(two), h3=await host([{result:{action:'cancel'}},pick(ALWAYS),pick(NO)],both,undefined,two), r3=await h3.call('crew_register',{run:run3});
   check(questions(h3)==='Send this draft to xAI?'&&outside(run3)==='groq,groq'&&(r3.not_sent||{}).answer==='none'&&r3.not_sent.companies.join()==='xAI','a company added later is asked about, whatever is kept, got '+questions(h3)+' '+outside(run3)+' '+JSON.stringify(r3.not_sent));
   await h3.call('crew_register',{run:run3}); check(outside(run3)==='groq,groq,xai'&&ids(d)==='groq,xai','its own never ask again joins the one kept before, got '+outside(run3)+' '+ids(d));
   var run4=newRun(two); await h3.call('crew_register',{run:run4}); check(h3.asked.length===2&&outside(run4)==='groq,groq,xai','both kept: the next run is not asked, asked '+h3.asked.length);
@@ -203,7 +209,7 @@ async function noWins(){
   await h2.call('crew_register',{run:run}); check(questions(h2)==='Send this draft to xAI?','a no to Groq, xAI kept elsewhere: xAI is asked about, got '+questions(h2)); h2.stop();
   // A no to Groq, then never ask again for xAI in the same run: xAI joins, Groq stays refused.
   var d3=dataDir(), run3=newRun(), h3=await host([pick(NO)],{CLAUDE_PLUGIN_DATA:d3}); await h3.call('crew_register',{run:run3}); h3.stop();
-  var h4=await host([pick(ALWAYS('xAI'))],Object.assign({CLAUDE_PLUGIN_DATA:d3},XAI)); await h4.call('crew_register',{run:run3}); packet(run3,'01-sparring','seat-2');
+  var h4=await host([pick(ALWAYS)],Object.assign({CLAUDE_PLUGIN_DATA:d3},XAI)); await h4.call('crew_register',{run:run3}); packet(run3,'01-sparring','seat-2');
   var b=await h4.call('crew_answer',{run:run3,round:'01-sparring',seat:'seat-2'});
   check(outside(run3)==='xai'&&ids(d3)==='xai'&&b.ok&&sentOf(run3)===1,'a no to Groq, then never ask again for xAI: xAI alone joins and is sent to, got '+outside(run3)+' '+ids(d3)+' '+JSON.stringify(b)); h4.stop();
   // Groq is kept and xAI alone is on the screen: "Claude only" is said of the run, so Groq is out too and is not asked about.
@@ -211,7 +217,7 @@ async function noWins(){
   check(questions(h5)==='Send this draft to xAI?'&&twoReaders(run5)&&(r5.not_sent||{}).answer==='no'&&r5.not_sent.companies.join()==='Groq,xAI','Claude only ends the kept yes for the run, got '+outside(run5)+' '+JSON.stringify(r5.not_sent));
   await h5.call('crew_register',{run:run5}); check(h5.asked.length===1&&twoReaders(run5)&&ids(d5)==='groq','that run is not asked again, and what is kept for other runs stays, asked '+h5.asked.length+' '+ids(d5)); h5.stop();
   // The same with the choice made in this very run: never ask again for Groq, then xAI's key, then Claude only. Groq already sits in the run and gets nothing more.
-  var d7=dataDir(), run7=newRun(), h7=await host([pick(ALWAYS('Groq'))],{CLAUDE_PLUGIN_DATA:d7}); await h7.call('crew_register',{run:run7}); packet(run7,'01-sparring','seat-2');
+  var d7=dataDir(), run7=newRun(), h7=await host([pick(ALWAYS)],{CLAUDE_PLUGIN_DATA:d7}); await h7.call('crew_register',{run:run7}); packet(run7,'01-sparring','seat-2');
   var first=await h7.call('crew_answer',{run:run7,round:'01-sparring',seat:'seat-2'}); h7.stop();
   var h8=await host([pick(NO)],Object.assign({CLAUDE_PLUGIN_DATA:d7},XAI)), r8=await h8.call('crew_register',{run:run7}); packet(run7,'02-sparring','seat-2');
   var next=await h8.call('crew_answer',{run:run7,round:'02-sparring',seat:'seat-2'});
@@ -246,11 +252,11 @@ async function broken(){
 async function notKept(){
   // No data folder named, or one that is no whole path: the choice is not offered, and nothing is written elsewhere.
   await Promise.all([undefined,'','data','${CLAUDE_PLUGIN_DATA}'].map(async function(v){
-    var run=newRun(), h=await host([pick(ALWAYS('Groq'))],v===undefined?{}:{CLAUDE_PLUGIN_DATA:v}); await h.call('crew_register',{run:run});
+    var run=newRun(), h=await host([pick(ALWAYS)],v===undefined?{}:{CLAUDE_PLUGIN_DATA:v}); await h.call('crew_register',{run:run});
     check(h.asked.length===1&&h.asked[0].params.requestedSchema.properties.choice.enum.length===2&&twoReaders(run),'data folder '+JSON.stringify(v)+': never ask again is not offered and not taken'); h.stop();
   }));
   var d=dataDir(), run=newRun(); fs.mkdirSync(path.join(kept(d),'full'),{recursive:true});
-  var h=await host([pick(ALWAYS('Groq'))],{CLAUDE_PLUGIN_DATA:d}), r=await h.call('crew_register',{run:run});
+  var h=await host([pick(ALWAYS)],{CLAUDE_PLUGIN_DATA:d}), r=await h.call('crew_register',{run:run});
   check(outside(run)==='groq,groq'&&/next run asks again/.test(r.never_ask_again||'')&&fs.readdirSync(d).length===1,'a choice that cannot be saved: a yes for this run, said so, nothing left behind, got '+JSON.stringify(r.never_ask_again)+' '+fs.readdirSync(d)); h.stop();
 }
 fake.listen(0,'127.0.0.1',function(){
