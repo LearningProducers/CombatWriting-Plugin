@@ -690,3 +690,11 @@ Not run in this part: this shorter choice, read by a person on a real screen. It
 `tests/send_question_check.js` holds it, with the 47.
 
 Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 198 — who wrote what, and which rating was asked (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. Two separate model sessions that built none of it reviewed `529d134` before the submission. The desk made each fault they named happen by script before any code changed. This part holds the faults one build window was given, a commit each.
+
+A seat's own second pass. A reader that took over a seat between the two passes of a round, by a fallback or by a change of the session's model, found its own second-pass words in its next packet inside the one fence of the seat's earlier turn: under the first model's name, with the line that the turn was not its to hold. `packet.js` now gives the second pass a fence of its own in the seat's own block, under the line a carried second pass already stands under. That line names the model that wrote it when that is another, and its measured start has its own line. `tests/attribution_check.js` holds it: 5 of its checks are red on the commit before.
+
+Status: built on 2026-12-23, on the release branch, not pushed.

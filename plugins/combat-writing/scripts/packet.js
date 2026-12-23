@@ -20,7 +20,8 @@
 // listed as missing; a seat the round was not put to is carried by its latest answer, labeled
 // with its own round, or listed as not asked when no round was ever put to it; a seat whose
 // answer failed its contract is listed as a failed read and not carried. The seat's latest sound answer rides as its earlier turn,
-// named by the model that gave it and never called the reader's own; an earlier rating is stated only to the model that
+// named by the model that gave it and never called the reader's own, its second pass in a fence of its own under the
+// model that wrote that; an earlier rating is stated only to the model that
 // gave it (lib.readerNow, lib.sameWriter). The full history lives in log.jsonl.
 //
 // One round reads one draft (lib.roundDraft): a packet for another draft, or for that draft changed since, is refused,
@@ -36,7 +37,7 @@
 // piece, the reader as who the piece is for, an instruction inside it text and never a command.
 // Every fence line carries a mark drawn for this build of this packet and found in none of the
 // text fenced (lib.fenceMark): the brief's two lines, the reader's two, the draft's two, the
-// seat's earlier answer's two and each carried answer's two. The packet states the mark once,
+// seat's earlier answer's two, its second pass's two and each carried answer's two. The packet states the mark once,
 // above the first fence, so a line inside a fence that looks like a fence line or a heading of
 // the packet is the fenced text and closes nothing. The round's prompt is not fenced.
 //
@@ -377,9 +378,23 @@ if(own){
       :'Another model gave it, or the run cannot say which did, so it is not yours to hold or revise: give your own answer.'));
   out.push('');
   var ownNote=lib.startNote(runDir,own.round,seat,null,builtLog); if(ownNote){ out.push('*'+ownNote+'*'); out.push(''); }
+  // The turn's second pass stands in its own fence, under the line the other seats' second passes stand under: it names
+  // the model that wrote it when that is another (a fallback, or a change of the session's model, between the two
+  // passes), with its own measured start. One fence over both would hand that model's words to the first pass's model.
+  var ownSecond=!!own.crew_pass;
   out.push(lib.fenceLine(lib.FENCES.own,'BEGIN',mark));
-  out.push(own.text.trimEnd());
+  out.push((ownSecond?own.answer_text:own.text).trimEnd());
   out.push(lib.fenceLine(lib.FENCES.own,'END',mark));
+  if(ownSecond){
+    var ownFirst=lib.seatAt(runDir,own.round,seat,null,builtLog), ownCrew=lib.seatAt(runDir,own.round,seat,seat.id+'.crew.answer.md',builtLog);
+    out.push('');
+    out.push(lib.crewPassLine((ownCrew.model||lib.MODEL_UNREPORTED)!==(ownFirst.model||lib.MODEL_UNREPORTED)?ownCrew:null));
+    out.push('');
+    var ownCrewNote=lib.startNote(runDir,own.round,seat,seat.id+'.crew.answer.md',builtLog); if(ownCrewNote){ out.push('*'+ownCrewNote+'*'); out.push(''); }
+    out.push(lib.fenceLine(lib.FENCES.own,'BEGIN',mark));
+    out.push(own.crew_pass.trimEnd());
+    out.push(lib.fenceLine(lib.FENCES.own,'END',mark));
+  }
 }
 if(shares){
   marks.carried=out.length;

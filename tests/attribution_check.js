@@ -28,6 +28,9 @@
 //   - Two seats on one model are said to be one model, read twice, on the crew line of every surface.
 //   - A change of model is said once: by the fallback's sentence when there is one.
 //   - A copied rewrite is named by the label it was sent under, and the mismatch rides with it.
+//   - A seat's own two passes stand in the next packet each in its own fence, the second under the line that names the
+//     model that wrote it when that is another (a fallback, or a change of the session's model, between the passes),
+//     with its own measured start: no model is handed another's second pass under its own name, or its own under another's.
 // Run from the repository root:   node tests/attribution_check.js
 // Exit 0 on pass, 1 on any failure, one line per failure.
 
@@ -354,6 +357,33 @@ check(lr.status!==0&&lr.stderr.trim().split('\n').length===1&&/--session-model/.
 ['seat-2','seat-3'].forEach(function(x){ check(left.told(R2,x).indexOf(NUMBER)>0,'left out: '+x+' does not move with the session, and its packet is built with its number'); });
 check(plain(left.told('02-debate','seat-1','alpha-5-6')).indexOf(NUMBER)>0,'given again: the reader has its number back');
 fs.readdirSync(path.join(plugin,'skills')).forEach(function(k){ read(path.join(plugin,'skills',k,'SKILL.md')).split('\n').forEach(function(l){ if(/scripts\/packet\.js --run/.test(l))check(/--session-model/.test(l),'skills/'+k+': a packet command that does not pass the session\'s model: '+l.slice(0,140)); }); });
+
+// 11. A seat's own two passes, each under the model that wrote it (card 625, row W1-1).
+var B1='01-battle', B2='02-battle', SN=['--sn',path.join(tmp,'sn.txt')], PLAINLY='This seat\'s second pass, written after it read the other seats.';
+function byLine(model){ return 'This seat\'s second pass, written by '+model+' (Anthropic) after it read the other seats. The seat changed models between the two passes.'; }
+function ownBlock(run,round,seat){ var t=read(path.join(run,'rounds',round,seat+'.packet.md')), i=t.indexOf('\n## This seat\'s earlier turn'), j=t.indexOf('\n## The other seats\' answers'); return i<0?'':t.slice(i,j<0?t.length:j); }
+function fenced(block){ var out=[], re=/^=== EARLIER ANSWER BEGIN [0-9a-f]{12} ===\n([\s\S]*?)\n=== EARLIER ANSWER END [0-9a-f]{12} ===$/gm, m; while((m=re.exec(block))!==null)out.push(m[1]); return out; }
+function firstPass(run){ ['seat-1','seat-2'].forEach(function(s){ packet(run,B1,s,SN); }); start(run,B1,'seat-1','alpha'); start(run,B1,'seat-2','beta','beta'); answer(run,B1,'seat-1','ALPHA-FIRST the price is claimed.\n'); answer(run,B1,'seat-2','BETA-FIRST the ask lands.\n'); }
+function secondPass(run,session,one,two,passed){ ['seat-1','seat-2'].forEach(function(s){ packet(run,B1,s,['--crew','--session-model',session]); }); start(run,B1,'seat-1.crew',one); start(run,B1,'seat-2.crew',two,passed);
+  answer(run,B1,'seat-1.crew','ONE-SECOND I hold.\n'); answer(run,B1,'seat-2.crew','TWO-SECOND I part with alpha.\n'); }
+// A fallback between the two passes: the new model's second pass is named as its own, apart from the first model's answer.
+var k1=newRun(); firstPass(k1);
+check(node('seat-fallback.js',['--run',k1,'--seat','seat-2','--to','gamma','--reason','a limit','--round',B1]).status===0,'seat-fallback.js between the two passes: exit 0');
+secondPass(k1,'alpha','alpha','gamma','gamma'); packet(k1,B2,'seat-1',SN); packet(k1,B2,'seat-2',SN);
+var o2=ownBlock(k1,B2,'seat-2'), f2=fenced(o2);
+check(f2.length===2&&f2[0]==='BETA-FIRST the ask lands.'&&f2[1]==='TWO-SECOND I part with alpha.','a fallback between the passes: the seat\'s own block holds each pass in its own fence, got '+JSON.stringify(f2));
+check(between(o2,byLine('gamma'),'BETA-FIRST','TWO-SECOND')&&o2.indexOf('by beta (Anthropic), seat-2. Another model gave it')>0&&o2.indexOf(OWNS)<0,'a fallback between the passes: the second pass is named as gamma\'s, under the first pass named as beta\'s, got '+o2.slice(0,700));
+// The ground: one model wrote both, and the line names nobody.
+var o1=ownBlock(k1,B2,'seat-1'), f1=fenced(o1);
+check(f1.length===2&&f1[1]==='ONE-SECOND I hold.'&&between(o1,PLAINLY,'ALPHA-FIRST','ONE-SECOND')&&o1.indexOf('changed models')<0&&o1.indexOf(OWNS)>0,'the ground: one model in the seat for both passes, two fences and no model named over the second, got '+o1.slice(0,700));
+// The session's model changed between the two passes: the same, for the seat that follows the session.
+var k2=newRun(); firstPass(k2); secondPass(k2,'gamma','gamma','beta','beta'); packet(k2,B2,'seat-1',SN.concat(['--session-model','gamma']));
+var o3=ownBlock(k2,B2,'seat-1');
+check(between(o3,byLine('gamma'),'ALPHA-FIRST','ONE-SECOND')&&o3.indexOf('by alpha (Anthropic), seat-1. Another model gave it')>0,'the session\'s model changed between the passes: the second pass is named as the new model\'s, got '+o3.slice(0,700));
+// The label stayed and the measured start moved: the second pass has its own measured line, over it.
+var k3=newRun(); firstPass(k3); secondPass(k3,'alpha','alpha','delta','beta'); packet(k3,B2,'seat-2',SN);
+var o4=ownBlock(k3,B2,'seat-2');
+check(fenced(o4).length===2&&between(o4,D,PLAINLY,'TWO-SECOND')&&count(o4,'started on')===1,'a second pass started on another model than its label: its measured line stands over it in the seat\'s own block, got '+o4.slice(0,700));
 
 fs.rmSync(tmp,{recursive:true,force:true});
 failures.forEach(function(f){ console.log('FAIL '+f); });
