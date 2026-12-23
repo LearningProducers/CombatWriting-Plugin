@@ -22,15 +22,17 @@
 // THE READ. A seat can have two reads in one round, each with its own packet and its own reader: the two final reads
 // (sn, redflag), and an answer and its second pass (answer, crew). After a fallback the seat's record names the new model,
 // so every reader of the seat that starts from then on is the new model's; a read stays the first model's only when its
-// reader had already started and goes on, or had finished. The log line says which read the new model takes over (`read`),
+// reader had already started and was not lost, or had finished. The log line says which read the new model takes over (`read`),
 // and every result names that read alone by the new model (lib.fallbackHits); a line with no read speaks for every read
 // of the seat in the round that is not finished.
 // The script records what the log proves and guesses nothing. A read is finished when a check of its answer passed, held
-// to its packet as last built; a finished read keeps its model. With both packets standing and no --read: one read not
+// to its packet as last built, and no start of its reader is logged after that check (a start after it opens the read
+// again); a finished read keeps its model. With both packets standing and no --read: one read not
 // finished, that is the read. Two not finished and, where the hook measures starts, neither reader started: both, and the
 // line names no read. Two not finished and a reader started, or a host that measures nothing: nothing is written and the
-// script asks, exit 2, naming the three answers: --read <one read> when the other read's reader has started and goes on,
-// --read both when no started reader of the seat goes on (both were lost, or one was lost and the other had not started).
+// script asks, exit 2, naming the three answers: --read <one read> when the other read's reader has started and was not
+// lost (it runs, or it has written and waits for its check), --read both otherwise (both were lost, or one was lost and
+// the other had not started).
 // An answer the log contradicts is refused with its reason: --read naming a finished read, and --read naming one read
 // while the other is not finished and, in a run that measures starts, has no start. `both` with a reader started is an
 // answer the host gives, never what the script takes when nothing is said. A round where the seat has one packet takes
@@ -80,7 +82,8 @@ var log=lib.readLog(runDir);
 // hash; a line from before the hash was logged counts by its place after the build) and started (the hook's seat.model
 // line names the read since the last check of an answer to its packet as last built). A packet built again takes no start
 // away: the hook writes no second line for a second start on the same model with no check between, so a start from before
-// the build may be a reader that goes on, and the script then asks. A check of an answer to a build before, logged after
+// the build may be a reader that was not lost, and the script then asks. A start logged after a passed check opens the
+// read again: its reader was started once more, and the check was of the answer before. A check of an answer to a build before, logged after
 // the rebuild, finishes nothing and takes no start away. No file's time is read.
 var read=null, reads=round?(lib.isFinalRound(round)?['sn','redflag']:['answer','crew']):[];
 var state=reads.map(function(r){
@@ -89,7 +92,7 @@ var state=reads.map(function(r){
     if(!e||e.round!==round||e.seat!==seatId)return;
     if(e.event==='packet.built'&&e.file===packet){ built=true; sha=typeof e.sha256==='string'?e.sha256:null; finished=false; }
     else if(built&&e.event==='answer.checked'&&e.file===answer&&(!sha||typeof e.packet_sha256!=='string'||e.packet_sha256===sha)){ finished=e.ok===true; started=false; }
-    else if(built&&e.event==='seat.model'&&e.read===r)started=true;
+    else if(built&&e.event==='seat.model'&&e.read===r){ started=true; finished=false; }
   });
   return {read:r,built:built,finished:finished,started:started};
 });
@@ -106,13 +109,13 @@ if(args.read!==undefined){
     // would start on the new model too, under the first model's name.
     var named=state.filter(function(u){ return u.read===read; })[0], other=two?state.filter(function(u){ return u.read!==read; })[0]:null;
     if(named.finished)lib.die('--read '+read+' names a read that is finished: its answer passed its check, and the new model does not take it over; nothing is recorded'+(other&&!other.finished?'. The read not finished is '+other.read:''));
-    if(other&&!other.finished&&!other.started&&measures)lib.die('--read '+read+' leaves the '+other.read+' read to its own reader, and the log shows no start of that reader since its packet was built: it would start on the new model too; nothing is recorded. Answer --read both');
+    if(other&&!other.finished&&!other.started&&measures)lib.die('--read '+read+' leaves the '+other.read+' read to its own reader, and the log shows no start of that reader: it would start on the new model too; nothing is recorded. Answer --read both');
   }
 }else if(two){
   if(open.length===1)read=open[0].read;
   // Two reads not finished. Where this run measures starts and neither reader has started, the new model takes both, and
   // the line names no read. With a reader started, or on a host that measures nothing, the script asks.
-  else if(open.length===2&&!(measures&&!open.some(function(u){ return u.started; })))lib.die(seatId+' has two reads in '+round+' that are not finished, and the log cannot say which the new model takes over; nothing is recorded. Say which: --read '+reads[0]+' or --read '+reads[1]+' when the other read\'s reader has started and goes on, --read both when no started reader of the seat goes on (both were lost, or one was lost and the other had not started)');
+  else if(open.length===2&&!(measures&&!open.some(function(u){ return u.started; })))lib.die(seatId+' has two reads in '+round+' that are not finished, and the log cannot say which the new model takes over; nothing is recorded. Say which: --read '+reads[0]+' or --read '+reads[1]+' when the other read\'s reader has started and was not lost, --read both otherwise (both were lost, or one was lost and the other had not started)');
 }
 // The session's own model: as the host says it now, else the newest the log holds (above).
 var sessionModel=args['session-model']===undefined?lib.sessionModelOf(log):lib.sessionSaid(args['session-model']);
