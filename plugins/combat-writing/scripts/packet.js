@@ -60,7 +60,9 @@
 //   app's prompt verbatim, no other seats' answers, and the app's first-line contract.
 //
 // Word cap: --word-cap, else 600 when other seats' answers are carried, 250 in final
-// mode, 500 otherwise.
+// mode, 500 otherwise. When the prompt asks for a rewrite, the cap is the smallest whose sent-back
+// target holds the draft's words plus the room the rest of the answer takes, and never under the
+// round's own cap.
 //
 // Every packet carries the draft's counts measured by code under the draft heading: words, paragraphs, lines, sentences by a stated rule, dashes, and each link's
 // position, as facts, so a seat never miscounts what code can count. No claims checker exists:
@@ -243,8 +245,19 @@ function draftOf(round){ var d=null; builtLog.forEach(function(e){ if(e.event===
 var crewTask=crewPass?lib.roundTask(runDir,args.round):null;
 var linked=[brief,reader,draft,sfq&&sfq.text,sn&&sn.text,nav&&nav.text,fq&&fq.text,question&&question.text,crewTask&&(crewTask.full||crewTask.text)].some(lib.hasLink);
 
-var cap=args['word-cap']&&args['word-cap']!==true?parseInt(args['word-cap'],10)
-  :finalMode?lib.DEFAULT_FINAL_WORD_CAP:crewPass?lib.DEFAULT_CREW_WORD_CAP:synthesis?lib.DEFAULT_SYNTHESIS_WORD_CAP:lib.DEFAULT_WORD_CAP;
+var roundCap=finalMode?lib.DEFAULT_FINAL_WORD_CAP:crewPass?lib.DEFAULT_CREW_WORD_CAP:synthesis?lib.DEFAULT_SYNTHESIS_WORD_CAP:lib.DEFAULT_WORD_CAP;
+// A REWRITE HAS ROOM. A prompt that asks for a rewrite asks for it in full, and a rewrite runs about as long as the draft.
+// Under the round's own cap a full rewrite of a long draft was cut inside its fence and read as no rewrite. What a rewrite
+// needs is the draft's words plus the room the rest of the answer takes: the rationale (lib.REWRITE_LINE holds it under 120
+// words), the words of the form (the two fence lines, a rating line, the section labels), and what a sharing round gives
+// the To the crew section over a read alone. An answer over the cap is sent back with a lower target (lib.retryTarget), and
+// that target must still hold the rewrite in full: so the cap is the smallest whose target is what the rewrite needs.
+// Never under the round's own cap: a short draft's packet is what it was. The cut rule is untouched (lib.retryTarget and
+// lib.truncateAnswer, which the add-on mirrors), and --word-cap still wins.
+var REWRITE_RATIONALE_WORDS=120, REWRITE_FORM_WORDS=30;
+function capWithTarget(need){ var c=need; while(lib.retryTarget(c)<need)c++; return c; }
+var rewriteCap=rewrite?capWithTarget(lib.wordCount(draft)+REWRITE_RATIONALE_WORDS+REWRITE_FORM_WORDS+(roundCap-lib.DEFAULT_WORD_CAP)):0;
+var cap=args['word-cap']&&args['word-cap']!==true?parseInt(args['word-cap'],10):Math.max(roundCap,rewriteCap);
 
 var roundDir=path.join(runDir,'rounds',args.round);
 fs.mkdirSync(roundDir,{recursive:true});
