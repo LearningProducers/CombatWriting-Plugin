@@ -13,6 +13,11 @@
 //   - Part 21: sentences by the stated rule, exact when no abbreviation or decimal is present and
 //     "about" otherwise; em and en dashes and double hyphens; each link by paragraph, line,
 //     alone-on-its-line, last-in-draft and in-sentence, never its address; the full line's wording.
+//   - A SHORT FORM INSIDE A LINE ENDS NO SENTENCE: "Ms. Rivera approved the grant." is one sentence, by the rule
+//     the card's headline is cut by (a title or another short form, an initial, dotted letters, a short form with its
+//     number). A count the rule passed a stop over prints as "about", since a short form can close a sentence too. A
+//     stop at the end of a line ends its sentence as before, and so does a true end before a capital. The last letter
+//     of a word is no initial when a combining mark stands before it (an accent written apart, a vowel sign).
 //
 // Run from the repo root:   node tests/draft_facts_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -76,6 +81,22 @@ check(f12.sentences===3&&f12.links.length===1&&f12.links[0].in_sentence===true,'
 var u12=function(t){var m=new RegExp(lib.URL_RE.source,'i').exec(t);return m?m[0]:null;};
 check(u12('see https://example.org/wiki/Workshop_(Chicago) today')==='https://example.org/wiki/Workshop_(Chicago)','item 12: a balanced pair of parentheses stays in the address; got '+u12('see https://example.org/wiki/Workshop_(Chicago) today'));
 check(u12('(see https://example.org/a)')==='https://example.org/a'&&u12('Go to www.example.org/b, then call.')==='www.example.org/b'&&u12('https://example.org/x?y=1!')==='https://example.org/x?y=1','item 12: an unbalanced closing parenthesis and a closing comma or mark stay out of the address');
+
+// A short form inside a line ends no sentence. The first two are the drafts a reviewer measured as two sentences.
+function count(t){ var f=lib.draftFacts(t); return f.sentences+(f.sentences_exact?' exact':' about'); }
+[['Ms. Rivera approved the grant.\n','1 about'],['Dr. Lee will call.\n','1 about'],['The grant was approved. Rivera will call.\n','2 exact'],
+ ['Hi Sam,\n\nMs. Rivera approved the grant. We start Monday.\n\nCan you call today?\n','3 about'],
+ ['We wrote to Prof. Lee and Mrs. Diaz. Both said yes.\n','2 about'],['The club asked J. Rivera to speak.\n','1 about'],['It reached the U.S. Senate in May.\n','1 about'],
+ ['Acme Inc. Chairman Lee signed. So did we.\n','2 about'],['See No. 5 on the list.\n','1 about'],['It is due on Dec. 5 with the rest.\n','1 about'],
+ ['He wrote (cf. Lee) and "Dr." Diaz came.\n','1 about'],['We sell signs, posts, etc. Then we ship them.\n','1 about'],
+ ['We sell signs, posts, etc.\nThen we ship them.\n','2 about'],['Ask Ms.\nRivera today.\n','2 about'],
+ ['It was. Then it rained.\n','2 exact'],['It says No. Then we go.\n','2 exact'],['So do I. Then we go.\n','2 exact'],['You ask Sam. Sam says yes!\n','2 exact'],['It is due in May. Pay then.\n','2 exact'],
+ ['Noe\u0308l came. Then we ate.\n','2 exact'],['\u092e\u0947\u0930\u0940 \u0915\u093f\u0924\u093e\u092c. \u0905\u0917\u0932\u093e \u0926\u093f\u0928.\n','2 exact'],['Noe\u0308l. Then we ate.\n','2 exact'],
+ ['Ask him. "Really?" she said. Yes!\n','4 exact'],['See Dr.  Lee (the dean.) Then go.\n','2 about'],['Go to www.example.invalid/a. Then ask Ms. Lee.\n','2 about']
+].forEach(function(x){ check(count(x[0])===x[1],'a short form inside a line: '+JSON.stringify(x[0])+' is '+x[1]+'; got '+count(x[0])); });
+check(lib.draftFactsFull(lib.draftFacts('Ms. Rivera approved the grant.\n'))==='5 words · 1 paragraph · 1 line · about 1 sentence (the rule may miscount abbreviations or decimals) · 0 em dashes, 0 en dashes, 0 double hyphens · no link','the full line of the title draft; got '+lib.draftFactsFull(lib.draftFacts('Ms. Rivera approved the grant.\n')));
+var t0=Date.now(); ['Go.'+new Array(60001).join(' ')+'Now.\n',new Array(30001).join('a.  ')+'\n',new Array(30001).join('a.')+' B\n',new Array(20001).join('Ms. Rivera came. ')+'\n','He said.'+new Array(60001).join('"')+' Then.\n',new Array(100001).join('a')+'. B. C\n'].forEach(function(t){ lib.draftFacts(t); lib.draftParts(t); });
+check(Date.now()-t0<3000,'long runs of spaces, stops, short forms and marks do not stall the sentence rule: '+(Date.now()-t0)+' ms');
 
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'draft_facts_check: '+failures.length+' failure(s), ':'draft_facts_check: all passed, ')+passes+' checks');

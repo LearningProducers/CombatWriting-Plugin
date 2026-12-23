@@ -2290,10 +2290,13 @@ var NO_WORDS='the draft has no words: ';
 // that showed it, so the warning is the guard).
 // Part 21 (no claims checker): the same counter also measures what the seats
 // misread on the run of 2026-10-15, and every packet carries the result as facts, not a verdict:
-//   sentences: an end mark (. ! ?) followed by a space or a line end ends a sentence; a line with
-//     no end mark is not a sentence; addresses are taken out before counting. The count is exact
-//     (sentences_exact true) when the text holds no abbreviation or decimal the rule miscounts
-//     ("Dr.", "e.g.", "U.S.", "3.5"); else it is given as "about N" with that reason.
+//   sentences: an end mark (. ! ?) followed by a space or a line end ends a sentence, but not, inside
+//     a line, the stop of a title or another short form ("Ms. Rivera" is no sentence "Ms."; the
+//     headline's own rule, draftStopEnds); a line with no end mark is not a sentence; addresses are
+//     taken out before counting. The count is exact (sentences_exact true) when the rule passed over
+//     no such stop and the text holds no abbreviation or decimal the rule miscounts ("Dr.", "e.g.",
+//     "U.S.", "3.5"); else it is given as "about N" with that reason, since a short form can close a
+//     sentence too ("and so on, etc. Then we ship.").
 //   em_dashes (U+2014), en_dashes (U+2013), double_hyphens (" -- " or "--" inside a line).
 //   links: each address with its paragraph and line number, whether it stands alone on its line,
 //     whether it is the last thing in the draft, and whether it sits inside a sentence (text
@@ -2303,6 +2306,22 @@ var NO_WORDS='the draft has no words: ';
 // is the sentence's (Astra's report on 10d4ea3, item 12).
 var URL_TAIL='(?:[^\\s<>()"\']|\\([^\\s<>()"\']*\\))*(?:[^\\s<>()"\'.,;:!?]|\\([^\\s<>()"\']*\\))';
 var URL_RE=new RegExp('\\bhttps?:\\/\\/'+URL_TAIL+'|\\bwww\\.'+URL_TAIL,'gi');
+// THE DRAFT'S SENTENCE RULE, one home for the counts (draftFacts) and the parts (sentenceSpans). A stop is an end mark with
+// any closing marks behind it, followed by white space or the end of the text (DRAFT_STOP). At the end of a line a stop
+// ends its sentence. Inside a line it ends one unless it is the stop of a short form, by the rule the card's headline is
+// cut by (shortFormStop): a title or another short form, an initial, dotted letters, a short form with its number.
+// `t` is the line or the block with every address made a plain word, `m` the stop's match in it. The short form is looked
+// for in the last characters before the stop alone, so a long line costs each stop the same. A combining mark there
+// is read as a letter: the last letter of a word that follows one (a vowel sign, an accent written apart) is no
+// initial standing alone.
+var DRAFT_STOP='[.!?]+["\u201d\u2019\')\\]]*(?=\\s|$)', SHORT_FORM_TAIL=64;
+function draftStopEnds(t,m){
+  var j=m.index+m[0].length;
+  while(j<t.length&&t[j]!=='\n'&&t[j]!=='\r'&&/\s/.test(t[j]))j++;
+  if(j>=t.length||t[j]==='\n'||t[j]==='\r')return true;
+  var mark=m.index+/^[.!?]+/.exec(m[0])[0].length;
+  return !shortFormStop(t.slice(Math.max(0,mark-SHORT_FORM_TAIL),mark).replace(/\p{M}/gu,'x'),t.slice(j,j+8));
+}
 var ABBREV_RE=/\b(?:[A-Z][a-z]{0,3}|[A-Za-z]|e\.g|i\.e|etc|vs|cf|No|St|Mr|Mrs|Ms|Dr|Prof|Jr|Sr|Inc|Ltd|Co|Corp|Fig|approx|dept)\.(?=\s+[a-z0-9]|\s*[A-Z]\.|$)|\b[A-Z](?:\.[A-Z])+\.|\d\.\d/m;
 function draftFacts(text){
   var src=String(text||'').replace(/\r\n/g,'\n').replace(/^\uFEFF/,'').trimEnd();
@@ -2326,12 +2345,12 @@ function draftFacts(text){
     }
   });
   var stripped=src.replace(new RegExp(URL_RE.source,'gi'),'LINK');
-  var sentences=0;
+  var sentences=0, passed=false;
   stripped.split('\n').forEach(function(l){
-    var ms=l.match(/[.!?]+["\u201d\u2019')\]]*(?=\s|$)/g);
-    sentences+=ms?ms.length:0;
+    var m, re=new RegExp(DRAFT_STOP,'g');
+    while((m=re.exec(l))){ if(draftStopEnds(l,m))sentences++; else passed=true; }
   });
-  var exact=!ABBREV_RE.test(stripped);
+  var exact=!passed&&!ABBREV_RE.test(stripped);
   var em=(src.match(/\u2014/g)||[]).length, en=(src.match(/\u2013/g)||[]).length, dh=(src.match(/--/g)||[]).length;
   return {words:wordCount(src),lines:lines,paragraphs:paragraphs,sentences:sentences,sentences_exact:exact,em_dashes:em,en_dashes:en,double_hyphens:dh,links:links};
 }
@@ -2358,8 +2377,8 @@ var FACTS_HEADING='Measured by code (facts, not a judgment)';
 //   greeting: the first block when it is one line of at most six words ending in a comma or a
 //     colon and no question or exclamation mark ("Dana,", "Hi Dana,", "Dear Dr. Smith:"); else none.
 //   opening: the first sentence of the first block after the greeting, by the facts' sentence rule
-//     (an end mark followed by a space or the line end, addresses skipped); a block with no end
-//     mark is one sentence.
+//     (draftStopEnds: an end mark followed by a space or the line end, the stop of a short form
+//     inside a line passed over, addresses skipped); a block with no end mark is one sentence.
 //   closer: the last block after the greeting when two or more remain, a block that is only an
 //     address folded into the block before it when three or more remain; with two remaining and
 //     the last a bare address, the first block's last sentence (the call to action) with the
@@ -2373,9 +2392,11 @@ function sentenceSpans(block){
   var spans=[], urls=[], m, re=new RegExp(URL_RE.source,'gi');
   while((m=re.exec(block)))urls.push([m.index,m.index+m[0].length]);
   var inUrl=function(i){return urls.some(function(u){return i>=u[0]&&i<u[1];});};
-  var endRe=/[.!?]+["”’')\]]*(?=\s|$)/g, start=0;
+  // The rule reads the block with each address made a word of the same length, as the counts read it.
+  var plain=block.replace(new RegExp(URL_RE.source,'gi'),function(u){ return new Array(u.length+1).join('X'); });
+  var endRe=new RegExp(DRAFT_STOP,'g'), start=0;
   while((m=endRe.exec(block))){
-    if(inUrl(m.index))continue;
+    if(inUrl(m.index)||!draftStopEnds(plain,m))continue;
     var end=m.index+m[0].length;
     spans.push([start,end]); start=end;
     while(start<block.length&&/\s/.test(block[start]))start++;
@@ -2552,10 +2573,13 @@ function quoteOpen(t){
 // (No. 5). A short form that does close a sentence costs only an earlier cut.
 var SHORT_FORM=/(?:^|[^\p{L}\p{N}.'\u2019])(?:(?:\p{L}\.)+\p{L}|(?!I\.)\p{L}|Ph\.D|M(?:r|rs|s|x|t)|Drs?|Prof|Rev|Hon|Gen|Col|Capt|Lt|Sgt|Sen|Rep|Gov|St|Jr|Sr|Inc|Ltd|Co|Corp|Bros|Dept|dept|[Aa]pprox|[Ee]tc|vs|cf|al)\.["\u201d]?$/u;
 var NUMBERED_FORM=/(?:^|[^\p{L}\p{N}.'\u2019])(?:Nos?|[Vv]ol|[Ff]igs?|[Cc]h|[Ss]ec|[Aa]rt|[Ee]q|pp|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.$/u;
+// The stop of a short form: `before` runs through the stop, `next` is what stands behind the space after it. The
+// headline's cut and the draft's sentence rule (draftStopEnds) ask this one rule.
+function shortFormStop(before,next){ return SHORT_FORM.test(before)||(/^\d/.test(next)&&NUMBERED_FORM.test(before)); }
 function sentenceEndsAt(t,at){
   var before=t.slice(0,at), next=t.slice(at+1,at+9);
-  if(!/[.!?]["\u201d]?$/.test(before)||/^[(\[]?\p{Ll}/u.test(next)||SHORT_FORM.test(before))return false;
-  return !(/^\d/.test(next)&&NUMBERED_FORM.test(before));
+  if(!/[.!?]["\u201d]?$/.test(before)||/^[(\[]?\p{Ll}/u.test(next))return false;
+  return !shortFormStop(before,next);
 }
 // The lines a headline is read from: all but the first line, which is the contract's own (a rating, a final read). Under
 // the critique contract the first line is the seat's sentence, unless it is a RATING line nobody asked for: the card's
