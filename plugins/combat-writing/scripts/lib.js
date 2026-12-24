@@ -239,7 +239,7 @@ function briefFirstLine(text){
 var PROJECT_BRIEF_FILE='brief.md';
 var PROJECT_BRIEF_REL=path.join('combat-writing',PROJECT_BRIEF_FILE);
 function briefNameKeptLine(name){ return 'This brief is saved as '+name+' (combat-writing/briefs/'+name+'.md): brief: '+name+' picks it for a run, brief '+name+': replaces it and brief update '+name+': adds to it. The unnamed default, combat-writing/brief.md, is untouched. /cw:briefs lists every saved brief.'; }
-var PROJECT_BRIEF_KEPT_LINE='This brief is now the project\'s (combat-writing/brief.md): every new run here uses it until you type a new one with brief:, and brief update: adds a line to it. Git leaves it out until you take the # off its line in combat-writing/.gitignore; an older two-line file lets it in.';
+var PROJECT_BRIEF_KEPT_LINE='This brief is now the project\'s (combat-writing/brief.md): every new run here uses it until you type a new one with brief:, and brief update: adds a line to it. Git leaves it out when combat-writing/.gitignore is the file the plugin now writes, until you take the # off its line there; any other ignore file, the older two-line file among them, may let it in, and a file git already tracks stays tracked.';
 var BRIEF_UPDATE_RE=/^Update (\d{4}-\d{2}-\d{2}): (.*)$/;
 var BRIEF_UPDATE_SHOWN=120;
 function projectBriefPath(root){ return path.join(path.resolve(root),'combat-writing',PROJECT_BRIEF_FILE); }
