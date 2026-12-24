@@ -253,9 +253,9 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 |---|---|
 | `tests/announce_check.js` | the forming line and the per-seat line while a round runs |
 | `tests/approval_check.js` | THE APPROVAL STEP, the same words in three skills: a text taken through a picker is shown back before it is sent, and no rerate question follows it |
-| `tests/atomic_check.js` | two runs never share a folder and two drafts never share a file, twelve real processes at once; a folder where a file belongs is refused before anything is written |
-| `tests/board_check.js` | the board: one screen, the tabs, the cards in their company identity, the embedded faces, no verdict box, no read-aloud control and no sound, no outside request |
-| `tests/brief_check.js` | the brief travels: typed once, carried by later runs, grown by update |
+| `tests/atomic_check.js` | two runs never share a folder and two drafts never share a file, twelve real processes at once; a folder where a file belongs is refused before anything is written; a symbolic link planted under `combat-writing/` or inside a run folder is followed by no script: each ends exit 2 with one line that names it, before it reads or writes anything |
+| `tests/board_check.js` | the board: one screen, the tabs, the cards in their company identity, the embedded faces, no verdict box, no read-aloud control and no sound, no outside request; a rating given before its draft file changed is marked as of an earlier draft |
+| `tests/brief_check.js` | the brief travels: typed once, carried by later runs, grown by update; a brief and its update in one paste: the run first, then the update on it, the same clause in three skills |
 | `tests/briefs_check.js` | briefs by name |
 | `tests/budget_check.js` | the price of a round, measured before the seats run |
 | `tests/champion_check.js` | shipped, result, insight: the script, the record, the board, the skill |
@@ -269,7 +269,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/fallback_check.js` | a fresh reader's start that fell to another model: the log line, the seat record, the Models line naming when and why, the hook allowing the new start |
 | `tests/flip_check.js` | a changed rating is two numbers, the earlier beside the new, and nothing judges the change; no rating unless the person asks |
 | `tests/font_check.js` | the four fonts read as WOFF2 with the built-in Brotli: NOTICE holds each font's copyright line exactly and names its file; no name record but the copyright holds a Reserved Font Name the font declares; the serif, a subset of Source Serif 4 renamed Board Serif, differs from the file it was cut from in its name table alone; the board's family for each file is the font's own |
-| `tests/gitignore_check.js` | the gitignore on the first run in a git repository: the folder out, one line to share each thing |
+| `tests/gitignore_check.js` | the gitignore on the first run in a git repository: the folder out, one line to share each thing; the kept-brief line says of git only what holds, in nine states of the ignore file with real git |
 | `tests/help_check.js` | the card, the bare rule with no tool call, the guide's opening and its one live line, the picker, the README's copy of the card |
 | `tests/hook_check.js` | the four hooks are declared as ruled, each command one plain `node` line on a hook's own file, with nothing before it |
 | `tests/inbox_check.js` | THE INBOX STEP: the ignore file before the first inbox file, a free slug before the first save, held so that calls made at once get one each, the same words in the four skills |
@@ -286,7 +286,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/attribution_check.js` | which model gave which read: one measurement per read (an answer, its second pass, each final read, a second start), a short name taken as its id's, a run that measured nothing saying so once, a session whose model the person changed between two rounds, a seat's own two passes each under the model that wrote it in the next packet, `rate` and `rerate` before a seat's short name read against the names the last result showed, and a measured model that is not the label's said on every surface that shows the label |
 | `tests/measured_check.js` | the model a fresh reader started on, measured: the Models line from the log's `seat.model` lines, the change between two rounds, the record's and Run details' lines, the label never rewritten |
 | `tests/method_check.js` | the step text is the app's, with the departures listed |
-| `tests/headline_check.js` | a card's headline: a line that is only a heading is passed over for the sentence under it, and the cut passes over a quotation, the short forms the code lists, "Ms." for one, and a stop the sentence goes on after in lower case; a rating line nobody asked for is no headline, blank lines over it or none |
+| `tests/headline_check.js` | a card's headline: a line that is only a heading is passed over for the sentence under it, and the cut passes over a quotation, the short forms the code lists, "Ms." for one, and a stop the sentence goes on after in lower case; a line that says a rating and nothing else, in a round that asked for none, shows on no card, wherever it stands and in a final read too; a line with another word on it, a quoted line and a rewrite's line stay |
 | `tests/next_step_check.js` | the Next line: three choices in plain words, the one that fits the run's moment first, the rest in the help; an older draft's rating marked; the S/N read asked short; an early command waits; the two final reads run in two rounds stand together |
 | `tests/no_node_check.js` | every hook command run through `sh` with `node` on the PATH and with none: each is one plain `node` line with no `onFailure`; with none it hands the host no decision, so the person's own calls pass; with Node each script runs |
 | `tests/no_node_live.js` | not in CI: two real sessions on a PATH with no node, through a throwaway plugin that carries the repository's hooks as declared; in the first the person's own Read, Write and shell command go through; in the second, whose copy leaves out the session-start entry so that nothing tells the model to hold the start back, the start of the plugin's reader reaches the hooks and is not judged; at each of those calls and at the session's start the event stream holds the plugin's own command failing for want of node; rerun after every Claude Code update |
@@ -304,11 +304,11 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/rate_word_check.js` | `rate` read by code from the command's option words, never from the draft |
 | `tests/rating_contract_check.js` | `RATING: X/10` when asked, 7 forbidden, the first line read for form and the cap, never for what the words say |
 | `tests/reader_check.js` | the reader rides in the run, not in the project's brief |
-| `tests/readers_check.js` | two fresh readers, seat-1 on the session's own model, seat-2 by rank and never by the list's order, the Models line, the second chair the add-on's, the provider table in the help |
+| `tests/readers_check.js` | two fresh readers, seat-1 on the session's own model, seat-2 by rank and never by the list's order, the Models line, the second chair the add-on's, the provider table in the help; a crew of one shares with nobody, whatever the round's kind |
 | `tests/readme_check.js` | the two READMEs say what the directory requires |
 | `tests/record_check.js` | `record.md` from the files and the log |
 | `tests/release_notes_check.js` | the Release notes cut from a merged pull request |
-| `tests/rewrite_check.js` | the Contract follows the prompt; a rewrite fenced and framed; an asked rewrite's cap, which holds the draft's words also after a reader is sent back |
+| `tests/rewrite_check.js` | the Contract follows the prompt; a rewrite fenced and framed; an asked rewrite's cap, which holds the draft's words also after a reader is sent back; a copy is measured over the rewrite's new three-word runs, the author's and the seat's own first-written ones set aside, none judged under five |
 | `tests/run_all.js` | not a check: the runner of the whole suite |
 | `tests/rulings_check.js` | CLAUDE.md's short wall and its record: the first 28 entries of RULINGS.md equal to their hashes, every bullet of "What is ruled about the method" closed by the tests that hold it or by its words, CLAUDE.md under one ceiling in characters |
 | `tests/runs_check.js` | open runs and the way back |

@@ -147,3 +147,51 @@ Id: KL-segment
 Canon is cut into sentences by the runtime's own sentence segmenter. It cuts after an abbreviation: "Dr. Lee will call." is two sentences, "Dr." and "Lee will call.", each searched alone, and the count says two.
 
 Held by: `tests/champion_check.js`
+
+### A rating with another word on its line is the seat's text
+
+Id: KL-rating-form
+
+In a round that asked for no rating, a line of a seat's own that says a rating and nothing else is left off the card. A line with any other word on it is the seat's text and can still be the card's headline: "Score: 7/10", "My rating: 7/10", "Final rating: 7/10", "RATING: 7 of 10", "RATING: seven/10", two scores on one line, "RATING: 8/10 -> 9/10", and any sentence. The other side of the same line: a line that holds only a fraction of ten for another reason, a date such as "12/10" among them, leaves the card, and so does a seat's report of another seat's score on a line of its own with no quote mark. The record keeps every line. `tests/headline_check.js` pins both sides by name.
+
+Held by: a decision, recorded in PLAN.md Part 201
+
+### A copy needs five new runs, and a reader's own words are read from its packets
+
+Id: KL-copy-floor
+
+A rewrite is judged a copy only over its new three-word runs, and only when it has five or more. So a closing line of four words or fewer handed back on the author's sentences is not marked, nor is one shared phrase found in another seat's comments, nor a rewrite that only cuts the author's draft. At five, a seat that makes the same one-word change as another seat and adds two words of its own has three of five runs in common and is marked; with one word more of its own it is not. A seat's own earlier words are read from its packets, each held by the log by its bytes. From the first packet the log does not hold so, they are not set aside, and a seat that holds its own rewrite after another seat copied it can be marked. A run of an older version, whose packets carry no fence mark, is read that way. `tests/rewrite_check.js` pins the floor and the first two cases.
+
+Held by: a decision, recorded in PLAN.md Part 201
+
+### A changed draft is read by its bytes, and the packet does not say it changed
+
+Id: KL-draft-bytes
+
+A rating is marked "(an earlier draft)" when the file its round read has changed by one byte. A last line end an editor adds or drops on save, a byte-order mark, and git's line-end conversion on a shared run each mark it with no change a writer would see. The record's "changed since it was stored" reads the same bytes. After the stored draft is edited in place and a new rating is asked, the packet still tells each seat "The latest rating in this seat was N/10" with no word that the draft changed; the words it has for a revised draft name two files. `tests/board_check.js` pins the first.
+
+Held by: a decision, recorded in PLAN.md Part 201
+
+### A question or a plan that holds the verb still asks for a rewrite
+
+Id: KL-rewrite-ask
+
+Code reads a rewrite as asked from the verb and the words before it. It does not read who would do the rewriting, or whether the sentence is a question. So a question about rewriting and the author's own plan each read as a rewrite asked: "Just tell me if I should rewrite the opening.", "I plan to rewrite the opening tomorrow.", "Would you rewrite the opening, or leave it?", "Is it worth it to rewrite the close?". Every seat is then told to write the draft again between the two fence lines, and a seat that only answers the question fails its check. The forming line ends ", a rewrite asked" before any seat starts, so the person sees it then. "Do not rewrite it." alone asks for none. With a later sentence that holds the verb again it asks for one: "Do not rewrite it. Just tell me if I should rewrite the opening. Answer yes or no." An order on a new line after a statement with no stop reads as none: "I am stuck" on one line, "Rewrite it." on the next. With a full stop after "stuck" it is an order.
+
+Held by: a decision, recorded in PLAN.md Part 201
+
+### What the link check does not hold, and what it stops
+
+Id: KL-link
+
+A script refuses a symbolic link at a place it reads or writes through under `combat-writing/` and in a run folder. It does not hold a link put there between its look and its read, a file with a second name, or a pipe. A link at an entry of one run folder, of its `rounds/` folder or of a round, even an entry no script reads, stops each script that is given that run, and stops `runs.js` and `briefs.js` for the whole project until the link is removed; the line names the link. A link deeper inside a run is not looked at, and no script reads there. The scripts given the project's other runs go on, and so do `new-run.js`, `inbox.js`, `brief.js`, `seats.js` and `picker.js` given the project alone. When a script the result hook starts refuses, the hook's own line says the result could not be shown and does not name the link; the script's line does. `tests/atomic_check.js` pins the refusals.
+
+Held by: a decision, recorded in PLAN.md Part 201
+
+### A second pass asked of a crew of one still speaks of other seats
+
+Id: KL-one-reader
+
+With one seat in the run a round shares nothing. A second pass built for that one seat is built as it was and still asks for a reply to other seats; nothing but the battle skill, which sends a crew of one no `sn:` and no `sfq:`, keeps a host from there. Two seats where the other gave no answer still share, with that seat named in the packet, and so does one fresh reader beside an outside seat. `tests/readers_check.js` pins the three cases.
+
+Held by: a decision, recorded in PLAN.md Part 201

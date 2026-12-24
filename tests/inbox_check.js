@@ -97,7 +97,7 @@ function atOnce(name,slug){
   var at=t.indexOf("scripts/inbox.js --slug '<slug>'"), first=t.search(/combat-writing\/inbox\/<slug>\./);
   check(at>=0&&(first<0||at<first),n+': the skill runs inbox.js before it names its first inbox file');
 });
-var STEP="THE INBOX STEP (the same words in sparring, battle, strategy and champion): before the first file of a paste is written, run `node ${CLAUDE_PLUGIN_ROOT}/scripts/inbox.js --slug '<slug>'` from the project root, show every line after its first as printed, and write every inbox file of this paste under the slug its first line names (`Slug: <slug>`): the step keeps the inbox out of git from its first byte, inside a git repository, and gives the paste a name no earlier paste holds.";
+var STEP="THE INBOX STEP (the same words in sparring, battle, strategy and champion): before the first file of a paste is written, run `node ${CLAUDE_PLUGIN_ROOT}/scripts/inbox.js --slug '<slug>'` from the project root, show every line after its first as printed, and write every inbox file of this paste under the slug its first line names (`Slug: <slug>`): the step keeps the inbox out of git from its first byte where it writes the ignore file, inside a git repository, and gives the paste a name no earlier paste holds.";
 ['sparring','battle','strategy','champion'].forEach(function(n){ check(fs.readFileSync(path.join(plugin,'skills',n,'SKILL.md'),'utf8').split('\n').indexOf(STEP)>=0,n+': THE INBOX STEP stands as its own paragraph, word for word'); });
 atOnce('at-once','dear-board').then(function(){ return atOnce('at-once-long',long); }).then(function(){
   fs.rmSync(tmp,{recursive:true,force:true});
