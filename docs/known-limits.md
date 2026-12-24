@@ -152,7 +152,7 @@ Held by: `tests/champion_check.js`
 
 Id: KL-rating-form
 
-In a round that asked for no rating, a line of a seat's own that says a rating and nothing else is left off the card. A line with any other word on it is the seat's text and can still be the card's headline: "Score: 7/10", "My rating: 7/10", "Final rating: 7/10", "RATING: 7 of 10", "RATING: seven/10", two scores on one line, "RATING: 8/10 -> 9/10", and any sentence. The other side of the same line: a line that holds only a fraction of ten for another reason, a date such as "12/10" among them, leaves the card, and so does a seat's report of another seat's score on a line of its own with no quote mark. The record keeps every line. `tests/headline_check.js` pins both sides by name.
+In a round that asked for no rating, a line of a seat's own that says a rating and nothing else is left off the card. A line with any other word on it, or with a second score, is the seat's text and can still be the card's headline: "Score: 7/10", "My rating: 7/10", "Final rating: 7/10", "RATING: 7 of 10", "RATING: seven/10", "RATING: 8/10 -> 9/10", and any sentence. The other side of the same line: a line that holds only a fraction of ten for another reason, a date such as "12/10" among them, leaves the card, and so does a seat's report of another seat's score on a line of its own that is not set as a quotation. The record keeps every line. `tests/headline_check.js` pins the first five of those forms by name, and a report of another seat's score; the line "RATING: 8/10 -> 9/10" and the date "12/10" are not in it.
 
 Held by: a decision, recorded in PLAN.md Part 201
 
@@ -176,7 +176,7 @@ Held by: a decision, recorded in PLAN.md Part 201
 
 Id: KL-rewrite-ask
 
-Code reads a rewrite as asked from the verb and the words before it. It does not read who would do the rewriting, or whether the sentence is a question. So a question about rewriting and the author's own plan each read as a rewrite asked: "Just tell me if I should rewrite the opening.", "I plan to rewrite the opening tomorrow.", "Would you rewrite the opening, or leave it?", "Is it worth it to rewrite the close?". Every seat is then told to write the draft again between the two fence lines, and a seat that only answers the question fails its check. The forming line ends ", a rewrite asked" before any seat starts, so the person sees it then. "Do not rewrite it." alone asks for none. With a later sentence that holds the verb again it asks for one: "Do not rewrite it. Just tell me if I should rewrite the opening. Answer yes or no." An order on a new line after a statement with no stop reads as none: "I am stuck" on one line, "Rewrite it." on the next. With a full stop after "stuck" it is an order.
+Code reads a rewrite as asked from the verb and the words before it. It does not read who would do the rewriting, or whether the sentence is a question. So a question about rewriting and the author's own plan can each read as a rewrite asked: "Just tell me if I should rewrite the opening.", "I plan to rewrite the opening tomorrow.", "Would you rewrite the opening, or leave it?", "Is it worth it to rewrite the close?". Every seat is then told to write the draft again between the two fence lines, and a seat that only answers the question fails its check. The forming line ends ", a rewrite asked" before any seat starts, so the person sees it then. "Do not rewrite it." alone asks for none. With a later sentence that holds the verb again it asks for one: "Do not rewrite it. Just tell me if I should rewrite the opening. Answer yes or no." An order on a new line after a statement with no stop reads as none: "I am stuck" on one line, "Rewrite it." on the next. With a full stop after "stuck" it is an order.
 
 Held by: a decision, recorded in PLAN.md Part 201
 
@@ -184,7 +184,7 @@ Held by: a decision, recorded in PLAN.md Part 201
 
 Id: KL-link
 
-A script refuses a symbolic link at a place it reads or writes through under `combat-writing/` and in a run folder. It does not hold a link put there between its look and its read, a file with a second name, or a pipe. A link at an entry of one run folder, of its `rounds/` folder or of a round, even an entry no script reads, stops each script that is given that run, and stops `runs.js` and `briefs.js` for the whole project until the link is removed; the line names the link. A link deeper inside a run is not looked at, and no script reads there. The scripts given the project's other runs go on, and so do `new-run.js`, `inbox.js`, `brief.js`, `seats.js` and `picker.js` given the project alone. When a script the result hook starts refuses, the hook's own line says the result could not be shown and does not name the link; the script's line does. `tests/atomic_check.js` pins the refusals.
+A script refuses a symbolic link at a place it reads or writes through under `combat-writing/` and in a run folder. It does not hold a link put there between its look and its read, a file with a second name, or a pipe. A link at an entry of one run folder, of its `rounds/` folder or of a round, even an entry no script reads, stops each script that is given that run, and stops `runs.js` and `briefs.js`, but not `briefs.js --names`, for the whole project until the link is removed; the line names the link. A link deeper inside a run is not looked at, and no script reads there. The scripts given the project's other runs go on, and so do `new-run.js`, `inbox.js`, `brief.js`, `seats.js` and `picker.js` given the project alone. When a script the result hook starts refuses, the hook's own line says the result could not be shown and does not name the link; the script's line does. A file named on the command is read from where it is: when it is a link, a file in `inbox/` among them, the file it points to is read. In the version released before this one a link of the person's own was followed at `combat-writing/` itself, at its `runs/`, `inbox/` and `briefs/` folders, at the project's brief, a saved brief, the vault and the two settings files, and at a run folder, a run's brief and a run's log. Each is refused now: code cannot tell a person's own link from one planted in a project somebody else prepared, and a planted one can put private text into a round. `tests/atomic_check.js` pins the refusals.
 
 Held by: a decision, recorded in PLAN.md Part 201
 
@@ -193,5 +193,29 @@ Held by: a decision, recorded in PLAN.md Part 201
 Id: KL-one-reader
 
 With one seat in the run a round shares nothing. A second pass built for that one seat is built as it was and still asks for a reply to other seats; nothing but the battle skill, which sends a crew of one no `sn:` and no `sfq:`, keeps a host from there. Two seats where the other gave no answer still share, with that seat named in the packet, and so does one fresh reader beside an outside seat. `tests/readers_check.js` pins the three cases.
+
+Held by: a decision, recorded in PLAN.md Part 201
+
+### The counts are false for a draft written with no spaces between words
+
+Id: KL-no-spaces
+
+Code counts words by the spaces between them and ends a sentence at ".", "!" or "?". A draft in a script that sets no space between words, Japanese for one, is counted wrongly: a letter of four paragraphs and five sentences reads "4 words · 4 paragraphs · 4 lines · 0 sentences", its greeting is "none" and its salutation is named the opening sentence. A packet carries those counts and parts as facts, and the seat's own instructions say that a differing count of its own is wrong.
+
+Held by: a decision, recorded in PLAN.md Part 201
+
+### A sentence the canon holds twice is counted twice
+
+Id: KL-repeat
+
+The shipped check looks for each of canon's sentences in the page by itself. A sentence the canon holds twice is found twice in a page that holds it once: canon "Bring a friend. Meet at noon. Bring a friend." against a page "Bring a friend. Meet at noon." reads "3 of 3 canon sentences in the page's source".
+
+Held by: a decision, recorded in PLAN.md Part 201
+
+### A shipped run that takes a newer draft still reads as shipped in the list
+
+Id: KL-reopened
+
+A run that was shipped can take a newer draft and new rounds. The board says the revision is not shipped. The list of runs still reads the run as SHIPPED, and the picker of open runs leaves it out; `run:` with a word of its id still returns to it.
 
 Held by: a decision, recorded in PLAN.md Part 201
