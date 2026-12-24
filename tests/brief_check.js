@@ -291,6 +291,61 @@ fs.rmSync(proj,{recursive:true,force:true});
   fs.rmSync(p,{recursive:true,force:true});
 })();
 
+// A brief and a brief update in one paste (the outside rating of b79292d). new-run.js --brief writes the brief whole,
+// which is what `brief:` means, so an update added a moment before it is gone; and an update given no run cannot know
+// which brief the run will have, so beside a brief picked by name it lands in the default. The three skills that start
+// a run from a paste told the host to add the update before new-run.js for every paste. The order now, when the paste
+// brings a brief or picks one by name: new-run.js first, then brief.js --update --run <the new run>.
+//   - The clause stands once, in the same words, in strategy, sparring and battle.
+//   - The scripts under it, run in that order, so the clause stays true: with an unnamed brief (with a draft and with
+//     none), a named brief and a brief picked by name, the brief the run has, the run's brief.md and the first packet
+//     hold the brief and then the update; a named brief leaves no default brief behind, and an unnamed update beside a
+//     picked brief leaves the default as it was.
+//   - A paste with no brief keeps the order it had: an update alone, with no draft and no project brief, makes the
+//     brief and then the run, and new-run.js run first there has nothing to start from.
+// A check of the words does not prove that a host follows them; no test here runs a host.
+(function(){
+  var CLAUSE='when the same paste also brings a brief or picks one by name, run `new-run.js` first and then `brief.js --update <that file> --run <the new run>`, because `new-run.js` writes the brief whole and an update added before it is lost';
+  ['strategy','sparring','battle'].forEach(function(n){
+    check(skill(n).split(CLAUSE).length===2,n+': a brief and a brief update in one paste: the skill must say once, in the shared words, that new-run.js runs first and the update follows with --run <the new run>');
+  });
+  var B='The grant board meets weekly.', U='The meeting moved to Friday.', D='Default: plain words for the newsletter.\n';
+  function proj2(){ var p=fs.mkdtempSync(path.join(os.tmpdir(),'cw-brief-both-')); fs.writeFileSync(path.join(p,'d.md'),'Dear Ann,\n\nPlease fund the school by Friday.\n'); fs.writeFileSync(path.join(p,'b.md'),B+'\n'); fs.writeFileSync(path.join(p,'u.md'),U+'\n'); return p; }
+  function both(file){ var t=fs.existsSync(file)?read(file):''; return t.indexOf(B)>=0&&t.indexOf('Update 2026-12-01: '+U)>t.indexOf(B); }
+  // One paste, run first: new-run.js with the pieces given, then the update on the run it made.
+  function runFirst(label,newArgs,updArgs,briefFile,after){
+    var p=proj2(); if(after&&after.before)after.before(p);
+    var r=node('new-run.js',newArgs.concat(['--name','both','--model','Test Model']),p), run=r.stdout.trim();
+    var u=r.status===0?node('brief.js',['--update','u.md','--run',run,'--at','2026-12-01T00:00:00Z'].concat(updArgs),p):{status:'not run',stderr:''};
+    check(r.status===0&&u.status===0,label+': new-run.js then brief.js --update --run must both exit 0, got '+r.status+' and '+u.status+' '+r.stderr+u.stderr);
+    if(r.status===0&&u.status===0){
+      check(both(path.join(p,briefFile)),label+': '+briefFile+' must hold the brief and then the update');
+      check(both(path.join(run,'brief.md')),label+': the run\'s brief.md must hold the brief and then the update');
+      if(newArgs.indexOf('--draft')>=0){
+        var k=node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1'],p);
+        check(k.status===0&&both(path.join(run,'rounds','01-sparring','seat-1.packet.md')),label+': the first packet must hold the brief and then the update, exit '+k.status+' '+k.stderr);
+      }
+      if(after&&after.then)after.then(p,label);
+    }
+    fs.rmSync(p,{recursive:true,force:true});
+  }
+  runFirst('brief: and brief update: with a draft',['--draft','d.md','--brief','b.md'],[],'combat-writing/brief.md');
+  runFirst('brief: and brief update: with no draft',['--brief','b.md'],[],'combat-writing/brief.md');
+  runFirst('brief grant: and brief update grant:',['--draft','d.md','--brief','b.md','--brief-name','grant'],['--name','grant'],'combat-writing/briefs/grant.md',
+    {then:function(p,label){ check(!fs.existsSync(lib.projectBriefPath(p)),label+': the default brief must not be made'); }});
+  runFirst('brief: grant picked and an unnamed brief update:',['--draft','d.md','--brief-name','grant'],[],'combat-writing/briefs/grant.md',
+    {before:function(p){ fs.mkdirSync(path.join(p,'combat-writing','briefs'),{recursive:true}); fs.writeFileSync(lib.briefNamePath(p,'grant'),B+'\n'); fs.writeFileSync(lib.projectBriefPath(p),D); },
+     then:function(p,label){ check(read(lib.projectBriefPath(p))===D,label+': the default brief must stay as it was, the update reaching the brief the run has'); }});
+  // No brief in the paste: the update first, as before; the other order has nothing to start a run from.
+  var p0=proj2();
+  var n0=node('new-run.js',['--name','alone','--model','Test Model'],p0);
+  check(n0.status===2&&!fs.existsSync(path.join(p0,'combat-writing','runs')),'an update alone, new-run.js first: no brief and no draft, so exit 2 and no run, got '+n0.status);
+  var u0=node('brief.js',['--update','u.md','--at','2026-12-01T00:00:00Z'],p0), r0=node('new-run.js',['--name','alone','--model','Test Model'],p0);
+  check(u0.status===0&&r0.status===0&&read(path.join(r0.stdout.trim(),'brief.md'))==='Update 2026-12-01: '+U+'\n'&&read(lib.projectBriefPath(p0))==='Update 2026-12-01: '+U+'\n','an update alone, the update first: the update is the project\'s brief and the run\'s, got '+u0.status+' '+r0.status+' '+r0.stderr);
+  fs.rmSync(p0,{recursive:true,force:true});
+})();
+
+
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'brief_check: '+failures.length+' failure(s), ':'brief_check: all passed, ')+passes+' checks');
 process.exit(failures.length?1:0);
