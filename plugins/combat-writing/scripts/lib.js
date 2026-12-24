@@ -509,14 +509,16 @@ function newestShipped(runDir){
   return !!(newest&&canon&&fs.readFileSync(path.join(runDir,canon)).equals(fs.readFileSync(path.join(runDir,newest))));
 }
 // A seat's latest rating: its newest sound rated answer over the table rounds, with the draft that answer read (the seat's own
-// packet line) and whether a newer one came after. `cells` is the seat's row of the grid. Null when it never rated.
+// packet line) and whether a newer one came after: another draft file, or the same file changed since the round read it
+// (draftChangedSince), since a rating belongs to the draft as its round read it. `cells` is the seat's row of the grid.
+// Null when it never rated.
 function latestRating(runDir,seat,rounds,cells,log){
   var out=null;
   rounds.forEach(function(r){ var c=cells[r]; if(c&&c.rating!==null&&c.rating!==undefined)out={round:r,rating:c.rating}; });
   if(!out)return null;
   var line=(log||readLog(runDir)).filter(function(e){ return e.event==='packet.built'&&e.round===out.round&&e.seat===seat.id&&typeof e.draft==='string'; })[0]||null, newest=latestDraft(runDir);
   out.draft=line?line.draft:null;
-  out.earlier=!!(line&&newest&&line.draft!==newest);
+  out.earlier=!!(line&&newest&&(line.draft!==newest||draftChangedSince(runDir,line)));
   return out;
 }
 // The rating as every surface prints it: a number given to an older draft says so, in the final reads' own words.

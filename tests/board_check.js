@@ -576,6 +576,53 @@ check(/<blockquote>The revision asks first\.<\/blockquote>/.test(fdNext)&&/<p cl
   var page=rb.status===0?fs.readFileSync(path.join(bt,'board.html'),'utf8'):'';
   check(page.indexOf('The board will ask for numbers and find none.')>=0&&page.indexOf('the sheet')>=0,'board, '+c[0]+': the card\'s read holds the words');
 });
+// A RATING BELONGS TO THE DRAFT AS ITS ROUND READ IT. A stored draft changed in place keeps its file name, and its
+// rating stood on the board with no mark: the newest draft was told from an older one by the name alone. The number is
+// of an earlier draft when the newest draft is another file, or when the file its round read has changed since (the hash
+// the round's packet logged against the file as it stands). Every place that prints a seat's latest number says so in the
+// words that exist: the board's foot, its Latest column and the card's badge, and the record's Latest column.
+(function(){
+  var E1='Come to the reading club at West Library on Saturday at noon. Bring a friend.\n', E2='Come to the reading club at West Library on Saturday. Bring a friend.\n', n=0;
+  function begin(){ var d='edit-'+(++n)+'.md'; write(path.join(proj,d),E1); var r=node('new-run.js',['--draft',d,'--no-brief','--name','edit-'+n,'--stage','sparring','--model','Test Alpha','--model-2','Test Beta']); check(r.status===0,'edit run '+n+': '+r.stderr); return r.stdout.trim().split('\n').pop(); }
+  function round(runDir,name,flags,text){ ['seat-1','seat-2'].forEach(function(s){ var p=node('packet.js',['--run',runDir,'--round',name,'--seat',s,'--session-model','Test Alpha'].concat(flags)); check(p.status===0,'edit packet '+name+' '+s+': '+p.stderr); });
+    ['seat-1','seat-2'].forEach(function(s){ var f=path.join(runDir,'rounds',name,s+'.answer.md'); write(f,text); var k=node('check-answer.js',[f,'--run',runDir]); if(k.status===1)k=node('check-answer.js',[f,'--run',runDir]); check(k.status===0,'edit check '+name+' '+s+': '+k.stdout.split('\n')[0]); }); }
+  function rated(runDir,name,num,flag){ round(runDir,name,[flag||'--rate'],flag==='--rerate'?sect('RATING: '+num+'/10\nThe place is clear.\n'):'RATING: '+num+'/10\nThe time and the place are both there.\n'); }
+  function asked(runDir,name){ write(path.join(proj,'edit-fq.md'),'What is missing for someone who wants to come?\n'); round(runDir,name,['--fq','edit-fq.md'],'The hour is missing.\n'); }
+  function shown(runDir){ check(node('render-record.js',['--run',runDir]).status===0&&node('render-board.js',['--run',runDir]).status===0,'the edit run renders');
+    var h=fs.readFileSync(path.join(runDir,'board.html'),'utf8'), rec=fs.readFileSync(path.join(runDir,'record.md'),'utf8');
+    return {foot:(h.match(/<span class="score [^"]*">[^<]*<\/span>/g)||[]).map(function(x){ return x.replace(/<[^>]+>/g,''); }).join(' ; '),
+      latest:(h.match(/<td class="num">[^<]*<\/td>/g)||[]).map(function(x){ return x.replace(/<[^>]+>/g,''); }).join(' ; '),
+      badge:(h.match(/<span class="badge[^"]*">Rating [^<]*/g)||[]).map(function(x){ return x.replace(/<[^>]+>/g,''); }).join(' ; '),
+      record:rec.split('\n').filter(function(l){ return /^\| .*seat-\d/.test(l); }).join(' ; ')}; }
+  function all(v,re){ return re.test(v.foot)&&re.test(v.latest)&&re.test(v.record); }
+  // 1. Rated, then the stored draft edited in place, then an unrated question: the number is of an earlier draft everywhere.
+  var a=begin(); rated(a,'01-sparring',9); write(path.join(a,'draft.md'),E2); asked(a,'02-battle'); var va=shown(a);
+  check(/seat-1 9\/10 \(an earlier draft\) ; seat-2 9\/10 \(an earlier draft\)/.test(va.foot)&&/9\/10 \(an earlier draft\) ; 9\/10 \(an earlier draft\)/.test(va.latest)&&(va.record.match(/9\/10 \(an earlier draft\)/g)||[]).length===2,'a draft edited in place: the foot, the Latest column and the record say the number is of an earlier draft; got '+JSON.stringify(va));
+  // 1b. The same with no later round: the card's own badge says so too.
+  var b=begin(); rated(b,'01-sparring',9); write(path.join(b,'draft.md'),E2); var vb=shown(b);
+  check(/Rating 9\/10 \(an earlier draft\) ; Rating 9\/10 \(an earlier draft\)/.test(vb.badge)&&all(vb,/9\/10 \(an earlier draft\)/),'a draft edited in place, the rated round still on the cards: the badge says so; got '+JSON.stringify(vb));
+  // 2. A revised draft through add-draft.js: marked, as before.
+  var c=begin(); rated(c,'01-sparring',9); write(path.join(proj,'edit-rev.md'),E2); check(node('add-draft.js',['--run',c,'--file','edit-rev.md']).status===0,'a revised draft'); var vc=shown(c);
+  check(all(vc,/9\/10 \(an earlier draft\)/),'a revised draft: marked, as before; got '+JSON.stringify(vc));
+  // 3. Nothing changed, and 4. changed then put back byte for byte: no mark.
+  var d=begin(); rated(d,'01-sparring',9); var vd=shown(d);
+  check(/seat-1 9\/10 ; seat-2 9\/10/.test(vd.foot)&&!/earlier draft/.test(vd.foot+vd.latest+vd.badge+vd.record),'nothing changed: no mark; got '+JSON.stringify(vd));
+  write(path.join(d,'draft.md'),E2); check(all(shown(d),/9\/10 \(an earlier draft\)/),'the same run, its draft changed: marked'); write(path.join(d,'draft.md'),E1); var vd2=shown(d);
+  check(/seat-1 9\/10 ; seat-2 9\/10/.test(vd2.foot)&&!/earlier draft/.test(vd2.foot+vd2.latest+vd2.badge+vd2.record),'the draft put back byte for byte: no mark; got '+JSON.stringify(vd2));
+  // 5. Edited in place, then rated again in a new round: the new number belongs to the draft as that round read it.
+  var e=begin(); rated(e,'01-sparring',9); write(path.join(e,'draft.md'),E2); rated(e,'02-battle',8,'--rerate'); var ve=shown(e);
+  check(/seat-1 8\/10 ; seat-2 8\/10/.test(ve.foot)&&!/earlier draft/.test(ve.foot+ve.latest),'edited, then rated again: the new number carries no mark; got '+JSON.stringify(ve));
+  // 6. A second draft rated, then edited in place.
+  var f=begin(); rated(f,'01-sparring',9); check(node('add-draft.js',['--run',f,'--file','edit-rev.md']).status===0,'a second draft'); rated(f,'02-battle',8,'--rerate');
+  check(!/earlier draft/.test(shown(f).foot),'a second draft rated: no mark'); write(path.join(f,'draft-2.md'),E1); var vf=shown(f);
+  check(/seat-1 8\/10 \(an earlier draft\) ; seat-2 8\/10 \(an earlier draft\)/.test(vf.foot),'the second draft edited in place after its rating: marked; got '+JSON.stringify(vf));
+  // 7. A packet line with no hash (a run of an older version) says nothing: no mark, as before.
+  var g=begin(); rated(g,'01-sparring',9); write(path.join(g,'draft.md'),E2);
+  var gl=path.join(g,'log.jsonl'); write(gl,fs.readFileSync(gl,'utf8').trim().split('\n').map(function(l){ var o=JSON.parse(l); delete o.draft_sha256; return JSON.stringify(o); }).join('\n')+'\n'); var vg=shown(g);
+  check(!/earlier draft/.test(vg.foot+vg.latest+vg.badge+vg.record),'a packet line with no hash says nothing: no mark; got '+JSON.stringify(vg));
+  // 8. The rule reads bytes: one line end added is a change.
+  var k=begin(); rated(k,'01-sparring',9); write(path.join(k,'draft.md'),E1+'\n'); check(all(shown(k),/9\/10 \(an earlier draft\)/),'one line end added to the draft is a change: marked');
+})();
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'board_check: '+failures.length+' failure(s), ':'board_check: all passed, ')+passes+' checks');
