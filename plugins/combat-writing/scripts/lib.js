@@ -239,7 +239,7 @@ function briefFirstLine(text){
 var PROJECT_BRIEF_FILE='brief.md';
 var PROJECT_BRIEF_REL=path.join('combat-writing',PROJECT_BRIEF_FILE);
 function briefNameKeptLine(name){ return 'This brief is saved as '+name+' (combat-writing/briefs/'+name+'.md): brief: '+name+' picks it for a run, brief '+name+': replaces it and brief update '+name+': adds to it. The unnamed default, combat-writing/brief.md, is untouched. /cw:briefs lists every saved brief.'; }
-var PROJECT_BRIEF_KEPT_LINE='This brief is now the project\'s (combat-writing/brief.md): every new run here uses it until you type a new one with brief:, and brief update: adds a line to it. Git leaves it out until you take the # off its line in combat-writing/.gitignore; an older two-line file lets it in.';
+var PROJECT_BRIEF_KEPT_LINE='This brief is now the project\'s (combat-writing/brief.md): every new run here uses it until you type a new one with brief:, and brief update: adds a line to it. Git leaves it out when combat-writing/.gitignore is the file the plugin now writes, until you take the # off its line there; any other ignore file, the older two-line file among them, may let it in, and a file git already tracks stays tracked.';
 var BRIEF_UPDATE_RE=/^Update (\d{4}-\d{2}-\d{2}): (.*)$/;
 var BRIEF_UPDATE_SHOWN=120;
 function projectBriefPath(root){ return path.join(path.resolve(root),'combat-writing',PROJECT_BRIEF_FILE); }
@@ -457,7 +457,7 @@ function listRunSummaries(root){
   // the minute in their ids, and the name put zulu, made first, before alpha); the id decides a tie and a run with no
   // such line, as it always did.
   var made=function(d){ var c=null; readLog(path.join(dir,d)).some(function(e){ if(e.event==='run.created'){c=Date.parse(e.ts)||null;return true;} return false; }); return c; };
-  var ids=fs.readdirSync(dir).filter(function(d){return fs.existsSync(path.join(dir,d,'seats.json'));}), at={};
+  var ids=fs.readdirSync(dir).filter(function(d){ plainRun(path.join(dir,d)); return fs.existsSync(path.join(dir,d,'seats.json'));}), at={};
   ids.forEach(function(d){ at[d]=made(d); });
   // One key, compared in order and so always consistent: the minute in the id, then when the run was made (a run with
   // no run.created line counts as the minute's oldest), then the id.
@@ -983,6 +983,35 @@ function die(msg){ process.stderr.write('error: '+msg+'\n'); process.exit(2); }
 function refuseFolder(p,what,tail){ if(fs.existsSync(p)&&fs.statSync(p).isDirectory())die(what+' is a folder, not a file: '+p+(tail?'; '+tail:'')); }
 function refuseFileRoot(root){ if(fs.existsSync(root)&&!fs.statSync(root).isDirectory())die('--root is a file, not a folder: '+root); return root; }
 function sha256(buf){ return crypto.createHash('sha256').update(buf).digest('hex'); }
+// THE PLAIN PLACE. A script follows no symbolic link at a place it reads or writes through: the folder
+// combat-writing/, its runs/, inbox/ and briefs/ folders, the project's brief, the vault, the picks file, the picker
+// file, every entry of briefs/ (a saved brief, its lock), the brief's and the vault's locks, and the run folder a
+// command works on with every entry of it, of its rounds/ and of each round. A link there, wherever it points (outside
+// the project, inside it, at nothing), ends the script in one line that names it, before the script reads or writes
+// anything: a script calls plainProject with its project, or plainRun with its run, as soon as it knows which. The
+// look starts at combat-writing/ and at the run folder, never above them, so a project reached through a link works as
+// it did, and a path typed on the command is read from where it is. Not places: the ignore file and an inbox hold,
+// each made only where no entry stands (flag wx) and never read. Not held: a link put there between this look and the
+// read, a file with a second name, a pipe.
+var LINK_REFUSED=' is a symbolic link, and Combat Writing follows no link in combat-writing/: nothing was read through it and nothing was written. Put the file or folder itself there, or remove the link.';
+function refuseLink(p){ var st=null; try{ st=fs.lstatSync(p); }catch(e){} if(st&&st.isSymbolicLink())die(p+LINK_REFUSED); return st; }
+function refuseLinksIn(dir){ var list=[]; try{ list=fs.readdirSync(dir,{withFileTypes:true}); }catch(e){} list.forEach(function(d){ if(d.isSymbolicLink())die(path.join(dir,d.name)+LINK_REFUSED); }); return list; }
+// The lock of a file that is read, changed and replaced (withLock): a name beside it.
+function lockOf(file){ return path.join(path.dirname(file),'.'+path.basename(file)+'.lock'); }
+function plainProject(root){
+  var cw=path.join(path.resolve(root),'combat-writing');
+  if(!refuseLink(cw))return;
+  var brief=path.join(cw,PROJECT_BRIEF_FILE), vault=path.join(cw,VAULT_FILE);
+  [path.join(cw,'runs'),path.join(cw,'inbox'),path.join(cw,BRIEFS_DIR),brief,lockOf(brief),vault,lockOf(vault),path.join(cw,READERS_FILE),path.join(cw,PICKER_FILE)].forEach(refuseLink);
+  refuseLinksIn(path.join(cw,BRIEFS_DIR));
+}
+function plainRun(runDir){
+  runDir=path.resolve(runDir);
+  var project=projectOfRun(runDir); if(project)plainProject(project);
+  refuseLink(runDir);
+  refuseLinksIn(runDir);
+  refuseLinksIn(path.join(runDir,'rounds')).forEach(function(d){ if(d.isDirectory())refuseLinksIn(path.join(runDir,'rounds',d.name)); });
+}
 function readText(p){ return fs.readFileSync(p,'utf8'); }
 
 // A path as a run's log holds it: from the run folder, with forward slashes on every system, because each reader of the log
@@ -1659,7 +1688,7 @@ function takeLock(made,lock,token){
   }
 }
 function withLock(file,fn){
-  var lock=path.join(path.dirname(file),'.'+path.basename(file)+'.lock'), token=lockToken(), made=lock+'.'+token+'.new', waited=0;
+  var lock=lockOf(file), token=lockToken(), made=lock+'.'+token+'.new', waited=0;
   fs.mkdirSync(path.dirname(file),{recursive:true});
   fs.writeFileSync(made,token,{flag:'wx'});
   for(;;){
@@ -3123,7 +3152,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   MODEL_ID_RE:MODEL_ID_RE,isModelId:isModelId,seatModels:seatModels,measuredModels:measuredModels,modelChangeWords:modelChangeWords,measuredLines:measuredLines,measuredFor:measuredFor,startNote:startNote,MEASURED_HEADING:MEASURED_HEADING,MEASURED_NOTE:MEASURED_NOTE,MEASURED_SOURCE_START:MEASURED_SOURCE_START,MEASURED_SOURCE:MEASURED_SOURCE,
   MAX_FRESH_READERS:MAX_FRESH_READERS,READERS_FILE:READERS_FILE,READERS_REL:READERS_REL,freshReaders:freshReaders,crewAloneWords:crewAloneWords,readersPicksPath:readersPicksPath,readReaderPicks:readReaderPicks,
   NEXT_ORDER:NEXT_ORDER,PICKER_FILE:PICKER_FILE,PICKER_REL:PICKER_REL,PICKER_OPTION:PICKER_OPTION,PICKER_ON_CMD:PICKER_ON_CMD,pickerPath:pickerPath,readPicker:readPicker,projectOfRun:projectOfRun,
-  parseArgs:parseArgs,die:die,sha256:sha256,readText:readText,holdSeats:holdSeats,isSeatName:isSeatName,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,appendLog:appendLog,loggedPath:loggedPath,readLog:readLog,logDamage:logDamage,logDamageLine:logDamageLine,readSeats:readSeats,isFreshReader:isFreshReader,isPaddedSeat:isPaddedSeat,seatLabel:seatLabel,seatShortName:seatShortName,seatKey:seatKey,askedIn:askedIn,wasAsked:wasAsked,nameSources:nameSources,
+  parseArgs:parseArgs,die:die,LINK_REFUSED:LINK_REFUSED,plainProject:plainProject,plainRun:plainRun,sha256:sha256,readText:readText,holdSeats:holdSeats,isSeatName:isSeatName,isMakerName:isMakerName,localMaker:localMaker,oneLine:oneLine,appendLog:appendLog,loggedPath:loggedPath,readLog:readLog,logDamage:logDamage,logDamageLine:logDamageLine,readSeats:readSeats,isFreshReader:isFreshReader,isPaddedSeat:isPaddedSeat,seatLabel:seatLabel,seatShortName:seatShortName,seatKey:seatKey,askedIn:askedIn,wasAsked:wasAsked,nameSources:nameSources,
   listDrafts:listDrafts,draftNumber:draftNumber,latestDraft:latestDraft,listNumbered:listNumbered,listCanons:listCanons,latestCanon:latestCanon,publishNew:publishNew,stageWhole:stageWhole,replaceStaged:replaceStaged,listRounds:listRounds,roundKind:roundKind,isFinalRound:isFinalRound,previousRound:previousRound,
   GITIGNORE_FILE:GITIGNORE_FILE,GITIGNORE_LINES:GITIGNORE_LINES,GITIGNORE_LINE:GITIGNORE_LINE,inGitRepo:inGitRepo,writeGitignore:writeGitignore,
   BRIEFS_DIR:BRIEFS_DIR,BRIEFS_DIR_REL:BRIEFS_DIR_REL,BRIEF_NAME_RE:BRIEF_NAME_RE,briefsDir:briefsDir,briefNamePath:briefNamePath,isBriefName:isBriefName,listBriefs:listBriefs,briefFirstLine:briefFirstLine,briefNameKeptLine:briefNameKeptLine,

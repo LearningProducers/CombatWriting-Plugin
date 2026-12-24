@@ -63,6 +63,7 @@ if(reason)reason=reason.replace(/\s+/g,' ');
 if(!runArg||!seatId||!to||!reason)lib.die(USAGE);
 if(args._.length)lib.die(USAGE+' (a word outside the flags: '+args._.join(' ')+'; quote a model name or a reason of more than one word)');
 var runDir=path.resolve(runArg);
+lib.plainRun(runDir);
 var file=path.join(runDir,'seats.json');
 var data=lib.readSeats(runDir);
 var seats=Array.isArray(data.seats)?data.seats:[];

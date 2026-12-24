@@ -50,6 +50,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 if(!args.run||args.run===true)lib.die('--run is required');
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 var seats=lib.readSeats(runDir).seats;
 var log=lib.readLog(runDir);
 var rounds=lib.listRounds(runDir);

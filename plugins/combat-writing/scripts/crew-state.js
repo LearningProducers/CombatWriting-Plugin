@@ -15,6 +15,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 ['run','state'].forEach(function(k){ if(!args[k]||args[k]===true)lib.die('--'+k+' is required'); });
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 var seats=lib.readSeats(runDir).seats;
 var state=String(args.state).trim().toLowerCase();
 if(!lib.ADDON_STATE[state])lib.die('--state must be absent or down (the add-on records the no-key state itself); got '+args.state);

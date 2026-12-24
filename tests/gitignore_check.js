@@ -203,6 +203,57 @@ check(/`combat-writing\/\.gitignore`/.test(read(path.join(plugin,'README.md'))),
 // The source: no command run.
 ['new-run.js','lib.js'].forEach(function(n){ check(!/require\(['"]child_process['"]\)/.test(read(path.join(scripts,n))),n+': must run no command'); });
 
+// The kept-brief line says of git only what holds in every project (the outside rating of b79292d). The line a run
+// prints once when a brief becomes the project's ended "Git leaves it out until you take the # off its line in
+// combat-writing/.gitignore; an older two-line file lets it in.", a fact about every project; the plugin knows it only
+// of the file it writes now, and an ignore file already there is kept and never read. With a file of other rules, an
+// empty one, or the brief already committed, git did not leave the brief out. THE RULE: the sentence carries its
+// conditions, names the file by what it is and not by who wrote it, and no file is read to print it.
+//   - The sentence: its first half as it was, and the end word for word.
+//   - Each clause held to what git does, with the real scripts and real git, in nine states of the ignore file. The
+//     file the plugin now writes, written by this run or kept from an earlier one: git ignores the brief. Its line
+//     with the # taken off: git sees the brief, as the person chose. Any other ignore file (other rules, the older
+//     two-line file, an empty file, the plugin's file with its first rule deleted): git sees the brief. The brief
+//     already committed: git shows it changed. No repository: no ignore file is written.
+//   - In every state the run prints the same sentence, the constant: it is chosen by nothing the run reads.
+(function(){
+  var lib=require(path.join(scripts,'lib.js')), LINE=lib.PROJECT_BRIEF_KEPT_LINE;
+  var HEAD='This brief is now the project\'s (combat-writing/brief.md): every new run here uses it until you type a new one with brief:, and brief update: adds a line to it. ';
+  var END='Git leaves it out when combat-writing/.gitignore is the file the plugin now writes, until you take the # off its line there; any other ignore file, the older two-line file among them, may let it in, and a file git already tracks stays tracked.';
+  check(LINE===HEAD+END,'the kept-brief line: its first half as it was and its end word for word; got '+JSON.stringify(LINE));
+  if(!git){ console.log('note: git not on PATH; the nine states of the ignore file were not run here (CI runs them)'); return; }
+  function g(cwd,a){ return cp.spawnSync('git',a,{cwd:cwd,encoding:'utf8'}); }
+  var made=[];
+  function state(name,prep,inRepo){
+    var p=project('kept-'+name), cw=path.join(p,'combat-writing'); made.push(p);
+    if(inRepo!==false)g(p,['init','-q']);
+    if(prep){ fs.mkdirSync(cw,{recursive:true}); prep(p,cw); }
+    var r=node('new-run.js',['--draft','draft.md','--brief','brief.md','--name','s','--stage','strategy','--model','Test Model'],p);
+    var printed=r.status===0?node('render-record.js',['--run',r.stdout.trim(),'--short'],p).stdout.split('\n').filter(function(l){ return l.indexOf('This brief is now the project')===0; }):[];
+    check(r.status===0&&printed.length===1&&printed[0]===LINE,name+': the run must print the one kept-brief line, the same in every state; got exit '+r.status+' '+JSON.stringify(printed));
+    return {dir:p,ignored:inRepo===false?null:g(p,['check-ignore','-q','combat-writing/brief.md']).status===0,
+      status:inRepo===false?[]:status(p).filter(function(l){ return / combat-writing\/brief\.md$/.test(l); })};
+  }
+  var s;
+  s=state('written-now',null);
+  check(s.ignored===true&&read(path.join(s.dir,'combat-writing','.gitignore'))===FILE_TEXT,'the file the plugin now writes, written by this run: git must ignore the brief');
+  s=state('own-kept',function(p,cw){ fs.writeFileSync(path.join(cw,'.gitignore'),FILE_TEXT); });
+  check(s.ignored===true,'the file the plugin now writes, kept from an earlier run: git must ignore the brief');
+  s=state('own-shared',function(p,cw){ fs.writeFileSync(path.join(cw,'.gitignore'),FILE_TEXT.replace('#!/brief.md','!/brief.md')); });
+  check(s.ignored===false,'the # taken off the brief\'s line: git must see the brief, as the person chose');
+  [['other-rules','/runs/\n/inbox/\n*.log\n'],['two-line','runs/\ninbox/\n'],['empty',''],['own-first-rule-deleted',FILE_TEXT.replace('/*\n','')]].forEach(function(o){
+    check(o[1]!==FILE_TEXT,'the ground ('+o[0]+'): the file must differ from the one the plugin writes');
+    var x=state(o[0],function(p,cw){ fs.writeFileSync(path.join(cw,'.gitignore'),o[1]); });
+    check(x.ignored===false&&read(path.join(x.dir,'combat-writing','.gitignore'))===o[1],'any other ignore file ('+o[0]+'): it is kept as it was and git sees the brief, which is why the sentence says it may let it in');
+  });
+  s=state('committed',function(p,cw){ fs.writeFileSync(path.join(cw,'.gitignore'),FILE_TEXT); fs.writeFileSync(path.join(cw,'brief.md'),'An older brief.\n'); g(p,['add','-f','combat-writing/brief.md','combat-writing/.gitignore']); g(p,['-c','user.name=fixture','-c','user.email=fixture@example.invalid','commit','-q','-m','fixture']); });
+  check(s.status.length===1&&/^ ?M /.test(s.status[0]),'the brief already committed: git must show it changed under the plugin\'s own file, which is why the sentence says a tracked file stays tracked; got '+JSON.stringify(s.status));
+  s=state('no-repository',null,false);
+  check(!fs.existsSync(path.join(s.dir,'combat-writing','.gitignore')),'no repository: no ignore file is written, and the sentence\'s condition is not met');
+  made.forEach(function(d){ fs.rmSync(d,{recursive:true,force:true}); });
+})();
+
+
 [repo,kept,linked,none].forEach(function(d){ fs.rmSync(d,{recursive:true,force:true}); });
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'gitignore_check: '+failures.length+' failure(s), ':'gitignore_check: all passed, ')+passes+' checks');

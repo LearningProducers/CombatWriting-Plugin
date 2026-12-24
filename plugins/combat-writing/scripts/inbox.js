@@ -26,6 +26,7 @@ var args=lib.parseArgs(process.argv.slice(2));
 var SLUG=/^[a-z0-9-]{1,40}$/;
 if(typeof args.slug!=='string'||!SLUG.test(args.slug))lib.die('usage: --slug <lower case letters, digits and dashes, 40 at most> [--root <dir>]');
 var root=lib.refuseFileRoot(args.root&&args.root!==true?path.resolve(args.root):process.cwd());
+lib.plainProject(root);
 var inbox=path.join(root,'combat-writing','inbox');
 fs.mkdirSync(inbox,{recursive:true});
 var ignore=lib.writeGitignore(root);

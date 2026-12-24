@@ -505,7 +505,7 @@ fs.rmSync(proj,{recursive:true,force:true});
   var s6=a6.write('RATING: 6/10\n'+words(516));
   check(s6.code===0&&/truncated at 500 words on the second overrun/.test(s6.first),'a new ask: the new model\'s second overrun is cut; got '+s6.first);
   // A3: the two labels, in a sharing round built again.
-  var a3run=nr('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name','labels','--model','Test Model']).stdout.trim(), a3first=path.join(a3run,'rounds','01-sparring','seat-1.answer.md'), a3a=path.join(a3run,'rounds','02-battle','seat-1.answer.md');
+  var a3run=nr('new-run.js',['--draft','draft.md','--no-brief','--name','labels','--model','Test Model']).stdout.trim(), a3first=path.join(a3run,'rounds','01-sparring','seat-1.answer.md'), a3a=path.join(a3run,'rounds','02-battle','seat-1.answer.md');
   nr('packet.js',['--run',a3run,'--round','01-sparring','--seat','seat-1']); fs.writeFileSync(a3first,'The date is clear.\n'); nr('check-answer.js',[a3first,'--run',a3run]);
   function a3build(args){ nr('packet.js',['--run',a3run,'--round','02-battle','--seat','seat-1','--session-model','Test Model'].concat(args)); }
   function a3write(text){ again(a3a,text); var r=nr('check-answer.js',[a3a,'--run',a3run]); return {code:r.status,first:r.stdout.split('\n')[0]}; }

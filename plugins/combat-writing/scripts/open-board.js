@@ -38,6 +38,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 if(!args.run||args.run===true)lib.die('--run is required');
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 var board=path.join(runDir,lib.BOARD_FILE);
 if(!fs.existsSync(board))lib.die('no '+lib.BOARD_FILE+' in '+runDir+'; run render-board.js first');
 

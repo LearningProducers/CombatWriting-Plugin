@@ -23,6 +23,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 ['run','round','kind','to'].forEach(function(k){ if(!args[k]||args[k]===true)lib.die('--'+k+' is required'); });
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 var recorded=lib.readSeats(runDir).seats||[];
 // The crew as this round's packets will name it: the seats on the session by the model it runs on now.
 var seats=lib.sessionRoster(recorded,lib.readLog(runDir),lib.sessionSaid(args['session-model'])).seats;

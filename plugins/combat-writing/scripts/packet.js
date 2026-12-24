@@ -86,6 +86,7 @@ var args=lib.parseArgs(process.argv.slice(2));
 
 ['run','round','seat'].forEach(function(k){ if(!args[k]||args[k]===true)lib.die('--'+k+' is required'); });
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 if(!/^\d\d-[a-z][a-z0-9-]*$/.test(args.round))lib.die('--round must look like 01-sparring');
 // The packet's path is made from the seat's id, so the id is held to its form before the seats file is read:
 // an id that is a path, in a seats file a hand has edited, would send the packet outside the run.
@@ -207,8 +208,10 @@ if(heldContext)[['brief','brief.md'],['reader',lib.READER_FILE]].forEach(functio
 var prev=(cold||finalMode)?null:crewPass?args.round:lib.previousRound(runDir,args.round);
 var seatAlone=!!question&&!sn&&!sfq&&!nav&&!fq&&lib.roundKind(args.round)==='battle';
 // A sparring round shares nothing even after earlier rounds (sparring is each seat reading alone;
-// debate is the round that shares), so sparring after battle is a read of the draft.
-var shares=!!prev&&!nav&&!fq&&!seatAlone&&lib.roundKind(args.round)!=='sparring';
+// debate is the round that shares), so sparring after battle is a read of the draft. A crew of one shares with
+// nobody: with one seat in the run the round is a read of the draft too, whatever its kind (a second pass is
+// built as it was).
+var shares=!!prev&&!nav&&!fq&&!seatAlone&&lib.roundKind(args.round)!=='sparring'&&(crewPass||seats.length>1);
 var prevAnswers=shares?lib.roundAnswers(runDir,prev,seats):[];
 // A seat that round was not put to (a question to one seat alone) is carried by its latest answer, labeled with its
 // own round (lib.latestAskedAnswer). Never in a second pass, which carries this round's first passes alone.
