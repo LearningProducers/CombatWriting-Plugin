@@ -36,6 +36,20 @@
 //     - outside the six direct cases, a folder where a file belongs and a file given as --root, in
 //       brief.js, new-run.js, picker.js, seats.js, briefs.js, runs.js, champion.js and
 //       check-answer.js: exit 2, one line saying which it is, nothing written (16).
+//   - a symbolic link planted under combat-writing/ is followed by no script (the outside rating of b79292d: a
+//     link at combat-writing/brief.md put the file it pointed at into the run's brief, every packet, the record
+//     and the board, and left a regular file holding it in the link's place). THE RULE: a script follows no
+//     symbolic link at a place it reads or writes through, and ends exit 2 with one line naming the place before
+//     it reads or writes anything. Generated: every place (the folder itself, runs/, inbox/, briefs/, the
+//     project's brief, the vault, the picks file, the picker file, a saved brief, the three locks; a run folder,
+//     its brief, reader, revised draft, log, seats, rounds folder, a round folder, an answer, a packet, its lock,
+//     an entry no script names) x where the link points (a file or folder outside the project, one inside it,
+//     nothing) x every script and flag form that takes --root or --run. Each must refuse by the place's name,
+//     and after all of them the project and the outside folder hold what they held. With the link inside one
+//     run, the scripts given another run and the ones that read no run go on as they do with no link. A project
+//     reached through a link, and a run kept outside combat-writing/runs/, work as before. And a read of
+//     scripts/: a script that takes --root calls lib.plainProject, one that takes --run calls lib.plainRun.
+//     Not places, pinned elsewhere: the ignore file (gitignore_check.js) and an inbox hold (inbox_check.js).
 //
 // Run from the repo root:   node tests/atomic_check.js
 // Exit 0 on pass; exit 1 on any failure, one printed line per failure.
@@ -419,7 +433,148 @@ async function vault(){
   check(fs.readdirSync(path.join(vp,'combat-writing')).filter(function(f){ return /\.lock|\.tmp$|\.new$|\.taken$/.test(f); }).length===0,'vault: no lock or temp file is left after the six');
 }
 
-main().then(partial).then(readers).then(briefs).then(entries).then(updates).then(takeover).then(nolinks).then(vault).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
+// ---- a symbolic link planted under combat-writing/ ------------------------------------------------
+async function planted(){
+  var base=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cw-planted-')));
+  var A=path.join(base,'args'), T=path.join(base,'template'); fs.mkdirSync(A); fs.mkdirSync(T);
+  var SECRET='OUTSIDE-TEXT-4471';
+  [['d.md','Dear board, buy the company before Friday.\n'],['d2.md','Dear board, buy the company before Friday. The price holds until then.\n'],['b.md','The board meets weekly.\n'],
+   ['u.md','The vote moved to Friday.\n'],['r.md','The board chair, who reads on a phone.\n'],['res.md','Two replies by noon.\n'],['ship.md','sent by email\n']].forEach(function(f){ fs.writeFileSync(path.join(A,f[0]),f[1]); });
+  var a=function(n){ return path.join(A,n); };
+  function at(cwd,script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:cwd,encoding:'utf8',timeout:20000}); }
+  // Started together, each under a time limit: a script that never returns is a failure, not a hung test.
+  function later(cwd,script,args){ return new Promise(function(resolve){
+    var c=cp.spawn(process.execPath,[path.join(scripts,script)].concat(args),{cwd:cwd}), out='', err='', done=false;
+    var timer=setTimeout(function(){ if(!done){ done=true; try{ c.kill('SIGKILL'); }catch(e){} resolve({status:'no return in 20 s',stdout:out,stderr:err}); } },20000);
+    c.stdout.on('data',function(d){out+=d;}); c.stderr.on('data',function(d){err+=d;});
+    c.on('close',function(code){ if(!done){ done=true; clearTimeout(timer); resolve({status:code,stdout:out,stderr:err}); } });
+  }); }
+  // The template: a project with two runs, each with a read round, a brief, a saved brief, the vault, the picks, the picker file, the inbox.
+  function mkRun(name){
+    var r=at(T,'new-run.js',['--draft',a('d.md'),'--brief',a('b.md'),'--name',name,'--session-model','Test Model','--model-2','Test Model Two']), run=r.stdout.trim();
+    ['seat-1','seat-2'].forEach(function(s){
+      var k=at(T,'packet.js',['--run',run,'--round','01-sparring','--seat',s,'--session-model','Test Model']);
+      var ans=path.join(run,'rounds','01-sparring',s+'.answer.md'); fs.writeFileSync(ans,'The ask is clear. The date has no reason beside it.\n');
+      var c=at(T,'check-answer.js',[ans,'--run',run]);
+      check(r.status===0&&k.status===0&&c.status===0,'planted, the ground: a run with a read round should be made, got '+r.status+' '+k.status+' '+c.status+' '+r.stderr+k.stderr+c.stderr);
+    });
+    at(T,'add-draft.js',['--run',run,'--file',a('d2.md'),'--reader',a('r.md')]);
+    at(T,'render-record.js',['--run',run]); at(T,'render-board.js',['--run',run]);
+    return path.basename(run);
+  }
+  var xId=mkRun('x'), yId=mkRun('y'), cwT=path.join(T,'combat-writing');
+  fs.mkdirSync(path.join(cwT,'briefs')); fs.writeFileSync(path.join(cwT,'briefs','grant.md'),'The grant rules.\n');
+  var g=[at(T,'champion.js',['--run',path.join(cwT,'runs',yId),'--kind','insight','--file',a('res.md')]),at(T,'seats.js',['--set','seat-2','Test Model Two']),at(T,'picker.js',['--off']),at(T,'inbox.js',['--slug','note'])];
+  check(g.every(function(r){return r.status===0;})&&['insight-vault.md','seats.json','picker.json','inbox','brief.md'].every(function(n){ return fs.existsSync(path.join(cwT,n)); }),'planted, the ground: the vault, the picks, the picker file, the inbox and the brief should stand, exits '+g.map(function(r){return r.status;}).join());
+  // A tree as it stands, a link read as a link: every entry's kind, and a file's bytes.
+  function snap(dir){ var out=[]; (function walk(d){ var list=[]; try{ list=fs.readdirSync(d).sort(); }catch(e){ return; } list.forEach(function(f){ var p=path.join(d,f), st=fs.lstatSync(p), rel=path.relative(dir,p);
+    if(st.isSymbolicLink())out.push(rel+'@'+fs.readlinkSync(p)); else if(st.isDirectory()){ out.push(rel+'/'); walk(p); } else out.push(rel+':'+lib.sha256(fs.readFileSync(p))); }); })(dir); return out.join('\n'); }
+  // Every script and flag form that takes --root (cwd is the project) or --run.
+  function rootCmds(){ return [
+    ['new-run.js',['--draft',a('d.md'),'--name','n1','--model','Test Model']],
+    ['new-run.js',['--draft',a('d.md'),'--brief',a('b.md'),'--name','n2','--model','Test Model']],
+    ['new-run.js',['--draft',a('d.md'),'--brief-name','grant','--name','n3','--model','Test Model']],
+    ['new-run.js',['--draft',a('d.md'),'--brief',a('b.md'),'--brief-name','letter','--name','n4','--model','Test Model']],
+    ['new-run.js',['--draft',a('d.md'),'--no-brief','--name','n5','--model','Test Model']],
+    ['new-run.js',['--name','n6','--model','Test Model']],
+    ['brief.js',['--update',a('u.md')]],['brief.js',['--update',a('u.md'),'--name','grant']],
+    ['briefs.js',[]],['briefs.js',['--names']],['inbox.js',['--slug','note']],
+    ['runs.js',[]],['runs.js',['--match','x']],['runs.js',['--pick']],
+    ['seats.js',[]],['seats.js',['--set','seat-1','Some Model']],['seats.js',['--clear','seat-2']],
+    ['picker.js',[]],['picker.js',['--off']],['picker.js',['--on']]]; }
+  function runCmds(run){ var ans=path.join(run,'rounds','01-sparring','seat-1.answer.md'); return [
+    ['add-draft.js',['--run',run,'--file',a('d2.md')]],['add-draft.js',['--run',run,'--reader',a('r.md')]],
+    ['announce.js',['--run',run,'--round','02-battle','--kind','plain','--to','seat-1,seat-2','--session-model','Test Model']],
+    ['brief.js',['--update',a('u.md'),'--run',run]],
+    ['budget.js',['--run',run,'--round','01-sparring']],
+    ['champion.js',['--run',run,'--kind','result','--file',a('res.md')]],['champion.js',['--run',run,'--kind','insight','--file',a('res.md')]],
+    ['champion.js',['--run',run,'--kind','shipped','--file',a('ship.md')]],['champion.js',['--run',run,'--next']],
+    ['check-answer.js',[ans,'--run',run]],['crew-state.js',['--run',run,'--state','absent']],
+    ['open-board.js',['--run',run,'--dry-run']],
+    ['packet.js',['--run',run,'--round','02-battle','--seat','seat-1','--session-model','Test Model']],
+    ['picker.js',['--run',run]],['picker.js',['--off','--run',run]],
+    ['render-board.js',['--run',run]],['render-record.js',['--run',run]],['render-record.js',['--run',run,'--short']],['render-record.js',['--run',run,'--short','--print']],
+    ['render-state.js',['--run',run]],['render-state.js',['--run',run,'--write']],
+    ['seat-fallback.js',['--run',run,'--seat','seat-2','--to','Test Model Three','--round','01-sparring','--reason','not offered']]]; }
+  // The scripts that read every run of the project, and so meet a link inside any of them.
+  function readsEveryRun(c){ return c[0]==='runs.js'||(c[0]==='briefs.js'&&c[1].indexOf('--names')<0); }
+  var PROJECT_PLACES=[[],['runs'],['inbox'],['briefs'],['brief.md'],['insight-vault.md'],['seats.json'],['picker.json'],['briefs','grant.md'],['.brief.md.lock'],['.insight-vault.md.lock'],['briefs','.grant.md.lock']];
+  var RUN_PLACES=[[],['brief.md'],['reader.md'],['draft-2.md'],['log.jsonl'],['seats.json'],['rounds'],['rounds','01-sparring'],['rounds','01-sparring','seat-1.answer.md'],['rounds','01-sparring','seat-1.packet.md'],['.brief.md.lock'],['planted.md']];
+  var TARGETS=['outside','inside','nothing'], n=0, refusedAll=0;
+  // One case: a copy of the template, the link put in the place. What stood there is moved to where the link points
+  // (outside the project or inside it), so a script that follows the link finds what it expects; a place that held
+  // nothing points at a file that holds the outside text. `nothing` points at no entry.
+  function plant(inRun,parts,target){
+    var dir=path.join(base,'case-'+(++n)), proj=path.join(dir,'proj'), out=path.join(dir,'out');
+    fs.mkdirSync(out,{recursive:true}); fs.cpSync(T,proj,{recursive:true});
+    var cw=path.join(proj,'combat-writing'), X=path.join(cw,'runs',xId), Y=path.join(cw,'runs',yId);
+    var place=path.join.apply(path,[inRun?X:cw].concat(parts)), away=target==='outside'?path.join(out,'moved'):target==='inside'?path.join(proj,'kept-elsewhere'):path.join(out,'nothing-here');
+    var had=fs.existsSync(place);
+    if(target==='nothing'){ if(had)fs.rmSync(place,{recursive:true,force:true}); }
+    else if(had)fs.renameSync(place,away); else fs.writeFileSync(away,SECRET+'\n');
+    fs.mkdirSync(path.dirname(place),{recursive:true});
+    fs.symlinkSync(away,place);
+    return {proj:proj,out:out,X:X,Y:Y,place:place,label:(inRun?'a run\'s ':'combat-writing/')+(parts.join('/')||(inRun?'own folder':'itself'))+' -> '+target};
+  }
+  function refusal(r,place){ var lines=String(r.stderr).trim().split('\n'); return r.status===2&&r.stdout===''&&lines.length===1&&lines[0]==='error: '+place+lib.LINK_REFUSED; }
+  check(typeof lib.LINK_REFUSED==='string'&&/is a symbolic link/.test(lib.LINK_REFUSED)&&/nothing was read through it and nothing was written/.test(lib.LINK_REFUSED)&&/file or folder itself/.test(lib.LINK_REFUSED),'planted: lib.LINK_REFUSED must say the place is a symbolic link, that nothing was read or written, and what to put there');
+  async function refuseAll(c,cmds,cwdOf){
+    var projBefore=snap(c.proj), outBefore=snap(c.out);
+    var res=await Promise.all(cmds.map(function(k){ return later(cwdOf,k[0],k[1]); }));
+    var bad=cmds.filter(function(k,i){ return !refusal(res[i],c.place); }).map(function(k,i){ return k[0]+' '+k[1].filter(function(x){return /^--/.test(x);}).join(' '); });
+    check(!bad.length,'planted, '+c.label+': '+bad.length+' of '+cmds.length+' calls did not end exit 2 with the one line naming the link: '+bad.slice(0,6).join('; ')+(bad.length>6?'; ...':''));
+    check(snap(c.proj)===projBefore,'planted, '+c.label+': the project must hold what it held, the link still a link');
+    check(snap(c.out)===outBefore,'planted, '+c.label+': the folder outside the project must hold what it held');
+    if(!bad.length)refusedAll++;
+  }
+  // A link at a place of the project: every script refuses, whichever run it is given.
+  for(var pi=0;pi<PROJECT_PLACES.length;pi++)for(var ti=0;ti<TARGETS.length;ti++){
+    var c=plant(false,PROJECT_PLACES[pi],TARGETS[ti]);
+    await refuseAll(c,rootCmds().concat(runCmds(c.Y)),c.proj);
+  }
+  // By name, the lock: a refusal on a lock link comes before new-run.js makes anything, so no run folder and no
+  // other new entry is left (a refusal inside the lock itself would come after the run folder was made).
+  var lk=plant(false,['.brief.md.lock'],'nothing'), runsBefore=fs.readdirSync(path.join(lk.proj,'combat-writing','runs')).sort().join(), allBefore=snap(lk.proj);
+  var lr0=at(lk.proj,'new-run.js',['--draft',a('d.md'),'--brief',a('b.md'),'--name','locked','--model','Test Model']);
+  check(refusal(lr0,lk.place)&&fs.readdirSync(path.join(lk.proj,'combat-writing','runs')).sort().join()===runsBefore&&snap(lk.proj)===allBefore,'planted, the brief\'s lock a link: new-run.js --brief must refuse before it makes a run folder or any other entry, got exit '+lr0.status+' '+JSON.stringify(String(lr0.stderr).trim().slice(0,160)));
+  // What the scripts that should go on do with no link at all: the exits a link in another run must not change.
+  function goOn(c){ return rootCmds().filter(function(k){ return !readsEveryRun(k); }).concat(runCmds(c.Y)); }
+  var plain=path.join(base,'plain','proj'); fs.mkdirSync(path.dirname(plain)); fs.cpSync(T,plain,{recursive:true});
+  var plainC={proj:plain,Y:path.join(plain,'combat-writing','runs',yId)};
+  var exits=goOn(plainC).map(function(k){ return at(plain,k[0],k[1]).status; });
+  check(exits.filter(function(s){return s===0;}).length>=exits.length-4,'planted, the ground: with no link nearly every call should exit 0, got '+exits.join());
+  // A link inside one run: the scripts given that run refuse, and so do the ones that read every run; the rest go on.
+  for(var ri=0;ri<RUN_PLACES.length;ri++)for(var tj=0;tj<TARGETS.length;tj++){
+    var c2=plant(true,RUN_PLACES[ri],TARGETS[tj]);
+    await refuseAll(c2,runCmds(c2.X).concat(rootCmds().filter(readsEveryRun)),c2.proj);
+    var outBefore=snap(c2.out), linkOf=function(){ try{ return fs.readlinkSync(c2.place); }catch(e){ return null; } }, linkBefore=linkOf();
+    var got=goOn(c2).map(function(k){ var r=at(c2.proj,k[0],k[1]); return /symbolic link/.test(r.stderr)?'refused':r.status; });
+    check(got.join()===exits.join(),'planted, '+c2.label+': a script given another run, or one that reads no run, must go on as it does with no link; exits with no link '+exits.join()+', with the link '+got.join());
+    check(snap(c2.out)===outBefore&&linkBefore!==null&&linkOf()===linkBefore,'planted, '+c2.label+': those calls must leave the folder outside the project and the link as they were');
+  }
+  check(refusedAll===(PROJECT_PLACES.length+RUN_PLACES.length)*TARGETS.length,'planted: every place and every target must be refused by every call that meets it; '+refusedAll+' of '+(PROJECT_PLACES.length+RUN_PLACES.length)*TARGETS.length+' were');
+  // A project reached through a link, and a run kept outside combat-writing/runs/: as before. The check starts at
+  // combat-writing/ and at the run folder, never above them.
+  var real=path.join(base,'real','proj'); fs.mkdirSync(path.dirname(real)); fs.cpSync(T,real,{recursive:true});
+  var door=path.join(base,'door'); fs.symlinkSync(real,door);
+  var viaDoor=[at(base,'new-run.js',['--draft',a('d.md'),'--name','door','--model','Test Model','--root',door]),at(base,'runs.js',['--root',door]),at(base,'render-record.js',['--run',path.join(door,'combat-writing','runs',yId),'--short','--print'])];
+  check(viaDoor.every(function(r){return r.status===0;}),'planted: a project reached through a link must work as before, exits '+viaDoor.map(function(r){return r.status;}).join()+' '+viaDoor.map(function(r){return r.stderr;}).join(''));
+  var loose=path.join(base,'loose-run'); fs.cpSync(path.join(T,'combat-writing','runs',yId),loose,{recursive:true});
+  var lr=at(base,'render-record.js',['--run',loose,'--short','--print']);
+  check(lr.status===0,'planted: a run kept outside combat-writing/runs/ must work as before, exit '+lr.status+' '+lr.stderr);
+  fs.symlinkSync(a('b.md'),path.join(loose,'reader.md.link')); fs.rmSync(path.join(loose,'reader.md')); fs.renameSync(path.join(loose,'reader.md.link'),path.join(loose,'reader.md'));
+  var ll=at(base,'render-record.js',['--run',loose,'--short','--print']);
+  check(refusal(ll,path.join(loose,'reader.md')),'planted: a link inside a run kept outside combat-writing/runs/ must be refused the same way, got '+ll.status+' '+JSON.stringify(ll.stderr.trim().slice(0,200)));
+  // The read of scripts/: no script that takes a root or a run goes without the check.
+  fs.readdirSync(scripts).filter(function(f){ return /\.js$/.test(f)&&f!=='lib.js'&&f!=='markdown.js'; }).forEach(function(f){
+    var src=read(path.join(scripts,f));
+    if(/\bargs\.root\b/.test(src))check(src.indexOf('lib.plainProject(')>=0,'planted: scripts/'+f+' takes --root and must call lib.plainProject before it reads or writes');
+    if(/\bargs\.run\b/.test(src))check(src.indexOf('lib.plainRun(')>=0,'planted: scripts/'+f+' takes --run and must call lib.plainRun before it reads or writes');
+  });
+  try{ fs.rmSync(base,{recursive:true,force:true}); }catch(e){}
+}
+
+main().then(partial).then(readers).then(briefs).then(entries).then(updates).then(takeover).then(nolinks).then(vault).then(planted).catch(function(e){ failures.push('the test itself threw: '+(e&&e.stack||e)); }).then(function(){
   try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){}
   failures.forEach(function(f){ console.log('FAIL '+f); });
   if(failures.length){ console.log('atomic_check: '+failures.length+' failure(s), '+passes+' checks'); process.exit(1); }

@@ -139,6 +139,7 @@ async function main(){
   check(r.isError&&/not a regular file \(a link or a folder\)/.test(r.raw),'a packet that is a link should be refused, the reason naming a link, got '+r.raw.slice(0,300));
   check(posts()===before&&requests.every(function(q){ return JSON.stringify(q.body||'').indexOf('PRIVATE OUTSIDE TEXT')<0; }),'a packet that is a link: nothing should be sent, and the outside text should reach no request');
   check(read(target)==='PRIVATE OUTSIDE TEXT\n'&&!fs.existsSync(path.join(run,'rounds','02-sparring','seat-2.answer.md')),'a packet that is a link: the outside file should be unchanged and no answer written');
+  fs.unlinkSync(pk);
 
   // A round folder that is a link to a folder outside the run.
   var away=path.join(outside,'round'); fs.mkdirSync(away);
@@ -149,6 +150,7 @@ async function main(){
   before=posts();
   r=await onFresh(function(s){ return s.call('crew_answer',{run:run,round:'03-sparring',seat:'seat-2'}); });
   check(r.isError&&/resolves outside the run folder/.test(r.raw)&&posts()===before&&!fs.existsSync(path.join(away,'seat-2.answer.md')),'a round folder that is a link outside the run should be refused before any request, got '+r.raw.slice(0,300));
+  fs.unlinkSync(roundDir);
 
   // An answer file that is a link to a file outside the run.
   target=outsideFile('answer-target.md','KEEP ME\n');
@@ -157,6 +159,7 @@ async function main(){
   before=posts();
   r=await onFresh(function(s){ return s.call('crew_answer',{run:run,round:'04-sparring',seat:'seat-2'}); });
   check(r.isError&&/not a regular file/.test(r.raw)&&posts()===before&&read(target)==='KEEP ME\n','an answer file that is a link should be refused before anything is sent and the file it points at left as it was, got '+r.raw.slice(0,300)+' / outside now '+JSON.stringify(read(target)));
+  fs.unlinkSync(path.join(run,'rounds','04-sparring','seat-2.answer.md'));
 
   // A packet that is a hard link to a file outside the run.
   target=outsideFile('hard-private.md','HARD OUTSIDE TEXT\n');

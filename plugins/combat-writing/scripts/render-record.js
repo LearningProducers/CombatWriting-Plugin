@@ -39,6 +39,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 if(!args.run||args.run===true)lib.die('--run is required');
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 // --print with --short: the short form on stdout and nothing written, no record.md and no log line.
 var WRITE=!(args.print===true&&args.short===true);
 function logLine(obj){ if(WRITE)lib.appendLog(runDir,obj); }

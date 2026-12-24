@@ -55,6 +55,7 @@ var args=lib.parseArgs(process.argv.slice(2));
 if(args.next!==undefined){
   if(args.next!==true||args._.length||Object.keys(args).some(function(k){ return k!=='_'&&k!=='next'&&k!=='run'; }))lib.die('--next rides alone: it prints the Next line for the run and records nothing; give it --run and no other flag');
   if(!args.run||args.run===true)lib.die('--run is required');
+  lib.plainRun(args.run);
   lib.readSeats(path.resolve(args.run));
   process.stdout.write(lib.championNextLine(path.resolve(args.run))+'\n');
   process.exit(0);
@@ -64,6 +65,7 @@ var KINDS=['shipped','result','insight'];
 var kind=String(args.kind).trim().toLowerCase();
 if(KINDS.indexOf(kind)<0)lib.die('--kind must be shipped, result or insight; got '+args.kind);
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 lib.readSeats(runDir);
 if(!fs.existsSync(args.file))lib.die('file not found: '+args.file);
 lib.refuseFolder(args.file,'--file','nothing was recorded');

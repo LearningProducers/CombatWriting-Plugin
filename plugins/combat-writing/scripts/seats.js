@@ -21,6 +21,7 @@ var fs=require('fs'), path=require('path');
 var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 var root=lib.refuseFileRoot(path.resolve(args.root&&args.root!==true?args.root:process.cwd()));
+lib.plainProject(root);
 var file=lib.readersPicksPath(root);
 var rel=lib.READERS_REL.split(path.sep).join('/');
 var SEAT_RE=/^seat-[12]$/;

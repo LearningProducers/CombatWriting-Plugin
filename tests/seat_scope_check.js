@@ -117,6 +117,7 @@ function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scri
 // The run is named as the commands name one, from the draft's first words, so what a path carries of the draft is in view.
 var run=node('new-run.js',['--draft','draft.md','--brief','brief.md','--name','dear-board-buy-the-company','--model','Test Model']).stdout.trim();
 node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-2']);
 var packet=path.join(run,'rounds','01-sparring','seat-1.packet.md');
 var answer=path.join(run,'rounds','01-sparring','seat-1.answer.md');
 fs.mkdirSync(path.join(run,'extra')); fs.writeFileSync(path.join(run,'extra','note.md'),'inside\n');
@@ -173,7 +174,6 @@ function as(session,agent){ return function(tool,filePath,extra){ return call(to
 // The run's records: seat-1 named (a pick), seat-2 on the session's own model.
 var recs=JSON.parse(fs.readFileSync(path.join(run,'seats.json'),'utf8')).seats;
 check(recs[0].start==='named'&&recs[0].model==='Test Model'&&recs[1].start==='session','the run should seat seat-1 named and seat-2 on the session\'s model, got '+JSON.stringify(recs.map(function(r){return r.start;})));
-node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-2']);
 var packet2=path.join(run,'rounds','01-sparring','seat-2.packet.md'), answer2=path.join(run,'rounds','01-sparring','seat-2.answer.md');
 
 // Not a seat: untouched.

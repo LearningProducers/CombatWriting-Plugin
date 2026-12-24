@@ -45,10 +45,12 @@ lib.refuseFolder(args.update,'--update','nothing was updated');
 var text=lib.readText(args.update).replace(/\r\n/g,'\n').trim();
 if(!text)lib.die('the update file is empty: '+args.update);
 var root=lib.refuseFileRoot(path.resolve(args.root&&args.root!==true?args.root:process.cwd()));
+lib.plainProject(root);
 var runDir=null;
 if(args.run!==undefined){
   if(args.run===true)lib.die('--run takes a run folder');
   runDir=path.resolve(args.run);
+  lib.plainRun(runDir);
   if(!fs.existsSync(runDir)||!fs.statSync(runDir).isDirectory())lib.die('run folder not found: '+args.run);
 }
 var name=null;

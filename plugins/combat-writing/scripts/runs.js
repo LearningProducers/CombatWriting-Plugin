@@ -28,6 +28,7 @@ var fs=require('fs'), path=require('path');
 var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 var root=lib.refuseFileRoot(path.resolve(args.root&&args.root!==true?args.root:process.cwd()));
+lib.plainProject(root);
 var runs=lib.listRunSummaries(root);
 var CLOSING='run: <word> on any stage command returns to a run (a word of its id); a new piece: paste it with battle: or sparring:. A run is OPEN until /cw:champion shipped freezes its canon.';
 function listing(){ return runs.length?runs.map(lib.runsLine).concat([CLOSING]):['No run yet. Paste a draft with battle: or sparring: to start one.']; }
