@@ -24,6 +24,15 @@
 //   - A rewrite has room (card 625, row W1-4): when a rewrite is asked the packet's cap is the draft's words plus the room
 //     the rest of the answer takes, never under the round's own cap; a full rewrite of a long draft passes its first check
 //     and stands on the record whole; with no rewrite asked, and for a short draft, the cap is what it was.
+//   - Whose words a copy is made of (8d): before the share is taken, the author's runs (every draft of the run; the
+//     brief, the reader and the prompt as the packet carried them) and the seat's own (the first writer: the runs of its
+//     earlier answers that no other reader's answer shown to it before held) are set aside; the share is over the runs
+//     left, and under five left nothing is judged. On rounds of runs the test makes: the author's sentence kept, a held rewrite,
+//     a copy handed back once, twice and three times, quoted in To the crew, passed through a round that carried
+//     nothing and through a second pass, the tie, a long and a short close, the draft unchanged, an earlier draft, the
+//     brief's and the prompt's words, an answer file changed after its round. On generated rewrites whose every count
+//     is known before the code runs: each mark is the rule's, and a mark the old measure did not make falls in one
+//     named class.
 //   - The text: the seat agent, the battle, rules and help skills, CLAUDE.md.
 //
 // Run from the repo root:   node tests/rewrite_check.js
@@ -150,7 +159,7 @@ var p3=contractOf(path.join(run,'rounds','03-battle','seat-1.packet.md')), l3=pa
 check(p3.indexOf(lib.RATING_FIRST_LINE)>=0&&p3.indexOf(lib.SECTIONS_LINE_PROMPTED)>=0&&p3.indexOf(lib.REWRITE_LINE)>=0&&!/verdict/i.test(p3),'rated rewrite SFQ: the rating line, the prompted sections line and the rewrite line, no verdict; got '+p3.slice(0,400));
 check(l3.prompted===true&&l3.rewrite===true&&l3.contract==='rating','rated rewrite SFQ: the packet line');
 var a3=path.join(run,'rounds','03-battle','seat-1.answer.md');
-write(a3,'RATING: 8/10\nAnswer\n'+fenced+'\nTo the crew\n\nqwen/qwen3.8-27b wrote "The rest holds"; I agree.\n');
+write(a3,'RATING: 8/10\nAnswer\n=== REWRITE BEGIN ===\nDana,\n\nSay yes by Friday, or the offer is gone when the quarter ends.\n\nNothing else in the note changes.\n=== REWRITE END ===\n\nThe vote leads, and the deadline stands beside it.\n\nTo the crew\n\nqwen/qwen3.8-27b wrote "The rest holds"; I agree.\n');
 var k6=node('check-answer.js',[a3,'--run',run]);
 check(k6.status===0&&/OK rating 8\/10/.test(k6.stdout),'rated rewrite: the rating line, the fence, the crew part pass; got '+k6.stdout.split('\n')[0]);
 
@@ -172,10 +181,10 @@ write(path.join(proj,'rw2.md'),'Rewrite it once more, tighter.\n');
 var l5=packetLine(run,'05-battle','seat-2');
 check(l5.reads_round==='03-battle'&&l5.carried.some(function(c){return c.seat==='seat-1';}),'05-battle carries seat-1\'s round 03 answer: '+JSON.stringify({reads:l5.reads_round,carried:l5.carried}));
 var a5b=path.join(run,'rounds','05-battle','seat-2.answer.md');
-write(a5b,'Answer\n=== REWRITE BEGIN ===\nDana,\n\nVote yes before Friday: the deal dies at the quarter close.\n\nThe rest holds.\n=== REWRITE END ===\nIt was already right.\n\nTo the crew\n\nTest Model wrote "Vote yes before Friday"; I kept it.\n');
+write(a5b,'Answer\n=== REWRITE BEGIN ===\nDana,\n\nSay yes by Friday, or the offer is gone when the quarter ends.\n\nNothing else in the note changes.\n=== REWRITE END ===\nIt was already right.\n\nTo the crew\n\nTest Model wrote "Vote yes before Friday"; I kept it.\n');
 var k7=node('check-answer.js',[a5b,'--run',run]);
 var c7=logOf(run).filter(function(e){return e.event==='answer.checked'&&e.round==='05-battle'&&e.seat==='seat-2';}).pop();
-check(k7.status===0&&/OK critique, no rating this round.*; the rewrite is a copy of Test Model's \(\d+ in 100 of its three-word runs\)/.test(k7.stdout)&&c7.copy&&c7.copy.seat==='seat-1'&&c7.copy.model==='Test Model'&&c7.copy.round==='03-battle'&&c7.copy.share>=0.6,'the copied rewrite is named on the terminal and the log line; got '+k7.stdout.split('\n')[0]+' / '+JSON.stringify(c7.copy));
+check(k7.status===0&&/OK critique, no rating this round.*; the rewrite is a copy of Test Model's \(\d+ in 100 of its new three-word runs\)/.test(k7.stdout)&&c7.copy&&c7.copy.seat==='seat-1'&&c7.copy.model==='Test Model'&&c7.copy.round==='03-battle'&&c7.copy.share>=0.6,'the copied rewrite is named on the terminal and the log line; got '+k7.stdout.split('\n')[0]+' / '+JSON.stringify(c7.copy));
 var a5a=path.join(run,'rounds','05-battle','seat-1.answer.md');
 write(a5a,'Answer\n=== REWRITE BEGIN ===\nDana,\n\nThe quarter closes Friday and the offer closes with it. Say yes today and the company is ours Monday.\n=== REWRITE END ===\nShorter, and the date leads.\n\nTo the crew\n\nTest Model wrote "The rest holds"; it does not.\n');
 var k8=node('check-answer.js',[a5a,'--run',run]);
@@ -225,6 +234,163 @@ check(lib.rewriteCopy(run,'05-battle','seat-1',own5,seats5,ownLog)===null,'own t
 var otherLog=logOf(run).concat([{event:'packet.built',round:'05-battle',seat:'seat-2',reads_round:'03-battle',carried:[{seat:'seat-1',round:'03-battle'}]}]);
 var ctl=lib.rewriteCopy(run,'05-battle','seat-2',own5,seats5,otherLog);
 check(!!ctl&&ctl.seat==='seat-1'&&ctl.round==='03-battle'&&ctl.share===1,'own turn, the control: the same text against the same carried answer is a copy for another seat; got '+JSON.stringify(ctl));
+
+// 8d. Whose words a copy is made of. A rewrite is measured against each other reader's answer its packet carried, and
+// first two kinds of three-word runs are set aside: the author's (every draft of the run; the brief, the reader and the
+// prompt as the packet carried them) and the seat's own, the runs of its earlier answers that no other reader's answer
+// shown to it before held (the first writer). The share is over the runs left; with fewer than five left nothing is judged.
+// The histories below are rounds of runs the test makes with the real scripts: `n` puts a prompt to both seats with
+// nothing shared, `sn` shares.
+var C_OPEN='Join our free Saturday reading club at West Library from noon to two.', C_DRAFT=C_OPEN+' Bring a friend.\n';
+var C_RR='Readers of every age meet at West Library each Saturday, noon to two, and the door is open.';
+var C_QQ='Come to West Library on Saturday at noon for the free reading club, and stay as long as you like.';
+var C_CLOSE='Bring a neighbor who has never been inside before.', C_ASK='Keep the opening sentence exactly as it is. Rewrite only the closing sentence.';
+var cN=0;
+function cRun(extra,draft){ var d='copy-'+(++cN)+'.md'; write(path.join(proj,d),draft||C_DRAFT); var r=node('new-run.js',['--draft',d,'--name','copy-'+cN,'--stage','battle','--model','Test Alpha','--model-2','Test Beta'].concat(extra||['--no-brief'])); check(r.status===0,'copy run '+cN+': '+r.stderr); return r.stdout.trim().split('\n').pop(); }
+function cFence(t){ return '=== REWRITE BEGIN ===\n'+t+'\n=== REWRITE END ==='; }
+// One round. answers: {seat: {rw, prose, crew}}; a sharing round's answer carries the two labels. Returns each seat's copy as its last check logged it.
+function cRound(runDir,round,flag,prompt,answers,second){
+  var pf='copy-prompt-'+(++cN)+'.md', out={}; write(path.join(proj,pf),prompt+'\n');
+  Object.keys(answers).forEach(function(s){ var r=node('packet.js',['--run',runDir,'--round',round,'--seat',s,flag,pf,'--session-model','Test Alpha']); check(r.status===0,'copy packet '+round+' '+s+': '+r.stderr); });
+  var labels=fs.readFileSync(path.join(runDir,'rounds',round,Object.keys(answers)[0]+'.packet.md'),'utf8').indexOf('each opened by a line holding only its label')>=0;
+  Object.keys(answers).forEach(function(s){ var a=answers[s], body=(a.rw?cFence(a.rw)+'\n':'')+(a.prose||'It reads plainly.')+'\n', f=path.join(runDir,'rounds',round,s+'.answer.md');
+    write(f,labels?'Answer\n'+body+'\nTo the crew\n'+(a.crew||'No question.')+'\n':body);
+    var k=node('check-answer.js',[f,'--run',runDir]); if(k.status===1)k=node('check-answer.js',[f,'--run',runDir]);
+    check(k.status===0,'copy check '+round+' '+s+': '+k.stdout.split('\n')[0]);
+    out[s]=logOf(runDir).filter(function(e){ return e.event==='answer.checked'&&e.round===round&&e.seat===s; }).pop().copy; out[s+' line']=k.stdout.split('\n')[0]; });
+  if(second)Object.keys(second).forEach(function(s){ var r=node('packet.js',['--run',runDir,'--round',round,'--seat',s,'--crew','--session-model','Test Alpha']); check(r.status===0,'copy second-pass packet '+s+': '+r.stderr);
+    var f=path.join(runDir,'rounds',round,s+'.crew.answer.md'); write(f,second[s]+'\n'); check(node('check-answer.js',[f,'--run',runDir]).status===0,'copy second pass '+s); });
+  return out;
+}
+function isCopyOf(c,seat){ return !!c&&c.seat===seat&&c.share>=0.6; }
+function marks(runDir){ return JSON.stringify(lib.runState(runDir).rounds.map(function(r){ return Object.keys(r.cells).map(function(s){ return r.round+' '+s+' '+(r.cells[s].copy?r.cells[s].copy.seat+' '+r.cells[s].copy.share:'none'); }); })); }
+// The author's own sentence, kept: a reader that keeps the opening and writes its own close is no copy of a reader who quoted the opening.
+var cA=cRun(); cRound(cA,'01-battle','--n','Say what works.',{'seat-1':{prose:'The close is flat.'},'seat-2':{prose:'The opening works: "'+C_OPEN+'" Keep it.'}});
+var rA=cRound(cA,'02-battle','--sfq',C_ASK,{'seat-1':{rw:C_OPEN+' Bring a neighbor.'},'seat-2':{rw:C_OPEN+' Come with someone who has never been.'}});
+check(rA['seat-1']===null&&rA['seat-2']===null&&rA['seat-1 line'].indexOf('copy of')<0,'the author\'s opening kept and an own close: no copy of the reader who quoted the opening; got '+JSON.stringify(rA['seat-1'])+' / '+rA['seat-1 line']);
+node('render-board.js',['--run',cA]); node('render-record.js',['--run',cA]);
+check(read(path.join(cA,'board.html')).indexOf('a copy of')<0&&read(path.join(cA,'record.md')).indexOf('copy of')<0,'the board and the record name no copy there');
+// Both directions: one reader holds its own earlier rewrite, the other writes its own close.
+var cB=cRun(); cRound(cB,'01-battle','--n','Rewrite the closing sentence.',{'seat-1':{rw:C_OPEN+' Bring a neighbor.'},'seat-2':{prose:'The opening works: "'+C_OPEN+'" Keep it.'}});
+var rB=cRound(cB,'02-battle','--sfq',C_ASK,{'seat-1':{rw:C_OPEN+' Bring a neighbor.'},'seat-2':{rw:C_OPEN+' Come with someone new.'}});
+check(rB['seat-1']===null&&rB['seat-2']===null,'a reader that holds its own rewrite and a reader with its own close: neither is a copy; got '+JSON.stringify([rB['seat-1'],rB['seat-2']]));
+// A real copy stays caught, round after round, and the reader it was taken from is never the copier.
+var cC=cRun(); cRound(cC,'01-battle','--n','Rewrite the whole piece.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_QQ}});
+var rC2=cRound(cC,'02-battle','--sn','Rewrite it again, your best.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_RR}});
+check(isCopyOf(rC2['seat-2'],'seat-1')&&rC2['seat-2'].share===1&&rC2['seat-1']===null,'the other reader\'s rewrite handed back word for word is a copy, and its writer is none; got '+JSON.stringify([rC2['seat-1'],rC2['seat-2']]));
+check(/the rewrite is a copy of Test Alpha's \(100 in 100 of its new three-word runs\)/.test(rC2['seat-2 line']),'the check\'s line says what was measured: '+rC2['seat-2 line']);
+var rC3=cRound(cC,'03-battle','--sn','Rewrite it once more.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_RR}});
+check(rC3['seat-1']===null,'the reader that was copied holds its own rewrite: it is no copy of the reader that copied it; got '+JSON.stringify(rC3['seat-1']));
+check(isCopyOf(rC3['seat-2'],'seat-1'),'the copy handed back a second time is still a copy; got '+JSON.stringify(rC3['seat-2']));
+var rC4=cRound(cC,'04-battle','--sn','Rewrite it one more time.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_RR}});
+check(rC4['seat-1']===null&&isCopyOf(rC4['seat-2'],'seat-1'),'and a third time, a round further on; got '+JSON.stringify([rC4['seat-1'],rC4['seat-2']]));
+// An answer file changed after its round moves no mark of a later round: the check reads what the packets carried, by
+// the bytes the log holds, and no answer file of an earlier round. (The round a changed file belongs to is read again as
+// the file stands, as before.)
+function marksOf(runDir,round){ return marks(runDir).split('],[').filter(function(x){ return x.indexOf(round)>=0; }).join(''); }
+var mC=marksOf(cC,'04-battle'), wasC={};
+['seat-1','seat-2'].forEach(function(s){ ['01-battle','02-battle','03-battle'].forEach(function(r){ var f=path.join(cC,'rounds',r,s+'.answer.md'); wasC[f]=read(f); }); });
+Object.keys(wasC).filter(function(f){ return f.indexOf('seat-2')>=0; }).forEach(function(f){ write(f,cFence(C_QQ)+'\nWritten later.\n'); });
+check(marksOf(cC,'04-battle')===mC,'another reader\'s earlier answers changed after their rounds move no later mark; got '+marksOf(cC,'04-battle'));
+Object.keys(wasC).forEach(function(f){ write(f,f.indexOf('seat-1')>=0?cFence(C_QQ)+'\nWritten later.\n':wasC[f]); });
+check(marksOf(cC,'04-battle')===mC,'a seat\'s own earlier answers changed after their rounds move no later mark; got '+marksOf(cC,'04-battle'));
+Object.keys(wasC).forEach(function(f){ write(f,wasC[f]); });
+check(/04-battle seat-2 seat-1 1/.test(mC)&&/04-battle seat-1 none/.test(mC)&&/03-battle seat-1 none/.test(marks(cC))&&/03-battle seat-2 seat-1 1/.test(marks(cC)),'the marks of that run, as written: the copier is marked and the reader copied is not; got '+marks(cC));
+// The history the copy fixture of 8b stood on before: one reader writes a rewrite in round one, the other quotes it in
+// round two and writes the same rewrite in round three, and the first writes its own words again after that. The reader
+// that wrote the words first is no copy, in any round; the reader that took them is one.
+var cQ=cRun(); cRound(cQ,'01-battle','--n','Rewrite the whole piece.',{'seat-1':{prose:'It needs a day and an hour.'},'seat-2':{rw:C_RR}});
+cRound(cQ,'02-battle','--sn','Say which rewrite you would send.',{'seat-1':{prose:'I would send it.',crew:'Test Beta wrote: "'+C_RR+'" I agree.'},'seat-2':{rw:C_RR,prose:'I hold mine.'}});
+var rQ3=cRound(cQ,'03-battle','--sn','Rewrite it so the day leads.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_QQ}});
+var rQ4=cRound(cQ,'04-battle','--sn','Rewrite it once more, tighter.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_RR}});
+check(rQ4['seat-2']===null,'the reader that wrote the words first, writing them again after the other took them, is no copy; got '+JSON.stringify(rQ4['seat-2']));
+check(isCopyOf(rQ3['seat-1'],'seat-2')&&rQ3['seat-2']===null,'the reader that took the words is a copy of their writer in the round it took them; got '+JSON.stringify([rQ3['seat-1'],rQ3['seat-2']]));
+// A rewrite quoted in To the crew, then handed back.
+var cE=cRun(); cRound(cE,'01-battle','--n','Rewrite the whole piece.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_QQ}});
+cRound(cE,'02-battle','--sn','Rewrite it again.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_QQ,crew:'Test Alpha wrote: "'+C_RR+'" I would not.'}});
+var rE=cRound(cE,'03-battle','--sn','Rewrite it once more.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_RR}});
+check(isCopyOf(rE['seat-2'],'seat-1')&&rE['seat-1']===null,'a rewrite quoted in To the crew and handed back a round later is a copy; got '+JSON.stringify([rE['seat-1'],rE['seat-2']]));
+// The same, passed through a round that carried nothing.
+var cF=cRun(); cRound(cF,'01-battle','--n','Rewrite the whole piece.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_QQ}});
+cRound(cF,'02-battle','--sn','Rewrite it again.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_QQ,crew:'Test Alpha wrote: "'+C_RR+'" I would not.'}});
+var rF3=cRound(cF,'03-battle','--n','Rewrite it alone, nothing shared.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_RR}});
+var rF=cRound(cF,'04-battle','--sn','Rewrite it once more.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_RR}});
+check(rF3['seat-2']===null&&isCopyOf(rF['seat-2'],'seat-1')&&rF['seat-1']===null,'a copy written down in a round that carried nothing is no reader\'s own a round later; got '+JSON.stringify([rF3['seat-2'],rF['seat-1'],rF['seat-2']]));
+// The same, passed through the second pass of a first round.
+var cG=cRun(); cRound(cG,'01-battle','--sn','Rewrite the whole piece.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_QQ}},{'seat-1':'I keep mine.','seat-2':'Test Alpha wrote: "'+C_RR+'" I would not.'});
+var rG=cRound(cG,'02-battle','--sn','Rewrite it again.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_RR}});
+check(isCopyOf(rG['seat-2'],'seat-1')&&rG['seat-1']===null,'a rewrite quoted in a second pass and handed back the next round is a copy; got '+JSON.stringify([rG['seat-1'],rG['seat-2']]));
+// The tie: the same sentence written by both in the same pass is each one's own.
+var cH=cRun(); cRound(cH,'01-battle','--n','Rewrite the whole piece.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_RR}});
+var rH=cRound(cH,'02-battle','--sn','Rewrite it again.',{'seat-1':{rw:C_RR},'seat-2':{rw:C_RR}});
+check(rH['seat-1']===null&&rH['seat-2']===null,'the same rewrite written by both in the same pass, then held by both: neither is a copy; got '+JSON.stringify([rH['seat-1'],rH['seat-2']]));
+// A long close handed back on the author's sentences is a copy; a three-word close leaves too few runs to judge.
+var cI=cRun(); cRound(cI,'01-battle','--n','Rewrite the closing sentence.',{'seat-1':{rw:C_OPEN+' '+C_CLOSE},'seat-2':{rw:C_OPEN+' Come with someone new.'}});
+var rI=cRound(cI,'02-battle','--sfq',C_ASK,{'seat-1':{rw:C_OPEN+' '+C_CLOSE},'seat-2':{rw:C_OPEN+' '+C_CLOSE}});
+check(isCopyOf(rI['seat-2'],'seat-1')&&rI['seat-2'].share===1&&rI['seat-1']===null,'a nine-word close handed back on the author\'s opening is a copy; got '+JSON.stringify([rI['seat-1'],rI['seat-2']]));
+var cL=cRun(); cRound(cL,'01-battle','--n','Rewrite the closing sentence.',{'seat-1':{rw:C_OPEN+' Bring a neighbor.'},'seat-2':{rw:C_OPEN+' Come with someone new.'}});
+var rL=cRound(cL,'02-battle','--sfq',C_ASK,{'seat-1':{rw:C_OPEN+' Bring a neighbor.'},'seat-2':{rw:C_OPEN+' Bring a neighbor.'}});
+check(rL['seat-2']===null,'a three-word close handed back leaves one run: under five nothing is judged; got '+JSON.stringify(rL['seat-2']));
+// A light rewrite handed back whole: two small insertions into the author's sentences leave five runs, all the other
+// reader's. It is a copy. (Five is the floor because of this: such a rewrite is what a reader most often hands in.)
+var C_LIGHT='Join our free Saturday reading club at West Library, every week from noon to two. Bring a friend along.';
+var cT=cRun(); cRound(cT,'01-battle','--n','Rewrite it lightly.',{'seat-1':{rw:C_LIGHT},'seat-2':{rw:C_QQ}});
+var rT=cRound(cT,'02-battle','--sn','Rewrite it again.',{'seat-1':{rw:C_LIGHT},'seat-2':{rw:C_LIGHT}});
+check(isCopyOf(rT['seat-2'],'seat-1')&&rT['seat-2'].share===1&&rT['seat-1']===null,'a light rewrite, five new runs, handed back whole is a copy; got '+JSON.stringify([rT['seat-1'],rT['seat-2']]));
+// The edge of the floor, measured and named: two readers make the same one-word change inside the draft, and one of them
+// adds two words at the draft's end. Three of its five runs left are the other reader's: 60 in 100, a copy by the rule.
+var C_ONE='Join our weekly Saturday reading club at West Library from noon to two. Bring a friend.';
+var cU=cRun(); cRound(cU,'01-battle','--n','Rewrite it lightly.',{'seat-1':{rw:C_ONE},'seat-2':{rw:C_QQ}});
+var rU=cRound(cU,'02-battle','--sn','Rewrite it again.',{'seat-1':{rw:C_ONE},'seat-2':{rw:C_ONE.replace('Bring a friend.','Bring a friend along today.')}});
+check(isCopyOf(rU['seat-2'],'seat-1')&&rU['seat-2'].share===0.6&&rU['seat-1']===null,'the same one-word change and two words of its own at the end: three of five runs left, a copy at 60 in 100; got '+JSON.stringify(rU['seat-2']));
+var rU3=cRound(cU,'03-battle','--sn','Rewrite it once more.',{'seat-1':{rw:C_ONE},'seat-2':{rw:C_ONE.replace('Bring a friend.','Do bring a friend along today.')}});
+check(rU3['seat-2']===null,'one word more of its own, three of six runs left: no copy; got '+JSON.stringify(rU3['seat-2']));
+// The author's draft handed back unchanged holds no run of another reader's.
+var cM=cRun(); cRound(cM,'01-battle','--n','Rewrite the closing sentence.',{'seat-1':{rw:C_OPEN+' Bring a neighbor.'},'seat-2':{prose:'It is fine as it is.'}});
+var rM=cRound(cM,'02-battle','--sfq',C_ASK,{'seat-1':{rw:C_OPEN+' Bring a neighbor.'},'seat-2':{rw:C_DRAFT.trim()}});
+check(rM['seat-2']===null,'the author\'s draft handed back unchanged is no copy; got '+JSON.stringify(rM['seat-2']));
+// A mark the measure makes where the old one made none, the one such class: a reader keeps sentences that are not the
+// other reader's and takes its new words from that reader's answer, which does not hold those sentences.
+var cJ=cRun(); cRound(cJ,'01-battle','--n','How should it close?',{'seat-1':{prose:'Close with this: '+C_CLOSE},'seat-2':{prose:'Name who should come.'}});
+var rJ=cRound(cJ,'02-battle','--sfq',C_ASK,{'seat-1':{rw:C_OPEN+' Come and meet the readers of your street.'},'seat-2':{rw:C_OPEN+' '+C_CLOSE}});
+check(isCopyOf(rJ['seat-2'],'seat-1')&&rJ['seat-1']===null,'the author\'s opening kept and the other reader\'s close taken whole: a copy; got '+JSON.stringify([rJ['seat-1'],rJ['seat-2']]));
+var cK=cRun(); cRound(cK,'01-battle','--n','How should it close?',{'seat-1':{prose:'Close with this: Bring a neighbor who has never been inside.'},'seat-2':{prose:'Name who should come.'}});
+var rK=cRound(cK,'02-battle','--sfq',C_ASK,{'seat-1':{rw:C_OPEN+' Come and meet the readers of your street.'},'seat-2':{rw:C_OPEN+' Bring a neighbor who has never come before.'}});
+check(isCopyOf(rK['seat-2'],'seat-1')&&rK['seat-2'].share===0.67&&/\(67 in 100 of its new three-word runs\)/.test(rK['seat-2 line']),'four of the six runs left taken from the other reader\'s close: a copy, and the line says 67 in 100 of its new runs; got '+JSON.stringify(rK['seat-2'])+' / '+rK['seat-2 line']);
+// The author's earlier draft: a sentence the author cut, put back by a reader, is the author's, whoever quoted it.
+var C_CUT=C_OPEN+' Doors open half an hour early for coffee. Bring a friend.';
+var cO=cRun(null,C_CUT+'\n'); cRound(cO,'01-battle','--n','Say what works.',{'seat-1':{prose:'I would keep all of it: "'+C_CUT+'"'},'seat-2':{prose:'The middle sentence can go.'}});
+write(path.join(proj,'copy-draft-2.md'),C_DRAFT); check(node('add-draft.js',['--run',cO,'--file','copy-draft-2.md']).status===0,'a second draft, the middle sentence cut');
+var rO=cRound(cO,'02-battle','--sfq','Rewrite it as you would send it.',{'seat-1':{rw:C_OPEN+' Come and meet the readers of your street.'},'seat-2':{rw:C_CUT}});
+check(rO['seat-2']===null,'a sentence of the author\'s earlier draft put back is the author\'s: no copy of the reader who quoted it; got '+JSON.stringify(rO['seat-2']));
+// The brief's words and the prompt's words are the author's too.
+write(path.join(proj,'copy-brief.md'),'Every letter of ours closes with this line: Members bring one guest free of charge every single month.\n');
+var cP=cRun(['--brief','copy-brief.md']); cRound(cP,'01-battle','--n','Say what works.',{'seat-1':{prose:'Keep "'+C_OPEN+'" and close as the brief asks: "Members bring one guest free of charge every single month."'},'seat-2':{prose:'The close is flat.'}});
+var rP=cRound(cP,'02-battle','--sfq','Rewrite it. End with "See you on Saturday at noon sharp, rain or shine."',{'seat-1':{rw:'Come along. See you on Saturday at noon sharp, rain or shine.'},'seat-2':{rw:C_OPEN+' Members bring one guest free of charge every single month.'}});
+var rP3=cRound(cP,'03-battle','--sfq','Rewrite it. End with "See you on Saturday at noon sharp, rain or shine."',{'seat-1':{rw:'Come along. See you on Saturday at noon sharp, rain or shine.'},'seat-2':{rw:'Do join us. See you on Saturday at noon sharp, rain or shine.'}});
+check(rP['seat-2']===null,'the brief\'s own line in a rewrite is the author\'s: no copy of the reader who quoted the brief; got '+JSON.stringify(rP['seat-2']));
+check(rP3['seat-2']===null&&rP3['seat-1']===null,'the words the prompt gave, used by both, are the author\'s; got '+JSON.stringify([rP3['seat-1'],rP3['seat-2']]));
+// The measure itself, on generated rewrites of words that stand in one place each, so every count is known before the code
+// runs: `ka` sentences of the author's kept and `ko` of the seat's own (eight words each, six runs), `m` words taken from
+// the other reader in one stretch (m-2 runs), `j` new words of the seat's. The source holds the kept sentences or not.
+function gWords(p,n){ var w=[]; for(var i=1;i<=n;i++)w.push(p+'x'+i); return w; }
+function gRuns(t){ var w=t.split(/\s+/).filter(Boolean), o=Object.create(null); for(var i=0;i+3<=w.length;i++)o[w.slice(i,i+3).join(' ')]=true; return o; }
+var gBuilt=0, gWrong=[], gNew=0, gLost=0;
+[0,1,3].forEach(function(ka){ [0,1].forEach(function(ko){ [0,1,2,3,4,5,6,7,8,9,10,12,16].forEach(function(m){ [0,1,2,3,4,5,6,8,12].forEach(function(j){ [true,false].forEach(function(srcKept){ [true,false].forEach(function(srcOwn){
+  var kept=[], aside=Object.create(null), src=['other','filler'];
+  for(var a=1;a<=ka;a++){ var s=gWords('author'+a,8); kept=kept.concat(s); Object.assign(aside,gRuns(s.join(' '))); if(srcKept)src=src.concat(s,['gap'+a]); }
+  for(var o=1;o<=ko;o++){ var z=gWords('own'+o,8); kept=kept.concat(z); Object.assign(aside,gRuns(z.join(' '))); if(srcOwn)src=src.concat(z,['hole'+o]); }
+  var taken=gWords('taken',m), rewrite=kept.concat(taken,gWords('fresh',j)).join(' '), source=src.concat(taken,['tail','end']).join(' ');
+  var total=Math.max(0,kept.length+m+j-2), left=total-6*(ka+ko), found=Math.max(0,m-2); if(total===0)left=0;
+  var want=left>=5&&found/left>=0.6, got=lib.copyShare(rewrite,source,aside)>=lib.COPY_SHARE, before=lib.copyShare(rewrite,source)>=lib.COPY_SHARE; gBuilt++;
+  if(got!==want)gWrong.push('ka '+ka+' ko '+ko+' m '+m+' j '+j+' source holds the kept '+srcKept+'/'+srcOwn+': '+found+' of '+left+' left, wanted '+want+', got '+got);
+  // A mark where the measure of all runs made none: only when the reader kept sentences the source does not hold.
+  if(want&&!before){ gNew++; if(!((ka>0&&!srcKept)||(ko>0&&!srcOwn)))gWrong.push('a new mark outside the one class: ka '+ka+' ko '+ko+' m '+m+' j '+j+' '+srcKept+'/'+srcOwn); }
+  if(!want&&before)gLost++;
+}); }); }); }); }); });
+check(gBuilt>2000&&!gWrong.length&&gNew>0&&gLost>0,'the measure on '+gBuilt+' generated rewrites: each mark is the rule\'s ('+gNew+' made where the old measure made none, each in the one named class; '+gLost+' no longer made); '+gWrong.length+' wrong, the first: '+gWrong[0]);
+check(lib.COPY_FLOOR===5&&lib.copyShare('a b c d e f','a b c d e f',Object.create(null))===0&&lib.copyShare('a b c d e f g','a b c d e f g',Object.create(null))===1,'under five runs left nothing is judged; at five the share is taken');
+check(/\(its new three-word runs in common, 60 in 100 or more of five or more is a copy\)/.test(skill('battle')),'the battle skill says what the copy check measures');
 
 // 9. The add-on.
 check(crewLib.SECTIONS_LINE_PROMPTED===lib.SECTIONS_LINE_PROMPTED&&crewLib.REWRITE_LINE===lib.REWRITE_LINE,'the add-on\'s mirrored lines equal the plugin\'s');

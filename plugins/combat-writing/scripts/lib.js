@@ -1901,31 +1901,71 @@ function sectionsSent(runDir,round,answerFile,log,answerSha){
 // The copy check (issue 107): on a rewrite round the packet carries the other seats'
 // answers, rewrites included, and a seat may hand one back as its own. The checker measures each
 // rewrite against the rewrites carried in its packet (a carried answer's fenced rewrite, else its whole
-// text): the share of the rewrite's three-word runs found in the carried text. At 60 in 100 or more it
+// text): the share of the rewrite's new three-word runs found in the carried text. At 60 in 100 or more it
 // is a copy, named with the seat and model copied; the board's badge and the record say so. The seat's
-// own earlier turn is never a copy: a seat may hold its own rewrite.
-var COPY_SHARE=0.6;
+// own earlier turn is never a source: a seat may hold its own rewrite.
+// WHOSE WORDS. A run counts toward a copy only when the seat could have taken it from nowhere but another reader's
+// carried answer, so two kinds of runs are set aside before the share is taken (rewriteCopy): the author's, which are the
+// runs of every draft of the run and of what the seat's packet holds outside the seats' answers (the brief, the reader,
+// the prompt); and the seat's own (ownRuns, the first writer). What is left are the rewrite's new runs. With fewer than
+// COPY_FLOOR of them nothing is judged: three or four shared words prove no copy, and a light rewrite handed back whole,
+// two small changes to the author's sentences, still leaves five. So a reader that keeps the author's
+// sentences, or holds a rewrite it wrote first, is no copy of a reader who quoted or copied them; and a reader that keeps
+// sentences the other reader's answer does not hold, and takes its new words from that answer, is one.
+var COPY_SHARE=0.6, COPY_FLOOR=5;
 function wordRuns(text,n){
   var w=String(text||'').toLowerCase().replace(/[^a-z0-9$%']+/g,' ').trim().split(/\s+/).filter(Boolean);
   var runs=[]; for(var i=0;i+n<=w.length;i++)runs.push(w.slice(i,i+n).join(' '));
   return runs;
 }
-function copyShare(rewrite,source){
-  var runs=wordRuns(rewrite,3); if(!runs.length)return 0;
+// The share of a rewrite's three-word runs that a source holds. With `aside` (a map of runs), the runs it holds are
+// set aside first and the share is over the runs left, none when fewer than COPY_FLOOR are left.
+function copyShare(rewrite,source,aside){
+  var runs=wordRuns(rewrite,3); if(aside)runs=runs.filter(function(r){ return aside[r]!==true; });
+  if(runs.length<(aside?COPY_FLOOR:1))return 0;
   var have={}; wordRuns(source,3).forEach(function(r){have[r]=true;});
   var n=0; runs.forEach(function(r){if(have[r])n++;});
   return n/runs.length;
+}
+// THE FIRST WRITER: the runs of a seat's earlier answers that are its own, as a map. A run is the seat's own when no
+// other reader's answer written before it held the run, as far as the seat was shown one. The seat's packets are walked
+// in the order it read them, the rounds before `round` and in each its second-pass packet after its first: what a
+// packet carried of the other readers is seen from that packet on, and the seat's answer of a round, which its next
+// packet carries as its earlier turn, gives the runs not seen by the packet of that round. So a rewrite the seat wrote
+// first stays its own after another reader copies it; a text it took from another reader never becomes its own,
+// whatever round or pass it wrote it down in; and the same sentence written by two readers in one pass is each one's
+// own. Nothing is read but packets a build line of the log holds by their bytes, so an answer file changed after its
+// round moves no mark. At the first packet that cannot be read so, the walk stops and what it found by then stands.
+// `now` is what the packet of `round` carried (packetCarried): its earlier turn is the seat's latest answer.
+function ownRuns(runDir,round,seatId,log,now){
+  var own=Object.create(null), seenAt=Object.create(null), order=Object.create(null), at=0;
+  function ownOf(ev){ var p=ev.own?order[ev.own.round]:undefined; if(p!==undefined)wordRuns(ev.own.text,3).forEach(function(r){ if(!(seenAt[r]<=p))own[r]=true; }); }
+  function read(pt,first){
+    var ev=packetBuildOf(log,pt)?packetCarried(pt,packetMarkOf(log,pt)):null; if(!ev)return false;
+    ownOf(ev); at++; if(first)order[first]=at;
+    ev.carried.forEach(function(c){ if(c.id!==seatId)wordRuns(c.text,3).forEach(function(r){ if(seenAt[r]===undefined)seenAt[r]=at; }); });
+    return true;
+  }
+  var rounds=listRounds(runDir).filter(function(r){ return r<round&&!isFinalRound(r); });
+  for(var i=0;i<rounds.length;i++){
+    var pv=packetFor(runDir,rounds[i],seatId,log), cp=path.join(runDir,'rounds',rounds[i],seatId+'.crew.packet.md');
+    if(!pv)continue; // the round was not put to this seat
+    if(pv.unverified||!read(pv.text,rounds[i])||(fs.existsSync(cp)&&!read(readText(cp),null)))return own;
+  }
+  if(now)ownOf(now);
+  return own;
 }
 function rewriteCopy(runDir,round,seatId,text,seats,log){
   log=log||readLog(runDir);
   var rw=rewriteOf(text); if(!rw||!rw.text)return null;
   var byId={}; (seats||[]).forEach(function(s){byId[s.id]=s;});
-  var best=null;
+  var best=null, aside=null;
+  function setAside(t){ wordRuns(t,3).forEach(function(r){ aside[r]=true; }); }
   // The writer is the model that wrote the measured passage (the ninth recheck): the packet's heading names it, and a
   // file read in its place is named as the seat stood in that round (seatAt), never by the seat's model now.
   function measure(id,rd,src,model){
     var srw=rewriteOf(src); var source=srw&&srw.text?srw.text:src;
-    var share=copyShare(rw.text,source);
+    var share=copyShare(rw.text,source,aside);
     if(share>=COPY_SHARE&&(!best||share>best.share))best={seat:id,model:model||(byId[id]?byId[id].model:id),round:rd||null,share:Math.round(share*100)/100};
   }
   function headModel(label){ var nc=nameAndCompany(String(label||'').replace(/, seat-\d+$/,'')); return nc&&nc.model&&nc.model!=='a model not reported'?nc.model:null; }
@@ -1934,7 +1974,10 @@ function rewriteCopy(runDir,round,seatId,text,seats,log){
   // saved, falls back to the files the packet.built line names.
   var pv=packetFor(runDir,round,seatId,log);
   var ev=pv&&!pv.unverified?packetCarried(pv.text,packetMarkOf(log,pv.text)):null;
+  aside=ownRuns(runDir,round,seatId,log,ev);
+  listDrafts(runDir).forEach(function(d){ setAside(readText(path.join(runDir,d))); });
   if(ev){
+    setAside(ev.person.join('\n'));
     ev.carried.forEach(function(c){
       if(!c.id||c.id===seatId)return;
       var cut=c.text.indexOf('\n\n'+CREW_PASS_HEADING+'\n\n');
@@ -1945,6 +1988,8 @@ function rewriteCopy(runDir,round,seatId,text,seats,log){
   if(pv&&pv.unverified)return null;
   var e=null; for(var i=log.length-1;i>=0;i--){ var x=log[i]; if(x.event==='packet.built'&&x.round===round&&x.seat===seatId&&!x.pass){e=x;break;} }
   if(!e||!e.carried||!e.carried.length)return null;
+  // No saved packet to read the author's words from: the run's own brief and reader, as they stand.
+  ['brief.md','reader.md'].forEach(function(f){ var bp=path.join(runDir,f); if(fs.existsSync(bp)&&fs.statSync(bp).isFile())setAside(readText(bp)); });
   e.carried.forEach(function(c){
     if(!c||!c.seat||c.seat===seatId)return;
     var p=path.join(runDir,'rounds',c.round||e.reads_round||'',c.seat+'.answer.md');
@@ -2236,7 +2281,12 @@ function statedRating(build,earlier){
 // packet carried, never its own structure; the fence mark is the one the build logged (`mark`, packetMarkOf), else
 // the one the draft's first fence states. A second fence under one heading is that seat's second pass, joined to
 // its answer as roundAnswers joins them; a seat carried by its second pass alone (crewOnlyLine) is marked crewOnly.
+// `person` is every line the packet holds outside the seats' answers: the brief, the reader and the draft inside their
+// fences, the prompt and the packet's own lines outside every fence; the copy check sets its runs aside. `own` is the
+// seat's earlier turn, {round, text}: the first fence under its heading, the seat's answer of that round (a second
+// fence there is its second pass, and is not read).
 // Null for a packet with no draft fence (written before the fences), which falls back to the files.
+var OWN_TURN_RE=/^## This seat's earlier turn \(round (\d\d-[a-z][a-z0-9-]*)\)$/;
 var CARRIED_HEADING_RE=/^## The other seats' answers \((?:round (\d\d-[a-z][a-z0-9-]*)|this round, first pass)\)$/;
 function packetCarried(text,mark){
   var lines=String(text||'').replace(/\r\n/g,'\n').split('\n');
@@ -2247,15 +2297,16 @@ function packetCarried(text,mark){
     for(var i=0;i<lines.length&&!mark;i++){ if((m=/^=== DRAFT BEGIN (\S+) ===$/.exec(lines[i])))mark=m[1]; }
     if(!mark)return null;
   }
-  var out={shares:false,readsRound:null,carried:[],earlier:null,marked:marked};
-  var inFence=false, inCarried=false, label=null, capture=null, crewOnly=false, entry=null, from=null;
+  var out={shares:false,readsRound:null,carried:[],earlier:null,marked:marked,person:[],own:null};
+  var inFence=false, inCarried=false, label=null, capture=null, crewOnly=false, entry=null, from=null, seatWords=false, ownRound=null, ownTurn=null;
   var fence=new RegExp('^=== (?:'+Object.keys(FENCES).map(function(k){return FENCES[k];}).concat(OLD_OWN_FENCE).join('|')+') (BEGIN|END) '+mark.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' ===$');
   lines.forEach(function(l){
     var f=fence.exec(l);
     if(f){
-      if(f[1]==='BEGIN'){ inFence=true; if(inCarried&&label&&l.indexOf('=== '+FENCES.answer+' BEGIN ')===0)capture=[]; }
+      if(f[1]==='BEGIN'){ inFence=true; seatWords=[FENCES.brief,FENCES.reader,FENCES.draft].every(function(n){ return l.indexOf('=== '+n+' BEGIN ')!==0; }); if(inCarried&&label&&l.indexOf('=== '+FENCES.answer+' BEGIN ')===0)capture=[]; if(ownRound&&!out.own&&l.indexOf('=== '+FENCES.own+' BEGIN ')===0)ownTurn=[]; }
       else{
         inFence=false;
+        if(ownTurn){ out.own={round:ownRound,text:ownTurn.join('\n')}; ownTurn=null; }
         if(capture){
           var body=capture.join('\n');
           if(!entry){ entry={label:label,id:(/, (seat-\d+)$/.exec(label)||[])[1]||null,text:body,crewOnly:crewOnly}; if(from)entry.round=from; out.carried.push(entry); }
@@ -2265,12 +2316,13 @@ function packetCarried(text,mark){
       }
       return;
     }
-    if(inFence){ if(capture)capture.push(l); return; }
+    if(inFence){ if(capture)capture.push(l); else if(ownTurn)ownTurn.push(l); else if(!seatWords)out.person.push(l); return; }
+    out.person.push(l);
     if(inCarried&&label&&CREW_ONLY_RE.test(l)){ crewOnly=true; if(entry)entry.crewOnly=true; return; }
     if(inCarried&&label&&(m=OLDER_ANSWER_RE.exec(l))){ from=m[1]; return; }
     var h=CARRIED_HEADING_RE.exec(l);
     if(h){ inCarried=true; out.shares=true; out.readsRound=h[1]||null; return; }
-    if(/^## /.test(l)){ inCarried=false; label=null; crewOnly=false; entry=null; return; }
+    if(/^## /.test(l)){ inCarried=false; label=null; crewOnly=false; entry=null; ownRound=(OWN_TURN_RE.exec(l)||[])[1]||null; return; }
     if(inCarried&&/^### /.test(l)){ label=/ — (failed read|not asked|missing)$/.test(l)?null:l.slice(4); crewOnly=false; entry=null; from=null; return; }
     var r=/^(?:Your latest rating|The latest rating in this seat) was (\d+)\/10, in round (\d\d-[a-z][a-z0-9-]*)[.,]/.exec(l);
     if(r)out.earlier={rating:parseInt(r[1],10),round:r[2]};
@@ -3077,7 +3129,7 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   READER_FILE:READER_FILE,READER_HEADING:READER_HEADING,READER_SHOWN:READER_SHOWN,readerPath:readerPath,readReader:readReader,readerWords:readerWords,
   BRIEF_UPDATE_RE:BRIEF_UPDATE_RE,BRIEF_UPDATE_SHOWN:BRIEF_UPDATE_SHOWN,briefUpdateParagraph:briefUpdateParagraph,newestBriefUpdate:newestBriefUpdate,briefUpdateWords:briefUpdateWords,
   URL_RE:URL_RE,liveCheck:liveCheck,crewPassRead:crewPassRead,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,vaultCount:vaultCount,vaultLine:vaultLine,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,canonSentences:canonSentences,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
-  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rateAsText:rateAsText,RATE_AS_TEXT_LINE:RATE_AS_TEXT_LINE,rateAsked:rateAsked,rerateAsked:rerateAsked,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipOf:flipOf,packetPathOf:packetPathOf,fileAsked:fileAsked,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetBuildOf:packetBuildOf,statedRating:statedRating,packetFor:packetFor,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,cutWhen:cutWhen,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
+  DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rateAsText:rateAsText,RATE_AS_TEXT_LINE:RATE_AS_TEXT_LINE,rateAsked:rateAsked,rerateAsked:rerateAsked,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,COPY_FLOOR:COPY_FLOOR,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipOf:flipOf,packetPathOf:packetPathOf,fileAsked:fileAsked,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetBuildOf:packetBuildOf,statedRating:statedRating,packetFor:packetFor,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,cutWhen:cutWhen,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
   verdictFrame:verdictFrame,cardRead:cardRead,shownAnswer:shownAnswer,NO_FRAME_QUOTED:NO_FRAME_QUOTED,NO_FRAME_EMPTY:NO_FRAME_EMPTY,bareLine:bareLine,readAnswer:readAnswer,holdCodeSpans:holdCodeSpans,codeBody:codeBody,
   earlierDraftMark:earlierDraftMark,roundDraft:roundDraft,roundContext:roundContext,contextHeld:contextHeld,writerOf:writerOf,readerNow:readerNow,sameWriter:sameWriter,crewLine:crewLine,askedOf:askedOf,roundLine:roundLine,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,finalAsked:finalAsked,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
 };
