@@ -331,7 +331,7 @@ check(nrC.status===0&&/OK critique/.test(nrC.stdout),'finding 5: a critique to "
   function words(n){ var o=[]; for(var i=0;i<n;i++)o.push('w'+i+(i%12===11?'.':'')); return o.join(' ')+'.'; }
   function capLine(p){ return (/Under (\d+) words( in all)?\./.exec(contractOf(p))||[])[1]; }
   write(path.join(proj,'rw-n.md'),'Rewrite the draft so it is ready to send.\n'); write(path.join(proj,'plain-n.md'),'Is the ask clear?\n');
-  function begin(n,name){ write(path.join(proj,name+'.md'),words(n)+'\n'); return node('new-run.js',['--readers','1','--draft',name+'.md','--no-brief','--stage','battle','--name',name,'--model','Test Model']).stdout.trim(); }
+  function begin(n,name){ write(path.join(proj,name+'.md'),words(n)+'\n'); return node('new-run.js',['--draft',name+'.md','--no-brief','--stage','battle','--name',name,'--model','Test Model']).stdout.trim(); }
   function built(r,round,more){ var p=node('packet.js',['--run',r,'--round',round,'--seat','seat-1'].concat(more)); check(p.status===0,'room: packet.js '+more.join(' ')+': '+p.stderr); return {path:path.join(r,'rounds',round,'seat-1.packet.md'),line:packetLine(r,round,'seat-1')}; }
   function answer(r,round,text){ var a=path.join(r,'rounds',round,'seat-1.answer.md'); write(a,text); return node('check-answer.js',[a,'--run',r]); }
   function fenced(n,why){ return lib.REWRITE_BEGIN+'\n'+words(n)+'\n'+lib.REWRITE_END+'\n\n'+words(why)+'\n'; }
