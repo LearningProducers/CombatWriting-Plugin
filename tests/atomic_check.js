@@ -50,6 +50,14 @@
 //     reached through a link, and a run kept outside combat-writing/runs/, work as before. And a read of
 //     scripts/: a script that takes --root calls lib.plainProject, one that takes --run calls lib.plainRun.
 //     Not places, pinned elsewhere: the ignore file (gitignore_check.js) and an inbox hold (inbox_check.js).
+//   - a typed file that stands behind the link (the cross-read of 6dca5da). The typed files of the cases above
+//     stand outside the project, so they could not see brief.js open its --update file, typed as
+//     combat-writing/inbox/typed.md with combat-writing/ a link, before it looked; its line then said nothing
+//     was read through the link. A preload records every fs call a script makes on a path through the link.
+//     Generated: the place (a folder the typed path passes through, or the typed path itself) x where the link
+//     points and what stands there x every script and flag that takes a typed file x the path typed whole or
+//     from the project. Each call refuses by the link's name with no call recorded. The recorder is proved
+//     first on a project with no link, where each of those calls must be seen at its typed file.
 //
 // Run from the repo root:   node tests/atomic_check.js
 // Exit 0 on pass; exit 1 on any failure, one printed line per failure.
@@ -439,7 +447,7 @@ async function planted(){
   var A=path.join(base,'args'), T=path.join(base,'template'); fs.mkdirSync(A); fs.mkdirSync(T);
   var SECRET='OUTSIDE-TEXT-4471';
   [['d.md','Dear board, buy the company before Friday.\n'],['d2.md','Dear board, buy the company before Friday. The price holds until then.\n'],['b.md','The board meets weekly.\n'],
-   ['u.md','The vote moved to Friday.\n'],['r.md','The board chair, who reads on a phone.\n'],['res.md','Two replies by noon.\n'],['ship.md','sent by email\n']].forEach(function(f){ fs.writeFileSync(path.join(A,f[0]),f[1]); });
+   ['u.md','The vote moved to Friday.\n'],['r.md','The board chair, who reads on a phone.\n'],['res.md','Two replies by noon.\n'],['ship.md','sent by email\n'],['link.md','https://example.com/post\n']].forEach(function(f){ fs.writeFileSync(path.join(A,f[0]),f[1]); });
   var a=function(n){ return path.join(A,n); };
   function at(cwd,script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:cwd,encoding:'utf8',timeout:20000}); }
   // Started together, each under a time limit: a script that never returns is a failure, not a hung test.
@@ -565,6 +573,79 @@ async function planted(){
   fs.symlinkSync(a('b.md'),path.join(loose,'reader.md.link')); fs.rmSync(path.join(loose,'reader.md')); fs.renameSync(path.join(loose,'reader.md.link'),path.join(loose,'reader.md'));
   var ll=at(base,'render-record.js',['--run',loose,'--short','--print']);
   check(refusal(ll,path.join(loose,'reader.md')),'planted: a link inside a run kept outside combat-writing/runs/ must be refused the same way, got '+ll.status+' '+JSON.stringify(ll.stderr.trim().slice(0,200)));
+  // A typed file that stands behind the link. The typed files above stand outside the project, so a script that
+  // opened its typed file first and looked for the link second passed every case: with combat-writing/ a link and
+  // the update typed as combat-writing/inbox/typed.md, brief.js read the file through the link, then refused, and
+  // its line said nothing was read. Here a preload records every fs call a script makes on a path through the link
+  // (lstat and readlink of the link itself are the look, and are not recorded). Generated: the place (a folder the
+  // typed path passes through, or the typed path itself) x where the link points and what stands there (a whole
+  // file, an empty one, none, a folder; a file inside the project; nothing) x every script and flag that takes a
+  // typed file x the path typed whole or from the project. Each call must refuse by the link's name with no call
+  // recorded. First the recorder is proved on a project with no link: every one of those calls is seen at its file.
+  var rec=path.join(base,'rec.js');
+  fs.writeFileSync(rec,"var fs=require('fs'),path=require('path'),LINK=process.env.CW_LINK,LOG=process.env.CW_TOUCH_LOG,add=fs.appendFileSync;\n"+
+    "if(LINK&&LOG)Object.keys(fs).forEach(function(k){ var f=fs[k]; if(!/Sync$/.test(k)||typeof f!=='function')return;\n"+
+    "  var two=/^(rename|copyFile|link|symlink|cp)Sync$/.test(k);\n"+
+    "  var w=function(){ for(var i=0;i<(two?2:1)&&i<arguments.length;i++){ var p=arguments[i]; if(typeof p!=='string'&&!Buffer.isBuffer(p))continue;\n"+
+    "      var r=path.resolve(String(p)); if(r.indexOf(LINK+path.sep)===0||(r===LINK&&k!=='lstatSync'&&k!=='readlinkSync'))add(LOG,k+' '+r+'\\n'); }\n"+
+    "    return f.apply(this,arguments); };\n"+
+    "  Object.keys(f).forEach(function(n){ w[n]=f[n]; }); fs[k]=w; });\n");
+  function rootTyped(t){ return [
+    ['new-run.js',['--draft',t,'--name','t1','--model','Test Model']],
+    ['new-run.js',['--draft',a('d.md'),'--brief',t,'--name','t2','--model','Test Model']],
+    ['new-run.js',['--draft',a('d.md'),'--reader',t,'--name','t3','--model','Test Model']],
+    ['brief.js',['--update',t]],['brief.js',['--update',t,'--name','grant']]]; }
+  function runTyped(run,t){ return [
+    ['add-draft.js',['--run',run,'--file',t]],['add-draft.js',['--run',run,'--reader',t]],
+    ['brief.js',['--update',t,'--run',run]],
+    ['champion.js',['--run',run,'--kind','result','--file',t]],['champion.js',['--run',run,'--kind','shipped','--file',a('link.md'),'--page',t]],
+    ['check-answer.js',[t,'--run',run]],
+    ['packet.js',['--run',run,'--round','02-battle','--seat','seat-1','--args',t,'--session-model','Test Model']],
+  ].concat(['--question','--fq','--n','--sn','--sfq'].map(function(flag){ return ['packet.js',['--run',run,'--round','02-battle','--seat','seat-1',flag,t,'--session-model','Test Model']]; })).concat([
+    ['announce.js',['--run',run,'--round','02-battle','--kind','plain','--to','seat-1,seat-2','--args',t,'--session-model','Test Model']],
+    ['announce.js',['--run',run,'--round','02-battle','--kind','N','--to','seat-1,seat-2','--prompt',t,'--session-model','Test Model']]]); }
+  function nameOf(k){ return k[0]+' '+k[1].filter(function(x){return /^--/.test(x);}).join(' '); }
+  function recorded(cwd,k,link,log){ return new Promise(function(resolve){
+    var c=cp.spawn(process.execPath,['-r',rec,path.join(scripts,k[0])].concat(k[1]),{cwd:cwd,env:Object.assign({},process.env,{CW_LINK:link,CW_TOUCH_LOG:log})}), out='', err='', done=false;
+    function end(status){ if(done)return; done=true; clearTimeout(timer); resolve({status:status,stdout:out,stderr:err,touched:fs.existsSync(log)?read(log).trim().split('\n'):[]}); }
+    var timer=setTimeout(function(){ try{ c.kill('SIGKILL'); }catch(e){} end('no return in 20 s'); },20000);
+    c.stdout.on('data',function(d){out+=d;}); c.stderr.on('data',function(d){err+=d;}); c.on('close',end);
+  }); }
+  // The recorder, proved: no link, the typed file in the project's own inbox, one call after another.
+  var seen=path.join(base,'seen'), seenProj=path.join(seen,'proj'); fs.mkdirSync(seen); fs.cpSync(T,seenProj,{recursive:true});
+  var seenInbox=path.join(seenProj,'combat-writing','inbox'), seenFile=path.join(seenInbox,'typed.md'); fs.writeFileSync(seenFile,'The vote moved to Friday.\n');
+  var seenCmds=rootTyped(seenFile).concat(runTyped(path.join(seenProj,'combat-writing','runs',yId),seenFile)), unseen=[];
+  for(var si=0;si<seenCmds.length;si++){ var sr=await recorded(seenProj,seenCmds[si],seenInbox,path.join(seen,'touch-'+si)); if(!sr.touched.some(function(l){ return l.split(' ').slice(1).join(' ')===seenFile; }))unseen.push(nameOf(seenCmds[si])+' (exit '+sr.status+')'); }
+  check(!unseen.length,'planted, the recorder: with no link every call must be seen at its typed file, or the cases below prove nothing; not seen: '+unseen.join('; '));
+  var BEHIND_DIR=[['outside','whole'],['outside','empty'],['outside','none'],['outside','folder'],['inside','whole'],['nothing','none']];
+  var BEHIND_FILE=[['outside','whole'],['outside','empty'],['outside','folder'],['inside','whole'],['nothing','none']];
+  // [in a run, the place, the typed path under it (none: the typed path is the place)]
+  var BEHIND=[[false,[],['inbox','typed.md']],[false,['inbox'],['typed.md']],[false,['runs'],['typed.md']],[false,['briefs'],['typed.md']],[false,['brief.md'],null],[false,['briefs','grant.md'],null],
+    [true,[],['typed.md']],[true,['rounds'],['typed.md']],[true,['rounds','01-sparring'],['typed.md']],[true,['brief.md'],null],[true,['reader.md'],null]];
+  var behindCases=0, behindCalls=0, behindClean=0;
+  for(var bi=0;bi<BEHIND.length;bi++){
+    var states=BEHIND[bi][2]?BEHIND_DIR:BEHIND_FILE;
+    for(var bs=0;bs<states.length;bs++){
+      var b=plant(BEHIND[bi][0],BEHIND[bi][1],states[bs][0]), sub=BEHIND[bi][2], what=states[bs][1];
+      var typedPath=sub?path.join.apply(path,[b.place].concat(sub)):b.place, realPath=sub?path.join.apply(path,[fs.readlinkSync(b.place)].concat(sub)):fs.readlinkSync(b.place);
+      if(states[bs][0]!=='nothing'){
+        fs.rmSync(realPath,{recursive:true,force:true});
+        if(what==='folder')fs.mkdirSync(realPath,{recursive:true});
+        else if(what!=='none'){ fs.mkdirSync(path.dirname(realPath),{recursive:true}); fs.writeFileSync(realPath,what==='empty'?'':'The vote moved to Friday.\n'); }
+      }
+      var label=b.label+', the typed file behind it ('+(sub?sub.join('/'):'the place itself')+', '+what+')';
+      var cmds=[typedPath,path.relative(b.proj,typedPath)].reduce(function(all,t){ return all.concat(BEHIND[bi][0]?runTyped(b.X,t):rootTyped(t).concat(runTyped(b.Y,t))); },[]);
+      var caseDir=path.dirname(b.proj), projBefore=snap(b.proj), outBefore=snap(b.out);
+      var got=await Promise.all(cmds.map(function(k,i){ return recorded(b.proj,k,b.place,path.join(caseDir,'touch-'+i)); }));
+      var notRefused=cmds.filter(function(k,i){ return !refusal(got[i],b.place); }).map(nameOf);
+      var touched=cmds.map(function(k,i){ return got[i].touched.length?nameOf(k)+': '+got[i].touched.slice(0,3).map(function(l){ return l.split(' ')[0]+' '+path.relative(b.proj,l.split(' ').slice(1).join(' ')); }).join(', '):null; }).filter(Boolean);
+      check(!notRefused.length,'planted, '+label+': '+notRefused.length+' of '+cmds.length+' calls did not end exit 2 with the one line naming the link: '+notRefused.slice(0,6).join('; ')+(notRefused.length>6?'; ...':''));
+      check(!touched.length,'planted, '+label+': '+touched.length+' of '+cmds.length+' calls read or wrote through the link before they refused: '+touched.slice(0,6).join('; ')+(touched.length>6?'; ...':''));
+      check(snap(b.proj)===projBefore&&snap(b.out)===outBefore,'planted, '+label+': the project and the folder outside it must hold what they held');
+      behindCases++; behindCalls+=cmds.length; if(!notRefused.length&&!touched.length)behindClean++;
+    }
+  }
+  check(behindCases===BEHIND.reduce(function(n,p){ return n+(p[2]?BEHIND_DIR:BEHIND_FILE).length; },0)&&behindClean===behindCases&&behindCalls>0,'planted, a typed file behind the link: every case must be refused with nothing touched through the link; '+behindClean+' of '+behindCases+' were, over '+behindCalls+' calls');
   // The read of scripts/: no script that takes a root or a run goes without the check.
   fs.readdirSync(scripts).filter(function(f){ return /\.js$/.test(f)&&f!=='lib.js'&&f!=='markdown.js'; }).forEach(function(f){
     var src=read(path.join(scripts,f));

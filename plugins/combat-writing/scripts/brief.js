@@ -31,7 +31,8 @@
 // named brief whole, as above.
 // brief.updated and the printed line carry the name and the file.
 //
-// Refusals, exit 2 with one line on stderr: a missing --update; a missing or empty file; a --run
+// Refusals, exit 2 with one line on stderr: a missing --update; a symbolic link at a place under
+// combat-writing/ or in the run, before the update file is opened; a missing or empty file; a --run
 // folder that does not exist; an --at that is not a date. Writes nowhere but the two brief files
 // and the run's log. No network module, no fetch.
 
@@ -40,17 +41,19 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 
 if(!args.update||args.update===true)lib.die('--update <file> is required: the update text, cut from the inbox');
+// The look for a link comes before the update file is opened: the file can be typed as a path under
+// combat-writing/ or under the run, and a link there is refused before anything is read through it.
+var root=path.resolve(args.root&&args.root!==true?args.root:process.cwd());
+lib.plainProject(root);
+var runDir=args.run!==undefined&&args.run!==true?path.resolve(args.run):null;
+if(runDir)lib.plainRun(runDir);
 if(!fs.existsSync(args.update))lib.die('update file not found: '+args.update);
 lib.refuseFolder(args.update,'--update','nothing was updated');
 var text=lib.readText(args.update).replace(/\r\n/g,'\n').trim();
 if(!text)lib.die('the update file is empty: '+args.update);
-var root=lib.refuseFileRoot(path.resolve(args.root&&args.root!==true?args.root:process.cwd()));
-lib.plainProject(root);
-var runDir=null;
+lib.refuseFileRoot(root);
 if(args.run!==undefined){
   if(args.run===true)lib.die('--run takes a run folder');
-  runDir=path.resolve(args.run);
-  lib.plainRun(runDir);
   if(!fs.existsSync(runDir)||!fs.statSync(runDir).isDirectory())lib.die('run folder not found: '+args.run);
 }
 var name=null;
