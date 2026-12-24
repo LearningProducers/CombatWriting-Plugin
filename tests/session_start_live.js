@@ -48,7 +48,7 @@ var pluginSrc=path.join(repo,'plugins','combat-writing');
 var claude=process.env.CLAUDE_BIN||'claude';
 var FAMILY='cw-session-start-live', NAME=FAMILY+'-'+Math.random().toString(36).slice(2,10);
 // The Claude Code version this proof last passed on, the one home of that number.
-var PROVED_ON='2.1.357';
+var PROVED_ON='2.1.358';
 var failures=[], passes=0, facts=[];
 function check(cond,msg){ if(cond)passes++; else failures.push(msg); }
 function tilde(p){ var h=os.homedir(); return p&&p.indexOf(h)===0?'~'+p.slice(h.length):p; }
