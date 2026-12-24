@@ -2626,30 +2626,38 @@ function sentenceEndsAt(t,at){
   if(!/[.!?]["\u201d]?$/.test(before)||/^[(\[]?\p{Ll}/u.test(next)||SHORT_FORM.test(before))return false;
   return !(/^\d/.test(next)&&NUMBERED_FORM.test(before));
 }
-// The lines a headline is read from: all but the first line, which is the contract's own (a rating, a final read). Under
-// the critique contract the first line is the seat's sentence, unless the answer's first line with words is a RATING line
-// nobody asked for: the card's full read drops that line (cardRead), and so does the headline, blank lines over it or
-// none. The file and the record keep it as written. Under the Answer label the seat's words begin under the label, so the
-// first line with words there is read the same way, by the headline and by the full read (unaskedRatingAt).
+// THE UNASKED RATING LINE. In a round that asked for no rating (a critique, a second pass, a final read) a line of the
+// seat's own that says a rating and nothing else is no part of what the board shows of the answer: not the headline, not
+// the card's read, not a second pass, not a final read as printed. One place decides it (shownAnswer), wherever the line
+// stands and however many there are; the file, the record and the next packet keep the answer as written. The line says
+// a rating and nothing else when, once a leading heading or list mark, HTML comments and tags are dropped, the only
+// letters and digits on it are a number of one to three digits and "/10" or "out of 10", with the word "rating" before
+// them or not, in any letter case; marks, spaces and punctuation are passed over. A line with any other word on it is the
+// seat's sentence and stays. A quoted line, a line in a code fence and a line inside the rewrite are not the seat's own
+// lines (readAnswer) and stay. Where a rating was asked, the answer is read as it is.
 var RATING_LINE_ALONE=/^RATING: \d+\/10\s*$/;
-// Where a RATING line stands as the first line with words from `from` on, or -1.
-function unaskedRatingAt(lines,from){
-  var at=from; while(at<lines.length&&!lines[at].trim())at++;
-  return at<lines.length&&RATING_LINE_ALONE.test(lines[at].trim())?at:-1;
+var NO_RATING_ASKED={critique:true,crew:true,sn:true,redflag:true};
+var LINE_MARKS=/^(?:\s*(?:#{1,6}|[-*+\u2022]|\d{1,9}[.)])(?=\s|$))*/;
+// A line without its HTML comments, in one walk: a pattern rereads the line from every opener that never closes.
+function dropComments(l){ var out='', pos=0; for(;;){ var a=l.indexOf('<!--',pos), b=a<0?-1:l.indexOf('-->',a+4); if(b<0)break; out+=l.slice(pos,a)+' '; pos=b+3; } return out+l.slice(pos); }
+function saysOnlyARating(line){
+  var t=dropComments(String(line).replace(LINE_MARKS,'')).replace(/<[^<>]*>/g,' ').replace(/[^\p{L}\p{N}\/]/gu,'');
+  return /^(?:rating)?\d{1,3}(?:\/|outof)10$/i.test(t);
 }
-function headlineLines(lines,contract){
-  if(contract!=='critique')return lines.slice(1);
-  var at=unaskedRatingAt(lines,0);
-  return at>=0?lines.slice(at+1):lines;
+function shownAnswer(text,contract){
+  if(NO_RATING_ASKED[contract]!==true)return String(text||'');
+  return readAnswer(text).filter(function(r){ return !(r.kind==='own'&&saysOnlyARating(r.text)); }).map(function(r){ return r.text; }).join('\n');
 }
+// The lines a headline is read from: all but the first line, which is the contract's own (a rating, a final read). Under
+// the critique contract the first line is the seat's sentence.
+function headlineLines(lines,contract){ return contract==='critique'?lines:lines.slice(1); }
 function verdictLine(text,contract){
+  text=shownAnswer(text,contract);
   var lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/);
   var sec=answerSections(text);
   // A rewrite (issue 103) is framed by its own opening, the greeting line skipped.
   var rw=rewriteOf(text);
   var body=rw&&rw.text?rw.text.split(/\r?\n/):sec.answer!==null?lines.slice(sec.answer_at+1,sec.crew_at>sec.answer_at?sec.crew_at:lines.length):headlineLines(lines,contract);
-  // Under the Answer label, in a round that asked for no rating, a RATING line that opens the section is no headline.
-  if(!(rw&&rw.text)&&sec.answer!==null&&contract==='critique'){ var un=unaskedRatingAt(body,0); if(un>=0)body=body.slice(un+1); }
   if(rw&&rw.text&&body.length>1&&body[0].trim().length<60&&/,\s*$/.test(body[0]))body=body.slice(1);
   var para='', kinds=readAnswer(body.join('\n')), heading='', listed=false;
   for(var i=0;i<body.length;i++){
@@ -2688,27 +2696,18 @@ var NO_FRAME_EMPTY='(no words after the first line)', NO_FRAME_QUOTED='(no sente
 function verdictFrame(text,contract){
   var v=verdictLine(text,contract);
   if(v)return v;
-  var rest=headlineLines(String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/),contract).join('\n');
+  var rest=headlineLines(shownAnswer(text,contract).replace(/^\uFEFF/,'').split(/\r?\n/),contract).join('\n');
   return /[\p{L}\p{N}]/u.test(rest)?NO_FRAME_QUOTED:NO_FRAME_EMPTY;
 }
 // The read on the card: the rewrite's two fence lines dropped (and the rewrite between them when the card shows it
 // above, dropRewrite), read by readAnswer, so a pair of fence lines in a code example or a quotation stays; the
-// RATING line that opens the answer dropped (the number is the corner index). Under the critique contract, where no
-// rating was asked, the line goes when it is the first line with words, as the headline reads it (headlineLines); under
-// any other contract only the answer's very first line is its rating line, and a failed read keeps what it wrote.
-// Under the critique contract the line goes too when it is the first line with words under the Answer label (the label
-// answerSections reads), that line alone: the headline is read from there. A second pass (the crew contract) was asked
-// for no rating either, and the card reads it the same way.
+// RATING line that opens a rated answer dropped (the number is the corner index): where a rating was asked, only the
+// answer's very first line is its rating line, and a failed read keeps what it wrote. Where none was asked (a critique,
+// a second pass) every unasked rating line is gone before the card reads the answer (shownAnswer).
 function cardRead(text,dropRewrite,contract){
-  var rows=readAnswer(text), out=[], own=[], at=0, unasked=contract==='critique'||contract==='crew';
-  rows.forEach(function(r){ if(r.rw||(dropRewrite&&r.kind==='rewrite'))return; out.push(r.text); own.push(r.kind==='own'); });
-  if(unasked){
-    var label=-1; for(var i=0;i<out.length&&label<0;i++)if(own[i]&&sectionLabelOf(out[i])==='answer')label=i;
-    var under=label>=0?unaskedRatingAt(out,label+1):-1;
-    if(under>=0)out.splice(under,1);
-  }
-  if(unasked)while(at<out.length&&!out[at].trim())at++;
-  if(at<out.length&&RATING_LINE_ALONE.test(out[at].trim()))out.splice(0,at+1);
+  var out=[];
+  readAnswer(shownAnswer(text,contract)).forEach(function(r){ if(r.rw||(dropRewrite&&r.kind==='rewrite'))return; out.push(r.text); });
+  if(NO_RATING_ASKED[contract]!==true&&out.length&&RATING_LINE_ALONE.test(out[0].trim()))out.splice(0,1);
   return out.join('\n').replace(/^\s*\n+/,'');
 }
 // Which first-line contract an answer file is under, from its name alone. A battle answer
@@ -3079,6 +3078,6 @@ module.exports={RATING_FIRST_LINE:RATING_FIRST_LINE,CHANGED_RATING_LINE:CHANGED_
   BRIEF_UPDATE_RE:BRIEF_UPDATE_RE,BRIEF_UPDATE_SHOWN:BRIEF_UPDATE_SHOWN,briefUpdateParagraph:briefUpdateParagraph,newestBriefUpdate:newestBriefUpdate,briefUpdateWords:briefUpdateWords,
   URL_RE:URL_RE,liveCheck:liveCheck,crewPassRead:crewPassRead,VAULT_FILE:VAULT_FILE,VAULT_REL:VAULT_REL,VAULT_HEADING:VAULT_HEADING,VAULT_INTRO:VAULT_INTRO,vaultPath:vaultPath,vaultCount:vaultCount,vaultLine:vaultLine,stripScheme:stripScheme,hostOf:hostOf,canonMatch:canonMatch,canonSentences:canonSentences,matchWords:matchWords,whenUtc:whenUtc,dateUtc:dateUtc,NO_TIME:NO_TIME,NO_DATE:NO_DATE,shippedLine:shippedLine,championEvents:championEvents,championNextLine:championNextLine,
   DRAFT_MARK_LINE:DRAFT_MARK_LINE,rankLine:rankLine,linksNote:linksNote,CMD_HELP_CREW:CMD_HELP_CREW,copyOf:copyOf,capSent:capSent,capInForce:capInForce,contractSent:contractSent,estimateTokens:estimateTokens,packetSize:packetSize,PACKET_PARTS:PACKET_PARTS,roundBudget:roundBudget,budgetLine:budgetLine,budgetWarning:budgetWarning,budgetLines:budgetLines,READ_WHOLE_CHARS:READ_WHOLE_CHARS,READ_REFUSED_BYTES:READ_REFUSED_BYTES,readWarning:readWarning,sectionsSent:sectionsSent,SECTIONS_LINE:SECTIONS_LINE,SECTION_LABELS:SECTION_LABELS,LINKS_UNREAD_LINE:LINKS_UNREAD_LINE,hasLink:hasLink,sectionLabelOf:sectionLabelOf,answerSections:answerSections,sectionReasons:sectionReasons,roundContract:roundContract,roundTask:roundTask,taskLine:taskLine,kindLabel:kindLabel,packetHead:packetHead,FENCES:FENCES,BRIEF_FENCE_LINE:BRIEF_FENCE_LINE,READER_FENCE_LINE:READER_FENCE_LINE,CONTEXT_LEADS:CONTEXT_LEADS,fenceMark:fenceMark,fenceLine:fenceLine,fenceMarkLine:fenceMarkLine,PROMPT_FIRST_LINE:PROMPT_FIRST_LINE,SECTIONS_LINE_PROMPTED:SECTIONS_LINE_PROMPTED,REWRITE_LINE:REWRITE_LINE,REWRITE_BEGIN:REWRITE_BEGIN,REWRITE_END:REWRITE_END,asksRewrite:asksRewrite,rateAsText:rateAsText,RATE_AS_TEXT_LINE:RATE_AS_TEXT_LINE,rateAsked:rateAsked,rerateAsked:rerateAsked,rewriteOf:rewriteOf,hasRewrite:hasRewrite,rewriteReasons:rewriteReasons,rewriteSent:rewriteSent,copyShare:copyShare,rewriteCopy:rewriteCopy,copyMark:copyMark,withNoRewrite:withNoRewrite,COPY_SHARE:COPY_SHARE,announcedOrdinal:announcedOrdinal,TASK_KINDS:TASK_KINDS,ratingLine:ratingLine,roundAnswers:roundAnswers,latestOwnAnswer:latestOwnAnswer,latestOwnRating:latestOwnRating,flipOf:flipOf,packetPathOf:packetPathOf,fileAsked:fileAsked,packetCarried:packetCarried,packetMarkOf:packetMarkOf,packetBuildOf:packetBuildOf,statedRating:statedRating,packetFor:packetFor,wordCount:wordCount,NO_WORDS:NO_WORDS,draftFacts:draftFacts,draftFactsLine:draftFactsLine,draftFactsFull:draftFactsFull,FACTS_HEADING:FACTS_HEADING,draftParts:draftParts,draftPartsLines:draftPartsLines,PARTS_HEADING:PARTS_HEADING,PARTS_LINE:PARTS_LINE,oneLineWarning:oneLineWarning,ONE_LINE_WORDS:ONE_LINE_WORDS,RETRY_TARGET_RATIO:RETRY_TARGET_RATIO,retryTarget:retryTarget,SENTENCE_CUT_WINDOW:SENTENCE_CUT_WINDOW,truncateAnswer:truncateAnswer,truncationLine:truncationLine,cutWhen:cutWhen,contractOf:contractOf,parseRating:parseRating,checkAnswer:checkAnswer,
-  verdictFrame:verdictFrame,cardRead:cardRead,NO_FRAME_QUOTED:NO_FRAME_QUOTED,NO_FRAME_EMPTY:NO_FRAME_EMPTY,bareLine:bareLine,readAnswer:readAnswer,holdCodeSpans:holdCodeSpans,codeBody:codeBody,
+  verdictFrame:verdictFrame,cardRead:cardRead,shownAnswer:shownAnswer,NO_FRAME_QUOTED:NO_FRAME_QUOTED,NO_FRAME_EMPTY:NO_FRAME_EMPTY,bareLine:bareLine,readAnswer:readAnswer,holdCodeSpans:holdCodeSpans,codeBody:codeBody,
   earlierDraftMark:earlierDraftMark,roundDraft:roundDraft,roundContext:roundContext,contextHeld:contextHeld,writerOf:writerOf,readerNow:readerNow,sameWriter:sameWriter,crewLine:crewLine,askedOf:askedOf,roundLine:roundLine,STATE_SCHEMA:STATE_SCHEMA,STATE_FILE:STATE_FILE,pluginVersion:pluginVersion,noRoundsLine:noRoundsLine,truncationOf:truncationOf,finalAsked:finalAsked,stoppedOf:stoppedOf,stoppedMark:stoppedMark,withStopped:withStopped,stoppedLine:stoppedLine,missingReason:missingReason,missingWhy:missingWhy,MISSING_REASON_SHOWN:MISSING_REASON_SHOWN,roundCell:roundCell,finalCell:finalCell,finalText:finalText,runState:runState
 };

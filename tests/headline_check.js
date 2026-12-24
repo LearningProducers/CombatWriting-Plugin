@@ -25,10 +25,23 @@
 //     (the plain answer and the answer under its Answer label, in each form the label is read in, blank lines over the label,
 //     between the two and under the line, a To the crew section after or none, both line ends, a byte-order mark), and the
 //     headline and the card's read are those of the same answer with the line taken out, under the critique contract and,
-//     for the read, under the crew contract. Where a rating was asked the same answers are as they were. A rating line under
-//     the seat's first words, one that opens the To the crew section and a sentence that starts like one stay text. On the
-//     board, through the real scripts: the card of a sharing round, and a second pass in each place the page prints one
-//     (under a sound read, under a failed read, alone, and before the final reads).
+//     for the read, under the crew contract. Where a rating was asked the same answers are as they were. A sentence that
+//     starts like a rating line stays text. On the board, through the real scripts: the card of a sharing round, and a
+//     second pass in each place the page prints one (under a sound read, under a failed read, alone, and before the
+//     final reads).
+//   - THE UNASKED RATING LINE, WHEREVER IT STANDS, on generated layouts: in a round that asked for no rating (a critique,
+//     a second pass, a final read) a line of the seat's own that says a rating and nothing else is left out of the
+//     headline, the card's read and a second pass: once a leading heading or list mark, HTML comments and tags are
+//     dropped, the only letters and digits on it are a number of one to three digits and "/10" or "out of 10", with the
+//     word "rating" before them or not, in any letter case. Every such line goes, however many. The line is built into
+//     every place (first, under a heading of each level, a bold line, a label, the Answer label, a paragraph, inside a
+//     paragraph, last, in the To the crew section, under a rule line, around a rewrite), in every dress (heading and
+//     list marks, emphasis, a code span, punctuation, brackets, a comment, a tag, table bars) and every spelling the
+//     rule reads, once and twice, and the card shows the answer as the same answer built without it. The lines that
+//     stay are pinned on their side: a quoted line, a line in a code fence, a line inside the rewrite, a line with any
+//     other word on it, and every line of a round that asked for a rating. On the board, through the real scripts: the
+//     line under a heading, a final read (on the cards and under the scoreboard), a failed final read (shown whole), a
+//     quoted line and a second pass.
 //
 // Run from the repo root:   node tests/headline_check.js
 // Exit 0 on pass; exit 1 on any failure.
@@ -98,7 +111,7 @@ check(quotes.length===1&&quotes[0].indexOf('You name the fault in four words.')>
 });
 check(lib.verdictLine('RATING: 9/10\n','critique')===''&&lib.verdictFrame('RATING: 9/10\n','critique')===lib.NO_FRAME_EMPTY,'the unasked line alone leaves no words to frame; got '+JSON.stringify(lib.verdictFrame('RATING: 9/10\n','critique')));
 is('RATING: 9/10 is what I would give it.\nAsk earlier.\n','critique','RATING: 9/10 is what I would give it. Ask earlier.','a sentence that starts like a rating line is the seat\'s sentence');
-is('Ask earlier.\nRATING: 9/10\n','critique','Ask earlier. RATING: 9/10','a rating line lower down is as it was: the full read keeps it too');
+is('Ask earlier.\nRATING: 9/10\n','critique','Ask earlier.','a rating line lower down leaves the headline too');
 is('RATING: 9/10\nAsk earlier.\n','rating','Ask earlier.','a rating that was asked for: the headline is the sentence under it, as before');
 var nr2=node('new-run.js',['--draft','draft.md','--name','unasked','--model','Test Model 1.0','--readers','1','--no-brief']);
 check(nr2.status===0,'new-run unasked: '+nr2.stderr);
@@ -120,8 +133,8 @@ check(fs.readFileSync(af,'utf8')===UNASKED&&fs.readFileSync(path.join(run2,'reco
   check(lib.verdictFrame(a,'critique')==='Ask earlier.'&&lib.cardRead(a,false,'critique').trim()==='Ask earlier.','the frame and the full read of '+JSON.stringify(a)+'; got '+JSON.stringify(lib.verdictFrame(a,'critique'))+' and '+JSON.stringify(lib.cardRead(a,false,'critique')));
 });
 check(lib.verdictFrame('\n\nRATING: 9/10\n','critique')===lib.NO_FRAME_EMPTY&&lib.cardRead('\n\nRATING: 9/10\n',false,'critique').trim()==='','blank lines and the unasked line alone leave no words');
-is('\nAsk earlier.\nRATING: 9/10\n','critique','Ask earlier. RATING: 9/10','a rating line under the first words stays text, blank line over them or not');
-check(lib.cardRead('\nAsk earlier.\nRATING: 9/10\n',false,'critique').trim()==='Ask earlier.\nRATING: 9/10','the full read keeps a rating line under the first words');
+is('\nAsk earlier.\nRATING: 9/10\n','critique','Ask earlier.','a rating line under the first words leaves the headline, blank line over them or not');
+check(lib.cardRead('\nAsk earlier.\nRATING: 9/10\n',false,'critique').trim()==='Ask earlier.','the full read drops a rating line under the first words');
 // Where a rating was asked, the full read is as it was: only the very first line is the rating line.
 check(lib.cardRead('RATING: 9/10\nAsk earlier.\n',false,'rating')==='Ask earlier.\n'&&lib.cardRead('RATING: 9/10\nAsk earlier.\n',false)==='Ask earlier.\n','a rating that was asked for: the full read drops its first line, as before');
 check(lib.cardRead('\nRATING: 9/10\nAsk earlier.\n',false,'rating')==='RATING: 9/10\nAsk earlier.\n'&&lib.cardRead('\nRATING: 9/10\nAsk earlier.\n',false)==='RATING: 9/10\nAsk earlier.\n','a rated read with a blank first line keeps its rating line in the full read, as before');
@@ -165,13 +178,13 @@ G_LABELS.forEach(function(label){ G_OVER.forEach(function(over){ (label===null?[
   }
 }); }); }); }); }); }); }); });
 check(built>1000&&!shown.length,'an unasked rating line shows on no card, in '+built+' generated answers; '+shown.length+' show it or read otherwise, the first: '+shown[0]);
-// What stays text, under the label as in a plain answer.
+// A rating line lower in the answer leaves the card too; a sentence that starts like one stays text.
 var LOWER='Answer\n\nNeeds a date.\nRATING: 7/10\n\nTo the crew\nI agree.\n', CREW_OPENS='Answer\nNeeds a date.\n\nTo the crew\nRATING: 7/10\nI agree.\n', LIKE='Answer\n\nRATING: 7/10 is what I would give it.\nNeeds a date.\n';
-is(LOWER,'critique','Needs a date. RATING: 7/10','under the label, a rating line under the first words stays text');
-check(lib.cardRead(LOWER,false,'critique')===LOWER&&lib.cardRead(CREW_OPENS,false,'critique')===CREW_OPENS&&lib.cardRead(LIKE,false,'critique')===LIKE,'the full read keeps a rating line under the first words, one that opens the To the crew section and a sentence that starts like one');
+is(LOWER,'critique','Needs a date.','under the label, a rating line under the first words leaves the headline');
+check(lib.cardRead(LOWER,false,'critique')===LOWER.replace('RATING: 7/10\n','')&&lib.cardRead(CREW_OPENS,false,'critique')===CREW_OPENS.replace('RATING: 7/10\n','')&&lib.cardRead(LIKE,false,'critique')===LIKE,'the full read drops a rating line under the first words and one that opens the To the crew section, and keeps a sentence that starts like one');
 is(LIKE,'critique','RATING: 7/10 is what I would give it. Needs a date.','under the label, a sentence that starts like a rating line is the seat\'s sentence');
 check(lib.verdictFrame('Answer\n\nRATING: 7/10\n','critique')!=='RATING: 7/10'&&lib.cardRead('Answer\n\nRATING: 7/10\n',false,'critique').trim()==='Answer','the label and the unasked line alone: no rating is framed, and the read is the label');
-check(lib.cardRead('I agree.\nRATING: 7/10\n',false,'crew')==='I agree.\nRATING: 7/10\n','a second pass keeps a rating line under its first words');
+check(lib.cardRead('I agree.\nRATING: 7/10\n',false,'crew')==='I agree.\n','a second pass drops a rating line under its first words');
 // The board, through the real scripts. A sharing round: the card of an answer under its Answer label.
 function fresh(name,stage){ var r=node('new-run.js',['--draft','draft.md','--name',name,'--model','Test Model 1.0','--model-2','Test Model 2.0','--no-brief','--stage',stage]); check(r.status===0,'new-run '+name+': '+r.stderr); return r.stdout.trim().split('\n').pop(); }
 function pkt(runDir,round,seat,extra){ var r=node('packet.js',['--run',runDir,'--round',round,'--seat',seat,'--session-model','Test Model 1.0'].concat(extra||[])); check(r.status===0,'packet '+round+' '+seat+': '+r.stderr); }
@@ -203,6 +216,105 @@ check(p7b.board.indexOf('The seat\'s second pass is under the fold')>=0&&!/RATIN
 check(put(run7,'02-final','seat-1.sn.answer.md','S/N RATIO: 90%\nThe ask is plain.\n').status===0&&put(run7,'02-final','seat-1.redflag.answer.md','NO RED FLAGS\n').status===0,'the final reads');
 var p7c=pages(run7);
 check(p7c.board.indexOf('Before the final reads')>=0&&p7c.board.indexOf('I agree with the other seat.')>=0&&!/RATING: \d/.test(p7c.board),'the board, a second pass before the final reads: no part of the page shows the line');
+// 7. The unasked rating line, wherever it stands. A place is a template with @@ where the line goes; a dress is the
+// marks on the line; a spelling is the line itself. Each answer is built with the line and without it (the twin).
+var RW_B='=== REWRITE BEGIN ===', RW_E='=== REWRITE END ===';
+var U_PLACES=['@@\nNeeds a date.\n','\n\n@@\n\nNeeds a date.\n','**Review**\n\n@@\n\nNeeds a date.\n','My read:\n@@\nNeeds a date.\n',
+  'Answer\n\n@@\n\nNeeds a date.\n\nTo the crew\nI agree with the other seat.\n','Answer\n\n## Review\n\n@@\n\nNeeds a date.\n\nTo the crew\nI agree.\n',
+  '## Review\n\nAnswer\n\n@@\n\nNeeds a date.\n\nTo the crew\nI agree.\n','Needs a date.\n\n@@\n\nName the day.\n','Needs a date.\n@@\n','Needs a date.\n@@\nName the day.\n',
+  'Needs a date.\n\n@@\n','Answer\nNeeds a date.\n\nTo the crew\n@@\nI agree with the other seat.\n','---\n@@\nNeeds a date.\n',
+  RW_B+'\nDear Ann, fund it.\n'+RW_E+'\n\n@@\n\nShorter and plainer.\n',RW_B+'\nDear Ann, fund it.\n'+RW_E+'\n\n## Why\n@@\nShorter and plainer.\n','@@\n'+RW_B+'\nDear Ann, fund it.\n'+RW_E+'\nShorter.\n',
+  '> The other seat wrote this.\n\n@@\n\nNeeds a date.\n','Needs a date.\n\n- one\n- two\n\n@@\n','Claude Alpha 5 gave:\n@@\nI would not go that low.\n',
+  '## Rating\n\n@@\n\nNeeds a date.\n','**Rating:**\n@@\nNeeds a date.\n',
+  '@@\n\n@@\n\nNeeds a date.\n','@@\n\n## Review\n\n@@\n\nNeeds a date.\n','Needs a date.\n\n@@\n\nName the day.\n\n@@\n']
+  .concat([1,2,3,4,5,6].map(function(n){ return '#'.repeat(n)+' Review\n\n@@\n\nNeeds a date.\n'; })).concat(['# Review\n@@\nNeeds a date.\n']);
+var U_DRESS=[function(r){ return r; },function(r){ return '**'+r+'**'; },function(r){ return '*'+r+'*'; },function(r){ return '__'+r+'__'; },function(r){ return '_'+r+'_'; },function(r){ return '`'+r+'`'; },
+  function(r){ return r.replace(/^(\S+)/,'**$1**'); },function(r){ return '- '+r; },function(r){ return '* '+r; },function(r){ return '+ '+r; },function(r){ return '\u2022 '+r; },function(r){ return '1. '+r; },function(r){ return '2) '+r; },
+  function(r){ return '## **'+r+'**'; },function(r){ return '- **'+r+'**'; },function(r){ return r+'.'; },function(r){ return r+'!'; },function(r){ return '('+r+')'; },function(r){ return '['+r+']'; },function(r){ return '"'+r+'"'; },
+  function(r){ return r+' <!-- note -->'; },function(r){ return '<!-- x --> '+r; },function(r){ return '<b>'+r+'</b>'; },function(r){ return r+'<br>'; },function(r){ return '| '+r+' |'; },function(r){ return r+' \u2713'; },
+  function(r){ return '\u200b'+r; },function(r){ return r+'  '; },function(r){ return '  '+r; }]
+  .concat([1,2,3,4,5,6].map(function(n){ return function(r){ return '#'.repeat(n)+' '+r; }; }));
+var U_SPELL=['RATING: 7/10','RATING: 9/10','RATING: 10/10','Rating: 7/10','rating: 4/10','RATING : 7/10','RATING:7/10','RATING: 7 / 10','RATING - 7/10','RATING 7/10','RATING: 7 out of 10','RATING: 7.5/10','RATING\\: 7/10','8/10','8 / 10','8 out of 10'];
+function placed(place,line){ return line===null?place.replace(/@@\n/g,''):place.replace(/@@/g,line); }
+// The answer as the board prints a sound final read; before the rule there is no such reading and the answer is printed whole.
+function finalShown(t,c){ return typeof lib.shownAnswer==='function'?lib.shownAnswer(t,c):t; }
+var SAYS=/\d\s*(?:\/|out of)\s*10/i, uBuilt=0, uShown=[];
+function unasked(a,b,what){
+  uBuilt++;
+  var head=lib.verdictFrame(a,'critique');
+  if(SAYS.test(head)||head!==lib.verdictFrame(b,'critique')||lib.verdictLine(a,'critique')!==lib.verdictLine(b,'critique'))uShown.push('the headline '+JSON.stringify(head)+' of '+what);
+  ['critique','crew'].forEach(function(c){ var read=lib.cardRead(a,false,c); if(SAYS.test(read)||lib.renderLite(read)!==lib.renderLite(lib.cardRead(b,false,c)))uShown.push('the read under '+c+' '+JSON.stringify(read)+' of '+what); });
+}
+U_PLACES.forEach(function(place){ var twin=placed(place,null); U_DRESS.forEach(function(dress){ U_SPELL.forEach(function(spell){ var a=placed(place,dress(spell)); unasked(a,twin,JSON.stringify(a)); }); }); });
+// Both line ends and a byte-order mark, on every place.
+U_PLACES.forEach(function(place){ var twin=placed(place,null); ['RATING: 7/10','- **Rating: 9/10**','8/10'].forEach(function(line){ [['\r\n',false],['\n',true],['\r\n',true]].forEach(function(v){
+  var a=(v[1]?'\uFEFF':'')+placed(place,line).replace(/\n/g,v[0]); unasked(a,(v[1]?'\uFEFF':'')+twin.replace(/\n/g,v[0]),JSON.stringify(a)); }); }); });
+// A final read: the line under the read's own first line, in every place that holds no label and no rewrite.
+[['sn','S/N RATIO: 80%\n'],['redflag','RED FLAGS FOUND: 1\n']].forEach(function(f){ U_PLACES.filter(function(p){ return p.indexOf('Answer')<0&&p.indexOf(RW_B)<0; }).forEach(function(place){ var twin=f[1]+placed(place,null); U_DRESS.forEach(function(dress){ ['RATING: 7/10','Rating: 9/10','RATING 7 out of 10','8/10'].forEach(function(spell){
+  var a=f[1]+placed(place,dress(spell)), head=lib.verdictFrame(a,f[0]), read=finalShown(a,f[0]); uBuilt++;
+  if(SAYS.test(head)||head!==lib.verdictFrame(twin,f[0]))uShown.push('the headline '+JSON.stringify(head)+' of the final read '+JSON.stringify(a));
+  if(SAYS.test(read)||lib.renderLite(read)!==lib.renderLite(twin))uShown.push('the final read as printed '+JSON.stringify(read)+' of '+JSON.stringify(a));
+}); }); }); });
+check(uBuilt>20000&&!uShown.length,'the unasked rating line, wherever it stands: it shows on no card in '+uBuilt+' generated answers; '+uShown.length+' show it or read otherwise, the first: '+uShown[0]);
+// The word on one line and the number on the next: the number's line goes, and the word's line is as the seat wrote it.
+[['## Rating\n\n8/10\n\nToo vague.\n','Too vague.'],['**Rating:**\n8/10\nToo vague.\n','Too vague.'],['Rating:\n8/10\nToo vague.\n','Too vague.'],['8/10\nToo vague.\n','Too vague.'],['RATING\n8/10\nToo vague.\n','RATING Too vague.']].forEach(function(w){
+  is(w[0],'critique',w[1],'the word on one line and the number on the next: '+JSON.stringify(w[0]));
+  check(lib.cardRead(w[0],false,'critique')===w[0].replace('8/10\n','').replace(/^\s*\n+/,''),'the read loses the number\'s line alone: '+JSON.stringify(lib.cardRead(w[0],false,'critique')));
+});
+// The lines that stay, each on its side of the rule. A line with any other word on it is the seat's text, in every place.
+var U_STAYS=['RATING: seven/10','OVERALL RATING: 7/10','Final rating: 7/10','My rating: 7/10','Score: 7/10','Clarity: 8/10','RATING: 7 of 10','Rating: 4 of 5','RATING: 7','RATING: 7/100','8/100','RATING: 7/10 (2)','Ratings: 7/10 and 8/10','RATING: 710','Rating 2010','RATING: 7 10','Page 3/10','3/10/2026','8/10/10',
+  'RATING: 7/10 because it is vague.','Too vague. RATING: 7/10','I would give it RATING: 7/10','RATING: 7/10 is what I would give it.','8/10 readers stop here.'];
+var sBuilt=0, sGone=[];
+U_PLACES.filter(function(p){ return p.indexOf(RW_B)<0; }).forEach(function(place){ U_STAYS.forEach(function(line){ ['critique','crew'].forEach(function(c){
+  var a=placed(place,line), read=lib.cardRead(a,false,c); sBuilt++;
+  if(read!==a.replace(/^\s*\n+/,''))sGone.push('the read under '+c+' '+JSON.stringify(read)+' of '+JSON.stringify(a));
+}); }); });
+U_STAYS.forEach(function(line){ var a='## Review\n\n'+line+'\n\nNeeds a date.\n', head=lib.verdictFrame(a,'critique'); sBuilt++; if(head==='Needs a date.')sGone.push('the headline passes over '+JSON.stringify(line)); });
+// A quoted line and a line in a code fence are not the seat's own: never the headline, and kept in the read.
+U_SPELL.forEach(function(spell){ [['a quoted line','> '+spell],['a code fence','```\n'+spell+'\n```'],['a tilde fence','~~~\n'+spell+'\n~~~']].forEach(function(k){
+  var a='## Review\n\n'+k[1]+'\n\nNeeds a date.\n', read=lib.cardRead(a,false,'critique'); sBuilt++;
+  if(read!==a||lib.verdictFrame(a,'critique')!=='Needs a date.')sGone.push(k[0]+': '+JSON.stringify(read)+' and '+JSON.stringify(lib.verdictFrame(a,'critique'))+' of '+JSON.stringify(a));
+}); });
+// Inside the rewrite the line is the piece's own text: the rewrite holds it, and so does the read that shows the rewrite.
+U_SPELL.forEach(function(spell){ var a=RW_B+'\nDear Ann,\n'+spell+'\nFund it.\n'+RW_E+'\nShorter.\n'; sBuilt++;
+  if(lib.rewriteOf(a).text.indexOf(spell)<0||lib.cardRead(a,false,'critique').indexOf(spell)<0)sGone.push('inside the rewrite: '+JSON.stringify(a)); });
+// A round that asked for a rating: its first line is its number, and every line under it is as the seat wrote it.
+U_PLACES.filter(function(p){ return p.indexOf(RW_B)<0; }).forEach(function(place){ U_SPELL.forEach(function(spell){ var a=placed(place,spell), asked='RATING: 6/10\n'+a; sBuilt++;
+  if(lib.cardRead(asked,false,'rating')!==a.replace(/^\s*\n+/,'')||lib.cardRead(asked,false)!==a.replace(/^\s*\n+/,''))sGone.push('an asked rating: the read of '+JSON.stringify(asked)); }); });
+check(lib.verdictLine('RATING: 6/10\nRATING: 7/10\nNeeds a date.\n','rating')==='RATING: 7/10 Needs a date.','a round that asked: a second rating line under the first is the seat\'s text, as before; got '+JSON.stringify(lib.verdictLine('RATING: 6/10\nRATING: 7/10\nNeeds a date.\n','rating')));
+check(sBuilt>1500&&!sGone.length,'the lines that stay: '+sBuilt+' generated answers keep them; '+sGone.length+' lose one, the first: '+sGone[0]);
+check(lib.verdictFrame('## Review\n\nRATING: 7/10\n','critique')==='Review'&&lib.verdictFrame('RATING: 7/10\n**Rating: 7/10**\n8/10\n','critique')===lib.NO_FRAME_EMPTY,'a heading and the line alone frame the heading; lines that are all ratings leave no words');
+// No stall: a long run of spaces, of marks, of angle brackets and of comment openers on a line the rule reads.
+var u0=Date.now(); ['RATING:'+' '.repeat(400000)+'7/10','#'.repeat(200000)+' '.repeat(200000)+'RATING: 7/10','<'.repeat(400000)+'RATING: 7/10','RATING: 7/10'+'<!--'.repeat(100000),'<!-- x -->'+'<!--'.repeat(100000)+'RATING: 7/10','- '.repeat(200000)+'RATING: 7/10','1. '.repeat(130000)+'RATING: 7/10','*'.repeat(400000)+'RATING: 7/10','<b>'.repeat(130000)+'RATING: 7/10'].forEach(function(l){ var a='## Review\n\n'+l+'\n\nNeeds a date.\n'; lib.cardRead(a,false,'critique'); finalShown('S/N RATIO: 80%\n'+a,'sn'); });
+check(Date.now()-u0<1500,'a long run of spaces, marks, brackets or comment openers on a rating line does not stall the card\'s read: '+(Date.now()-u0)+' ms');
+// The board, through the real scripts. The line under a heading, a quoted line beside it, and the state.
+var run8=fresh('heading','sparring'), UNDER='## Review\n\nRATING: 7/10\n\nToo vague.\n', QUOTED='Claude Alpha 5 gave:\n\n> RATING: 4/10\n\nI would not go that low.\n';
+['seat-1','seat-2'].forEach(function(s){ pkt(run8,'01-sparring',s); });
+var k8=put(run8,'01-sparring','seat-1.answer.md',UNDER), k8b=put(run8,'01-sparring','seat-2.answer.md',QUOTED);
+check(k8.status===0&&/no rating this round/.test(k8.stdout)&&k8b.status===0,'the checker passes both as reads with no rating: '+k8.stdout.split('\n')[0]);
+var p8=pages(run8), quotes8=p8.board.match(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/g)||[];
+check(quotes8.length===2&&/>Too vague\.</.test(quotes8[0])&&/>I would not go that low\.</.test(quotes8[1])&&p8.board.indexOf('RATING: 7/10')<0,'the board, the line under a heading: the headline is the sentence and no part of the page shows the line; got '+JSON.stringify(quotes8));
+check(p8.board.indexOf('RATING: 4/10')>=0,'the board keeps a quoted rating line in the read: it is the other seat\'s');
+check(/"verdict_line": ?"Too vague\."/.test(p8.state),'the state: the verdict_line is the sentence');
+check(fs.readFileSync(path.join(run8,'rounds','01-sparring','seat-1.answer.md'),'utf8')===UNDER&&p8.record.indexOf('RATING: 7/10')>=0,'the answer file and the record keep the line under its heading');
+// A final read: on the cards, then under the scoreboard once a later round takes the cards back; a failed final read whole.
+var FINAL_SN='S/N RATIO: 80%\n\n## Review\n\n**RATING: 7/10**\n\nToo vague.\n';
+['seat-1','seat-2'].forEach(function(s){ ['sn','redflag'].forEach(function(k){ pkt(run8,'02-final',s,['--final',k]); }); });
+check(put(run8,'02-final','seat-1.sn.answer.md',FINAL_SN).status===0&&put(run8,'02-final','seat-1.redflag.answer.md','NO RED FLAGS\nRATING: 9/10\n').status===0,'the final reads pass their checks with a rating line in them');
+check(put(run8,'02-final','seat-2.sn.answer.md','RATING: 3/10\nNot a final read.\n').status===1&&put(run8,'02-final','seat-2.redflag.answer.md','NO RED FLAGS\n').status===0,'a final read that opens with a rating line fails its check');
+var p8f=pages(run8), cards8=p8f.board.match(/<figure class="frame[\s\S]*?<\/figure>/g)||[];
+check(cards8.length===2&&/<blockquote>Too vague\.<\/blockquote>/.test(cards8[0])&&!/RATING: [79]\/10/.test(p8f.board),'the board, a final read: the card\'s headline is the sentence and no part of the page shows the unasked lines; got '+JSON.stringify((cards8[0]||'').match(/<blockquote>[\s\S]*?<\/blockquote>/)));
+check(p8f.board.indexOf('RATING: 3/10')>=0,'a failed final read is shown whole, its own first line with it');
+check(p8f.record.indexOf('**RATING: 7/10**')>=0&&p8f.record.indexOf('RATING: 9/10')>=0,'the record keeps the final reads as written');
+['seat-1','seat-2'].forEach(function(s){ pkt(run8,'03-battle',s); put(run8,'03-battle',s+'.answer.md','Answer\nThe date is still missing.\n\nTo the crew\nI agree.\n'); });
+var p8g=pages(run8);
+check(p8g.board.indexOf('S/N read')>=0&&p8g.board.indexOf('Too vague.')>=0&&!/RATING: [79]\/10/.test(p8g.board)&&p8g.board.indexOf('RATING: 3/10')>=0,'the board, the final reads under the scoreboard: no part of the page shows the unasked lines, and the failed read is whole');
+// A second pass with the line under a heading and in bold.
+var run9=fresh('second-heading','battle');
+['seat-1','seat-2'].forEach(function(s){ pkt(run9,'01-battle',s,['--sn','sn.md']); put(run9,'01-battle',s+'.answer.md','The ask has no date.\n'); });
+['seat-1','seat-2'].forEach(function(s){ pkt(run9,'01-battle',s,['--crew']); var k=put(run9,'01-battle',s+'.crew.answer.md','## To the other seat\n\n**Rating: 7/10**\n\nI agree with the other seat.\n'); check(k.status===0,'the checker passes the second pass: '+k.stdout.split('\n')[0]); });
+var p9=pages(run9);
+check((p9.board.match(/I agree with the other seat\./g)||[]).length>=2&&!/rating: \d/i.test(p9.board.replace(/<style[\s\S]*?<\/style>/g,'').replace(/<script[\s\S]*?<\/script>/g,'')),'the board, a second pass with the line under a heading: no part of the page shows it');
 fs.rmSync(proj,{recursive:true,force:true});
 
 if(failures.length){ failures.forEach(function(f){console.log('FAIL: '+f);}); console.log('headline_check: '+failures.length+' failure(s), '+passes+' passed'); process.exit(1); }

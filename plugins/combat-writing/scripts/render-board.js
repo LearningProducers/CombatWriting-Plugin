@@ -133,7 +133,7 @@ function finalCard(s,reads){
     file:lead?s.id+'.'+lead.c+'.answer.md':null,
     why:reads.filter(function(x){ return x.missing&&x.why; }).map(function(x){ return '<p class="final why">'+esc(readName(x.c)+': missing. '+x.why)+'</p>'; }).join(''),
     fold:!order.length?'':'<div class="full"><div class="read'+(sound.length?'':' failed')+'">'+order.map(function(x){
-      return '<p><strong>'+esc(readName(x.c)+other(x)+(x.ok?'':', a failed read: '+x.reasons[0])+readMarks(x))+'</strong></p>'+(x===lead?'':startNote(finalNow,s,s.id+'.'+x.c+'.answer.md','mismatch'))+read(x.answer);
+      return '<p><strong>'+esc(readName(x.c)+other(x)+(x.ok?'':', a failed read: '+x.reasons[0])+readMarks(x))+'</strong></p>'+(x===lead?'':startNote(finalNow,s,s.id+'.'+x.c+'.answer.md','mismatch'))+read(x.ok?lib.shownAnswer(x.answer,x.c):x.answer);
     }).join('')+'</div><button type="button" class="fold" aria-expanded="false">+ The full final read'+(order.length>1?'s':'')+' ('+words+' words)</button></div>'};
 }
 
@@ -380,7 +380,7 @@ if(rounds.length){
         var f=finalCell(s,r);
         f.forEach(function(x){
           if(x.missing)return;
-          html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,r,s,s.id+'.'+x.c+'.answer.md',log)))+' · '+esc(r)+' · '+(x.c==='sn'?'S/N read':'red-flag read')+' ('+x.words+' words)</summary><div class="read">'+startNote(r,s,s.id+'.'+x.c+'.answer.md','mismatch')+read(x.answer)+'</div></details>');
+          html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,r,s,s.id+'.'+x.c+'.answer.md',log)))+' · '+esc(r)+' · '+(x.c==='sn'?'S/N read':'red-flag read')+' ('+x.words+' words)</summary><div class="read">'+startNote(r,s,s.id+'.'+x.c+'.answer.md','mismatch')+read(x.ok?lib.shownAnswer(x.answer,x.c):x.answer)+'</div></details>');
         });
       });
     });
