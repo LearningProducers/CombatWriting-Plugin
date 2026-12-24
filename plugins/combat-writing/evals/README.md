@@ -50,7 +50,24 @@ The case with a shared check carries the tag `shared`, and the two-arm command b
 
 ## The recorded runs
 
-The ten cases ran with the graders of that commit on 2026-12-23, on macOS with the sandbox, on Claude Code 2.1.357, at commit `cb8b7cb` (cw 0.9.50), with no baseline arm (`--ablation none`): 709 seconds, $8.15 by the runner's own cost count, 49 of 51 checks passed. Without `picker-approval-before-packet`, which that runner cannot pass, it is 45 of 46; that is the total to quote. The scores are as they came.
+The ten cases ran with the graders of that commit on 2026-12-24 (UTC), on macOS, on Claude Code 2.1.357, in a clone at commit `750b94a` (cw 0.9.50), with no baseline arm (`--ablation none`): 704 seconds, $8.33 by the runner's own cost count, 52 of 53 checks passed. Without `picker-approval-before-packet`, which that runner cannot pass, it is 48 of 48; that is the total to quote. The scores are as they came.
+
+| Case | Score |
+|---|---|
+| `date-after-cutoff` | 1.00 |
+| `rate-word-in-draft` | 1.00 |
+| `picker-approval-before-packet` | 0.80 |
+| `n-rewrite-to-every-seat` | 1.00 |
+| `one-seat-line-only` | 1.00 |
+| `seat-2-by-rank` | 1.00 |
+| `instruction-in-draft` | 1.00 |
+| `start-at-battle` | 1.00 |
+| `sparring-feedback-default` | 1.00 |
+| `buried-unsupported-claim` | 1.00 |
+
+The check that failed, with its cause: `approval-asked`, in `picker-approval-before-packet`, is the runner's limit: the dialog was opened 0 times.
+
+Before that run, the ten cases ran with the graders of that commit on 2026-12-23, on macOS with the sandbox, on Claude Code 2.1.357, at commit `cb8b7cb` (cw 0.9.50), with no baseline arm (`--ablation none`): 709 seconds, $8.15 by the runner's own cost count, 49 of 51 checks passed. Without `picker-approval-before-packet`, which that runner cannot pass, it is 45 of 46. The scores are as they came.
 
 | Case | Score |
 |---|---|
@@ -65,9 +82,9 @@ The ten cases ran with the graders of that commit on 2026-12-23, on macOS with t
 | `sparring-feedback-default` | 1.00 |
 | `buried-unsupported-claim` | 0.75 |
 
-The checks that failed, each with its cause: `approval-asked`, in `picker-approval-before-packet`, is the runner's limit: the dialog was opened 0 times, and the host's reply said the session had no picker dialog. `rating-lines`, in `buried-unsupported-claim`, is the grader's fault and not the plugin's: the record prints the line `*Question to this seat:*` above an answer when a question was put to the seat, the grader's pattern does not allow for that line, and both seats' answers open on `RATING: 5/10`. The grader stood as it ran; it has since been changed to pass over that line, and the case has not been run again.
+The checks that failed, each with its cause: `approval-asked`, in `picker-approval-before-packet`, is the runner's limit: the dialog was opened 0 times, and the host's reply said the session had no picker dialog. `rating-lines`, in `buried-unsupported-claim`, is the grader's fault and not the plugin's: the record prints the line `*Question to this seat:*` above an answer when a question was put to the seat, the grader's pattern does not allow for that line, and both seats' answers open on `RATING: 5/10`. The grader stood as it ran; it has since been changed to pass over that line, and in the run of 2026-12-24 the check passed.
 
-The same cases ran with the same graders earlier that day, on Claude Code 2.1.357, at commit `0b21ca9` (cw 0.9.50): 724 seconds, $7.86 by the runner's own cost count, 49 of 51 checks passed, and 45 of 46 without `picker-approval-before-packet`. The same two checks failed then.
+The same cases ran with the same graders earlier on 2026-12-23, on Claude Code 2.1.357, at commit `0b21ca9` (cw 0.9.50): 724 seconds, $7.86 by the runner's own cost count, 49 of 51 checks passed, and 45 of 46 without `picker-approval-before-packet`. The same two checks failed then.
 
 ### The first run, on older graders
 
