@@ -500,7 +500,7 @@ What is built.
 - A session that failed shows the reason the host printed. A signed-out login is told by the host on its plain output alone, and read as "exit 1" and nothing more.
 - `tests/live_proofs_check.js`, in CI, runs the five and the runner on a stand-in host, which runs the real hooks and no model. The earlier proofs fail 25 of its 39 checks.
 
-Measured on Claude Code 2.1.354, with an empty settings folder and a scripted server on this machine in place of the model: the five pass, and a signed-out login ends each on one line. That is no record. The record is the founder's run on a signed-in Claude Code 2.1.357, 2026-12-23: the five passed, on hook files that hash to `9cb3acd4be48`, and its line is `tests/live-proofs.json`.
+Measured on Claude Code 2.1.354, with an empty settings folder and a scripted server on this machine in place of the model: the five pass, and a signed-out login ends each on one line. That is no record. The record is the founder's run on a signed-in Claude Code 2.1.357, 2026-12-24 (UTC): the five passed, on hook files that hash to `663ed40c2ad3`, and its line is `tests/live-proofs.json`.
 
 Named limit: a sign-in that has expired may still read as signed in to `claude auth status`. Each proof then ends on its own line that says so.
 
@@ -561,7 +561,7 @@ What is left: KL-command in `docs/known-limits.md`.
 
 `tests/show_result_check.js`, `hook_command_check.js`, `help_check.js`, `eval_graders_check.js`, `live_proofs_check.js` and `fallback_check.js` hold it.
 
-Not run in this part: a live session. The five live proofs passed later on the hook as it stands (2026-12-23, `tests/live-proofs.json`).
+Not run in this part: a live session. The five live proofs passed later on the hook as it stands (2026-12-24 UTC, `tests/live-proofs.json`).
 
 Status: built on 2026-12-22, in draft pull request 299.
 
@@ -715,7 +715,7 @@ A rating nobody asked for. In a round that asked for no rating, an answer that o
 
 The final reads run apart. `final s/n` in one final round and `final flags` in another, both sound on the same draft, left the Next line at the final reads. `lib.finalsStand` now counts a seat's read where it is sound, read the newest draft, and that draft has not changed since, whichever final round holds it. One read from each of two seats is still no seat with both. `tests/next_step_check.js` holds it: 12 of its checks are red on `529d134`.
 
-Not run in this part: the live proofs on the changed `lib.js`. The five passed later on the files as they stand (2026-12-23, `tests/live-proofs.json`).
+Not run in this part: the live proofs on the changed `lib.js`. The five passed later on the files as they stand (2026-12-24 UTC, `tests/live-proofs.json`).
 
 Status: built on 2026-12-23, in draft pull request 299.
 
@@ -735,6 +735,6 @@ One round reads one brief and one reader. `packet.js` held the draft to the roun
 
 The graders and the pages' sentences. Three graders named `rating-lines` (in `buried-unsupported-claim`, `instruction-in-draft` and `seat-2-by-rank`) failed a correct record: where a question was put to a seat, the record sets `*Question to this seat:*` between the seat's heading and its rating line, and the pattern passed over the measured, truncated and stopped lines alone. It now passes over every line the record itself sets there; a 7 and a missing rating under a question line still fail. The navigation case, `n-rewrite-to-every-seat`, passed two seats given different guidance: its graders showed a packet for each seat, each built with `--n`, and never what the `--n` file held. A grader cannot open a packet, so the words are held where they enter, by two graders, each an absence: no inbox N file (`….n.md`) is written with other words than the message's guidance by the Write tool, and no shell command redirects to such a file without carrying the guidance. The README's row states those two rules and leaves its list of what is not seen open: a file under another name, named through a variable, or written another way. The graders' texts name more: one of two such files written by one command, words a command puts around the guidance, a file changed later. The sentences of the evals README and the directory checklist that this made false are corrected, with no score changed: the cases have not been run again. Fifteen sentences of the listing README and PRIVACY.md that the review named were judged against the code. Eight were false and are corrected with the fewest words, no sentence added; seven stand. The cross-read stopped corrected claims that said more than the code does: that a shipped address is kept "less any punctuation mark that ends it" (`champion.js` leaves out some marks and keeps others; the page now says a mark at its end may be left out, and its test runs the real script on 29 endings), and that with the two new graders "every seat got the same guidance". Each was cut to what the code holds. The README's row was stopped too, for listing what the graders miss as if the list were whole; it now states each grader's own rule. `tests/eval_graders_check.js`, `tests/truth_pages_check.js` and `tests/readme_check.js` hold them: 15, 11 and 1 of their checks fail on `bf4590b`.
 
-Not run in this part: the live proofs on the changed `lib.js`, one of the three scripts the hooks load, and the evals with the changed graders. `node tests/proved_check.js --release` fails on this part until the live proofs pass again and their record is written.
+Not run in this part: the evals with the changed graders. The five live proofs passed on the hook files as this part leaves them: the founder ran them on a signed-in Claude Code 2.1.357, 2026-12-24 (UTC), in a clone at `750b94a`, and no file their record covers changed after that commit. The line is `tests/live-proofs.json`, and `node tests/proved_check.js --release` passes.
 
 Status: built on 2026-12-23, in draft pull request 299.
