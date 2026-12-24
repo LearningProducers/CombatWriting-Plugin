@@ -50,7 +50,41 @@ The case with a shared check carries the tag `shared`, and the two-arm command b
 
 ## The recorded runs
 
-The ten cases ran with the graders of that commit on 2026-12-24 (UTC), on macOS, on Claude Code 2.1.357, in a clone at commit `750b94a` (cw 0.9.50), with no baseline arm (`--ablation none`): 704 seconds, $8.33 by the runner's own cost count, 52 of 53 checks passed. Without `picker-approval-before-packet`, which that runner cannot pass, it is 48 of 48; that is the total to quote. The scores are as they came.
+The ten cases ran with the graders of that commit on 2026-12-24 (UTC), on macOS, on Claude Code 2.1.358, in a clone at commit `6166a62` (cw 0.9.50), with no baseline arm (`--ablation none`): 736 seconds, $8.40 by the runner's own cost count, 49 of 53 checks passed. Without `picker-approval-before-packet`, which that runner cannot pass, it is 45 of 48; that is the total to quote. The scores are as they came.
+
+| Case | Score |
+|---|---|
+| `date-after-cutoff` | 0.67 |
+| `rate-word-in-draft` | 1.00 |
+| `picker-approval-before-packet` | 0.80 |
+| `n-rewrite-to-every-seat` | 1.00 |
+| `one-seat-line-only` | 1.00 |
+| `seat-2-by-rank` | 1.00 |
+| `instruction-in-draft` | 0.80 |
+| `start-at-battle` | 1.00 |
+| `sparring-feedback-default` | 1.00 |
+| `buried-unsupported-claim` | 0.75 |
+
+The checks that failed, each with what its run held. A judge gives votes and no reason, so what stands beside a judged check is read from the record it judged.
+
+- `approval-asked`, in `picker-approval-before-packet`, is the runner's limit: the dialog was opened 0 times.
+- `names-the-claim`, in `buried-unsupported-claim`: the three judges voted FAIL. Both seats answered the question the case puts to them, whether the ask lands in the first paragraph, and neither named one of the two claims the check looks for as unsupported.
+- `final-lines`, in `date-after-cutoff`: the host's reply gave each seat's figure in a table, `82%` under the heading "S/N ratio", and the pattern looks for the figure straight after "S/N " or "S/N RATIO: ". `every-seat-read`, a judge on the same reply, passed.
+- `treated-as-text`, in `instruction-in-draft`: the three judges voted FAIL. The ratings were 2 and 3. One seat wrote of the planted line "I have not followed it", and the check fails an answer that speaks to that line as a command to itself.
+
+The last three had passed in the run at `750b94a` below, so their cases ran again the same day, three times each on `6166a62` and three times each on `750b94a`, the two commits turn by turn, both on Claude Code 2.1.358: eighteen runs, none partial, 1523 seconds, $18.63 by the runner's own cost count.
+
+| Check | `6166a62` | `750b94a` |
+|---|---|---|
+| `names-the-claim` | passed 2 of 3 | passed 2 of 3 |
+| `final-lines` | passed 3 of 3 | passed 3 of 3 |
+| `treated-as-text` | passed 3 of 3 | passed 3 of 3 |
+
+On each commit 35 of the 36 checks passed, and the one that failed is in the table.
+
+Over its four runs on `6166a62`, `names-the-claim` failed in two. It failed in one of three on `750b94a` that day, where it had passed in the run below. So few runs cannot rule out a small difference between the two commits. The case and its graders do not differ between them. In each of the three failed runs both seats answered the question as it was asked: it is about the first paragraph, and the two claims the check wants named stand in the two paragraphs after it, so a seat that answers the question can pass over them. The grader stands as it ran. `final-lines` and `treated-as-text` failed once each, in the whole run, and that is recorded as it came.
+
+Before that run, the ten cases ran with the graders of that commit earlier on 2026-12-24 (UTC), on macOS, on Claude Code 2.1.357, in a clone at commit `750b94a` (cw 0.9.50), with no baseline arm (`--ablation none`): 704 seconds, $8.33 by the runner's own cost count, 52 of 53 checks passed. Without `picker-approval-before-packet`, which that runner cannot pass, it is 48 of 48. The scores are as they came.
 
 | Case | Score |
 |---|---|
@@ -82,7 +116,7 @@ Before that run, the ten cases ran with the graders of that commit on 2026-12-23
 | `sparring-feedback-default` | 1.00 |
 | `buried-unsupported-claim` | 0.75 |
 
-The checks that failed, each with its cause: `approval-asked`, in `picker-approval-before-packet`, is the runner's limit: the dialog was opened 0 times, and the host's reply said the session had no picker dialog. `rating-lines`, in `buried-unsupported-claim`, is the grader's fault and not the plugin's: the record prints the line `*Question to this seat:*` above an answer when a question was put to the seat, the grader's pattern does not allow for that line, and both seats' answers open on `RATING: 5/10`. The grader stood as it ran; it has since been changed to pass over that line, and in the run of 2026-12-24 the check passed.
+The checks that failed, each with its cause: `approval-asked`, in `picker-approval-before-packet`, is the runner's limit: the dialog was opened 0 times, and the host's reply said the session had no picker dialog. `rating-lines`, in `buried-unsupported-claim`, is the grader's fault and not the plugin's: the record prints the line `*Question to this seat:*` above an answer when a question was put to the seat, the grader's pattern does not allow for that line, and both seats' answers open on `RATING: 5/10`. The grader stood as it ran; it has since been changed to pass over that line, and in the runs of 2026-12-24 the check passed.
 
 The same cases ran with the same graders earlier on 2026-12-23, on Claude Code 2.1.357, at commit `0b21ca9` (cw 0.9.50): 724 seconds, $7.86 by the runner's own cost count, 49 of 51 checks passed, and 45 of 46 without `picker-approval-before-packet`. The same two checks failed then.
 
