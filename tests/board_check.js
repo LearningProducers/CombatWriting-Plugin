@@ -302,6 +302,14 @@ write(path.join(fo,'rounds','01-final','seat-2.sn.answer.md'),'S/N RATIO: 95%\nS
 write(path.join(fo,'rounds','01-final','seat-1.redflag.answer.md'),'RED FLAGS FOUND: 3\nStray too.\n');
 node('render-board.js',['--run',fo]);
 var foHtml=fs.readFileSync(path.join(fo,'board.html'),'utf8');
+// Final reads as the first round are a round with cards: the frame keeps its row for the hand, so the draft and its Download
+// stay in reach. The three-row frame is for a run with no round alone.
+check(/<main class="board">/.test(foHtml)&&/<section class="hand"/.test(foHtml)&&/<figure class="frame/.test(foHtml),'board (final reads first): the frame keeps the hand\'s row, got '+(/<main class="[^"]*">/.exec(foHtml)||[''])[0]);
+(function(){
+  write(path.join(proj,'finalsent.md'),'email to the librarian\n'); node('champion.js',['--run',fo,'--kind','shipped','--file','finalsent.md']); node('render-board.js',['--run',fo]);
+  var h=fs.readFileSync(path.join(fo,'board.html'),'utf8');
+  check(/<main class="board">/.test(h)&&/id="canon-download"/.test(h),'board (final reads first, shipped): the frame keeps the hand\'s row beside the Download button');
+})();
 // The foot follows the run (card 625): the text Next line's three commands in its order (lib.nextMoment, lib.NEXT_ORDER),
 // then debate, so `final` goes once both final reads stand on the newest draft as it is. Under a final round the page says what the reads were (lib.finalNote), and only there.
 (function(){

@@ -299,7 +299,7 @@ var canonCurrent=!!canonFile&&!!newestDraft&&lib.sha256(fs.readFileSync(path.joi
 
 // 1. The strip (Part 118, issue 183): the motto and the run with the tabs and the theme button on one line; under
 // it the brief and the reader, condensed, with the pointer to Run details; the shipped strip when the run holds one.
-html.push('<main class="board'+(tableRounds.length?'':' norounds')+'">');
+html.push('<main class="board'+(rounds.length?'':' norounds')+'">');
 html.push('<header class="strip"><div class="row"><div class="left"><p class="motto kicker">Reading is Peace. Writing is War.</p><h1>Combat Writing board — '+esc(path.basename(runDir))+'</h1></div><div class="right"><div class="tabs" role="tablist" aria-label="The board"><button type="button" role="tab" class="tab" id="tab-draft" aria-selected="true" aria-controls="panel-draft">Draft</button><button type="button" role="tab" class="tab" id="tab-scoreboard" aria-selected="false" aria-controls="panel-scoreboard">Scoreboard</button><button type="button" role="tab" class="tab" id="tab-details" aria-selected="false" aria-controls="panel-details">Run details</button></div><button type="button" id="theme" aria-label="Switch light and dark">Light / dark</button></div></div>');
 if(lastShip)html.push('<p class="round shipped"><b>Shipped</b> · '+esc(lib.shippedLine(lastShip).replace(/^Shipped /,''))+(lastShip.url?' · '+esc(lib.stripScheme(lastShip.url)):'')+' · '+nResults+' result'+(nResults===1?'':'s')+' · '+nInsights+' insight'+(nInsights===1?'':'s')+'</p>');
 // A fresh reader on a model other than the session's own, in the strip, seen with nothing opened (issue 189).
