@@ -35,6 +35,7 @@
 // Exit 0 on pass; exit 1 on any failure; exit 2 when Claude Code cannot be run here.
 
 var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
+var live=require('./live_all.js');
 var repo=path.join(__dirname,'..');
 var pluginSrc=path.join(repo,'plugins','combat-writing');
 var hookSrc=path.join(pluginSrc,'hooks','show-result.js');
@@ -57,6 +58,8 @@ try{
   fs.mkdirSync(path.join(plugin,'.claude-plugin'),{recursive:true}); fs.mkdirSync(path.join(plugin,'hooks')); fs.mkdirSync(path.join(plugin,'agents')); fs.mkdirSync(proj);
   fs.writeFileSync(path.join(plugin,'.claude-plugin','plugin.json'),JSON.stringify({name:NAME,version:'0.0.0',description:'the live proof of the Combat Writing measured model: loads the repository hook and records what a PostToolUse hook is handed after an agent starts'}));
   fs.copyFileSync(hookSrc,path.join(plugin,'hooks','show-result.js'));
+  // The entry's second command, the fence, is no part of what this proves: copied when it is there.
+  var fence=path.join(pluginSrc,'hooks','seat-scope.js'); if(fs.existsSync(fence))fs.copyFileSync(fence,path.join(plugin,'hooks','seat-scope.js'));
   fs.copyFileSync(path.join(pluginSrc,'agents','seat.md'),path.join(plugin,'agents','seat.md'));
   // The dump keeps the fields the proof compares and no text of a reply.
   fs.writeFileSync(path.join(plugin,'hooks','dump.js'),"var fs=require('fs');var d='';process.stdin.on('data',function(c){d+=c;}).on('end',function(){try{var e=JSON.parse(d),ti=e.tool_input||{},tr=e.tool_response;fs.appendFileSync("+JSON.stringify(dump)+",JSON.stringify({event:e.hook_event_name,tool:e.tool_name,type:ti.subagent_type===undefined?null:ti.subagent_type,prompt:typeof ti.prompt==='string'?ti.prompt.slice(0,2000):null,passed:ti.model===undefined?null:ti.model,background:ti.run_in_background===true,response:tr&&typeof tr==='object'?Object.keys(tr):typeof tr,resolved:tr&&typeof tr==='object'?tr.resolvedModel:undefined,cwd:typeof e.cwd})+'\\n');}catch(x){}process.exit(0);});");
@@ -76,10 +79,9 @@ try{
   var prompt='Measurement task, do exactly this and nothing else. Make one call of the agent tool: subagent_type "cw:seat", description "seat-1", run_in_background true, no model, and this prompt, character for character:\n\n'+task+'\n\nWhen you are told the agent has finished, reply with the single word done and stop. Make no other tool call.';
   var childEnv=Object.assign({},process.env); delete childEnv.CLAUDE_PLUGIN_DATA; delete childEnv.CLAUDE_PLUGIN_ROOT;
   var child=cp.spawnSync(claude,['-p','--setting-sources','project','--plugin-dir',plugin,'--strict-mcp-config','--allowedTools','Agent,Task,Read,Write','--output-format','stream-json','--verbose','--include-hook-events',prompt],{cwd:proj,env:childEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:240000,killSignal:'SIGKILL',maxBuffer:64*1024*1024});
-  var events=[]; String(child.stdout||'').split('\n').forEach(function(l){ if(!l.trim())return; try{ events.push(JSON.parse(l)); }catch(e){} });
-  check(child.status===0,'the child session failed: exit '+child.status+' '+String(child.stderr||child.error||'').slice(0,400));
-  var init=events.filter(function(e){ return e&&e.type==='system'&&e.subtype==='init'; })[0];
-  var names=init&&Array.isArray(init.plugins)?init.plugins.map(function(p){ return p&&p.name; }):null;
+  live.signedOut(child);
+  var session=live.sessionOf(child), names=session.plugins;
+  check(child.status===0,'the child session failed: '+session.failed);
   check(!!names&&names.filter(function(n){ return n===NAME; }).length===1&&names.indexOf('combat-writing')<0,'the throwaway plugin must load in the child, and no copy of the plugin installed on this machine beside it (plugins: '+JSON.stringify(names)+')');
   var recs=fs.existsSync(dump)?fs.readFileSync(dump,'utf8').trim().split('\n').filter(Boolean).map(function(l){ return JSON.parse(l); }):[];
   var starts=recs.filter(function(r){ return r.event==='PostToolUse'&&(r.tool==='Agent'||r.tool==='Task')&&r.type==='cw:seat'; });
@@ -92,10 +94,11 @@ try{
   var lines=fs.readFileSync(path.join(run,'log.jsonl'),'utf8').trim().split('\n').map(function(l){ try{ return JSON.parse(l); }catch(e){ return {}; } }).filter(function(e){ return e.event==='seat.model'; });
   check(lines.length===1,'the run\'s log must hold exactly one seat.model line, written by the hook at the start; it holds '+JSON.stringify(lines));
   var l=lines[0]||{};
-  check(l.seat==='seat-1'&&l.round==='01-sparring'&&l.at==='start'&&l.by==='hook'&&l.passed===null&&l.model===st.resolved&&Object.keys(l).sort().join(',')==='at,by,event,model,passed,round,seat,ts','the line must name seat-1, the round, at start, by hook, nothing passed, the very id the host handed, and no other field; got '+JSON.stringify(l));
+  check(l.seat==='seat-1'&&l.round==='01-sparring'&&l.read==='answer'&&l.at==='start'&&l.by==='hook'&&l.passed===null&&l.model===st.resolved&&Object.keys(l).sort().join(',')==='at,by,event,model,passed,read,round,seat,ts','the line must name seat-1, the round, the answer as its read, at start, by hook, nothing passed, the very id the host handed, and no other field; got '+JSON.stringify(l));
   facts.push('the reader\'s answer file was '+(fs.existsSync(answer)?'written':'not written by the time the child ended'));
 }catch(e){
-  if(!e||!e.skip)failures.push('the proof stopped on an error of its own: '+(e&&e.stack||e));
+  if(e&&e.cannot&&!failures.length){ console.log('start_model_live: cannot run here: '+e.cannot); process.exitCode=2; }
+  else if(!e||!e.skip)failures.push(e&&e.cannot||'the proof stopped on an error of its own: '+(e&&e.stack||e));
 }finally{
   fs.rmSync(tmp,{recursive:true,force:true});
 }

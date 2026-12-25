@@ -10,7 +10,9 @@
 //     that exists under plugins/combat-writing/skills/<command>/SKILL.md, and each is followed by a
 //     fenced block of real output that carries no credit line (ruled 2026-10-12), except the help
 //     block, which is the card, the one place the credit line stands (issue 158, 2026-11-04): the
-//     strategy, sparring and battle blocks open with the crew line, the help block with the motto,
+//     strategy block opens with the crew line, the sparring and battle blocks with the scoreboard and
+//     the crew line under it (the order render-record.js --short prints, held on the fixture run of THE
+//     TERMINAL SENTENCE), the help block with the motto,
 //     the champion block with its Shipped, Result or Insight line (2026-10-19).
 //   - The disclosures: what the plugin runs, sends and fetches; that every record opens
 //     the credit line stands at the foot of the help guide, quoted in full; that the add-on exists, is a local MCP server
@@ -32,13 +34,13 @@
 //   - What must be installed: the Install section of both plugin READMEs and the root README's
 //     "Run the checks" section name Node, each with the major version CI's workflow sets up
 //     (`node-version` in .github/workflows/checks.yml, the place that runs it on every pull
-//     request) and no other. The plugin README's first paragraph says "built for Claude Code".
+//     request) and no other but the one the suite has also passed on outside it. The plugin README's first paragraph says "built for Claude Code".
 //   - The root README's "Run the checks" section names the command, `node tests/run_all.js`,
 //     the `claude` CLI for the validate step, uv for the screen's tests, and the documentation
 //     page that names the Claude Code version the one-step install line needs (a version has a
 //     home, second_copy_check.js: the root README points, the add-on's README carries it beside
 //     its install line, and the plugin's README names the later version the plugin needs, the one
-//     floor: equal to the version the fence's header names for onFailure, with its reason, and no
+//     floor: equal to the floor the manifest's `engines` holds, and no
 //     Markdown file in the plugin's folder names another "or later" version; issue 260); the
 //     manifest's `engines` holds that floor, and the Install section says from which version
 //     Claude Code reads the field and which versions refuse a manifest that holds it; every `--flag` the section names is one tests/run_all.js reads, and
@@ -122,9 +124,10 @@ prompts.forEach(function(pr){
   if(cmd==='help')check(!!out&&out.indexOf(CREDIT)>=0,'plugin README: the output block after "/cw:help" is the card and closes with the credit line');
   else check(!!out&&out.indexOf(CREDIT)<0,'plugin README: the output block after "'+pr.text.slice(0,40)+'" carries the credit line');
   // The help block opens with the motto, a champion block with its Shipped, Result or Insight line
-  // (ruled 2026-10-19; champion is not a round and prints no crew line), every other with the crew line.
+  // (ruled 2026-10-19; champion is not a round and prints no crew line), the strategy block with the crew line (no round has
+  // run), and a round's block with the scoreboard, the crew line under it, as the short form prints them.
   var first=(out||'').split('\n')[0];
-  check(!!out&&(cmd==='help'?first==='Reading is Peace. Writing is War.':cmd==='champion'?/^(Shipped|Result recorded|Insight recorded) /.test(first):/^(\*\*)?Crew:(\*\*)?/.test(first)),'plugin README: the output block after "'+pr.text.slice(0,40)+'" does not open with '+(cmd==='help'?'the motto':cmd==='champion'?'a Shipped, Result or Insight line':'the crew line'));
+  check(!!out&&(cmd==='help'?first==='Reading is Peace. Writing is War.':cmd==='champion'?/^(Shipped|Result recorded|Insight recorded) /.test(first):cmd==='strategy'?/^\*\*Crew:\*\*/.test(first):/^\| Seat \|/.test(first)&&/\n\n\*\*Crew:\*\*/.test(out||'')),'plugin README: the output block after "'+pr.text.slice(0,40)+'" does not open with '+(cmd==='help'?'the motto':cmd==='champion'?'a Shipped, Result or Insight line':cmd==='strategy'?'the crew line':'the scoreboard, the crew line under it'));
 });
 ['help','strategy','sparring','battle','champion'].forEach(function(c){ check(named[c],'plugin README: no example prompt for /cw:'+c); });
 var prose=p.replace(/```[\s\S]*?```/g,' ').replace(/<!--[\s\S]*?-->/g,' ');
@@ -135,11 +138,14 @@ function sectionOf(text,heading){ var m=new RegExp('\\n## '+heading+'\\n([\\s\\S
 var crewReadme=read('plugins/combat-writing-crew/README.md'), rootReadme=files['README.md'];
 var ciNode=(/node-version: *['"]?(\d+)/.exec(read('.github/workflows/checks.yml'))||[])[1];
 check(!!ciNode,'.github/workflows/checks.yml: no node-version to hold the READMEs to');
-[['plugins/combat-writing/README.md',sectionOf(p,'Install'),'Install'],['plugins/combat-writing-crew/README.md',sectionOf(crewReadme,'Install'),'Install'],['README.md',sectionOf(rootReadme,'Run the checks'),'Run the checks']].forEach(function(r){
+// The suite has also passed whole on this major outside the workflow (run_all on a Mac, 2026-12-24), so the two pages that said "Node 22 alone" were false.
+var ALSO_RUN=['24'];
+['plugins/combat-writing/README.md','README.md'].forEach(function(f){ check(!/Node 22[^.\n]*\balone\b/.test(files[f])&&/Node 24/.test(files[f]),f+': must not say the checks ran on Node 22 alone; they have run on Node 24 too'); });
+[['plugins/combat-writing/README.md',sectionOf(p,'What it needs'),'What it needs'],['plugins/combat-writing-crew/README.md',sectionOf(crewReadme,'Install'),'Install'],['README.md',sectionOf(rootReadme,'Run the checks'),'Run the checks']].forEach(function(r){
   var majors=(r[1].match(/\bNode(?:\.js)? (\d+)\b/g)||[]).map(function(x){return /(\d+)$/.exec(x)[1];});
   check(r[1].length>0,r[0]+': no "'+r[2]+'" section');
   check(/\bNode(\.js)?\b/.test(r[1]),r[0]+': the "'+r[2]+'" section does not name Node');
-  check(majors.length>0&&majors.every(function(v){return v===ciNode;}),r[0]+': the "'+r[2]+'" section must name Node '+ciNode+', the version the workflow runs, and no other (it names '+(majors.join(', ')||'none')+')');
+  check(majors.indexOf(ciNode)>=0&&majors.every(function(v){return v===ciNode||ALSO_RUN.indexOf(v)>=0;}),r[0]+': the "'+r[2]+'" section must name Node '+ciNode+', the version the workflow runs, and no other but '+ALSO_RUN.join(', ')+', which the suite has also passed on (it names '+(majors.join(', ')||'none')+')');
 });
 var firstPara=p.split('\n').filter(function(l){ return l.trim()&&!/^(<!--|#|\*\*)/.test(l); })[0]||'';
 check(/built for Claude Code/.test(firstPara),'plugins/combat-writing/README.md: the first paragraph does not say "built for Claude Code"');
@@ -172,20 +178,17 @@ crewReadme.split('\n').forEach(function(l,i){
   var missing=commandSkills.filter(function(n){ return l.indexOf('/cw:'+n)<0; });
   check(missing.length===0,'plugins/combat-writing-crew/README.md:'+(i+1)+': lists the cw commands and leaves out /cw:'+missing.join(', /cw:'));
 });
-// One floor (issue 260). The plugin README named the version its one-step install line needs, and the seat fence
-// stops a call on a failed hook through a setting, onFailure, that Claude Code reads from a later version: between
-// the two the fence fails open. The Install section names one version, the one the plugin needs, equal to the version
-// the fence's own header names for that setting; every "Claude Code X or later" in the file is that version; and the
-// add-on's install line needs no later one.
+// One floor (issue 260). The Install section names one version, the one the plugin needs, equal to the floor the
+// manifest's `engines` holds (its one home since the hooks carry no onFailure: the outside rating of 23bf809); every
+// "Claude Code X or later" in the file is that version; and the add-on's install line needs no later one.
 var cwInstall=sectionOf(p,'Install');
 var need=function(t){ return (/Claude Code (\d+\.\d+\.\d+) or later/.exec(t)||[])[1]; };
-var floor=(/the field is read by Claude Code\s*(?:\/\/\s*)?(\d+\.\d+\.\d+) and later/.exec(read('plugins/combat-writing/hooks/seat-scope.js'))||[])[1];
+var floor=(/^>=(\d+\.\d+\.\d+)$/.exec(((JSON.parse(read('plugins/combat-writing/.claude-plugin/plugin.json')).engines)||{})['claude-code']||'')||[])[1];
 var newer=function(a,b){ var x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(var i=0;i<3;i++){ if(x[i]!==y[i])return x[i]>y[i]; } return false; };
-check(!!floor,'hooks/seat-scope.js: its header must name the Claude Code version that reads onFailure ("the field is read by Claude Code X and later")');
-check(/--marketplace/.test(cwInstall)&&/The plugin needs Claude Code \d+\.\d+\.\d+ or later/.test(cwInstall)&&need(cwInstall)===floor,'plugins/combat-writing/README.md: the Install section must say "The plugin needs Claude Code '+floor+' or later", the version from which the seat fence stops a call when its hook fails; it names '+need(cwInstall));
+check(!!floor,'plugins/combat-writing/.claude-plugin/plugin.json: engines must hold the floor as {"claude-code": ">=X.Y.Z"}');
+check(/--marketplace/.test(cwInstall)&&/The plugin needs Claude Code \d+\.\d+\.\d+ or later/.test(cwInstall)&&need(cwInstall)===floor,'plugins/combat-writing/README.md: the Install section must say "The plugin needs Claude Code '+floor+' or later", the manifest\'s floor; it names '+need(cwInstall));
 var laters=(p.match(/Claude Code \d+\.\d+\.\d+ or later/g)||[]).map(need).filter(function(v,i,a){ return a.indexOf(v)===i; });
 check(laters.length===1&&laters[0]===floor,'plugins/combat-writing/README.md: names more than one "Claude Code X or later", or one that is not the plugin\'s floor: '+laters.join(', '));
-check(/onFailure/.test(cwInstall)&&/lets the call through/.test(cwInstall)&&/cannot start, exits with an error or runs past/.test(cwInstall)&&!/when its hook cannot run/.test(cwInstall),'plugins/combat-writing/README.md: the Install section must give the floor\'s reason in a sentence: the setting, onFailure, that an earlier Claude Code lets the call through, and when the fence stops a call in the fence\'s own words (its hook cannot start, exits with an error or runs past its time), never "cannot run", which the same page says of a machine with no Node, where nothing is stopped');
 // No second floor inside the plugin's folder: every Markdown file there that says "Claude Code X or later" names the floor.
 var pluginMd=[]; (function walk(d){ fs.readdirSync(d).forEach(function(n){ var q=path.join(d,n), st=fs.statSync(q); if(st.isDirectory()){ if(n!=='results'&&n!=='node_modules'&&n.charAt(0)!=='.')walk(q); } else if(/\.md$/.test(n))pluginMd.push(q); }); })(path.join(root,'plugins','combat-writing'));
 check(pluginMd.length>5,'the test\'s own ground: the Markdown files of the plugin\'s folder were not found');
@@ -195,11 +198,14 @@ pluginMd.forEach(function(f){
 });
 // The manifest states the same floor (the `engines` field, a semver range under `claude-code`), and the Install
 // section says which versions read it: from ENGINES_READ on, the versions the reference names as refusing a
-// manifest that holds it, and that the ones between pass it by.
+// manifest that holds it, and that the ones between pass it by. In the listing page that detail stands under "What it
+// needs", after the first run: a person who does not program meets one plain line on install and nothing more.
+check(/\bNode\b/.test(cwInstall)&&!/`engines`|\bPATH\b|\bhook/.test(cwInstall)&&p.indexOf('\n## What it needs\n')>p.indexOf('\n## Your first run\n'),'plugins/combat-writing/README.md: Install names Node in plain words and leaves the manifest, the PATH and the hooks to "What it needs", after the first run');
 var ENGINES_READ='2.1.323', ENGINES_REFUSED='2.1.75';
 var manifest=JSON.parse(read('plugins/combat-writing/.claude-plugin/plugin.json'));
 check(!!manifest.engines&&Object.keys(manifest.engines).join()==='claude-code'&&manifest.engines['claude-code']==='>='+floor,'plugins/combat-writing/.claude-plugin/plugin.json: engines must hold the one floor, {"claude-code": ">='+floor+'"}; it holds '+JSON.stringify(manifest.engines));
-check(/`engines`/.test(cwInstall)&&cwInstall.indexOf(ENGINES_READ)>=0&&cwInstall.indexOf(ENGINES_REFUSED)>=0,'plugins/combat-writing/README.md: the Install section must say the manifest holds the floor in `engines`, read from Claude Code '+ENGINES_READ+', and that '+ENGINES_REFUSED+' and earlier refuse a manifest that holds it');
+var cwNeeds=sectionOf(p,'What it needs');
+check(/`engines`/.test(cwNeeds)&&cwNeeds.indexOf(ENGINES_READ)>=0&&cwNeeds.indexOf(ENGINES_REFUSED)>=0,'plugins/combat-writing/README.md: "What it needs" must say the manifest holds the floor in `engines`, read from Claude Code '+ENGINES_READ+', and that '+ENGINES_REFUSED+' and earlier refuse a manifest that holds it');
 var crewNeed=need(sectionOf(crewReadme,'Install'));
 check(!!crewNeed&&!newer(crewNeed,floor),'the add-on\'s README names a Claude Code version for its install line that is later than the plugin\'s floor: '+crewNeed+' against '+floor);
 
@@ -208,8 +214,8 @@ var brings=p.split('\n').filter(function(l){ return l.indexOf('**What one instal
 check(brings.length>0,'plugins/combat-writing/README.md: no "What one install brings" paragraph');
 // The keyless road (card 625): a local Ollama model named seats a seat with no key, so the two-reader crew needs both absent.
 check(/with none found and no local Ollama model named, the crew is its two fresh readers/.test(brings),'plugins/combat-writing/README.md: "What one install brings" does not say that with no key and no local Ollama model named, the crew is its two fresh readers');
-// The one-reader road (card 625): one model offered seats one reader; with no agent tool the host reads alone.
-check(/One model offered: one reader\. No agent tool: the host alone\./.test(p),'plugins/combat-writing/README.md: the crew paragraph does not name the one-reader road and the host alone');
+// The one-reader road (card 625): one model offered seats one reader; with no agent tool, or no Node, the host reads alone.
+check(/One model offered: one reader\. No agent tool, or no Node: the host alone\./.test(p),'plugins/combat-writing/README.md: the crew paragraph does not name the one-reader road and the host alone');
 check(!/prompt left empty/.test(brings),'plugins/combat-writing/README.md: "What one install brings" still says a prompt left empty decides the crew');
 var pointer=/the add-on's README, under "([^"]+)"/.exec(brings);
 check(!!pointer&&new RegExp('^## '+(pointer?pointer[1].replace(/[.*+?^${}()|[\]\\]/g,'\\$&'):'x')+'$','m').test(crewReadme),'plugins/combat-writing/README.md: "What one install brings" does not point at a heading the add-on\'s README holds for where a key is read from');
@@ -274,6 +280,22 @@ Object.keys(files).forEach(function(rel){
   check(n<=max,rel+': '+n+' words outside code blocks; the ceiling is '+max);
   ceiling(rel,files[rel]);
 });
+// After the first run the listing page names the method's next steps in their order, the permission questions and the wait
+// (card 625, the simulated first-time user's walk): revise, the final reads, shipped. Each line is a command, never what to write.
+(function(){
+  var run=sectionOf(files['plugins/combat-writing/README.md'],'Your first run'), at=['`/cw:battle draft: <your new draft>`','`/cw:battle final`','`/cw:champion shipped '].map(function(c){ return run.indexOf(c); });
+  check(run.indexOf('(`rerate draft:` rates it too)')>0,'the first run says how a changed draft is rated again');
+  check(at[0]>0&&at[0]<at[1]&&at[1]<at[2],'plugins/combat-writing/README.md: the first run must go on to a changed draft, the final reads and shipped, in that order; found at '+at.join(', '));
+  check(/Claude Code may ask before/.test(run)&&/The result comes by itself\./.test(run)&&/Closing the session stops the readers; answers already written are kept\./.test(run),'plugins/combat-writing/README.md: the first run must say that Claude Code may ask, that the result comes by itself, and that closing the session stops the readers');
+})();
+// S/N in plain words at its first use, before any code word of the rounds, and the reasons said to be on the board.
+(function(){
+  var prose=files['plugins/combat-writing/README.md'].replace(/```[\s\S]*?```/g,''), at=prose.indexOf('S/N');
+  check(at>0&&/^S\/N, signal to noise: how much of the draft does work/.test(prose.slice(at)),'plugins/combat-writing/README.md: the first S/N outside the code blocks must say what it is; it reads '+JSON.stringify(prose.slice(at,at+60)));
+  check(/The reasons are on the board/.test(sectionOf(prose,'Your first run')),'plugins/combat-writing/README.md: the first run must say the reasons are on the board');
+  var early=prose.slice(0,prose.indexOf('\n## Commands\n'));
+  check(!/\b(seat|crew|sn:|sfq:)\b/i.test(early.replace(/Seats line/,'')),'plugins/combat-writing/README.md: seat, crew, sn: and sfq: wait until the Commands section; found '+JSON.stringify((/[^.\n]{0,40}\b(seat|crew|sn:|sfq:)\b[^.\n]{0,20}/i.exec(early.replace(/Seats line/,''))||[''])[0]));
+})();
 // The two sections of the map the READMEs point at: the paragraph ceiling holds them too.
 var mapPage=read('docs/plugin-map.md');
 ['What is written where','What runs where'].forEach(function(h){
@@ -306,9 +328,10 @@ Object.keys(files).forEach(function(rel){
   check(Object.keys(decl).join(',')==='SessionStart,PreToolUse,SubagentStop,PostToolUse'&&decl.PreToolUse[0].matcher==='Read|Write|Agent|Task'&&decl.SubagentStop[0].matcher==='^cw:seat$'&&decl.PostToolUse.map(function(e){ return e.matcher; }).join(',')==='Bash,Agent|Task','the test\'s own ground: the hooks are declared on the session start, before Read, Write and the tool that starts an agent, when a fresh reader ends its turn, and after a shell command and that tool');
   check(/when a fresh reader ends its turn/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say a hook runs when a fresh reader ends its turn');
   check(/at session start/.test(sec)&&/before every Read, Write and start of an agent/.test(sec)&&/after every shell command and start of an agent/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say when each hook runs: at session start, before every Read, Write and start of an agent, after every shell command and start of an agent');
-  check(/`claude plugin list`/.test(sec)&&/`say`/.test(sec)&&/file opener/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must name the programs it starts besides Node: `claude plugin list`, on a Mac `say`, and the system\'s file opener');
-  // The filter every tool hook runs on each call it is handed, before any Node: `sed`, named on the page the directory reads.
-  check(/filters it through `sed`/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say each tool hook filters its call through `sed`');
+  check(/`claude plugin list`/.test(sec)&&!/`say`/.test(sec)&&/file opener/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must name the programs it starts besides Node, `claude plugin list` and the system\'s file opener, and no `say`');
+  check(/runs `claude plugin list` until one check succeeds/.test(sec),'plugins/combat-writing/README.md: session start runs `claude plugin list` only until one check has come back; the list must say so');
+  // Each hook is one `node` line (the outside rating of 23bf809): no `sed` filter, named on the page the directory reads.
+  check(/Each is one `node` command/.test(sec)&&!/`sed`/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say each hook is one `node` command, and name no `sed`');
 })();
 
 // THE SANDBOX (card 625, HIGH 1): no page the directory or a reader of the repository reads first says the plugin acts
@@ -367,6 +390,8 @@ var ACT_OUTSIDE=/\b(?:open(?:s|ed|ing)?|render(?:s|ed|ing)?|record(?:s|ed|ing)?|
     var NAMES=[['**Crew:**','crew line'],['**Seats:**','Seats line'],['**Models:**','Models line'],['**Log:**','Log line'],['Wrote combat-writing/.gitignore','ignore file'],['This brief is now the project','kept brief'],['Every number is one seat','legend'],['The model seat-2 reads on','rank'],['The draft holds an address','link'],['|','scoreboard'],['Brief:','brief line'],['Board:','board\'s path'],['Seat key:','seat key']];
     var paras=out.split(/\n\s*\n/).map(function(x){ return x.trim(); }).filter(Boolean);
     check(paras.length>=10,'the terminal sentence\'s fixture: render-record.js --short printed '+paras.length+' paragraphs, too few to prove anything: '+JSON.stringify(out.slice(0,300)));
+    // The order the README's sparring and battle blocks are held to is the renderer's own.
+    check(/^\| Seat \|/.test(paras[0]||'')&&/^\*\*Crew:\*\*/.test(paras[1]||''),'render-record.js --short: a round\'s result opens with the scoreboard, the crew line under it; got '+JSON.stringify(paras.slice(0,2).map(function(x){ return x.slice(0,60); })));
     paras.forEach(function(para){
       var n=NAMES.filter(function(x){ return para.indexOf(x[0])===0; })[0];
       check(!!n,'docs/plugin-map.md: the short form prints a paragraph no phrase of this test names, so the Shows row cannot be said to list it: '+JSON.stringify(para.slice(0,120)));

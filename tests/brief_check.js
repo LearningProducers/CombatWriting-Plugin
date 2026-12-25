@@ -22,6 +22,8 @@
 //     update becomes the brief; a second update stays below the first; the refusals.
 //   - The short form prints the Brief line on a run WITH rounds, between the scoreboard and the Board
 //     line, naming the source and the newest dated update, and on a run with none.
+//   - A brief that is replaced, the project's or one saved by name, is kept whole in the new run's folder first, and the
+//     log and the first short form name the file; where it cannot be kept, the brief is left as it was and the line says so.
 //   - In a git repository, after a brief is given, combat-writing/brief.md is written and git status
 //     shows combat-writing/.gitignore and nothing else (the ignore file keeps the project brief out).
 //   - The next piece: with a run that already holds a draft and a round, a new run made by
@@ -80,7 +82,7 @@ var sA1=short(runA).stdout, sA2=short(runA).stdout;
 check(/^Started at: battle: the run was made from a pasted draft, with no strategy stage \(a brief came with it\)\. No round yet\.$/m.test(sA1),'run A: the Started-at wording for a given brief must stand, got '+sA1);
 check(/^Brief: brief\.md, stored\.$/m.test(sA1),'run A: the short form must print the Brief line for a given brief, got '+sA1);
 check(sA1.indexOf(lib.PROJECT_BRIEF_KEPT_LINE)>=0&&sA2.indexOf(lib.PROJECT_BRIEF_KEPT_LINE)<0,'run A: the kept line must print once and never again');
-check(/^This brief is now the project's: combat-writing\/brief\.md serves every new run in this project that brings none, until the next brief: replaces it or brief update: adds to it/.test(lib.PROJECT_BRIEF_KEPT_LINE)&&/Git sees it only where combat-writing\/\.gitignore lets it in: the file this version writes keeps it out until the # comes off its line, and an older two-line file lets it in\.$/.test(lib.PROJECT_BRIEF_KEPT_LINE),'the kept line must say the brief is the project\'s until replaced or added to, and that the ignore file keeps it out of git until its line is uncommented');
+check(/^This brief is now the project's \(combat-writing\/brief\.md\): every new run here uses it until you type a new one with brief:, and brief update: adds a line to it\./.test(lib.PROJECT_BRIEF_KEPT_LINE)&&/Git leaves it out when combat-writing\/\.gitignore is the file the plugin now writes, until you take the # off its line there; any other ignore file, the older two-line file among them, may let it in, and a file git already tracks stays tracked\.$/.test(lib.PROJECT_BRIEF_KEPT_LINE),'the kept line must say the brief is the project\'s until replaced or added to, and that the ignore file keeps it out of git until its line is uncommented');
 check(logOf(runA).some(function(e){return e.event==='brief.kept.printed';}),'run A: brief.kept.printed must be logged');
 
 // 2. The founder's paste: a pasted brief from the inbox replaces the project's (source pasted; brief.kept names the sha it replaced).
@@ -106,7 +108,7 @@ fs.writeFileSync(path.join(runB,'rounds','01-battle','seat-1.answer.md'),'Not re
 node('check-answer.js',[path.join(runB,'rounds','01-battle','seat-1.answer.md'),'--run',runB]);
 var sB2=short(runB).stdout.split('\n');
 var briefAt=sB2.findIndex(function(l){return /^Brief: /.test(l);}), boardAt=sB2.findIndex(function(l){return /^Board: /.test(l);}), tableAt=sB2.findIndex(function(l){return l.indexOf('|')===0;});
-check(briefAt>0&&boardAt>briefAt&&tableAt>0&&tableAt<briefAt&&sB2[briefAt]==='Brief: stored, pasted with the draft.','run B with a round: the short form must print the Brief line after the scoreboard and before the Board line, got\n'+sB2.join('\n'));
+check(briefAt>0&&boardAt>briefAt&&tableAt===0&&tableAt<briefAt&&sB2[briefAt]==='Brief: stored, pasted with the draft.','run B with a round: the short form must open with the scoreboard and print the Brief line after it and before the Board line, got\n'+sB2.join('\n'));
 
 // 3. brief update: appended to the project's brief and to run B's, dated; the next packet carries it; the Brief line names it.
 var rU=node('brief.js',['--update',path.join('combat-writing','inbox','examplehub.brief-update.md'),'--run',runB,'--at','2026-10-27T09:00:00Z']);
@@ -269,6 +271,132 @@ fs.rmSync(proj,{recursive:true,force:true});
   check(st.brief&&st.brief.present===true,'added: the state says the run has a brief');
   check(/the draft and no brief stored first/.test(String(st.run.started_line)),'added: the Started-at line keeps how the run began, no brief at the start; got '+st.run.started_line);
   fs.rmSync(ap,{recursive:true,force:true});
+})();
+
+// A brief with no words is refused as a draft with none is, before anything is made: it had become the project's brief, whole,
+// and the words it replaced were gone from there. An empty file, spaces alone, and the empty hold inbox.js leaves beside a paste.
+(function(){
+  var p=fs.mkdtempSync(path.join(os.tmpdir(),'cw-brief-empty-')), inbox=path.join(p,'combat-writing','inbox'), runs=path.join(p,lib.RUNS_DIR);
+  fs.mkdirSync(inbox,{recursive:true}); fs.writeFileSync(path.join(p,'draft.md'),shortText); fs.writeFileSync(path.join(p,'old.md'),oldBrief);
+  fs.writeFileSync(path.join(p,'empty.md'),''); fs.writeFileSync(path.join(p,'spaces.md'),' \n\t\r\n'); fs.writeFileSync(path.join(inbox,'dear.held'),''); fs.writeFileSync(path.join(p,'one.md'),'CEO.\n');
+  var first=node('new-run.js',['--draft','draft.md','--brief','old.md','--name','first','--model','T'],p); check(first.status===0,'an empty brief, the ground: a run with a brief, got '+first.stderr);
+  var made=fs.readdirSync(runs).length;
+  [['empty.md',[]],['spaces.md',[]],[path.join('combat-writing','inbox','dear.held'),[]],['empty.md',['--brief-name','cold']]].forEach(function(c){
+    [['--draft','draft.md'],[]].forEach(function(d){
+      var r=node('new-run.js',d.concat(['--brief',c[0],'--name','nothing','--model','T'],c[1]),p), what=c[0]+(c[1].length?' by name':'')+(d.length?'':', a brief alone');
+      check(r.status===2&&r.stdout===''&&/^error: the brief has no words: [^\n]*; no run was made\n$/.test(r.stderr)&&r.stderr.indexOf(c[0])>=0,'new-run.js must refuse '+what+' with exit 2 and one line naming it, got exit '+r.status+' '+JSON.stringify((r.stdout+r.stderr).slice(0,200)));
+    });
+  });
+  check(fs.readdirSync(runs).length===made,'a refused empty brief must make no run folder');
+  check(read(lib.projectBriefPath(p))===oldBrief&&!fs.existsSync(lib.briefNamePath(p,'cold')),'a refused empty brief must leave the project\'s brief as it was and save none by name');
+  check(node('new-run.js',['--draft','draft.md','--brief','one.md','--name','one','--model','T'],p).status===0,'a brief of one word starts a run');
+  fs.rmSync(p,{recursive:true,force:true});
+})();
+
+// A brief and a brief update in one paste (the outside rating of b79292d). new-run.js --brief writes the brief whole,
+// which is what `brief:` means, so an update added a moment before it is gone; and an update given no run cannot know
+// which brief the run will have, so beside a brief picked by name it lands in the default. The three skills that start
+// a run from a paste told the host to add the update before new-run.js for every paste. The order now, when the paste
+// brings a brief or picks one by name: new-run.js first, then brief.js --update --run <the new run>.
+//   - The clause stands once, in the same words, in strategy, sparring and battle.
+//   - The scripts under it, run in that order, so the clause stays true: with an unnamed brief (with a draft and with
+//     none), a named brief and a brief picked by name, the brief the run has, the run's brief.md and the first packet
+//     hold the brief and then the update; a named brief leaves no default brief behind, and an unnamed update beside a
+//     picked brief leaves the default as it was.
+//   - A paste with no brief keeps the order it had: an update alone, with no draft and no project brief, makes the
+//     brief and then the run, and new-run.js run first there has nothing to start from.
+// A check of the words does not prove that a host follows them; no test here runs a host.
+(function(){
+  var CLAUSE='when the same paste also brings a brief or picks one by name, run `new-run.js` first and then `brief.js --update <that file> --run <the new run>`, because `new-run.js` writes the brief whole and an update added before it is lost';
+  ['strategy','sparring','battle'].forEach(function(n){
+    check(skill(n).split(CLAUSE).length===2,n+': a brief and a brief update in one paste: the skill must say once, in the shared words, that new-run.js runs first and the update follows with --run <the new run>');
+  });
+  var B='The grant board meets weekly.', U='The meeting moved to Friday.', D='Default: plain words for the newsletter.\n';
+  function proj2(){ var p=fs.mkdtempSync(path.join(os.tmpdir(),'cw-brief-both-')); fs.writeFileSync(path.join(p,'d.md'),'Dear Ann,\n\nPlease fund the school by Friday.\n'); fs.writeFileSync(path.join(p,'b.md'),B+'\n'); fs.writeFileSync(path.join(p,'u.md'),U+'\n'); return p; }
+  function both(file){ var t=fs.existsSync(file)?read(file):''; return t.indexOf(B)>=0&&t.indexOf('Update 2026-12-01: '+U)>t.indexOf(B); }
+  // One paste, run first: new-run.js with the pieces given, then the update on the run it made.
+  function runFirst(label,newArgs,updArgs,briefFile,after){
+    var p=proj2(); if(after&&after.before)after.before(p);
+    var r=node('new-run.js',newArgs.concat(['--name','both','--model','Test Model']),p), run=r.stdout.trim();
+    var u=r.status===0?node('brief.js',['--update','u.md','--run',run,'--at','2026-12-01T00:00:00Z'].concat(updArgs),p):{status:'not run',stderr:''};
+    check(r.status===0&&u.status===0,label+': new-run.js then brief.js --update --run must both exit 0, got '+r.status+' and '+u.status+' '+r.stderr+u.stderr);
+    if(r.status===0&&u.status===0){
+      check(both(path.join(p,briefFile)),label+': '+briefFile+' must hold the brief and then the update');
+      check(both(path.join(run,'brief.md')),label+': the run\'s brief.md must hold the brief and then the update');
+      if(newArgs.indexOf('--draft')>=0){
+        var k=node('packet.js',['--run',run,'--round','01-sparring','--seat','seat-1'],p);
+        check(k.status===0&&both(path.join(run,'rounds','01-sparring','seat-1.packet.md')),label+': the first packet must hold the brief and then the update, exit '+k.status+' '+k.stderr);
+      }
+      if(after&&after.then)after.then(p,label);
+    }
+    fs.rmSync(p,{recursive:true,force:true});
+  }
+  runFirst('brief: and brief update: with a draft',['--draft','d.md','--brief','b.md'],[],'combat-writing/brief.md');
+  runFirst('brief: and brief update: with no draft',['--brief','b.md'],[],'combat-writing/brief.md');
+  runFirst('brief grant: and brief update grant:',['--draft','d.md','--brief','b.md','--brief-name','grant'],['--name','grant'],'combat-writing/briefs/grant.md',
+    {then:function(p,label){ check(!fs.existsSync(lib.projectBriefPath(p)),label+': the default brief must not be made'); }});
+  runFirst('brief: grant picked and an unnamed brief update:',['--draft','d.md','--brief-name','grant'],[],'combat-writing/briefs/grant.md',
+    {before:function(p){ fs.mkdirSync(path.join(p,'combat-writing','briefs'),{recursive:true}); fs.writeFileSync(lib.briefNamePath(p,'grant'),B+'\n'); fs.writeFileSync(lib.projectBriefPath(p),D); },
+     then:function(p,label){ check(read(lib.projectBriefPath(p))===D,label+': the default brief must stay as it was, the update reaching the brief the run has'); }});
+  // No brief in the paste: the update first, as before; the other order has nothing to start a run from.
+  var p0=proj2();
+  var n0=node('new-run.js',['--name','alone','--model','Test Model'],p0);
+  check(n0.status===2&&!fs.existsSync(path.join(p0,'combat-writing','runs')),'an update alone, new-run.js first: no brief and no draft, so exit 2 and no run, got '+n0.status);
+  var u0=node('brief.js',['--update','u.md','--at','2026-12-01T00:00:00Z'],p0), r0=node('new-run.js',['--name','alone','--model','Test Model'],p0);
+  check(u0.status===0&&r0.status===0&&read(path.join(r0.stdout.trim(),'brief.md'))==='Update 2026-12-01: '+U+'\n'&&read(lib.projectBriefPath(p0))==='Update 2026-12-01: '+U+'\n','an update alone, the update first: the update is the project\'s brief and the run\'s, got '+u0.status+' '+r0.status+' '+r0.stderr);
+  fs.rmSync(p0,{recursive:true,force:true});
+})();
+
+// A replaced brief is kept in the run that replaced it. Words typed into combat-writing/brief.md by hand stood in no
+// run's folder, so a new `brief:` lost them. The old bytes go into the new run's folder as brief.replaced.md, before the
+// brief is replaced; the log and the first short form name the file; no packet, record or board carries its text. The
+// same for a brief saved by name. Where the bytes cannot be kept, the brief is left as it was and the short form says so.
+(function(){
+  var kp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-brief-replaced-')), cw=path.join(kp,'combat-writing'), KEPT='brief.replaced.md';
+  fs.writeFileSync(path.join(kp,'d.md'),'Dear board, buy the company before Friday.\n');
+  // new-run.js with every write watched: the order of the kept copy and the replaced brief, and, asked to, a copy that cannot be written.
+  var spy=path.join(kp,'spy.js');
+  fs.writeFileSync(spy,"var fs=require('fs'),path=require('path');['openSync','linkSync','renameSync'].forEach(function(k){var was=fs[k];fs[k]=function(){var t=String(arguments[k==='openSync'?0:1]);if(k==='openSync'&&process.env.CW_TEST_FULL&&t.indexOf('brief.replaced')>=0){var e=new Error('ENOSPC: no space left on device, open');e.code='ENOSPC';throw e;}var r=was.apply(fs,arguments);if(k!=='openSync')fs.appendFileSync(process.env.CW_TEST_SEEN,path.basename(t)+'\\n');return r;};});\n");
+  var seen=path.join(kp,'seen.txt');
+  function run(text,extra,full){
+    fs.writeFileSync(path.join(kp,'b.md'),text); fs.writeFileSync(seen,'');
+    var env=Object.assign({},process.env,{CW_TEST_SEEN:seen}); if(full)env.CW_TEST_FULL='1';
+    var r=cp.spawnSync(process.execPath,['-r',spy,path.join(scripts,'new-run.js'),'--draft','d.md','--brief','b.md','--model','Test Model'].concat(extra),{cwd:kp,encoding:'utf8',env:env});
+    check(r.status===0,'replaced brief: new-run '+r.stderr); return r.stdout.trim();
+  }
+  function ev(r,name){ return logOf(r).filter(function(e){ return e.event===name; })[0]||{}; }
+  function holds(p,bytes){ try{ return fs.readFileSync(p).equals(bytes); }catch(e){ return false; } }
+  [{what:'the project\'s brief',file:'brief.md',rel:'combat-writing/brief.md',extra:[]},{what:'a brief saved by name',file:'cold-email.md',rel:'combat-writing/briefs/cold-email.md',extra:['--brief-name','cold-email']}].forEach(function(c){
+    var f=path.join(kp,c.rel);
+    var first=run('Brief A.\n',c.extra);
+    check(!fs.existsSync(path.join(first,KEPT))&&ev(first,'brief.kept').replaced_kept===null&&short(first,kp).stdout.indexOf(KEPT)<0,c.what+': a first brief replaces nothing, and no kept file is made or named');
+    // By hand, with bytes a rewrite as text would change: a byte-order mark, Windows line ends, a no-break space, a byte that is no UTF-8.
+    var old=Buffer.concat([Buffer.from([0xEF,0xBB,0xBF]),Buffer.from('Brief A.\r\nTyped by hand: zebra crossing 25\u00A0kg.\r\n','utf8'),Buffer.from([0xE9,0x0A])]);
+    fs.writeFileSync(f,old); var before=fs.readdirSync(path.dirname(f)).join();
+    var r=run('Brief B.\n',c.extra), order=read(seen).split('\n'), l=ev(r,'brief.kept');
+    check(holds(path.join(r,KEPT),old)&&read(f)==='Brief B.\n'&&read(path.join(r,'brief.md'))==='Brief B.\n',c.what+': the replaced bytes stand whole in the new run\'s folder; it holds '+fs.readdirSync(r).join(', '));
+    check(order.indexOf(KEPT)>=0&&order.indexOf(KEPT)<order.indexOf(c.file),c.what+': the kept copy is written before the brief is replaced; the writes were '+order.join(' '));
+    check(fs.readdirSync(path.dirname(f)).join()===before,c.what+': nothing is added beside the brief, where an ignore file may let it into git');
+    check(l.replaced===sha(old)&&l.replaced_kept===KEPT,c.what+': brief.kept names the kept file, got '+JSON.stringify(l));
+    var line='The brief this one replaced is kept whole in combat-writing/runs/'+path.basename(r)+'/'+KEPT+'.', s=short(r,kp).stdout;
+    check(s.split('\n').indexOf(line)>0&&short(r,kp).stdout.indexOf(KEPT)<0,c.what+': the first short form names the kept file on a line of its own, once; got '+s);
+    // Its text goes no further than the file: no packet, record, board, state or log line, and no later run reads it.
+    var k=node('packet.js',['--run',r,'--round','01-sparring','--seat','seat-1'],kp); node('render-record.js',['--run',r],kp); node('render-board.js',['--run',r],kp);
+    var carry=['rounds/01-sparring/seat-1.packet.md','record.md','board.html','log.jsonl'].filter(function(n){ return read(path.join(r,n)).indexOf('zebra')>=0; });
+    check(k.status===0&&!carry.length&&node('render-state.js',['--run',r],kp).stdout.indexOf('zebra')<0,c.what+': the replaced brief\'s text is carried nowhere; found in '+carry.join(', '));
+    check(node('briefs.js',['--names'],kp).stdout.indexOf('replaced')<0,c.what+': the kept copy is no saved brief');
+    // The same brief again, and an empty file, keep nothing.
+    check(!fs.existsSync(path.join(run('Brief B.\n',c.extra),KEPT)),c.what+': the same brief again keeps nothing');
+    fs.writeFileSync(f,''); var e=run('Brief B.\n',c.extra); check(!fs.existsSync(path.join(e,KEPT))&&ev(e,'brief.kept').replaced_kept===null&&read(f)==='Brief B.\n',c.what+': an empty brief is replaced and not kept');
+    // A copy that cannot be written: the brief is left as it was, the run has the brief it was given, and the line says so.
+    fs.writeFileSync(f,old); var no=run('Brief C.\n',c.extra,true), said=short(no,kp).stdout;
+    check(holds(f,old)&&read(path.join(no,'brief.md'))==='Brief C.\n'&&!fs.existsSync(path.join(no,KEPT))&&ev(no,'brief.kept').event===undefined&&ev(no,'brief.not_replaced').file===c.rel,c.what+': a copy that cannot be kept leaves the brief as it was; the log says '+JSON.stringify(ev(no,'brief.not_replaced')));
+    check(said.indexOf(c.rel+' was not replaced: the text it holds could not be kept first. The brief you gave is this run\'s alone.')>=0&&said.indexOf('is kept whole in')<0&&short(no,kp).stdout.indexOf('was not replaced')<0&&said.indexOf('saved from this paste')<0&&created(no).brief.name===null,c.what+': the first short form says the brief was not replaced, once; got '+said);
+  });
+  // The log's word is a file of the run: a name that is not the plugin's own is not printed.
+  fs.writeFileSync(path.join(cw,'brief.md'),'Typed by hand.\n'); var hand=run('Brief E.\n',[]), lf=path.join(hand,'log.jsonl');
+  fs.writeFileSync(lf,read(lf).replace(/"replaced_kept":"[^"]*"/,'"replaced_kept":"INJECTED text"')); check(short(hand,kp).stdout.indexOf('INJECTED')<0,'a kept file\'s name in the log that is not the plugin\'s own is not printed');
+  fs.rmSync(kp,{recursive:true,force:true});
 })();
 
 failures.forEach(function(f){console.log('FAIL '+f);});

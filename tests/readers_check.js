@@ -240,9 +240,14 @@ check(/The crew is the two fresh readers\. Next:/.test(help),'help: the not-inst
   check(skill.indexOf('the first model your agent tool lists')<0,s+': the old seat-1 default is gone');
 });
 // Seat-2's default (issue 194): the sentence in every skill that states it; the list's order gone from every surface.
-var BY_RANK=/the second most capable model (?:your|the host's) agent tool offers, ranked by (?:you from what you know|the host from what it knows) of the models and never by the order of the list/;
+var BY_RANK=/the second most capable model (?:your|the host's) agent tool offers, ranked by (?:you from what you know|the host from what it knows) of the models(?:,| and) never by the order of the list/;
 var NO_MODEL=/when that is (?:this|the|your) session's own model, no model is passed/;
 var BY_LIST=/second model (?:your|the|your host's|the host's)(?: own)? (?:agent tool|host) lists|the second model your agent tool lists|in the (?:tool's|host's)(?: own)? order|returns it to the host's list|starts on the host's list|on the list's model/;
+// The rank is the model's capability alone: the four skills that seat a run say its cost never decides (the 12-19
+// eval run, start-at-battle: a host kept seat-2 on the session's model because the other "costs more").
+['battle','sparring','strategy','combat-writing'].forEach(function(s){
+  check(/never by the order of the list and never by its cost/.test(read(path.join(plugin,'skills',s,'SKILL.md'))),s+': seat-2\'s rank must say a model\'s cost never decides it');
+});
 ['battle','sparring','strategy','combat-writing','help'].forEach(function(s){
   var skill=read(path.join(plugin,'skills',s,'SKILL.md'));
   check(BY_RANK.test(skill)&&NO_MODEL.test(skill),s+': seat-2\'s default should be the second most capable model the tool offers, ranked and never by the list\'s order, with no model passed when that is the session\'s own');
@@ -280,6 +285,65 @@ docs['plugin map']=read(path.join(root,'docs','plugin-map.md'));
 });
 // Issue 226: the two sentences left the wall (the checks above hold them in the skills); RULINGS.md carries them, and the wall's bullet names this check.
 check(/issue 194/.test(docs['CLAUDE.md'])&&BY_RANK.test(rulings)&&NO_MODEL.test(rulings)&&/seat-fallback\.js/.test(docs['CLAUDE.md'])&&new RegExp('^- The crew:[^\\n]* Held by: [^\\n]*tests/readers_check\\.js','m').test(docs['CLAUDE.md']),'CLAUDE.md: issue 194, the fallback script, and the crew bullet names this check; RULINGS.md (issue 226): the crew entry carries the two sentences');
+
+// A crew of one shares with nobody (the outside rating of b79292d). packet.js decided whether a round shares the other
+// seats' answers from the round's kind and its flags alone, never from whether the run holds another seat. With one
+// reader a plain battle packet told it to read the other seats' latest answers, asked for a To the crew section and
+// took the sharing cap, and a sound answer with no such section failed its check. THE RULE: a round shares only when
+// the run holds more than one seat. Generated: one reader and two, the round before a sparring or a battle round, and
+// the round a plain battle, a rerate, an sn:, an sfq: or a debate.
+//   - One reader, every such round: nothing shared and no two sections (packet.built), the cap of a read alone, no
+//     word of other seats in the task or the contract, no heading for their answers, and a sound answer with no To
+//     the crew passes its check.
+//   - Two readers, every such round: shared as before, the two sections in battle and not in debate.
+//   - As before, by name: two seats where the other gave no answer still share, that seat named missing; one fresh
+//     reader and an outside seat are two seats; the second pass of a crew of one is built as it was (the battle skill
+//     sends a crew of one no sn: and no sfq:, so nothing but the skill keeps it from there).
+(function(){
+  var p=fs.mkdtempSync(path.join(os.tmpdir(),'cw-readers-one-')), SM=['--session-model','Test Session Model'], n=0;
+  fs.writeFileSync(path.join(p,'draft.md'),'Dear Ann,\n\nPlease fund the school by Friday.\n'); fs.writeFileSync(path.join(p,'q.md'),'Tighten the ask.\n');
+  function built(run,round,pass){ return logOf(run).filter(function(e){ return e.event==='packet.built'&&e.round===round&&e.seat==='seat-1'&&(pass?e.pass==='crew':!e.pass); }).pop()||{}; }
+  function start(readers,firstKind,answers){
+    var run=node('new-run.js',['--draft','draft.md','--no-brief','--name','one-'+(++n)].concat(readers===1?['--readers','1']:['--model-2','Test Model B'],SM),p).stdout.trim();
+    var ids=readers===1?['seat-1']:['seat-1','seat-2'];
+    ids.forEach(function(s,i){ node('packet.js',['--run',run,'--round','01-'+firstKind,'--seat',s].concat(SM),p);
+      if(answers&&answers[i]===false)return;
+      var a=path.join(run,'rounds','01-'+firstKind,s+'.answer.md'); fs.writeFileSync(a,'The ask is clear but the deadline has no reason beside it.\n'); node('check-answer.js',[a,'--run',run],p); });
+    return run;
+  }
+  var FORMS=[['a plain battle','02-battle',[]],['a rerate','02-battle',['--rerate']],['sn:','02-battle',['--sn','q.md']],['sfq:','02-battle',['--sfq','q.md']],['a debate','02-debate',[]]];
+  [1,2].forEach(function(readers){ ['sparring','battle'].forEach(function(firstKind){ FORMS.forEach(function(f){
+    var label=(readers===1?'one reader':'two readers')+', '+f[0]+' after a '+firstKind+' round', run=start(readers,firstKind);
+    var k=node('packet.js',['--run',run,'--round',f[1],'--seat','seat-1'].concat(f[2],SM),p), b=built(run,f[1]);
+    check(k.status===0,label+': the packet should be built, exit '+k.status+' '+k.stderr);
+    if(k.status!==0)return;
+    var text=read(k.stdout.trim().split('\n').pop()), ask=text.slice(text.indexOf('## Your task'),text.indexOf('## The draft')), battle=/-battle$/.test(f[1]);
+    if(readers===1){
+      check(b.shares===false&&b.sections===false&&b.word_cap===lib.DEFAULT_WORD_CAP,label+': nothing is shared, no two sections, the cap of a read alone; got shares '+b.shares+', sections '+b.sections+', cap '+b.word_cap);
+      check(!/other seats|To the crew/.test(ask)&&text.indexOf('## The other seats\' answers')<0,label+': the task and the contract must not speak of other seats, and no heading for their answers');
+      var a=path.join(run,'rounds',f[1],'seat-1.answer.md'); fs.writeFileSync(a,(b.contract==='rating'?'RATING: 8/10\n':'')+'The structure holds: a greeting, one ask, one date. Add the reason for Friday.\n');
+      var c=node('check-answer.js',[a,'--run',run],p);
+      check(c.status===0,label+': a sound answer with no To the crew must pass its check, exit '+c.status+' '+c.stdout.split('\n')[0]);
+    }else{
+      check(b.shares===true&&b.sections===battle&&b.word_cap===lib.DEFAULT_SYNTHESIS_WORD_CAP&&(b.carried||[]).length===1&&text.indexOf('## The other seats\' answers')>=0,label+': shared as before, the two sections in battle alone; got shares '+b.shares+', sections '+b.sections+', cap '+b.word_cap+', carried '+(b.carried||[]).length);
+    }
+  }); }); });
+  // As before, by name.
+  var miss=start(2,'sparring',[true,false]); node('packet.js',['--run',miss,'--round','02-battle','--seat','seat-1'].concat(SM),p);
+  var bm=built(miss,'02-battle');
+  check(bm.shares===true&&bm.sections===true&&(bm.missing||[]).join()==='seat-2','two seats, the other gave no answer: the round shares as before and names seat-2 missing; got shares '+bm.shares+', sections '+bm.sections+', missing '+JSON.stringify(bm.missing));
+  var out=start(1,'sparring'), sj=path.join(out,'seats.json'), j=JSON.parse(read(sj));
+  j.seats.push({id:'seat-2',model:'outside-model-1',company:'Example Labs',provider:'example',source:'the provider\'s API'}); fs.writeFileSync(sj,JSON.stringify(j,null,2)+'\n');
+  node('packet.js',['--run',out,'--round','02-battle','--seat','seat-1'].concat(SM),p);
+  check(built(out,'02-battle').shares===true&&built(out,'02-battle').sections===true,'one fresh reader and an outside seat are two seats: the round shares; got '+JSON.stringify({shares:built(out,'02-battle').shares,sections:built(out,'02-battle').sections}));
+  var two=node('new-run.js',['--draft','draft.md','--no-brief','--stage','battle','--name','one-pass','--readers','1'].concat(SM),p).stdout.trim();
+  node('packet.js',['--run',two,'--round','01-battle','--seat','seat-1','--sn','q.md'].concat(SM),p);
+  fs.writeFileSync(path.join(two,'rounds','01-battle','seat-1.answer.md'),'The ask is clear but the deadline has no reason beside it.\n'); node('check-answer.js',[path.join(two,'rounds','01-battle','seat-1.answer.md'),'--run',two],p);
+  var kc=node('packet.js',['--run',two,'--round','01-battle','--seat','seat-1','--crew'].concat(SM),p);
+  check(kc.status===0&&built(two,'01-battle',true).shares===true,'a crew of one, the second pass of a first sn: round: built as it was; exit '+kc.status+', shares '+built(two,'01-battle',true).shares);
+  fs.rmSync(p,{recursive:true,force:true});
+})();
+
 
 if(failures.length){ failures.forEach(function(f){console.log('FAIL '+f);}); console.log('readers_check: '+failures.length+' failure(s), '+checks+' checks'); process.exit(1); }
 console.log('readers_check: all passed ('+checks+' checks)');

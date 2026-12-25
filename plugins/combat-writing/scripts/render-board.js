@@ -16,10 +16,7 @@
 // and shape, the accent; the seat's own number as the corner index; the company as the suit; the
 // seat's opening line large; the citation to the model by name and company with the round;
 // the seat's own note when that seat was asked something different; its rating or its state
-// (critique, failed read, missing); a read-aloud control on every read card (issue 82: the
-// browser's own speech synthesis with pause and stop, the answer spoken as plain text, one seat
-// at a time, none on a missing or failed read); the full read open on the card, scrolling inside
-// it); the bar at the bottom (every seat's latest number in its company colour, the next
+// (critique, failed read, missing); the full read open on the card, scrolling inside it); the bar at the bottom (every seat's latest number in its company colour, the next
 // commands). The scoreboard (one row per seat, one column per round, every rating on its own,
 // a changed number shown beside the earlier one ("was N") or "held", nothing judged, missing (with the reason the crew
 // add-on logged, on the seat's card and under the round's line), stopped (a reply the provider ended at
@@ -38,10 +35,10 @@
 // Champion: when the run holds a champion.shipped line, a Shipped strip sits
 // in the strip under the title line (the Shipped line, the address as text with its scheme cut, never a
 // link, and the counts of results and insights); the draft heading says whether the newest
-// draft is the canon or a revision after it; the draft panel gets three client-side controls on
-// the canon, like a canon piece in the Combat Writing app: read aloud (the browser's own speech
-// synthesis, with pause and stop), copy (the clipboard, the canon text exactly) and download (a
-// .txt named for the run), and nothing is fetched for any of them; a "Champion" heading under
+// draft is the canon or a revision after it; the draft panel gets two client-side controls on
+// the canon: copy (the clipboard, the canon text exactly) and download (a .txt named for the
+// run), and nothing is fetched for either; the board speaks nothing (the computer's own read-aloud
+// reads the page, the listing README says how); a "Champion" heading under
 // the Run details tab carries the record's Shipped, Result and Insight lines. With no canon the
 // controls are not on the page. Run details also carries a Log line when a line of log.jsonl
 // could not be read (lib.logDamageLine), as the record does.
@@ -53,6 +50,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 if(!args.run||args.run===true)lib.die('--run is required');
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 var seats=lib.readSeats(runDir).seats;
 var log=lib.readLog(runDir);
 var rounds=lib.listRounds(runDir);
@@ -72,52 +70,13 @@ function paras(text){
   return String(text).replace(/\r\n/g,'\n').replace(/^﻿/,'').trim().split(/\n\s*\n/).map(function(p){return '<p>'+esc(p).replace(/\n/g,'<br>')+'</p>';}).join('');
 }
 // The fence lines (issue 108) stay in the
-// file for the checker and leave the page: the fold's full read and the spoken text drop them, and the
-// spoken text drops the bare Answer label too, so a reading opens on the seat's words.
+// file for the checker and leave the page: the fold's full read drops them.
 // The read on the card drops its own RATING line (the number is the corner index, Part 106); the file keeps it.
 // The rewrite block (the fences and the lines between them) leaves the read on the card when the card shows it above (Part 118): one copy.
 // The fences and the rewrite are read as the checker reads them (lib.cardRead): a pair of fence lines in a code example
 // or a quotation is the seat's text and stays.
-function cardText(t,dropRewrite){ return lib.cardRead(t,dropRewrite); }
-// The spoken text is lib.spokenPlain (Part 81): the board and speak.js read one rule.
-// THE MAC SPEAKS THE FILES (Part 81, issue 121): speak.js writes rounds/<round>/voices.json and one
-// audio file per answered seat; a frame whose seat has a file carries it, and the page plays the
-// file instead of asking the browser to speak. No file, the browser path as before.
-var voicesCache={};
-function voicesOf(round){
-  if(voicesCache[round]!==undefined)return voicesCache[round];
-  var p=path.join(runDir,'rounds',round,'voices.json'), v=null;
-  if(fs.existsSync(p)){ try{ v=JSON.parse(fs.readFileSync(p,'utf8')); }catch(e){ v=null; } }
-  voicesCache[round]=v; return v;
-}
-// A file of the round's own folder by its plain name: no folder in it, so the address the page is
-// handed for an audio element is always rounds/<round>/<name> and never a path or an address from elsewhere.
-function plainName(f){ return typeof f==='string'&&f!==''&&f===path.basename(f)&&f.indexOf('\\')<0&&f!=='.'&&f!=='..'; }
-// Part 82: every rendered voice for the seat rides with the frame (voice name to file and seconds),
-// the seat's own voice first; a render listed but missing on disk is left out.
-function voiceFile(round,seatId){
-  var v=voicesOf(round); if(!v||!v.files||!v.files[seatId])return null;
-  // A recording of an answer written over since plays nothing: the hashes voices.json kept for the files it spoke
-  // must be the files as they stand. A record from before the hashes plays as it did.
-  var said=v.spoken&&v.spoken[seatId];
-  if(said&&typeof said.answer_sha256==='string'){
-    var ap=path.join(runDir,'rounds',round,seatId+'.answer.md'), cp=path.join(runDir,'rounds',round,seatId+'.crew.answer.md');
-    if(!fs.existsSync(ap)||lib.sha256(fs.readFileSync(ap))!==said.answer_sha256)return null;
-    if((said.crew_sha256||null)!==(fs.existsSync(cp)?lib.sha256(fs.readFileSync(cp)):null))return null;
-  }
-  var f=v.files[seatId]; if(!plainName(f)||!fs.existsSync(path.join(runDir,'rounds',round,f)))return null;
-  var voice=(v.assigned&&v.assigned[seatId])||'';
-  var renders={};
-  var own=(v.renders&&v.renders[seatId]&&v.renders[seatId][voice])||null;
-  renders[voice]={src:'rounds/'+round+'/'+f,seconds:own&&typeof own.seconds==='number'?own.seconds:(v.seconds&&typeof v.seconds[seatId]==='number'?v.seconds[seatId]:null)};
-  var rs=(v.renders&&v.renders[seatId])||{};
-  Object.keys(rs).forEach(function(name){
-    if(name===voice||!rs[name]||!plainName(rs[name].file))return;
-    if(!fs.existsSync(path.join(runDir,'rounds',round,rs[name].file)))return;
-    renders[name]={src:'rounds/'+round+'/'+rs[name].file,seconds:typeof rs[name].seconds==='number'?rs[name].seconds:null};
-  });
-  return {src:'rounds/'+round+'/'+f,voice:voice,renders:renders};
-}
+// A second pass (the crew contract) is read the same way wherever the page prints one.
+function cardText(t,dropRewrite,contract){ return lib.cardRead(t,dropRewrite,contract); }
 // One seat in one round, and one seat in a final round: the state's own cells (lib.roundCell, lib.finalCell),
 // the one place a cell's word and marks are decided; the board adds the reason a missing seat is missing.
 function cell(seat,round){
@@ -146,6 +105,39 @@ function finalDraftLine(round){
 
 var grid={}; seats.forEach(function(s){grid[s.id]={};tableRounds.forEach(function(r){grid[s.id][r]=cell(s,r);});});
 
+// The final round the cards show: the run's last round, when it is one. Its reads then stand on the cards, the round
+// before it goes where the older rounds stand (the scoreboard, its read under a fold there), and the next round takes
+// the cards back.
+var finalNow=rounds.length&&lib.isFinalRound(rounds[rounds.length-1])?rounds[rounds.length-1]:null;
+// A seat's reads of that round, the asked ones alone: null for a seat it was not put to, whose card keeps its latest turn.
+function finalReads(seat){
+  if(!finalNow)return null;
+  var asked=finalCell(seat,finalNow).filter(function(x){ return !x.notAsked; });
+  return asked.length?asked:null;
+}
+function readName(c){ var n=lib.FINAL_NAMES[c]; return n.charAt(0).toUpperCase()+n.slice(1); }
+function readMarks(x){ return (x.truncated?' · truncated at '+x.truncated.at+' words':'')+(x.stopped?' · '+lib.stoppedMark(x.stopped):''); }
+// The card of a seat in the final round: its numbers as the badge, its own first sentence as the quote (of the red-flag
+// read when it found one, else of the S/N read; a read that failed or is missing is never the quote while the other
+// stands), and both reads in full under their names. The line under the quote names the model of the read quoted; the
+// other read's heading names its own model when that is another (a fallback took over one of the two reads).
+function finalCard(s,reads){
+  var f=finalCell(s,finalNow), sound=reads.filter(function(x){ return x.ok; }), there=reads.filter(function(x){ return !x.missing; });
+  var flags=sound.filter(function(x){ return x.c==='redflag'&&x.value>0; })[0], lead=flags||sound[0]||there[0]||null;
+  var order=lead?[lead].concat(there.filter(function(x){ return x!==lead; })):[];
+  var words=there.reduce(function(n,x){ return n+x.words; },0);
+  function by(x){ return lib.seatAt(runDir,finalNow,s,s.id+'.'+x.c+'.answer.md',log); }
+  function other(x){ return x!==lead&&by(x).model!==by(lead).model?' · '+lib.seatLabel(by(x)):''; }
+  return {kind:sound.length?'critique':there.length?'failed':'missing',
+    badge:'<span class="badge '+(sound.length?'critique':there.length?'failed':'missing')+'">'+esc(finalText(f))+'</span>',
+    quote:!lead?'No answer this round. Nothing stands in for it.':lead.ok?lib.verdictFrame(lead.answer,lead.c):'Failed read: '+lead.reasons[0]+'.',
+    file:lead?s.id+'.'+lead.c+'.answer.md':null,
+    why:reads.filter(function(x){ return x.missing&&x.why; }).map(function(x){ return '<p class="final why">'+esc(readName(x.c)+': missing. '+x.why)+'</p>'; }).join(''),
+    fold:!order.length?'':'<div class="full"><div class="read'+(sound.length?'':' failed')+'">'+order.map(function(x){
+      return '<p><strong>'+esc(readName(x.c)+other(x)+(x.ok?'':', a failed read: '+x.reasons[0])+readMarks(x))+'</strong></p>'+(x===lead?'':startNote(finalNow,s,s.id+'.'+x.c+'.answer.md','mismatch'))+read(x.ok?lib.shownAnswer(x.answer,x.c):x.answer);
+    }).join('')+'</div><button type="button" class="fold" aria-expanded="false">+ The full final read'+(order.length>1?'s':'')+' ('+words+' words)</button></div>'};
+}
+
 // Each seat's latest turn: the newest non-final round it was asked in, whatever came of it.
 function latestTurn(seat){
   for(var i=tableRounds.length-1;i>=0;i--){ var c=grid[seat.id][tableRounds[i]]; if(c.kind!=='not-asked')return {round:tableRounds[i],cell:c}; }
@@ -153,8 +145,7 @@ function latestTurn(seat){
 }
 // Each seat's latest rating: its newest sound rated answer, the scoreboard's Latest column.
 function latestRating(seat){
-  var latest=null; tableRounds.forEach(function(r){var c=grid[seat.id][r];if(c.rating!==null&&c.rating!==undefined)latest={round:r,rating:c.rating};});
-  return latest;
+  return lib.latestRating(runDir,seat,tableRounds,grid[seat.id],log);
 }
 
 var noRoundsLine=newestDraft?'No rounds yet. The draft'+(hasBrief?' and the brief are':' is')+' stored; no seat has read it. Next: '+lib.CMD.sparring+' for the first reads (add rate for ratings), or '+lib.CMD.battle+' to start with the discussion.'
@@ -165,11 +156,10 @@ var noRoundsLine=newestDraft?'No rounds yet. The draft'+(hasBrief?' and the brie
 // draft at full width beside a column with the brief and the reader; the scoreboard and the
 // run details under the tabs in the same box); the hand (one card per seat, side by side, in
 // its company's identity: the rating as the corner index, the company as the suit, the opening line
-// large, the byline, the full read on the card scrolling inside it, the read-aloud controls);
+// large, the byline, the full read on the card scrolling inside it);
 // the bar (every seat's latest number in its company colour, the next commands). Under
 // 1100 px the rows stack and the page scrolls. The tokens and the identity table below are the
 // data a theme changes; the markup never hard-wires a colour or a face.
-var companies=seats.map(function(s){return s.company;}).filter(function(v,i,a){return a.indexOf(v)===i;});
 // A company's identity: a class on the card and on its score in the bar, from the table in the
 // CSS below; a company not in the table takes the default identity (`co-other`).
 var IDENTITIES={anthropic:'anthropic',alibaba:'alibaba',openai:'openai'};
@@ -196,12 +186,9 @@ html.push('<!doctype html>');
 // The page's own policy: what it uses and no network. Its script and its style are in the page,
 // its fonts are data in the page, and it holds no image; every other kind of fetch is closed
 // (connect: fetch, XMLHttpRequest, WebSocket, a beacon; object, frame, worker, manifest; a form's
-// target and a base address). Media is left unnamed, so the audio files beside the page play in
-// every browser: what 'self' means for a page opened from a file differs by browser and was not
-// measured, and the one address the page gives an audio element is a path this script wrote,
-// under the run's own rounds folder (voiceFile, above). No default-src, so a directive a browser
-// does not know closes nothing the page uses.
-var CSP="script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; manifest-src 'none'; form-action 'none'; base-uri 'none'";
+// target and a base address, media too: the page plays no sound). No default-src, so a
+// directive a browser does not know closes nothing the page uses.
+var CSP="script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; manifest-src 'none'; media-src 'none'; form-action 'none'; base-uri 'none'";
 html.push('<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+esc(CSP)+'"><meta name="viewport" content="width=device-width, initial-scale=1">');
 html.push('<title>Combat Writing board — '+esc(path.basename(runDir))+'</title>');
 html.push('<style>');
@@ -223,11 +210,11 @@ html.push('.top{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;
 html.push('.paper{font-family:"Board Serif",Georgia,serif;font-size:17.5px;line-height:1.5;overflow-wrap:anywhere}.paper p{margin:0 0 .8em}.paper p:last-child{margin:0}.canon-controls{margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:13px/1.5 '+UI+';color:var(--ink-2)}.canon-controls button:disabled{opacity:.5;cursor:default}');
 html.push('.side{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:8px;font:12.5px/1.45 '+UI+';border-left:1px solid var(--rule);padding-left:18px;color:var(--ink-2)}.side p{margin:0;overflow-wrap:anywhere}.side b{color:var(--ink)}.side .round{font-size:13px}');
 // The hand: one card per seat in its company identity.
-html.push('.hand{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;min-height:0;overflow:auto}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.frame>.full{min-height:0;flex:1 1 auto}.frame>.suit,.frame>.badge,.frame>blockquote,.frame>figcaption,.frame>.final,.frame>.rewrite,.frame>.read-controls{flex:0 0 auto}');
+html.push('.hand{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;min-height:0;overflow:auto}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.frame>.full{min-height:0;flex:1 1 auto}.frame>.suit,.frame>.badge,.frame>blockquote,.frame>figcaption,.frame>.final,.frame>.rewrite{flex:0 0 auto}');
 html.push('.frame{position:relative;margin:0;background:var(--paper);padding:46px 24px 20px;display:flex;flex-direction:column;gap:9px;color:var(--ink);min-height:0;overflow:hidden;border:2px solid var(--c-other);border-radius:10px}.frame .ix{position:absolute;font:800 40px/1 '+UI+';letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--c-other)}.frame .ix small{display:block;font:700 10px/1.2 '+UI+';letter-spacing:.12em;text-transform:uppercase}.frame .ix.tl{top:14px;left:18px}.frame .ix.br{right:18px;bottom:12px;transform:rotate(180deg)}.frame .suit{font:800 11px/1 '+UI+';letter-spacing:.22em;text-transform:uppercase;text-align:center;color:var(--c-other)}');
 html.push('.badge{font:600 11px/1.4 '+UI+';letter-spacing:.1em;text-transform:uppercase;text-align:center;color:var(--ink-2)}.badge.failed,.badge.missing{color:var(--bad)}.badge .mark{font-weight:400;letter-spacing:0;text-transform:none;margin-left:6px}');
 html.push('.frame blockquote{margin:0;padding:0;font:700 20px/1.3 '+UI+';text-align:center;overflow-wrap:anywhere;white-space:pre-wrap}.frame figcaption{font:500 12px/1.5 '+UI+';color:var(--ink-2);text-align:center}.frame figcaption .seat{color:var(--ink-3)}.frame figcaption .note-line{display:block;margin-top:4px}.frame .final{font:12px/1.4 '+UI+';color:var(--ink-2);text-align:center;margin:0}.frame .final.why{overflow-wrap:anywhere}');
-html.push('.frame .rewrite{font-size:14px;line-height:1.5;max-height:30%;overflow:auto;border-top:1px solid var(--rule-2);padding-top:8px}.read-controls{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font:12px/1.4 '+UI+';color:var(--ink-2)}.read-controls button,.canon-controls button{font:600 12px/1 '+UI+';color:var(--ink);background:var(--btn);border:1px solid var(--btn-rule);border-radius:999px;padding:9px 12px;cursor:pointer;min-height:36px}.read-controls button:disabled{opacity:.5;cursor:default}.read-controls select.seat-voice{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:6px;padding:2px 6px;max-width:18em}');
+html.push('.frame .rewrite{font-size:14px;line-height:1.5;max-height:30%;overflow:auto;border-top:1px solid var(--rule-2);padding-top:8px}.canon-controls button{font:600 12px/1 '+UI+';color:var(--ink);background:var(--btn);border:1px solid var(--btn-rule);border-radius:999px;padding:9px 12px;cursor:pointer;min-height:36px}');
 html.push('.full{display:flex;flex-direction:column;min-height:0;margin:0}.fold{font:600 12px/1.5 '+UI+';color:var(--ink-2);background:none;border:0;border-top:1px solid var(--rule-2);border-radius:0;padding:8px 44px 0;text-align:center;margin:8px 0 0;width:100%;cursor:pointer;min-height:0}.frame.open{position:absolute;top:0;left:0;right:0;bottom:0;height:auto;min-height:0;overflow:auto;z-index:2}.frame.open>.full{flex:0 0 auto}.frame.open .read{overflow:visible;max-width:76ch;margin:0 auto;width:100%}.frame.open>.rewrite{max-height:none}.read{text-align:left;font-size:14.5px;line-height:1.55;color:var(--read-ink);margin:0;overflow:auto;min-height:0;flex:1 1 auto;overflow-wrap:anywhere}.read p{margin:0 0 .7em}.read ul,.read ol{margin:0 0 .7em 1.3em;padding:0}.read li{margin:0 0 .3em}.read code{white-space:pre-wrap;font-size:13px;background:var(--surface-2);padding:0 4px;border-radius:3px}.read.failed{color:var(--ink-2)}details.fold{margin-top:8px}details.fold>summary{cursor:pointer;font:13px/1.5 '+UI+';color:var(--ink-2)}');
 // The identity table, one entry per company: the face of the verdict and the read, the frame's
 // rule and shape, the accent on the index, the suit and the score.
@@ -236,7 +223,7 @@ html.push('figure.co-alibaba{border:2px solid var(--c-alibaba);border-radius:22p
 html.push('figure.co-openai{border:4px solid var(--c-openai);border-radius:6px}figure.co-openai .ix,figure.co-openai .suit{color:var(--c-openai)}figure.co-openai blockquote{font:700 18px/1.4 "JetBrains Mono",ui-monospace,monospace;font-size:clamp(13px,1.3vw,18px)}figure.co-openai .read{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;line-height:1.55}');
 html.push('.score.co-anthropic{color:var(--c-anthropic)}.score.co-alibaba{color:var(--c-alibaba)}.score.co-openai{color:var(--c-openai)}.score.co-other{color:var(--c-other)}');
 // The bar, the tables.
-html.push('.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:10px;font:12px/1.5 '+UI+';color:var(--ink-2)}.scores{display:flex;gap:12px;flex-wrap:wrap;font:700 13px/1.4 '+UI+'}.bar .kicker+.kicker,.bar .scores+.kicker{margin-left:14px}.cmd{font:500 12.5px/1 "JetBrains Mono",ui-monospace,monospace;color:var(--ink);background:var(--cmd);border:1px solid var(--cmd-rule);padding:9px 11px;border-radius:4px}');
+html.push('.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:10px;font:12px/1.5 '+UI+';color:var(--ink-2)}.scores{display:flex;gap:12px;flex-wrap:wrap;font:700 13px/1.4 '+UI+'}.bar .kicker+.kicker,.bar .scores+.kicker{margin-left:14px}.cmd{font:500 12.5px/1 "JetBrains Mono",ui-monospace,monospace;color:var(--ink);padding:9px 9px 9px 0}');
 html.push('table{border-collapse:collapse;width:100%;font:13px/1.45 '+UI+';margin-top:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:top;overflow-wrap:anywhere}th{color:var(--ink-2);font-weight:600}td.num{font-variant-numeric:tabular-nums;white-space:nowrap}.mark{color:var(--ink-2);font-size:12px}.missing,.failed{color:var(--ink-3);font-style:italic}.critique{color:var(--ink-2)}code{font-size:13px}.rounds{list-style:none;padding:0;margin:14px 0 0;font:13px/1.5 '+UI+';color:var(--ink-2)}.rounds li{padding:4px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}.rounds b{color:var(--ink)}.rounds li.why{padding-left:14px}a{color:inherit}');
 html.push('</style></head><body>');
 
@@ -253,7 +240,7 @@ function answeredIn(round){
   return {put:put,done:fin?sn:has(''),redflag:rf,all:!asked||put.length===seats.length};
 }
 function seatsWord(n){ return n===1?'seat':'seats'; }
-function seatNote(round,seatId){ var q=path.join(runDir,'rounds',round,seatId+'.question.md'); return fs.existsSync(q)?lib.readText(q).trim():null; }
+function seatNote(round,seatId){ return lib.askedOf(runDir,round,seatId,log).question; }
 // A long text condensed for the strip and the side column (Part 117, issue 180): verbatim when it fits
 // the cap, else cut at the last sentence end before the cap (or the last space) with an ellipsis.
 function condense(text,cap){
@@ -277,6 +264,8 @@ function roundLine(round,condensed){
   // The two final reads are one count only when the same seats gave both: two equal totals from different seats
   // are counted apart, each with its seats named, since the numbers alone would read as one group.
   var ids=function(l){ return l.map(function(s){return s.id;}).join(', '); };
+  // A round that asked one read alone counts that read alone: nobody was asked the other.
+  if(task.reads&&task.reads.length===1){ if(task.reads[0]==='redflag')a.done=a.redflag; a.redflag=null; }
   var apart=a.redflag&&ids(a.redflag)!==ids(a.done), who=apart&&a.redflag.length===a.done.length;
   if(apart)parts.push('S/N from '+a.done.length+' of '+a.put.length+' '+seatsWord(a.put.length)+(who?' ('+esc(ids(a.done))+')':'')+', red flags from '+a.redflag.length+' of '+a.put.length+' '+seatsWord(a.put.length)+(who?' ('+esc(ids(a.redflag))+')':''));
   else parts.push(a.done.length+' of '+a.put.length+' '+seatsWord(a.put.length)+' answered');
@@ -310,11 +299,13 @@ var canonCurrent=!!canonFile&&!!newestDraft&&lib.sha256(fs.readFileSync(path.joi
 
 // 1. The strip (Part 118, issue 183): the motto and the run with the tabs and the theme button on one line; under
 // it the brief and the reader, condensed, with the pointer to Run details; the shipped strip when the run holds one.
-html.push('<main class="board'+(tableRounds.length?'':' norounds')+'">');
+html.push('<main class="board'+(rounds.length?'':' norounds')+'">');
 html.push('<header class="strip"><div class="row"><div class="left"><p class="motto kicker">Reading is Peace. Writing is War.</p><h1>Combat Writing board — '+esc(path.basename(runDir))+'</h1></div><div class="right"><div class="tabs" role="tablist" aria-label="The board"><button type="button" role="tab" class="tab" id="tab-draft" aria-selected="true" aria-controls="panel-draft">Draft</button><button type="button" role="tab" class="tab" id="tab-scoreboard" aria-selected="false" aria-controls="panel-scoreboard">Scoreboard</button><button type="button" role="tab" class="tab" id="tab-details" aria-selected="false" aria-controls="panel-details">Run details</button></div><button type="button" id="theme" aria-label="Switch light and dark">Light / dark</button></div></div>');
 if(lastShip)html.push('<p class="round shipped"><b>Shipped</b> · '+esc(lib.shippedLine(lastShip).replace(/^Shipped /,''))+(lastShip.url?' · '+esc(lib.stripScheme(lastShip.url)):'')+' · '+nResults+' result'+(nResults===1?'':'s')+' · '+nInsights+' insight'+(nInsights===1?'':'s')+'</p>');
 // A fresh reader on a model other than the session's own, in the strip, seen with nothing opened (issue 189).
-var modelsLine=lib.modelsLine(seats,log);
+var modelsLine=lib.modelsLine(seats,log,runDir);
+// The measured model beside a label (lib.startNote), or nothing.
+function startNote(round,seat,file,cls){ var n=lib.startNote(runDir,round,seat,file,log); return n?'<p class="'+cls+'">'+esc(n)+'</p>':''; }
 if(modelsLine)html.push('<p class="round models"><b>Models</b> · '+esc(modelsLine)+'</p>');
 html.push('<div class="context">'+(hasBrief?'<p><b>Brief.</b> '+esc(condense(lib.readText(path.join(runDir,'brief.md')),BRIEF_CAP))+'</p>':'')+(readerText!==null?'<p><b>Reader.</b> '+esc(condense(readerText,READER_CAP))+'</p>':'')+(!hasBrief&&readerText===null?'<p>No brief and no reader on this run.</p>':'')+'<p class="under">Measured facts, the full brief and the record are under Run details.</p></div>');
 html.push('</header>');
@@ -326,10 +317,10 @@ if(newestDraft){
   var canonClause=!canonFile?'':canonCurrent?' · shipped as '+esc(canonFile)+(canonFroze?', which froze '+esc(canonFroze):''):' · '+esc(canonFile)+' froze '+esc(canonFroze||'an earlier draft')+'; this revision is not shipped';
   html.push('<h2>The draft'+(newestDraft!=='draft.md'?' · '+esc(newestDraft)+', a revision':'')+canonClause+'</h2>');
   if(!rounds.length)html.push('<p class="meta">'+esc(noRoundsLine)+'</p>');
-  // The canon controls, only when the run holds a canon: read aloud, copy,
-  // download, all on the canon text exactly, all in the browser, nothing fetched.
+  // The canon controls, only when the run holds a canon: copy and download, both on the canon
+  // text exactly, both in the browser, nothing fetched.
   if(canonFile){
-    html.push('<div class="canon-controls" aria-label="The canon, '+esc(canonFile)+'"><span class="meta">Canon: '+esc(canonFile)+(canonFroze?' froze '+esc(canonFroze):'')+'</span> <button type="button" id="canon-speak" aria-label="Read the canon aloud">🔊 Read aloud</button> <button type="button" id="canon-pause" aria-label="Pause or resume the reading" disabled>Pause</button> <button type="button" id="canon-stop" aria-label="Stop the reading" disabled>Stop</button> <button type="button" id="canon-copy" aria-label="Copy the canon text">Copy</button> <button type="button" id="canon-download" aria-label="Download the canon as a text file">Download .txt</button> <span class="meta" id="canon-status" aria-live="polite"></span></div>');
+    html.push('<div class="canon-controls" aria-label="The canon, '+esc(canonFile)+'"><span class="meta">Canon: '+esc(canonFile)+(canonFroze?' froze '+esc(canonFroze):'')+'</span> <button type="button" id="canon-copy" aria-label="Copy the canon text">Copy</button> <button type="button" id="canon-download" aria-label="Download the canon as a text file">Download .txt</button> <span class="meta" id="canon-status" aria-live="polite"></span></div>');
     html.push('<div id="canon-text" hidden>'+esc(canonText)+'</div>');
   }
   var draftText=lib.readText(path.join(runDir,newestDraft)), draftWords=lib.wordCount(draftText);
@@ -367,7 +358,7 @@ if(rounds.length){
       else html.push('<td class="num '+c.kind+'">'+c.text+(c.mark?'<br><span class="mark"'+(c.title?' title="'+esc(c.title)+'"':'')+'>'+esc(c.mark)+'</span>':'')+'</td>');
     });
     var lr=latestRating(s);
-    html.push('<td class="num">'+(lr?lr.rating+'/10':'—')+'</td></tr>');
+    html.push('<td class="num">'+lib.latestRatingText(lr)+'</td></tr>');
   });
   html.push('</tbody></table>');
   // Under each round's line, why a seat is missing there, when the crew add-on logged a reason: readable with nothing hovered.
@@ -385,13 +376,23 @@ if(rounds.length){
     });
     html.push('</tbody></table>');
     finalRounds.forEach(function(r){
+      if(r===finalNow)return; // on the cards
       seats.forEach(function(s){
         var f=finalCell(s,r);
         f.forEach(function(x){
           if(x.missing)return;
-          html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,r,s,s.id+'.'+x.c+'.answer.md',log)))+' · '+esc(r)+' · '+(x.c==='sn'?'S/N read':'red-flag read')+' ('+x.words+' words)</summary><div class="read">'+read(x.answer)+'</div></details>');
+          html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,r,s,s.id+'.'+x.c+'.answer.md',log)))+' · '+esc(r)+' · '+(x.c==='sn'?'S/N read':'red-flag read')+' ('+x.words+' words)</summary><div class="read">'+startNote(r,s,s.id+'.'+x.c+'.answer.md','mismatch')+read(x.ok?lib.shownAnswer(x.answer,x.c):x.answer)+'</div></details>');
         });
       });
+    });
+  }
+  // The round the final reads took the cards from: each seat's latest read of it, in full, under a fold.
+  var before=seats.filter(finalReads).map(function(s){ var t=latestTurn(s); return t&&t.cell.answer?{s:s,t:t}:null; }).filter(Boolean);
+  if(before.length){
+    html.push('<h2>Before the final reads</h2>');
+    before.forEach(function(b){
+      var c=b.t.cell, crew=lib.crewPassOf(runDir,b.t.round,b.s.id,log);
+      html.push('<details class="fold"><summary>'+esc(lib.seatLabel(lib.seatAt(runDir,b.t.round,b.s,null,log)))+' · '+esc(b.t.round)+' · '+esc(c.text)+(c.mark?' · '+esc(c.mark):'')+' ('+c.words+' words)</summary><div class="read">'+startNote(b.t.round,b.s,b.s.id+'.answer.md','mismatch')+read(cardText(c.answer,false,c.contract))+(crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,b.t.round,b.s,log))+'</strong></p>'+startNote(b.t.round,b.s,b.s.id+'.crew.answer.md','mismatch')+read(cardText(crew.text,false,'crew')):'')+'</div></details>');
     });
   }
 }else{
@@ -403,7 +404,7 @@ html.push('</section>');
 html.push('<section class="panel" id="panel-details" role="tabpanel" aria-labelledby="tab-details" hidden>');
 if(champ.length){
   html.push('<h2>Champion: shipped, results, insights</h2>');
-  html.push('<p class="note">What was shipped, what came back, and what the run taught. The live and match marks are measured by code against the page text the host saved, never by a seat.</p>');
+  html.push('<p class="note">What was shipped, what came back, and what the run taught. The match marks are measured by code against the page you pasted, never by a seat.</p>');
   if(!shipped.length)html.push('<p class="meta"><strong>Shipped:</strong> not recorded.</p>');
   champ.forEach(function(e){
     if(e.event==='champion.shipped')html.push('<p class="meta"><strong>Shipped:</strong> '+esc(lib.shippedLine(e).replace(/^Shipped /,''))+(e.url?' · '+esc(lib.stripScheme(e.url)):'')+'</p>');
@@ -412,7 +413,7 @@ if(champ.length){
   });
 }
 html.push('<h2>Run details</h2>');
-html.push('<p class="meta"><strong>Crew:</strong> '+esc(seats.map(lib.seatLabel).join('; '))+'. '+(companies.length===1?'One company\'s models ('+esc(companies[0])+').':companies.length+' companies: '+esc(companies.join(', '))+'.')+' '+esc(lib.nameSources(seats))+'</p>');
+html.push('<p class="meta"><strong>Crew:</strong> '+esc(lib.crewLine(seats,log))+'</p>');
 lib.crewStateLines(runDir,seats,log).forEach(function(l){ html.push('<p class="meta"><strong>Seats:</strong> '+esc(l)+'</p>'); });
 if(modelsLine)html.push('<p class="meta"><strong>Models:</strong> '+esc(modelsLine)+'</p>');
 // Lines of the log that could not be read, counted and said (lib.logDamageLine), as the record says them.
@@ -425,26 +426,34 @@ html.push('<p class="meta"><strong>Seat key:</strong> '+esc(lib.seatKey(seats))+
 html.push('<p class="meta"><strong>Drafts:</strong> '+(drafts.length?esc(drafts.map(function(d){return d+' ('+lib.draftFactsLine(lib.draftFacts(lib.readText(path.join(runDir,d))))+')';}).join(', '))+'.':'none yet; the draft joins the run when sparring or battle brings it.')+(hasBrief?' <strong>Brief'+(briefName?' ('+esc(briefName)+', combat-writing/briefs/'+esc(briefName)+'.md)':'')+':</strong> '+esc(lib.readText(path.join(runDir,'brief.md')).trim()):'')+'</p>');
 // The counts every packet carries: the person sees what the seats were told.
 if(newestDraft)html.push('<p class="meta facts"><strong>'+esc(lib.FACTS_HEADING)+':</strong> '+esc(lib.draftFactsFull(lib.draftFacts(lib.readText(path.join(runDir,newestDraft)))))+'.</p>');
-// The reader (Part 84): under the brief, this run's own, as every packet carries it.
-if(readerText!==null)html.push('<p class="meta reader"><strong>Reader:</strong> '+esc(readerText)+' <span class="note">(who this piece is for, from the author; this run\'s own, carried in every packet after the brief)</span></p>');
+// The reader (Part 84): under the brief, this run's own, as every packet but a cold read's and a final read's carries it.
+if(readerText!==null)html.push('<p class="meta reader"><strong>Reader:</strong> '+esc(readerText)+' <span class="note">(who this piece is for, from the author; this run\'s own, carried after the brief in every packet but a cold read\'s and a final read\'s)</span></p>');
 html.push('<p class="meta"><strong>Started at:</strong> '+esc(lib.startedAtLine(runDir,log,rounds))+'</p>');
 // The price of every round (issue 95), here and not on the terminal: accessible, not presented.
 var budgetLines=lib.budgetLines(runDir,log);
 if(budgetLines.length)html.push('<p class="meta"><strong>Packets:</strong> '+esc('Tokens are estimated at four characters each, the add-on\'s rule. '+budgetLines.join(' '))+'</p>');
 if(!rounds.length)html.push('<p class="note">'+esc(noRoundsLine)+'</p>');
-html.push('<p class="note">The full record, every answer in full and the log of what was sent, is <a href="record.md">record.md</a> in this folder.</p>');
+html.push('<p class="note">The full record, with each answer as its file holds it and the log of what was sent, is <a href="record.md">record.md</a> in this folder.</p>');
 html.push('</section>');
 html.push('</div>');
 // The side column: the latest round's task in one line (Part 118), beside the draft.
 html.push('<aside class="side" aria-label="The round">');
 if(rounds.length)html.push('<p class="round">'+roundLine(rounds[rounds.length-1],true)+'</p>');
+var finalNote=rounds.length?lib.finalNote(runDir,rounds[rounds.length-1],seats,log):null; // what a final read is and did not see
+if(finalNote)html.push('<p class="round note">'+esc(finalNote)+'</p>');
 html.push('</aside></section>');
 
 // 3. The hand: one card per seat.
-if(tableRounds.length){
+if(rounds.length){
   html.push('<h2 class="sr">The seats</h2>');
   html.push('<section class="hand" aria-label="The seats">');
   seats.forEach(function(s){
+    var reads=finalReads(s);
+    if(reads){
+      var fc=finalCard(s,reads);
+      html.push('<figure class="frame '+fc.kind+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'"><span class="suit">'+esc(s.company)+'</span>'+fc.badge+'<blockquote>'+esc(fc.quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(lib.seatAt(runDir,finalNow,s,fc.file,log)))+' <span class="seat">· round '+esc(finalNow)+'</span></figcaption>'+(fc.file?startNote(finalNow,s,fc.file,'final mismatch'):'')+fc.why+fc.fold+'</figure>');
+      return;
+    }
     var t=latestTurn(s);
     var c=t?t.cell:null;
     var kind=c?c.kind:'unread';
@@ -456,7 +465,7 @@ if(tableRounds.length){
       var only=lib.crewPassOf(runDir,t.round,s.id,log);
       if(only){
         quote='No first-pass answer this round; nothing stands in for it. The seat\'s second pass is under the fold.';
-        fold='<div class="full"><div class="read"><p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(only.text)+'</div><button type="button" class="fold" aria-expanded="false">+ The second pass ('+only.words+' words)</button></div>';
+        fold='<div class="full"><div class="read"><p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(cardText(only.text,false,'crew'))+'</div><button type="button" class="fold" aria-expanded="false">+ The second pass ('+only.words+' words)</button></div>';
       }
     }
     else if(c.kind==='failed'){
@@ -464,38 +473,37 @@ if(tableRounds.length){
       quote='Failed read: '+c.reasons[0]+'.';
       // The failed read in full, and the seat's sound second pass under it when it gave one.
       var after=lib.crewPassOf(runDir,t.round,s.id,log);
-      fold='<div class="full"><div class="read failed">'+read(c.answer)+(after?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(after.text):'')+'</div><button type="button" class="fold" aria-expanded="false">+ The failed read ('+c.words+' words'+(after?', then '+after.words+' to the crew':'')+')</button></div>';
+      fold='<div class="full"><div class="read failed">'+read(c.answer)+(after?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(cardText(after.text,false,'crew')):'')+'</div><button type="button" class="fold" aria-expanded="false">+ The failed read ('+c.words+' words'+(after?', then '+after.words+' to the crew':'')+')</button></div>';
     }else{
+      var lr=latestRating(s), old=!!(lr&&lr.earlier); // the card's own number is of an older draft
       badge=c.kind==='critique'
         ?'<span class="badge critique">'+(c.rewrite?(c.copy?'Rewrite · a copy of '+esc(c.copy.model)+'\'s':'Rewrite'):'Critique')+(c.mark&&!c.copy?'<span class="mark">'+esc(c.mark)+'</span>':c.mark&&c.copy&&c.mark!==lib.copyMark(c.copy)?'<span class="mark">'+esc(c.mark.replace(lib.copyMark(c.copy),'').replace(/^ · | · $/g,''))+'</span>':'')+'</span>'
-        :'<span class="badge'+(c.rewrite||c.mark?'':' sr')+'">Rating '+c.rating+'/10'+(c.rewrite?' · rewrite':'')+(c.mark?'<span class="mark">'+esc(c.mark)+'</span>':'')+'</span>';
+        :'<span class="badge'+(c.rewrite||c.mark||old?'':' sr')+'">Rating '+(old?lib.latestRatingText(lr):c.rating+'/10')+(c.rewrite?' · rewrite':'')+(c.mark?'<span class="mark">'+esc(c.mark)+'</span>':'')+'</span>';
       // The corner index: the seat's own number, large, top-left and again bottom-right.
       if(c.rating!==null&&c.rating!==undefined)ix='<span class="ix tl" aria-hidden="true">'+c.rating+'<small>of 10</small></span><span class="ix br" aria-hidden="true">'+c.rating+'<small>of 10</small></span>';
       quote=lib.verdictFrame(c.answer,c.contract);
-      // The second pass of a first round (issue 88): under the read and in the spoken text.
+      // The second pass of a first round (issue 88): under the read.
       var crew=t?lib.crewPassOf(runDir,t.round,s.id,log):null;
-      var crewHtml=crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+read(crew.text):'';
-      var spoken=lib.spokenPlain(c.answer,crew?crew.text:null);
-      // Read aloud (issue 82): the answer as plain text in the page, the controls on the card; the
-      // script below wires every card to the browser's speech synthesis, one seat at a time.
+      var crewHtml=crew?'<p><strong>'+esc(lib.crewPassTitle(runDir,t.round,s,log))+'</strong></p>'+startNote(t.round,s,s.id+'.crew.answer.md','mismatch')+read(cardText(crew.text,false,'crew')):'';
       // The rewrite (issue 103): the whole of it on the card, before the read; the quote above is its opening.
       fold=(c.rewrite?'<div class="read rewrite"><p class="meta">The rewrite, in full:</p>'+read(c.rewrite)+'</div>':'')
-        +'<div class="read-controls"><button type="button" class="seat-speak" aria-label="Read this seat\'s '+(c.kind==='critique'?'critique':'read')+' aloud">🔊 Read aloud</button> <button type="button" class="seat-pause" aria-label="Pause or resume the reading" disabled>Pause</button> <button type="button" class="seat-stop" aria-label="Stop the reading" disabled>Stop</button> <select class="seat-voice" aria-label="Voice for this seat" hidden><option value="">Voice: automatic</option></select> <span class="meta seat-status" aria-live="polite"></span></div>'
-        +'<div class="seat-text" hidden>'+esc(spoken)+'</div>'
-        +'<div class="full"><div class="read">'+read(cardText(c.answer,!!c.rewrite))+crewHtml+'</div><button type="button" class="fold" aria-expanded="false">+ The full '+(c.kind==='critique'?'critique':'read')+' ('+c.words+' words'+(crew?', then '+crew.words+' to the crew':'')+')</button></div>';
+        +'<div class="full"><div class="read">'+read(cardText(c.answer,!!c.rewrite,c.contract))+crewHtml+'</div><button type="button" class="fold" aria-expanded="false">+ The full '+(c.kind==='critique'?'critique':'read')+' ('+c.words+' words'+(crew?', then '+crew.words+' to the crew':'')+')</button></div>';
     }
     var finalLine='';
-    if(finalRounds.length){ var f=finalCell(s,finalRounds[finalRounds.length-1]); finalLine='<p class="final">'+esc(finalRounds[finalRounds.length-1])+': '+esc(finalText(f))+'</p>'; }
-    var note=t?seatNote(t.round,s.id):null;
-    var vf=t&&c&&c.kind!=='missing'&&c.kind!=='not-asked'?voiceFile(t.round,s.id):null;
-    html.push('<figure class="frame '+esc(kind)+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'"'+(vf?' data-audio="'+esc(vf.src)+'" data-voice="'+esc(vf.voice)+'" data-renders="'+esc(JSON.stringify(vf.renders))+'"':'')+'>'+ix+'<span class="suit">'+esc(s.company)+'</span>'+badge+'<blockquote>'+esc(quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(t?lib.seatAt(runDir,t.round,s,null,log):s))+(t?' <span class="seat">· round '+esc(t.round)+'</span>':'')+(note?' <span class="note-line">· your note: “'+esc(note)+'”</span>':'')+'</figcaption>'+whyLine+finalLine+fold+'</figure>');
+    if(finalRounds.length){ var f=finalCell(s,finalRounds[finalRounds.length-1]); finalLine='<p class="final">'+esc(finalRounds[finalRounds.length-1])+': '+esc(finalText(f))+(f.some(function(x){ return !x.missing; })?' · the reasons: Scoreboard tab':'')+'</p>'; }
+    var note=t?seatNote(t.round,s.id):null, apart=t?lib.askedOf(runDir,t.round,s.id,log).apart:null;
+    html.push('<figure class="frame '+esc(kind)+' '+coClass(s.company)+'" data-seat="'+esc(s.id)+'">'+ix+'<span class="suit">'+esc(s.company)+'</span>'+badge+'<blockquote>'+esc(quote)+'</blockquote><figcaption>— '+esc(lib.seatLabel(t?lib.seatAt(runDir,t.round,s,null,log):s))+(t?' <span class="seat">· round '+esc(t.round)+'</span>':'')+(note?' <span class="note-line">· your note: “'+esc(note)+'”</span>':'')+(apart?' <span class="note-line">· asked of this seat, not the round\'s prompt: '+esc(apart)+'</span>':'')+'</figcaption>'+(c&&c.kind!=='missing'?startNote(t.round,s,s.id+'.answer.md','final mismatch'):'')+whyLine+finalLine+fold+'</figure>');
   });
   html.push('</section>');
 }
 
-// 4. The bar: every seat's latest number in its company colour, the next commands.
-html.push('<footer class="bar"><span class="kicker">Every round</span><span class="scores">'+seats.map(function(s){var lr=latestRating(s);return '<span class="score '+coClass(s.company)+'">'+esc(s.id)+' '+(lr?lr.rating+'/10':'—')+'</span>';}).join('')+'</span>');
-html.push('<span class="kicker">Next</span><span class="cmd">'+esc(lib.CMD.battle)+' fq: a question for every seat</span><span class="cmd">'+esc(lib.CMD.sparring)+' debate</span><span class="cmd">'+esc(lib.CMD.battle)+' final</span></footer>');
+// 4. The bar: every seat's latest number in its company colour, the next commands: the text Next line's own three, in its
+// order for the run's moment (lib.nextMoment, lib.NEXT_ORDER), so the page and the line point at one step; debate after them.
+var NEXT_CMDS={read:lib.CMD.sparring+' rate',draft:lib.CMD.battle+' draft: your changed draft',ask:lib.CMD.battle+' fq: a question for every seat',
+  final:lib.CMD.battle+' final',ship:lib.CMD.champion+' shipped <link, or email to whom>',result:lib.CMD.champion+' result: what came back'};
+var foot=lib.NEXT_ORDER[lib.nextMoment(runDir,seats,log)].map(function(k){ return NEXT_CMDS[k]; }).concat([lib.CMD.sparring+' debate']);
+html.push('<footer class="bar"><span class="kicker">Every round</span><span class="scores">'+seats.map(function(s){var lr=latestRating(s);return '<span class="score '+coClass(s.company)+'">'+esc(s.id)+' '+lib.latestRatingText(lr)+'</span>';}).join('')+'</span>');
+html.push('<span class="kicker">Next</span>'+foot.map(function(c){ return '<span class="cmd">'+esc(c)+'</span>'; }).join('')+'</footer>');
 html.push('<script>');
 html.push('(function(){var b=document.getElementById("theme");var r=document.documentElement;b.addEventListener("click",function(){var dark=r.getAttribute("data-theme")==="dark"||(r.getAttribute("data-theme")!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);r.setAttribute("data-theme",dark?"light":"dark");});})();');
 // The tabs: one panel shown at a time in the top box; the draft first.
@@ -504,48 +512,13 @@ html.push('(function(){var b=document.getElementById("theme");var r=document.doc
 html.push('(function(){var b=document.querySelector(".draft-fold");if(!b)return;var m=document.querySelector("main.board");b.addEventListener("click",function(){var open=!m.classList.contains("draft-open");m.classList.toggle("draft-open",open);b.setAttribute("aria-expanded",open?"true":"false");b.textContent=(open?"\u2013 ":"+ ")+b.textContent.replace(/^[+\u2013] /,"");});})();');
 html.push('(function(){var folds=document.querySelectorAll(".frame .fold");for(var i=0;i<folds.length;i++)folds[i].addEventListener("click",function(e){var b=e.currentTarget,f=b.closest(".frame");if(!f)return;var open=!f.classList.contains("open");f.classList.toggle("open",open);b.setAttribute("aria-expanded",open?"true":"false");b.textContent=(open?"\u2013 ":"+ ")+b.textContent.replace(/^[+\u2013] /,"");if(open&&f.scrollIntoView)f.scrollIntoView({block:"start"});});})();');
 html.push('(function(){var tabs=document.querySelectorAll(".tab");function show(id){for(var i=0;i<tabs.length;i++){var t=tabs[i],on=t.getAttribute("aria-controls")===id;t.setAttribute("aria-selected",on?"true":"false");var p=document.getElementById(t.getAttribute("aria-controls"));if(p)p.hidden=!on;}}for(var i=0;i<tabs.length;i++)tabs[i].addEventListener("click",function(e){show(e.currentTarget.getAttribute("aria-controls"));});})();');
-// Read aloud on every read frame (issue 82): the browser's own speech synthesis, the seat's answer as the
-// plain text in the page, one seat at a time (starting one cancels another). The page's own code loads nothing from the internet; how a browser's voice speaks is the browser's.
-// A voice per seat (issue 101): seat-1 reads in
-// the browser's default voice as before; every later seat gets its own from the browser's list, the
-// page's language first, the standard voices by name first (issue 109: sorted by name alone the picker
-// landed on macOS's novelty voices, Albert and Bad News, measured in Chromium), the novelty set
-// skipped, the machine's own voices next, then by name, seat-2 the first of them and seat-3 the
-// second, so a seat sounds the same every time on one machine. The list is asked for at page open and
-// the picks are cleared when the browser's list arrives, so a first click never lands every seat on the
-// default. Another machine has other
-// voices. The canon's reader is unchanged. The page's own code sends nothing to the internet.
-// Issue 111 (measured in Safari: seats 2 and 3 read in seat-1's voice, the
-// status line naming none): Safari fills its voice list late, and the picker asked once at open. Now
-// every Read aloud waits for the list (voiceschanged or 1.5 s), the utterance carries the voice's
-// language too, a menu on every read frame lets the person pick a voice for that seat, remembered
-// in this browser (localStorage, never a file), automatic by default, and the status line says when
-// no other voice was found and how many the list held.
-// Part 76, THE VOICE FLOOR (issue 114): automatic picks only from voices named Premium or Enhanced in the page's language,
-// Premium above Enhanced, then ORDER, then by name, seat k the k-th distinct one, wrapping; with none
-// installed every seat reads in the browser default and the menu stays hidden. The stock list and the
-// novelty set are gone: no stock voice is ever picked for anyone. The help names where macOS keeps
-// the downloads.
-// Part 76.1 (issue 119, measured in Safari after Part 76: seats 1 and 3 on the
-// default with "68 voices in the list", seat 2 in Daniel): Safari names the premium and enhanced
-// voices plainly ("Ava") and carries the mark in the identifier (com.apple.voice.premium.en-US.Ava),
-// so tier() reads the name or the identifier; a pick remembered from an older board is honored only
-// when it is in the quality pool, else cleared; the fallback line names what was looked for.
-html.push('(function(){var synth=window.speechSynthesis;var frames=document.querySelectorAll(".frame");var playing=null;var ORDER=["Ava","Nathan","Allison","Zoe","Samantha","Evan","Joelle","Noelle","Tom","Susan","Nicky","Aaron"];function tier(v){var n=String(v.name||"")+" "+String(v.voiceURI||"");return /\\(Premium\\)|\\.premium\\./i.test(n)?2:(/\\(Enhanced\\)|\\.enhanced\\./i.test(n)?1:0);}function plainName(v){var n=String(v.name||"");var p=n.indexOf(" (");return (p>0?n.slice(0,p):n).trim();}function rank(v){var i=ORDER.indexOf(plainName(v));return i<0?ORDER.length:i;}var pick={};function qualityPool(all){var lang=(document.documentElement.lang||"en").slice(0,2).toLowerCase();var pool=all.filter(function(v){return tier(v)>0&&String(v.lang||"").slice(0,2).toLowerCase()===lang;});if(!pool.length)pool=all.filter(function(v){return tier(v)>0;});pool.sort(function(a,b){return tier(b)-tier(a)||rank(a)-rank(b)||String(a.name).localeCompare(String(b.name));});return pool;}function seatNo(f){return parseInt(String(f.getAttribute("data-seat")||"").replace(/^seat-/,""),10);}function stored(k){try{return localStorage.getItem("cw.voice.seat-"+k)||"";}catch(e){return "";}}function store(k,id){try{if(id)localStorage.setItem("cw.voice.seat-"+k,id);else localStorage.removeItem("cw.voice.seat-"+k);}catch(e){}}function voiceId(v){return String(v.voiceURI||v.name)+"|"+String(v.lang||"");}function voicesNow(cb){if(!synth||!synth.getVoices){cb([]);return;}var all=synth.getVoices()||[];if(all.length){cb(all);return;}var done=false;function fire(){if(done)return;done=true;cb(synth.getVoices()||[]);}if("onvoiceschanged" in synth)synth.addEventListener("voiceschanged",fire,{once:true});setTimeout(fire,1500);}function autoVoice(k,all){if(!(k>=1))return null;if(pick[k]!==undefined)return pick[k];var pool=qualityPool(all);if(!pool.length){pick[k]=null;return null;}var v=pool[(k-1)%pool.length];pick[k]=v;return v;}function chosenVoice(f,all){var k=seatNo(f);var sel=f.querySelector(".seat-voice");var id=(sel&&sel.value)||stored(k);if(id){var pool=qualityPool(all);for(var i=0;i<pool.length;i++)if(voiceId(pool[i])===id||pool[i].name===id||plainName(pool[i])===plainName({name:id}))return pool[i];if(id.indexOf("|")>=0){store(k,"");if(sel)sel.value="";}}return autoVoice(k,all);}function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}function rendersOf(f){try{return JSON.parse(f.getAttribute("data-renders")||"{}")||{};}catch(e){return {};}}function fillMenu(f,all){var sel=f.querySelector(".seat-voice");if(!sel)return;if(f.getAttribute("data-audio")&&f.getAttribute("data-renders"))return;var k=seatNo(f);var pool=qualityPool(all);if(!pool.length){sel.hidden=true;sel.innerHTML="<option value=\\"\\">Voice: automatic</option>";return;}sel.hidden=false;var auto=autoVoice(k,all);var id=stored(k);var opts=["<option value=\\"\\">Voice: automatic"+(auto?" ("+esc(auto.name)+")":"")+"</option>"];pool.forEach(function(v){var vid=voiceId(v);opts.push("<option value=\\""+esc(vid)+"\\""+(vid===id?" selected":"")+">"+esc(v.name)+"</option>");});sel.innerHTML=opts.join("");}voicesNow(function(all){for(var i=0;i<frames.length;i++)fillMenu(frames[i],all);});if(synth&&"onvoiceschanged" in synth)synth.addEventListener("voiceschanged",function(){pick={};var all=synth.getVoices()||[];for(var i=0;i<frames.length;i++)fillMenu(frames[i],all);});function wire(f){var t=f.querySelector(".seat-text"),speak=f.querySelector(".seat-speak"),pause=f.querySelector(".seat-pause"),stop=f.querySelector(".seat-stop"),st=f.querySelector(".seat-status"),sel=f.querySelector(".seat-voice");if(!t||!speak)return;var audioSrc=f.getAttribute("data-audio"),renders=audioSrc?rendersOf(f):{},current=f.getAttribute("data-voice")||"";var kept=audioSrc?stored(seatNo(f)):"";if(kept&&renders[kept]){current=kept;audioSrc=renders[kept].src;}var au=audioSrc?new Audio(audioSrc):null;if(au)au.preload="none";var held=false;function say(m){st.textContent=m;}function idle(){held=false;pause.disabled=true;stop.disabled=true;pause.textContent="Pause";speak.disabled=false;if(playing===f)playing=null;}function setRender(name){if(!renders[name])return;if(au&&playing===f){au.pause();idle();}current=name;audioSrc=renders[name].src;au=new Audio(audioSrc);au.preload="none";}if(sel&&audioSrc){var names=Object.keys(renders),dflt=f.getAttribute("data-voice")||"";var o=[];names.forEach(function(n){o.push("<option value=\\""+esc(n)+"\\""+(n===current?" selected":"")+">"+esc(n)+(n===dflt?" (default)":"")+"</option>");});sel.innerHTML=o.join("");sel.hidden=names.length<2;}if(sel)sel.addEventListener("change",function(){if(renders[sel.value]){setRender(sel.value);store(seatNo(f),sel.value);say(sel.value+" for this seat, kept in this browser for every run.");return;}if(audioSrc)return;store(seatNo(f),sel.value);say(sel.value?"Voice set for this seat in this browser.":"Voice back to automatic.");});');
-html.push('speak.addEventListener("click",function(){if(au){if(playing&&playing!==f&&playing.idle)playing.idle();if(synth&&synth.cancel)synth.cancel();au.currentTime=0;au.onended=function(){say("Finished playing.");idle();};au.onerror=function(){say("The audio file could not be played; reading with the browser instead.");au=null;idle();speak.click();};var pr=au.play();say("Playing "+(current||"the file")+", a file the Mac rendered.");pause.disabled=false;stop.disabled=false;speak.disabled=true;playing=f;if(pr&&pr.catch)pr.catch(function(){say("The audio file could not be played; reading with the browser instead.");au=null;idle();speak.click();});return;}if(!synth||!window.SpeechSynthesisUtterance){say("This browser has no speech synthesis.");return;}if(playing&&playing!==f&&playing.idle)playing.idle();synth.cancel();speak.disabled=true;say("Finding a voice.");voicesNow(function(all){var u=new SpeechSynthesisUtterance(t.textContent);var v=chosenVoice(f,all);if(v){u.voice=v;u.lang=v.lang||u.lang;}var k=seatNo(f);u.onstart=function(){say(v?"Reading aloud in the voice "+v.name+".":"Reading aloud in the browser default voice: no voice named or identified as Premium or Enhanced among the "+all.length+" in the list.");pause.disabled=false;stop.disabled=false;speak.disabled=true;playing=f;};u.onend=function(){say("Finished reading.");idle();};u.onerror=function(e){var why=e&&e.error?e.error:"";if(why!=="interrupted"&&why!=="canceled")say("Reading stopped"+(why?": "+why:"")+".");idle();};synth.speak(u);});});');
-html.push('pause.addEventListener("click",function(){if(au){if(held){held=false;au.play();pause.textContent="Pause";say("Resumed.");}else{held=true;au.pause();pause.textContent="Resume";say("Paused.");}return;}if(!synth)return;if(held){held=false;synth.resume();pause.textContent="Pause";say("Resumed.");}else{held=true;synth.pause();pause.textContent="Resume";say("Paused.");}});stop.addEventListener("click",function(){if(au){au.pause();au.currentTime=0;say("Stopped.");idle();return;}if(!synth)return;synth.cancel();say("Stopped.");idle();});f.idle=idle;}for(var i=0;i<frames.length;i++)wire(frames[i]);})();');
 if(canonFile){
-  // The canon controls: the browser's own speech synthesis (the system's voices), the clipboard,
-  // and a download built from the text in the page. The page's own code loads nothing from the internet.
-  html.push('(function(){var t=document.getElementById("canon-text");if(!t)return;var text=t.textContent;var speak=document.getElementById("canon-speak"),pause=document.getElementById("canon-pause"),stop=document.getElementById("canon-stop"),copy=document.getElementById("canon-copy"),dl=document.getElementById("canon-download"),st=document.getElementById("canon-status");function say(m){st.textContent=m;}var synth=window.speechSynthesis;var held=false;function idle(){held=false;pause.disabled=true;stop.disabled=true;pause.textContent="Pause";speak.disabled=false;}');
-  html.push('speak.addEventListener("click",function(){if(!synth||!window.SpeechSynthesisUtterance){say("This browser has no speech synthesis.");return;}synth.cancel();var u=new SpeechSynthesisUtterance(text);u.onstart=function(){say("Reading the canon aloud.");pause.disabled=false;stop.disabled=false;speak.disabled=true;};u.onend=function(){say("Finished reading.");idle();};u.onerror=function(e){var why=e&&e.error?e.error:"";if(why!=="interrupted"&&why!=="canceled")say("Reading stopped"+(why?": "+why:"")+".");idle();};synth.speak(u);});');
-  // The engine's own paused flag changes asynchronously (measured in Chromium), so the
-  // button keeps its own state.
-  html.push('pause.addEventListener("click",function(){if(!synth)return;if(held){held=false;synth.resume();pause.textContent="Pause";say("Resumed.");}else{held=true;synth.pause();pause.textContent="Resume";say("Paused.");}});');
-  html.push('stop.addEventListener("click",function(){if(!synth)return;synth.cancel();say("Stopped.");idle();});');
+  // The canon controls: the clipboard, and a download built from the text in the page. The page's
+  // own code loads nothing from the internet.
+  html.push('(function(){var t=document.getElementById("canon-text");if(!t)return;var text=t.textContent;var copy=document.getElementById("canon-copy"),dl=document.getElementById("canon-download"),st=document.getElementById("canon-status");function say(m){st.textContent=m;}');
   html.push('copy.addEventListener("click",function(){function ok(){say("Canon copied to the clipboard.");}function fallback(){var ta=document.createElement("textarea");ta.value=text;ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.left="-9999px";document.body.appendChild(ta);ta.select();var done=false;try{done=document.execCommand("copy");}catch(e){}document.body.removeChild(ta);if(done)ok();else say("Copy failed; select the draft and copy it by hand.");}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(ok,fallback);else fallback();});');
   html.push('dl.addEventListener("click",function(){var a=document.createElement("a");a.setAttribute("href","data:text/plain;charset=utf-8,"+encodeURIComponent(text));a.download='+JSON.stringify(path.basename(runDir)+'-'+canonFile.replace(/\.md$/,'')+'.txt')+';document.body.appendChild(a);a.click();document.body.removeChild(a);say("Downloaded "+a.download+".");});');
-  html.push('window.addEventListener("pagehide",function(){if(synth)synth.cancel();});})();');
+  html.push('})();');
 }
 html.push('</script>');
 html.push('</main></body></html>');

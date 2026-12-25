@@ -85,10 +85,11 @@
 //     the folder looked in, the `claude --version` step and the issues address; the source
 //     holds that version once.
 //   - The deny output is one JSON line in the documented shape, exit 0; the hook writes nothing
-//     in the run or the project, and in the data folder its records alone; it reads one
+//     in the project, one line in the run's log for a packet another reader took, and in the data folder its records alone; it reads one
 //     environment variable, CLAUDE_PLUGIN_DATA; hooks.json carries the PreToolUse entry matched to the seat's two tools and the agent tool's two names (issue 255) and a short timeout.
-//   - The fence fails closed (issue 239): the entry carries onFailure "block", so the host stops
-//     the call when the hook cannot start, exits with an error or times out; a fault inside the
+//   - The fence's failures (issue 239, and the crew decision on the outside rating of 23bf809): the
+//     entry carries no onFailure, so a hook that cannot start or times out lets the call through
+//     (with no Node no packet is built and no seat seated); a fault inside the
 //     hook's own code is a refusal for a seat's call and for the start of a seat, and silence,
 //     exit 0, for every other caller; a fault before the hook has read who is calling is
 //     answered the same, from the raw input, and each such run is shown to have faulted.
@@ -116,6 +117,7 @@ function node(script,args){ return cp.spawnSync(process.execPath,[path.join(scri
 // The run is named as the commands name one, from the draft's first words, so what a path carries of the draft is in view.
 var run=node('new-run.js',['--draft','draft.md','--brief','brief.md','--name','dear-board-buy-the-company','--model','Test Model']).stdout.trim();
 node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-1']);
+node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-2']);
 var packet=path.join(run,'rounds','01-sparring','seat-1.packet.md');
 var answer=path.join(run,'rounds','01-sparring','seat-1.answer.md');
 fs.mkdirSync(path.join(run,'extra')); fs.writeFileSync(path.join(run,'extra','note.md'),'inside\n');
@@ -172,7 +174,6 @@ function as(session,agent){ return function(tool,filePath,extra){ return call(to
 // The run's records: seat-1 named (a pick), seat-2 on the session's own model.
 var recs=JSON.parse(fs.readFileSync(path.join(run,'seats.json'),'utf8')).seats;
 check(recs[0].start==='named'&&recs[0].model==='Test Model'&&recs[1].start==='session','the run should seat seat-1 named and seat-2 on the session\'s model, got '+JSON.stringify(recs.map(function(r){return r.start;})));
-node('packet.js',['--rate','--run',run,'--round','01-sparring','--seat','seat-2']);
 var packet2=path.join(run,'rounds','01-sparring','seat-2.packet.md'), answer2=path.join(run,'rounds','01-sparring','seat-2.answer.md');
 
 // Not a seat: untouched.
@@ -356,10 +357,57 @@ allowed('sent back: the new seat reads the answer file first and is placed by it
 allowed('sent back: the new seat rewrites the answer file',C('Write',answer));
 allowed('sent back: the new seat reads the packet',C('Read',packet));
 allowed('sent back: the first seat keeps its record',A('Read',packet));
-// THE FIRST CALL NAMES THE OTHER'S PACKET (issue 261). A reader with no record takes whichever
-// waiting start its first call names; the hook is handed nothing at the start that a reader's own
-// call carries (measured: the start has no agent id, and the reader's calls carry no id of the
-// start), so it cannot bind the two any other way. What both readers get when the first one
+// THE START'S RESULT PLACES THE READER. The host hands the hook after a start the task and the reader's id
+// together, before the reader's first call when the start is in the background: the reader is on its own record by then, and
+// one that asks for the other's packet is refused it. Where that result comes after the reader's calls (a start in the
+// foreground), the run's log says whose packet another reader took.
+function after(session,agent,pk,an,extra,env){
+  var input=Object.assign({session_id:session,cwd:proj,hook_event_name:'PostToolUse',tool_name:'Agent',tool_input:{description:'a seat reads',prompt:taskText(pk,an),subagent_type:'cw:seat'},tool_response:{status:'async_launched',agentId:agent,resolvedModel:'test-model-1'}},extra||{});
+  return shaped(cp.spawnSync(process.execPath,[hook],{input:JSON.stringify(input),encoding:'utf8',cwd:proj,env:hookEnv(env),timeout:20000}));
+}
+function crossings(){ return fs.readFileSync(path.join(run,'log.jsonl'),'utf8').split('\n').filter(function(l){ return l.indexOf('"seat.crossed"')>0; }).map(function(l){ var e=JSON.parse(l); return [e.seat,e.round,e.read].join(' '); }); }
+var told='sess-told', TX=as(told,'toldX'), TY=as(told,'toldY');
+start(taskText(packet,answer),'m',{session_id:told}); start(taskText(packet2,answer2),undefined,{session_id:told});
+allowed('placed by the start\'s result: the hook after it is silent, seat-1',after(told,'toldX',packet,answer));
+allowed('placed by the start\'s result: the hook after it is silent, seat-2',after(told,'toldY',packet2,answer2));
+check(placedSeats(told).join(',')==='agent-toldX.json,agent-toldY.json'&&waiting(told).length===0&&strays(told).length===0,'placed by the start\'s result: both readers must be on record before a call of theirs, got '+JSON.stringify(kept(told,/./)));
+denied('placed by the start\'s result: seat-1\'s reader that asks first for seat-2\'s packet is refused it',TX('Read',packet2),OWN);
+denied('placed by the start\'s result: it cannot write seat-2\'s answer file',TX('Write',answer2),/writes only its own answer file, /);
+allowed('placed by the start\'s result: it reads its own packet',TX('Read',packet)); allowed('placed by the start\'s result: it writes its own answer',TX('Write',answer));
+allowed('placed by the start\'s result: seat-2\'s reader reads its own packet',TY('Read',packet2));
+allowed('placed by the start\'s result: the same result again changes nothing',after(told,'toldX',packet,answer));
+check(crossings().length===0&&placedSeats(told).length===2,'placed by the start\'s result: no crossing is logged where there is none, got '+JSON.stringify(crossings()));
+var late='sess-late-told', LX=as(late,'lateX');
+start(taskText(packet,answer),'m',{session_id:late}); start(taskText(packet2,answer2),undefined,{session_id:late});
+allowed('a result that comes late: seat-1\'s reader has taken seat-2\'s packet',LX('Read',packet2));
+allowed('a result that comes late: the hook after it is silent',after(late,'lateX',packet,answer,{tool_response:{status:'completed',agentId:'lateX',resolvedModel:'test-model-1'}}));
+check(crossings().join('|')==='seat-2 01-sparring answer','a result that comes late: the log must say another reader took seat-2\'s packet, got '+JSON.stringify(crossings()));
+// The same with the second pass, a relative packet path, and the log of the run standing as something else.
+(function(){
+  var log=path.join(run,'log.jsonl'), aside=path.join(elsewhere,'log-aside.jsonl'), crew=packet2.replace('.packet.md','.crew.packet.md'), crewAnswer=answer2.replace('.answer.md','.crew.answer.md'), text=fs.readFileSync(log,'utf8');
+  function cross(s,theirs,theirAnswer,own){ start(taskText(packet,answer),'m',{session_id:s}); start(taskText(theirs,theirAnswer),undefined,{session_id:s}); allowed(s+': the reader has taken the other packet',as(s,'c')('Read',theirs)); allowed(s+': the hook after it is silent',after(s,'c',own||packet,answer)); }
+  fs.writeFileSync(crew,'a packet\n'); cross('sess-crew-crossed',crew,crewAnswer);
+  check(crossings().slice(-1)[0]==='seat-2 01-sparring crew','a crossed second pass: the line must name that read, got '+JSON.stringify(crossings()));
+  fs.unlinkSync(crew); fs.writeFileSync(log,text); cross('sess-relative-crossed',packet2,answer2,path.relative(fs.realpathSync(proj),packet));
+  check(fs.readFileSync(log,'utf8').length>text.length,'a crossing where the task names its packet by a relative path: the line must be written');
+  [['a link',function(){ fs.symlinkSync(aside,log); }],['a file with a second name',function(){ fs.linkSync(aside,log); }],['not there',function(){}]].forEach(function(c,i){
+    fs.writeFileSync(log,text); fs.renameSync(log,aside); c[1](); cross('sess-log-'+i,packet2,answer2);
+    check(fs.readFileSync(aside,'utf8')===text&&(i<2||!fs.existsSync(log)),'a crossing where the run\'s log is '+c[0]+': nothing is written');
+    gone(log); fs.renameSync(aside,log);
+  });
+  var away=path.join(elsewhere,'after-away'), door=path.join(data,'seat-scope','sess-after-door'); start(taskText(packet,answer),'m',{session_id:'sess-after-real'});
+  fs.renameSync(path.join(data,'seat-scope','sess-after-real'),away); fs.symlinkSync(away,door); allowed('a session\'s folder that is a link: the hook after a start is silent',after('sess-after-door','d',packet,answer));
+  check(fs.readdirSync(away).every(function(n){ return /^start-/.test(n); }),'a session\'s folder that is a link: nobody is placed through it, got '+JSON.stringify(fs.readdirSync(away))); fs.unlinkSync(door);
+})();
+[['an id of another shape',{tool_response:{agentId:'../x',resolvedModel:'m'}}],['no id',{tool_response:{resolvedModel:'m'}}],['no session',{session_id:'../s'}],['another agent',{tool_input:{subagent_type:'Explore',prompt:taskText(packet,answer)}}]].forEach(function(c){
+  var s='sess-odd'; start(taskText(packet,answer),'m',{session_id:s});
+  allowed('a start\'s result with '+c[0]+': silence',after(s,'odd',packet,answer,c[1]));
+  check(placedSeats(s).length===0&&strays(s).length===0,'a start\'s result with '+c[0]+' must place nobody, got '+JSON.stringify(kept(s,/./)));
+});
+allowed('a start\'s result with no data folder: silence',after(told,'toldZ',packet,answer,{},{}));
+
+// THE FIRST CALL NAMES THE OTHER'S PACKET (issue 261), where no start's result came first. A reader with no record takes
+// whichever waiting start its first call names. What both readers get when the first one
 // names the other's packet: the first is held to that packet and that answer file and to nothing
 // of the seat it was started for; the second finds its own start taken and is refused it, and
 // may take the one start left, the first reader's. No reader is ever on two records, no packet
@@ -369,6 +417,9 @@ var cross='sess-cross', X=as(cross,'seatX'), Y=as(cross,'seatY');
 allowed('crossed: the start of seat-1',start(taskText(packet,answer),'m',{session_id:cross}));
 allowed('crossed: the start of seat-2',start(taskText(packet2,answer2),undefined,{session_id:cross}));
 allowed('crossed: the reader started for seat-1 names seat-2\'s packet first, and takes that start',X('Read',packet2));
+var agentHead=fs.readFileSync(path.join(__dirname,'..','plugins','combat-writing','agents','seat.md'),'utf8').split('---\n')[1]||'';
+check(/^background: true$/m.test(agentHead),'agents/seat.md: a reader stays in the background even when the host asks to wait for it (background: true), so the result of its start places it before its first call');
+check(/^Id: KL-start$/m.test(fs.readFileSync(path.join(__dirname,'..','docs','known-limits.md'),'utf8')),'docs/known-limits.md must name KL-start while a reader started with background tasks off takes the start whose file it asks for first');
 denied('crossed: that reader, placed on seat-2, is refused seat-1\'s packet, the one it was started for',X('Read',packet),OWN);
 denied('crossed: that reader is refused seat-1\'s answer file',X('Write',answer),/writes only its own answer file, /);
 allowed('crossed: that reader writes seat-2\'s answer file, the answer of the packet it read',X('Write',answer2));
@@ -550,14 +601,49 @@ var readOn=(/^var START_READ_ON='([^']+)';$/m.exec(fs.readFileSync(hook,'utf8'))
 check(typeof readOn==='string'&&/^\d+\.\d+\.\d+( to \d+\.\d+\.\d+)?$/.test(readOn)&&hookSrc.split(/^var START_READ_ON='/m).length===2&&hookSrc.replace(constLines,'').split(readOn).length===1,'seat-scope.js: START_READ_ON must be one constant on its own line, its versions on no line but the two version constants, got '+readOn);
 denied('start: no Packet line',start('Read the draft and rate it.'),new RegExp('^Combat Writing seat scope: the call that starts a seat names no packet or answer file \\(its task opens with the two lines `Packet: <path>` and `Answer file: <path>`, the start call as Claude Code '+String(readOn).replace(/\./g,'\\.')+' writes it\\); the seat is not started$'));
 denied('start: no prompt at all',call('Agent','',{agent_type:undefined,agent_id:undefined,tool_name:'Agent',tool_input:{subagent_type:'cw:seat'}}),/names no packet or answer file/);
+// THE TASK LINES' COST (the outside rating of 23bf809): the pattern that read the two lines took time by the square of the
+// spaces inside one, and past the host's five seconds the hook is stopped and the start goes on unjudged. Read inside that
+// limit, the one hooks.json states, on a line of 200,000 spaces; the old pattern is stopped there every time.
+var LIMIT=5000, wide=new Array(200001).join(' ');
+[['the Packet line',taskText(packet2+wide+'x',answer2),/packet named in the seat's task cannot be placed/],
+ ['the Answer file line',taskText(packet2,answer2+wide+'x'),/answer file/],
+ ['a Packet line of spaces alone, the paths after it',taskText(wide,answer2),/names no packet or answer file|cannot be placed/]
+].forEach(function(c){
+  var r=cp.spawnSync(process.execPath,[hook],{input:JSON.stringify({session_id:'sess-wide',hook_event_name:'PreToolUse',cwd:proj,tool_name:'Agent',tool_input:{description:'a seat reads',prompt:c[1],subagent_type:'cw:seat'}}),encoding:'utf8',env:Object.assign({},process.env,{CLAUDE_PLUGIN_DATA:data}),timeout:LIMIT});
+  var out=null; try{ out=JSON.parse(r.stdout); }catch(e){}
+  check(!r.error&&!!out&&out.hookSpecificOutput.permissionDecision==='deny'&&c[2].test(out.hookSpecificOutput.permissionDecisionReason),'start: '+c[0]+' with 200,000 spaces in it must be refused inside the hook\'s five seconds; got '+(r.error?r.error.code:JSON.stringify(String(r.stdout).slice(0,200))));
+});
+// What the two lines may carry is as it was: spaces and tabs around a path, a CRLF end, the first line that holds anything.
+[['spaces and tabs around both paths',' \t'+packet2+' \t ','\t'+answer2+'  ','\n'],['CRLF line ends',packet2,answer2,'\r\n']].forEach(function(c,i){
+  allowed('start: '+c[0],start('Read this.'+c[3]+'Packet:'+c[1]+c[3]+'Answer file:'+c[2]+c[3]+'Go.',undefined,{session_id:'sess-around-'+i}));
+});
+allowed('start: an empty Packet line before the one with the path',start('Packet:\n'+taskText(packet2,answer2),undefined,{session_id:'sess-empty-first'}));
+denied('start: a Packet line of one space before the one with the path is the line read',start('Packet: \n'+taskText(packet2,answer2),undefined,{session_id:'sess-space-first'}),/cannot be placed|not a seat's packet/);
+
 denied('start: a packet that does not exist',start(taskText(path.join(run,'rounds','01-sparring','seat-9.packet.md'),answer)),/packet named in the seat's task cannot be placed; the seat is not started/);
 denied('start: a packet outside a rounds folder',start(taskText(path.join(run,'draft.md'),answer)),/not a seat's packet inside a run's rounds folder; the seat is not started/);
 denied('start: an answer file outside the run',start(taskText(packet2,path.join(elsewhere,'seat-2.answer.md'))),/answer file named in the seat's task is not inside the run folder; the seat is not started/);
+// THE ANSWER'S OWN PACKET (the outside rating of 23bf809, its BLOCKER): a start whose answer file is not its packet's own
+// is refused before it goes on record, so two readers can never write each other's answers and take each other's credit.
+var CROSSED=/^Combat Writing seat scope: the seat's task names an answer file that is not its packet's own, seat-\d\.(?:[a-z]+\.)?answer\.md beside the packet; the seat is not started$/;
+var xround=path.join(run,'rounds','02-battle'); fs.mkdirSync(xround,{recursive:true});
+var xpk=path.join(xround,'seat-1.packet.md'); fs.writeFileSync(xpk,'a packet\n');
+var xcrew=path.join(xround,'seat-1.crew.packet.md'); fs.writeFileSync(xcrew,'a packet\n');
+[['a crossed reader: seat-1\'s packet, seat-2\'s answer',packet,answer2],
+ ['a crossed reader: seat-2\'s packet, seat-1\'s answer',packet2,answer],
+ ['a crossed round: round 02\'s packet, round 01\'s answer',xpk,answer],
+ ['a crossed pass: the crew pass\'s packet, the first pass\'s answer',xcrew,path.join(xround,'seat-1.answer.md')],
+ ['a crossed pass: the first pass\'s packet, the crew pass\'s answer',xpk,path.join(xround,'seat-1.crew.answer.md')]
+].forEach(function(c){
+  var sess='sess-crossed-'+c[0].replace(/[^a-z0-9]+/gi,'-');
+  denied('start: '+c[0],start(taskText(c[1],c[2]),undefined,{session_id:sess}),CROSSED);
+  check(waiting(sess).length===0,'start: '+c[0]+': a refused start must not go on record, got '+JSON.stringify(kept(sess,/./)));
+});
 // A second run folder written by hand: no seats.json, then a broken one, then records of every kind.
 var fake=path.join(tmp,'fake','combat-writing','runs','hand'), fround=path.join(fake,'rounds','02-battle');
 fs.mkdirSync(fround,{recursive:true});
 function fpk(name){ var f=path.join(fround,name); fs.writeFileSync(f,'a packet\n'); return f; }
-function fstart(seatId,model,file){ return start(taskText(file||fpk(seatId+'.packet.md'),path.join(fround,seatId+'.answer.md')),model); }
+function fstart(seatId,model,file){ var pk=file||fpk(seatId+'.packet.md'); return start(taskText(pk,pk.replace(/\.packet\.md$/,'.answer.md')),model); }
 denied('start: a run with no seats.json',fstart('seat-1'),/the run folder holds no seats\.json the hook can read, so the seat's record cannot be placed; the seat is not started/);
 fs.writeFileSync(path.join(fake,'seats.json'),'{not json');
 denied('start: a run with a broken seats.json',fstart('seat-1'),/holds no seats\.json the hook can read/);
@@ -609,15 +695,15 @@ check(foreign.length===0,'the hook wrote something in the data folder that is no
 var hooks=JSON.parse(fs.readFileSync(path.join(plugin,'hooks','hooks.json'),'utf8'));
 // The matcher (issue 255): the two tools a seat holds and the two names of the tool that starts an agent. A seat holds no
 // other tool (agents/seat.md declares Read and Write), so the hook is asked about every call a seat can make and every start,
-// and about no other call of the person's. The command opens with its filter and asks behind it whether node runs; tests/no_node_check.js pins the filter and what follows with no Node.
+// and about no other call of the person's. The command is one plain node line; tests/no_node_check.js pins what follows with no Node.
 var pre=hooks.hooks.PreToolUse||[];
-check(pre.length===1&&pre[0].matcher==='Read|Write|Agent|Task'&&pre[0].hooks.length===1&&pre[0].hooks[0].type==='command'&&String(pre[0].hooks[0].command).split('if node --version >/dev/null 2>&1; then node "${CLAUDE_PLUGIN_ROOT}/hooks/seat-scope.js"; else ').length===3&&String(pre[0].hooks[0].command).indexOf('if command -v sed >/dev/null 2>&1 && command -v grep >/dev/null 2>&1; then LC_ALL=C sed -n -E ')===0&&typeof pre[0].hooks[0].timeout==='number'&&pre[0].hooks[0].timeout<=10,'hooks.json: the one PreToolUse entry must be matched to Read|Write|Agent|Task and run seat-scope.js when node is there, behind the filter and, with no sed or no grep, without it (tests/no_node_check.js pins the filter), with a short timeout: '+JSON.stringify(pre));
-// THE FENCE FAILS CLOSED (issue 239). A hook that cannot start, exits with an error or runs past
-// its timeout must stop the call it was asked about, never let it through: the entry says so to
-// the host. And an error inside the hook is never one of those failures for a caller that is not
-// a seat: the hook answers it itself, a refusal for a seat and for the start of one, silence for
-// every other caller, so the host's own calls are not stopped by a fault in the plugin's code.
-check(pre.length===1&&pre[0].hooks[0].onFailure==='block','hooks.json: the seat hook\'s entry must carry onFailure "block", so a hook that fails stops the call: '+JSON.stringify(pre));
+check(pre.length===1&&pre[0].matcher==='Read|Write|Agent|Task'&&pre[0].hooks.length===1&&pre[0].hooks[0].type==='command'&&pre[0].hooks[0].command==='node "${CLAUDE_PLUGIN_ROOT}/hooks/seat-scope.js"'&&typeof pre[0].hooks[0].timeout==='number'&&pre[0].hooks[0].timeout<=10,'hooks.json: the one PreToolUse entry must be matched to Read|Write|Agent|Task and run node "${CLAUDE_PLUGIN_ROOT}/hooks/seat-scope.js" alone, with a short timeout: '+JSON.stringify(pre));
+// THE FENCE'S FAILURES (issue 239; the crew decision on the outside rating of 23bf809). A hook that
+// cannot start or runs past its timeout lets the call through: the entry carries no onFailure, so a
+// machine with no Node stops nothing of the person's. An error inside the hook is answered by the
+// hook itself, a refusal for a seat and for the start of one, silence for every other caller, so
+// a crash still holds the fence.
+check(pre.length===1&&pre[0].hooks[0].onFailure===undefined,'hooks.json: the seat hook\'s entry carries onFailure: with no Node it would stop every Read, Write and agent start of the person\'s: '+JSON.stringify(pre));
 var breaker=path.join(tmp,'break-path.js');
 fs.writeFileSync(breaker,'var p=require("path");["dirname","join"].forEach(function(k){ var real=p[k]; p[k]=function(){ if(process.env.BREAK_NOW)throw new Error("a fault inside the hook"); return real.apply(p,arguments); }; });\nprocess.stdin.on("end",function(){ process.env.BREAK_NOW="1"; });\n');
 function broken(input){
@@ -714,7 +800,8 @@ if(Array.isArray(liveArgs)){
 
 var src=fs.readFileSync(hook,'utf8'), code=src.replace(/\/\/[^\n]*/g,'');
 check(src.split('\n')[0]==='// SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0','seat-scope.js: no Shield header on line 1');
-check(!/appendFileSync|child_process|\bfetch\(|https?:\/\/|process\.argv/.test(code),'seat-scope.js: must spawn nothing, fetch nothing and read no argument');
+check(!/child_process|\bfetch\(|https?:\/\/|process\.argv/.test(code),'seat-scope.js: must spawn nothing, fetch nothing and read no argument');
+check((code.match(/appendFileSync\([^;]*;/g)||[]).length===1&&/appendFileSync\(log,JSON\.stringify\(\{ts:[^;]*event:'seat\.crossed'/.test(code),'seat-scope.js: the one line it adds to a file is seat.crossed, in the run\'s log');
 check((code.match(/process\.env\.?[A-Za-z_\[]*/g)||[]).join(',')==='process.env.CLAUDE_PLUGIN_DATA','seat-scope.js: reads one environment variable, CLAUDE_PLUGIN_DATA, once: '+(code.match(/process\.env\.?[A-Za-z_\[]*/g)||[]).join(','));
 check((code.match(/require\('[^']+'\)/g)||[]).join(',')==="require('fs'),require('path')",'seat-scope.js: requires fs and path alone');
 // THE SENTENCES A FRESH READ CORRECTED. Each said more than the code does, in a comment, a

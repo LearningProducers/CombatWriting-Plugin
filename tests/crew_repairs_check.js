@@ -128,12 +128,12 @@ function start(dir,options,extra){
   var child=cp.spawn(srv.command==='node'?process.execPath:srv.command,args,{cwd:proj,env:env,stdio:['pipe','pipe','pipe']});
   var pending={}, nextId=1, buf='', stderr='';
   child.stdout.setEncoding('utf8');
-  child.stdout.on('data',function(d){buf+=d;var lines=buf.split('\n');buf=lines.pop();lines.forEach(function(l){if(!l.trim())return;var m;try{m=JSON.parse(l);}catch(e){return;}if(m.id!==undefined&&pending[m.id]){pending[m.id](m);delete pending[m.id];}});});
+  child.stdout.on('data',function(d){buf+=d;var lines=buf.split('\n');buf=lines.pop();lines.forEach(function(l){if(!l.trim())return;var m;try{m=JSON.parse(l);}catch(e){return;}if(m.method==='elicitation/create'){child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result:{action:'accept',content:{choice:'Yes, this time'}}})+'\n');return;}if(m.id!==undefined&&pending[m.id]){pending[m.id](m);delete pending[m.id];}});});
   child.stderr.setEncoding('utf8'); child.stderr.on('data',function(d){stderr+=d;});
   function rpc(method,params){ return new Promise(function(resolve){var id=nextId++;pending[id]=resolve;child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:id,method:method,params:params||{}})+'\n');}); }
   function call(name,args){ return rpc('tools/call',{name:name,arguments:args||{}}).then(function(m){var text=m.result&&m.result.content&&m.result.content[0]&&m.result.content[0].text;var obj=null;try{obj=JSON.parse(text);}catch(e){}return {raw:JSON.stringify(m),isError:!!(m.result&&m.result.isError),data:obj||{}};}); }
   function stop(){ return new Promise(function(resolve){ child.on('exit',function(){ resolve(stderr); }); child.stdin.end(); }); }
-  return rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'crew_repairs_check',version:'1'}}).then(function(){
+  return rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'crew_repairs_check',version:'1'}}).then(function(){
     child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n');
     return {rpc:rpc,call:call,stop:stop,stderr:function(){return stderr;}};
   });
@@ -341,6 +341,7 @@ async function main(){
   var tools={}; ((tl.result&&tl.result.tools)||[]).forEach(function(t){ tools[t.name]=t; });
   var WANT={crew_list:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:true},
     crew_register:{readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:true},
+    crew_ask_again:{readOnlyHint:false,destructiveHint:true,idempotentHint:true,openWorldHint:false},
     crew_answer:{readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:true}};
   Object.keys(WANT).forEach(function(n){
     var t=tools[n]||{}, a=t.annotations||{};
@@ -389,7 +390,7 @@ async function main(){
   check(5,requests.length===before+1&&requests[before].auth==='Bearer prompt-groq-key','the key should go to the host the table beside the server names, got '+(requests.length-before)+' requests there');
   check(5,server.indexOf('CW_CREW_PROVIDERS')<0&&libText.indexOf('CW_CREW_PROVIDERS')<0&&readme.indexOf('CW_CREW_PROVIDERS')<0,'a shipped file still names CW_CREW_PROVIDERS');
   // Every read of the environment in the shipped code, accounted for: the lines that read it.
-  var ENV_READS={'crew-lib.js':['process.env[name]','process.env.CW_CREW_KEY_FILE','process.env.CW_CREW_KEY_FILE'],'server.js':['process.env[provider.model_prompt_env]','process.env[provider.model_env]']};
+  var ENV_READS={'crew-lib.js':['process.env.CLAUDE_PLUGIN_DATA','process.env[name]','process.env.CW_CREW_KEY_FILE','process.env.CW_CREW_KEY_FILE'],'server.js':['process.env[provider.model_prompt_env]','process.env[provider.model_env]']};
   Object.keys(ENV_READS).forEach(function(f){
     var got=(read(path.join(crewDir,f)).match(/process\.env(?:\.[A-Za-z_]+|\[[^\]]+\])?/g)||[]);
     check(5,got.join(' ')===ENV_READS[f].join(' '),f+': the reads of the environment should be '+ENV_READS[f].join(' ')+', got '+got.join(' '));

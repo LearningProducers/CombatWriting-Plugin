@@ -60,7 +60,7 @@ fs.writeFileSync(path.join(run,'rounds','01-sparring','seat-2.answer.md'),'RATIN
 fs.writeFileSync(path.join(proj,'sn.md'),'read each other and rate again\n');
 ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',run,'--round','02-battle','--seat',s,'--sn','sn.md','--rerate']); });
 var p2=read(path.join(run,'rounds','02-battle','seat-1.packet.md'));
-check(p2.indexOf('Your latest rating was 8/10, in round 01-sparring. '+lib.CHANGED_RATING_LINE)>=0&&packetLine(run,'02-battle','seat-1').own_rating_was===8,'the packet states the latest number and asks why in the seat\'s own words; the build logs the number');
+check(p2.indexOf('The latest rating in this seat was 8/10, in round 01-sparring, by '+lib.seatLabel(lib.readSeats(run).seats[0])+'. '+lib.CHANGED_RATING_LINE)>=0&&packetLine(run,'02-battle','seat-1').own_rating_was===8,'the packet states the latest number and asks why in the seat\'s own words; the build logs the number');
 [p0,p1,p2].forEach(function(p,i){
   var own=p.slice(0,p.indexOf('## The other seats'));
   check(!/MOVED BY|\bStand\b|Passage \[|verdict line|verdict sentence|your verdict|\[\d+[AB]\]/.test(i===2?own:p),'packet '+i+' says nothing of a credit, Stand, a reference or a verdict');
@@ -105,7 +105,7 @@ check(u.kind==='critique'&&u.rating===null,'a RATING line where none was asked i
 
 // 5. The seat's own file says the same: rate only when asked, say why a number changed, no credit and no verdict.
 var agentText=read(path.join(root,'plugins','combat-writing','agents','seat.md'));
-check(/Rate only when it asks/.test(agentText)&&/Feedback is the default\./.test(agentText)&&/If the packet names your latest earlier rating and your new number differs, say why in your own words\./.test(agentText),'seat.md: rate only when asked, feedback the default, a changed number explained in the seat\'s own words');
+check(/Rate only when it asks/.test(agentText)&&/Feedback is the default\./.test(agentText)&&/If the packet names an earlier rating in this seat and your new number differs, say why in your own words\./.test(agentText),'seat.md: rate only when asked, feedback the default, a changed number explained in the seat\'s own words');
 check(!/MOVED BY|\bStand\b|invalid flip|verdict line|The number and the verdict must agree/.test(agentText),'seat.md: no credit line, no Stand, no verdict line, no agreement rule');
 // No packet asks for a verdict line, so the host's skills and the wall say none does (the Fable read of 5484454, LOW 2):
 // the phrase outlived the instruction in CLAUDE.md and two skills.
@@ -129,7 +129,7 @@ node('check-answer.js',[path.join(cr,'rounds','03-sparring','seat-1.answer.md'),
 node('render-record.js',['--run',cr]); node('render-board.js',['--run',cr]);
 var crRec=read(path.join(cr,'record.md')), crHtml=read(path.join(cr,'board.html'));
 var crState=JSON.parse(node('render-state.js',['--run',cr]).stdout), crCell=crState.rounds[2].cells['seat-1'];
-check(!/Your latest rating was/.test(coldPk)&&coldPk.indexOf('6/10')<0,'cold reread: the packet stays blind to the earlier rating');
+check(!/latest rating in this seat/.test(coldPk)&&coldPk.indexOf('6/10')<0,'cold reread: the packet stays blind to the earlier rating');
 check(/\| 6\/10 \| critique \| 8\/10 · was 6\/10 \|/.test(crRec),'cold reread: the record shows the earlier number beside the new one; row '+((crRec.match(/\| [^|\n]*seat-1 \|[^\n]*/)||[''])[0]));
 check(crCell.kind==='changed'&&crCell.from===6&&crCell.from_round==='01-sparring','cold reread: the state reads changed from 6 in 01-sparring, got '+JSON.stringify({kind:crCell.kind,from:crCell.from,from_round:crCell.from_round}));
 check(/Rating 8\/10<span class="mark">was 6<\/span>/.test(crHtml),'cold reread: the board badge carries the earlier number');

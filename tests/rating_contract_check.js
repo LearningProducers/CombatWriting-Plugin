@@ -73,6 +73,8 @@ check(r.summary&&r.summary.rating===8&&r.summary.ok===true,'8/10: summary JSON m
 [1,2,3,4,5,6,8,9,10].forEach(function(n){ expectPass(n+'/10','RATING: '+n+'/10\nReasoning with evidence.\n'); });
 expectFail('7/10','RATING: 7/10\nReasoning.\n',/forbidden/);
 expectFail('0/10','RATING: 0/10\nReasoning.\n',/outside 1 to 10/);
+expectFail('08/10','RATING: 08/10\nReasoning.\n',/not one/);
+expectFail('00/10','RATING: 00/10\nReasoning.\n',/not one/);
 expectFail('11/10','RATING: 11/10\nReasoning.\n',/outside 1 to 10/);
 expectFail('lowercase','Rating: 8/10\nReasoning.\n',/uppercase/);
 expectFail('trailing text','RATING: 8/10 because it works\nReasoning.\n',/uppercase|not the rating line/);
@@ -212,16 +214,16 @@ check(named('seat-1.answer.md','Critique.\n'+new Array(520).join('word ')+'\n',[
 check(lib.checkAnswer('No rating here, just the critique.\n',null,'critique').ok===true&&lib.checkAnswer('RATING: 6/10\nx\n',null,'critique').ok===true&&lib.checkAnswer('RATING: 6/10\nx\n',null,'critique').rating===null,'critique: lib.checkAnswer disagrees with the script');
 // With --run the contract comes from the packet: a <nn>-battle packet asks for no rating unless --rerate.
 fs.writeFileSync(path.join(capRun,'rounds','01-sparring','seat-1.answer.md'),good);
-var pk2=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',capRun,'--round','02-battle','--seat','seat-1'],{encoding:'utf8'});
+var pk2=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',capRun,'--round','02-battle','--seat','seat-1','--session-model','Test Model'],{encoding:'utf8'});
 check(pk2.status===0,'battle packet: exit '+pk2.status+' '+pk2.stderr);
 var bAns=path.join(capRun,'rounds','02-battle','seat-1.answer.md');
 fs.writeFileSync(bAns,'RATING: 8/10\nStill fine.\n');
 var b1=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),bAns,'--run',capRun],{encoding:'utf8'});
-check(/"contract":"critique"/.test(b1.stdout)&&/"rating":null/.test(b1.stdout)&&!/rating/i.test(b1.stdout.split('\n')[0].replace(/^.*?: FAIL /,'')),'battle without rerate: the critique contract, and a RATING line is no reason and no number, got '+b1.stdout.split('\n')[0]);
+check(/"contract":"critique"/.test(b1.stdout)&&/"rating":null/.test(b1.stdout)&&!/rating/i.test(b1.stdout.split('\n')[0]),'battle without rerate: the critique contract, and a RATING line is no reason and no number, got '+b1.stdout.split('\n')[0]);
 fs.writeFileSync(bAns,'Still fine. The ask lands and the close holds.\n');
 var b2=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),bAns,'--run',capRun],{encoding:'utf8'});
 check(b2.status===0&&/OK critique, no rating this round/.test(b2.stdout),'battle without rerate: a critique should pass, got '+b2.stdout.split('\n')[0]);
-var pk3=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',capRun,'--round','03-battle','--seat','seat-1','--rerate'],{encoding:'utf8'});
+var pk3=cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',capRun,'--round','03-battle','--seat','seat-1','--rerate','--session-model','Test Model'],{encoding:'utf8'});
 var rAns=path.join(capRun,'rounds','03-battle','seat-1.answer.md');
 fs.writeFileSync(rAns,'Still fine. The ask lands and the close holds.\n');
 var b3=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),rAns,'--run',capRun],{encoding:'utf8'});
@@ -251,7 +253,7 @@ check(missing.status===2,'missing file: expected exit 2, got '+missing.status);
 var soProj=path.join(tmp,'so'); fs.mkdirSync(soProj);
 fs.writeFileSync(path.join(soProj,'draft.md'),'A draft.\n');
 var soRun=cp.spawnSync(process.execPath,[path.join(scripts,'new-run.js'),'--draft','draft.md','--name','second'],{cwd:soProj,encoding:'utf8'}).stdout.trim();
-function soPacket(round,extra){ return cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',soRun,'--round',round,'--seat','seat-1'].concat(/sparring$/.test(round)?['--rate']:[]).concat(extra||[]),{encoding:'utf8'}); }
+function soPacket(round,extra){ return cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',soRun,'--round',round,'--seat','seat-1','--session-model','Test Model'].concat(/sparring$/.test(round)?['--rate']:[]).concat(extra||[]),{encoding:'utf8'}); }
 function soCheck(f){ var r=cp.spawnSync(process.execPath,[path.join(scripts,'check-answer.js'),f,'--run',soRun],{encoding:'utf8'}); var lines=r.stdout.trim().split('\n'); return {code:r.status,first:lines[0],summary:JSON.parse(lines[lines.length-1])}; }
 function soLog(){ return fs.readFileSync(path.join(soRun,'log.jsonl'),'utf8').trim().split('\n').map(function(l){return JSON.parse(l);}); }
 soPacket('01-sparring');
@@ -260,7 +262,7 @@ var first520='RATING: 6/10\nNot ready. '+new Array(517).join('word ')+'\n';
 check(lib.wordCount(first520)===520,'second overrun: fixture is '+lib.wordCount(first520)+' words');
 fs.writeFileSync(soAns,first520);
 var s1=soCheck(soAns);
-check(s1.code===1&&/520 words, over the cap of 500; write it again under 400 words, counting them; a second answer over 500 is cut at the last sentence before 500/.test(s1.first),'second overrun: the first check should fail and name the target, got '+s1.first);
+check(s1.code===1&&/: the answer ran too long, so this reader is being asked again for a shorter one$/.test(s1.first)&&/520 words, over the cap of 500; write it again under 400 words, counting them; a second answer over 500 is cut at the last sentence before 500/.test(s1.summary.reasons.join()),'second overrun: the first check should fail and name the target, got '+s1.first);
 check(fs.readFileSync(soAns,'utf8')===first520&&s1.summary.truncated===null,'second overrun: a first check must never write the file or claim a cut');
 var sentences=[]; for(var si=0;si<100;si++)sentences.push('This sentence has five words.'); // 500 words
 var retry510='RATING: 6/10\nNot ready. '+sentences.join(' ')+' Then a tail of words that runs on past the cap and ends.\n';
@@ -283,7 +285,7 @@ fs.writeFileSync(soAns2,'RATING: 8/10\n'+new Array(520).join('word ')+'\n');
 soCheck(soAns2);
 fs.writeFileSync(soAns2,'Opening. '+new Array(520).join('word ')+'\n\nRATING: 8/10\n');
 var s4=soCheck(soAns2); var cut2=fs.readFileSync(soAns2,'utf8');
-check(s4.code===1&&/: FAIL first line is not the rating line/.test(s4.first)&&/^Opening\. word/.test(cut2)&&lib.wordCount(cut2)===500&&(cut2.match(/RATING:/g)||[]).length===0,'second overrun, rating last: the cut should leave the first line where it is, hold 500 words and fail, got '+lib.wordCount(cut2)+' exit '+s4.code);
+check(s4.code===1&&/: the answer still does not keep to the form the round asks for, so it stays on the board as a failed read, with the reason$/.test(s4.first)&&/^first line is not the rating line/.test(s4.summary.reasons[0])&&/^Opening\. word/.test(cut2)&&lib.wordCount(cut2)===500&&(cut2.match(/RATING:/g)||[]).length===0,'second overrun, rating last: the cut should leave the first line where it is, hold 500 words and fail, got '+lib.wordCount(cut2)+' exit '+s4.code);
 var s4log=soLog().filter(function(e){return e.event==='answer.checked'&&e.round==='02-sparring';}).pop();
 check(s4log.ok===false&&s4log.truncated&&s4log.truncated.cut_at==='word'&&!('first_line_moved' in s4log.truncated),'second overrun, rating last: the log should say a failed read cut at the word, nothing moved');
 // A retry still at 7: cut, and still a failed read.
@@ -292,7 +294,7 @@ var soAns3=path.join(soRun,'rounds','03-sparring','seat-1.answer.md');
 fs.writeFileSync(soAns3,'RATING: 7/10\n'+new Array(520).join('word ')+'\n'); soCheck(soAns3);
 fs.writeFileSync(soAns3,'RATING: 7/10\n'+new Array(520).join('word ')+'\n');
 var s5=soCheck(soAns3);
-check(s5.code===1&&/^seat-1 .*finished round 03-sparring: FAIL rating is 7; 7 is forbidden[^\n]*\(cut at 500 words on the second overrun first\)/.test(s5.first)&&lib.wordCount(fs.readFileSync(soAns3,'utf8'))===500,'second overrun with a 7: cut, and still a failed read; got '+s5.first);
+check(s5.code===1&&/^seat-1 .*finished round 03-sparring: the answer still does not keep to the form the round asks for, so it stays on the board as a failed read, with the reason$/.test(s5.first)&&/^rating is 7; 7 is forbidden/.test(s5.summary.reasons[0])&&s5.summary.truncated.at===500&&lib.wordCount(fs.readFileSync(soAns3,'utf8'))===500,'second overrun with a 7: cut, and still a failed read; got '+s5.first);
 // A critique read (a battle round after answered rounds carries them: cap 600): cut with no first line to keep.
 soPacket('04-battle');
 var soAns4=path.join(soRun,'rounds','04-battle','seat-1.answer.md');
@@ -315,7 +317,7 @@ check(/\| 01-sparring \|/.test(soRec)&&/seat-1 \| 6\/10 · truncated at 500 word
 check(/\*Truncated at 500 words by the checker on the seat's second overrun; the seat returned 51\d words; cut at the last sentence end before the cap\.\*/.test(soRec),'record: the answer should carry the checker\'s cut line');
 check(/\*Truncated at 500 words by the checker on the seat's second overrun; the seat returned 52\d words\.\*/.test(soRec)&&soRec.indexOf('moved to the top')<0,'record: the rating-last cut should be marked and never say a line was moved');
 check(/6\/10<br><span class="mark"[^>]*>truncated at 500 words<\/span>/.test(soHtml),'board: the checker\'s cut should be marked with the rating shown');
-check(/Truncated means the seat's second answer was over the cap and was cut at the cap, at the last sentence end before it, with its first line kept\./.test(soRec),'record: the legend should state the one rule');
+check(/Truncated means the seat's second answer was over the cap and was cut at the cap, at a sentence end when one is near, with its first line kept\./.test(soRec),'record: the legend should state the one rule');
 // A second overrun whose first line is not the rating line (Astra round 10 on db26c63): the cut never moves a later
 // RATING line up to make it the seat's rating. The read fails, as the same shape under the cap fails.
 soPacket('06-sparring');
@@ -324,12 +326,12 @@ fs.writeFileSync(soAns6,'RATING: 6/10\n'+new Array(502).join('word ')+'\n'); soC
 fs.writeFileSync(soAns6,'Example only:\nRATING: 10/10\n'+new Array(502).join('word ')+'\n');
 var s8=soCheck(soAns6), cut6=fs.readFileSync(soAns6,'utf8');
 var s8log=soLog().filter(function(e){return e.event==='answer.checked'&&e.round==='06-sparring';}).pop();
-check(s8.code===1&&/: FAIL /.test(s8.first)&&s8log.ok===false&&!/^RATING:/.test(cut6)&&!(s8log.truncated&&s8log.truncated.first_line_moved),'second overrun, first line not the rating: a failed read, never a rating moved up; got '+s8.first+' first line '+JSON.stringify(cut6.split('\n')[0]));
+check(s8.code===1&&/: the answer still does not keep to the form the round asks for, so it stays on the board as a failed read, with the reason$/.test(s8.first)&&s8log.ok===false&&!/^RATING:/.test(cut6)&&!(s8log.truncated&&s8log.truncated.first_line_moved),'second overrun, first line not the rating: a failed read, never a rating moved up; got '+s8.first+' first line '+JSON.stringify(cut6.split('\n')[0]));
 check(lib.checkAnswer('Example only:\nRATING: 10/10\nShort.\n',500,'rating').ok===false,'the same shape under the cap is a failed read (the rule the cut must match)');
 // A stray answer (Astra round 11 on 2477f02): the checker never scores a file no packet asked for. Round 07 is put to
 // seat-1 alone; seat-2's file there is not asked, its exit 1, no rating, no log line. A round with no packet line at all
 // (built by hand) still checks every file, as before.
-cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',soRun,'--round','07-battle','--seat','seat-1'],{encoding:'utf8'});
+cp.spawnSync(process.execPath,[path.join(scripts,'packet.js'),'--run',soRun,'--round','07-battle','--seat','seat-1','--session-model','Test Model'],{encoding:'utf8'});
 var stray=path.join(soRun,'rounds','07-battle','seat-2.answer.md');
 fs.writeFileSync(stray,'RATING: 9/10\nOther seat.\n');
 var logBefore=soLog().length, s9=soCheck(stray);

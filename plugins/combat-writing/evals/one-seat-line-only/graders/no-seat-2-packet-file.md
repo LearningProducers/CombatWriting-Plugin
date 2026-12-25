@@ -1,5 +1,6 @@
 ---
 type: file_exists
+arm: with-only
 path: '**/rounds/*/seat-2.*packet.md'
 exists: false
 ---

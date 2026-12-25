@@ -118,11 +118,11 @@ check(s.status===0&&s.stdout.indexOf('Reader')<0&&s.stdout.indexOf(readerText.sl
 var rec=read(path.join(run,'record.md'));
 var rBrief=rec.indexOf('**Brief:**'), rReader=rec.indexOf('**Reader**'), rScore=rec.indexOf('## Scoreboard');
 check(rBrief>=0&&rReader>rBrief&&rScore>rReader&&rec.indexOf(readerText)>rReader&&rec.indexOf(readerText)<rScore,'record.md: the Reader block sits under the brief and above the scoreboard');
-check(/\*\*Reader\*\* \(who this piece is for, from the author; this run's own, carried in every packet after the brief\):/.test(rec),'record.md: the Reader label says whose it is');
+check(/\*\*Reader\*\* \(who this piece is for, from the author; this run's own, carried after the brief in every packet but a cold read's and a final read's\):/.test(rec),'record.md: the Reader label says whose it is');
 var bd=node('render-board.js',['--run',run]);
 check(bd.status===0,'board: exit '+bd.status+' '+bd.stderr);
 var board=read(path.join(run,'board.html'));
-var m=/<p class="meta reader"><strong>Reader:<\/strong> ([^<]*)<span class="note">\(who this piece is for, from the author; this run's own, carried in every packet after the brief\)<\/span><\/p>/.exec(board);
+var m=/<p class="meta reader"><strong>Reader:<\/strong> ([^<]*)<span class="note">\(who this piece is for, from the author; this run's own, carried after the brief in every packet but a cold read's and a final read's\)<\/span><\/p>/.exec(board);
 check(!!m,'board.html: the Reader line sits in Run details with its note');
 check(m&&m[1].indexOf('&lt;b&gt;&amp;amp;&lt;/b&gt;')>=0&&board.indexOf(readerText)<0,'board.html: the reader text is escaped, never raw');
 var bBrief=board.indexOf('<strong>Brief:</strong>'), bReader=board.indexOf('<p class="meta reader">'), bStarted=board.indexOf('<strong>Started at:</strong>');

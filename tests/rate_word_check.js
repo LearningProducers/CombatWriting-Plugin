@@ -147,20 +147,20 @@ check(r4.status===0&&!!e4&&e4.contract==='rating','packet.js --rate alone still 
 // 3. announce.js reads --rate and --args as packet.js does.
 function forming(extra){ var r=node('announce.js',['--run',run,'--round','01-sparring','--kind','plain','--to','seat-1'].concat(extra)); return {status:r.status,out:r.stdout.trim()}; }
 var a1=forming(['--rate']), a2=forming(['--args','option.paste.md']), a3=forming(['--args','in-draft.paste.md']), a4=forming([]);
-check(a1.status===0&&/, rerate$/.test(a1.out),'announce.js --rate: the forming line says rerate ('+a1.out+')');
-check(a2.status===0&&/, rerate$/.test(a2.out),'announce.js --args with `rate` among the option words: the forming line says rerate ('+a2.out+')');
-check(a3.status===0&&!/rerate/.test(a3.out),'announce.js --args with "rate" in the draft alone: no rerate ('+a3.out+')');
-check(a4.status===0&&!/rerate/.test(a4.out),'announce.js with no flag: no rerate ('+a4.out+')');
+check(a1.status===0&&/, rate$/.test(a1.out),'announce.js --rate: the forming line says rate ('+a1.out+')');
+check(a2.status===0&&/, rate$/.test(a2.out),'announce.js --args with `rate` among the option words: the forming line says rate ('+a2.out+')');
+check(a3.status===0&&!/, (re)?rate/.test(a3.out),'announce.js --args with "rate" in the draft alone: no rating word ('+a3.out+')');
+check(a4.status===0&&!/, (re)?rate/.test(a4.out),'announce.js with no flag: no rating word ('+a4.out+')');
 fs.writeFileSync(path.join(proj,'same-line.paste.md'),'rate Hi Dana,\n\nOur response rate doubled this year.\n');
 var a5=forming(['--args','same-line.paste.md']), a6=forming(['--args','same-line.paste.md','--rate']), a7=forming(['--args','option.paste.md']);
 var a5lines=a5.out.split('\n');
-check(a5.status===0&&a5lines.length===2&&!/rerate/.test(a5lines[0])&&a5lines[1]===lib.RATE_AS_TEXT_LINE,'announce.js --args with `rate` before the draft on one line: the forming line, then the rate-as-text line ('+JSON.stringify(a5.out)+')');
+check(a5.status===0&&a5lines.length===2&&!/, (re)?rate/.test(a5lines[0])&&a5lines[1]===lib.RATE_AS_TEXT_LINE,'announce.js --args with `rate` before the draft on one line: the forming line, then the rate-as-text line ('+JSON.stringify(a5.out)+')');
 var annLog=logOf(run).filter(function(e){ return e.event==='round.announced'; });
 check(annLog.some(function(e){ return e.rate_as_text===true&&e.line===a5lines[0]; })&&annLog.filter(function(e){ return e.rate_as_text===true; }).length===1,'announce.js logs rate_as_text on that round');
-check(a6.status===0&&a6.out.split('\n').length===1&&/, rerate$/.test(a6.out),'announce.js --rate with the same file: rerate, and no rate-as-text line ('+JSON.stringify(a6.out)+')');
+check(a6.status===0&&a6.out.split('\n').length===1&&/, rate$/.test(a6.out),'announce.js --rate with the same file: rate, and no rate-as-text line ('+JSON.stringify(a6.out)+')');
 check(a7.status===0&&a7.out.split('\n').length===1,'announce.js with `rate` on its own line: one line ('+JSON.stringify(a7.out)+')');
 var a8=node('announce.js',['--run',run,'--round','02-battle','--kind','N','--to','seat-1','--args','same-line.paste.md']);
-check(a8.status===0&&a8.stdout.trim().split('\n').length===1,'announce.js on a battle round prints no rate-as-text line ('+JSON.stringify(a8.stdout.trim())+')');
+check(a8.status===0&&a8.stdout.indexOf(lib.RATE_AS_TEXT_LINE)<0,'announce.js on a battle round prints no rate-as-text line ('+JSON.stringify(a8.stdout.trim())+')');
 var a9r=node('announce.js',['--run',run,'--round','01-sparring','--kind','plain','--to','seat-1','--args','a-folder']);
 check(a9r.status!==0&&/--args/.test(a9r.stderr)&&!/\n\s+at /.test(a9r.stderr),'announce.js --args naming a folder is refused with a line, no stack ('+a9r.status+', '+a9r.stderr.trim().slice(0,80)+')');
 
@@ -194,5 +194,30 @@ var ownWords=(/in their own words \(([^)]*)\)/.exec(spar)||[])[1];
 check(typeof ownWords==='string'&&/"/.test(ownWords),'skills/sparring: the seat\'s contract gives the person\'s own words as quoted examples');
 (ownWords||'').split(',').forEach(function(q){ var w=q.trim().replace(/^"|"$/g,''); if(w)check(!/^rate\b/i.test(w),'skills/sparring: the own-words example "'+w+'" opens with `rate`, which the rule above reads as text'); });
 
+// 3. Battle's `rerate` (the outside rating of 23bf809): read only among battle's option words, as sparring reads `rate`.
+['rerate','RERATE','rerate sn: tighten the close','final rerate','rerate\nsn: tighten the close','rerate seat-2: the close'].forEach(function(t){ check(lib.rerateAsked(t)===true,'rerateAsked: '+JSON.stringify(t)+' asks for a rating'); });
+['sn: please rerate the close','n: do not rerate','Hi Dana, we rerate vendors yearly.','rerate the close please','fq: rerate?','rate'].forEach(function(t){ check(lib.rerateAsked(t)===false,'rerateAsked: '+JSON.stringify(t)+' asks for no rating'); });
+check(lib.rerateAsked('n: rewrite the close, rerate')===false&&lib.rerateAsked('rerate n: rewrite the close')===true,'KL-rerate: `rerate` counts before the round\'s word and is text at the end of the prompt');
+// A seat's short name opens a seat line as its id does, in both stages, when the seats are handed over.
+(function(){
+  var two=[{id:'seat-1',model:'alpha 1',company:'A'},{id:'seat-2',model:'maker/beta-two-9',company:'B'}];
+  ['rerate beta-two: the close','RERATE Beta-Two - the close','final rerate alpha: x','rerate seat-2: x'].forEach(function(t){ check(lib.rerateAsked(t,two)===true,'rerateAsked with the seats: '+JSON.stringify(t)+' asks for a rating'); });
+  ['rerate gamma: the close','rerate beta-two the close','n: rerate beta-two: x','rerate beta-twofold: x','Hi alpha: we rerate yearly'].forEach(function(t){ check(lib.rerateAsked(t,two)===false,'rerateAsked with the seats: '+JSON.stringify(t)+' asks for no rating'); });
+  check(lib.rateAsked('rate alpha: you first',two)===true&&lib.rateAsText('rate alpha: you first',two)===false&&lib.rateAsked('rate alpha: you first')===false,'rateAsked reads a short name the same way, with the seats alone');
+  // The help shows the word where code reads it: it is the page the Next line points at for it.
+  check(/^\| `rate` \/ `rerate` \| a rating, in sparring \/ in battle \|$/m.test(fs.readFileSync(path.join(__dirname,'..','plugins','combat-writing','skills','help','SKILL.md'),'utf8')),'the help guide carries `rerate` in its table');
+  fs.writeFileSync(path.join(proj,'b-name.paste.md'),'rerate '+lib.seatShortName(lib.readSeats(run).seats[0])+': tighten the close\n'); fs.writeFileSync(path.join(proj,'b-q.md'),'tighten the close\n');
+  node('packet.js',['--run',run,'--round','02-battle','--seat','seat-1','--question','b-q.md','--args','b-name.paste.md']);
+  check((packetLine(run,'02-battle','seat-1')||{}).contract==='rating','packet.js --args: `rerate <short name>:` builds a rating packet');
+})();
+fs.writeFileSync(path.join(proj,'b-text.paste.md'),'sn: tighten the close, then rerate it\n');
+fs.writeFileSync(path.join(proj,'b-opt.paste.md'),'rerate sn: tighten the close\n');
+fs.writeFileSync(path.join(proj,'b-sn.md'),'tighten the close\n');
+var b1=node('packet.js',['--run',run,'--round','02-battle','--seat','seat-1','--sn','b-sn.md','--args','b-text.paste.md']);
+var be1=packetLine(run,'02-battle','seat-1');
+check(b1.status===0&&!!be1&&be1.contract==='critique','packet.js --args, battle: `rerate` inside the prompt builds a critique packet ('+b1.status+', '+(be1&&be1.contract)+')');
+var b2=node('packet.js',['--run',run,'--round','02-battle','--seat','seat-1','--sn','b-sn.md','--args','b-opt.paste.md']);
+var be2=packetLine(run,'02-battle','seat-1');
+check(b2.status===0&&!!be2&&be2.contract==='rating','packet.js --args, battle: `rerate` among the option words builds a rating packet ('+(be2&&be2.contract)+')');
 if(failures.length){ failures.forEach(function(f){ console.log('FAIL '+f); }); console.log('rate_word_check: '+failures.length+' failed, '+passes+' passed'); process.exit(1); }
 console.log('rate_word_check: all passed, '+passes+' checks');

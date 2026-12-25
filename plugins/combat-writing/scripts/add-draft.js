@@ -29,6 +29,7 @@ if(args.reader===true)lib.die('--reader takes a file path');
 var hasFile=!!args.file, hasReader=args.reader!==undefined;
 if(!hasFile&&!hasReader)lib.die('--file <path> is required (or --reader <file> alone, to set the reader of the run)');
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 lib.readSeats(runDir);
 if(hasFile&&!fs.existsSync(args.file))lib.die('file not found: '+args.file);
 // A folder where a file belongs is refused before anything is read or written.

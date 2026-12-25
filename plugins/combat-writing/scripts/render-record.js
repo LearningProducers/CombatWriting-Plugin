@@ -23,14 +23,14 @@
 // and the answer files are the truth.
 //
 // --short prints what the person sees in the terminal after a round (the board is
-// the result, the terminal is short): the crew line, the Seats line when the crew is short, the
-// scoreboard legend the first time this run prints it and never again (the log line
-// legend.printed), the ignore-file line once when this run wrote combat-writing/.gitignore (the
-// log line gitignore.printed), the scoreboard, the board's path, and last the seat key (one line, every
+// the result, the terminal is short): the scoreboard first, then the crew line, the Seats line when
+// the crew is short, the scoreboard legend the first time this run prints it and never again (the log
+// line legend.printed), the ignore-file line once when this run wrote combat-writing/.gitignore (the
+// log line gitignore.printed), the brief line, the board's path, and last the seat key (one line, every
 // seat by id and short name, from the live crew). On a run with no round it prints the no-rounds
 // line and the Started-at line instead of the scoreboard. It still writes record.md. With --print
-// beside --short it writes nothing: no record.md and no log line, the lines said once printed as
-// the log has them (the result hook's call, so the hook's child writes nothing). --next
+// beside --short it writes nothing: no record.md and no log line, and the text is the last --short's,
+// its lines said once among them (the result hook's call, so the hook's child writes nothing). --next
 // prints the text Next line alone (the picker's "Done for now", or a host with no picker).
 // Without either, prints the record's path.
 
@@ -39,6 +39,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 if(!args.run||args.run===true)lib.die('--run is required');
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 // --print with --short: the short form on stdout and nothing written, no record.md and no log line.
 var WRITE=!(args.print===true&&args.short===true);
 function logLine(obj){ if(WRITE)lib.appendLog(runDir,obj); }
@@ -92,13 +93,16 @@ var grid={}; seats.forEach(function(s){grid[s.id]={};rounds.forEach(function(r){
 var out=[];
 out.push('# Combat Writing record — '+path.basename(runDir));
 out.push('');
-var companies=seats.map(function(s){return s.company;}).filter(function(v,i,a){return a.indexOf(v)===i;});
-out.push('**Crew:** '+seats.map(lib.seatLabel).join('; ')+'. '+(companies.length===1?'One company\'s models ('+companies[0]+').':companies.length+' companies: '+companies.join(', ')+'.')+' '+lib.nameSources(seats));
+// The short form's own lines are kept as they are made, from the seats and the log, and never found again by
+// searching the record, whose answers are the seats' own words (the outside rating of 23bf809).
+var crewLine='**Crew:** '+lib.crewLine(seats,log);
+out.push(crewLine);
 out.push('');
 // Fewer seats than expected: the reason and the next command, from the log.
-lib.crewStateLines(runDir,seats,log).forEach(function(l){ out.push('**Seats:** '+l); out.push(''); });
+var seatsLines=lib.crewStateLines(runDir,seats,log).map(function(l){ return '**Seats:** '+l; });
+seatsLines.forEach(function(l){ out.push(l); out.push(''); });
 // A fresh reader on a model other than the session's own is named, in one line (issue 189).
-var modelsLine=lib.modelsLine(seats,log);
+var modelsLine=lib.modelsLine(seats,log,runDir);
 if(modelsLine){ out.push('**Models:** '+modelsLine); out.push(''); }
 if(damageLine){ out.push('**Log:** '+damageLine); out.push(''); }
 out.push('**Seat key:** '+lib.seatKey(seats));
@@ -127,11 +131,12 @@ if(fs.existsSync(path.join(runDir,'brief.md'))){
 var readerText=lib.readReader(runDir);
 if(readerText!==null){
   out.push('');
-  out.push('**Reader** (who this piece is for, from the author; this run\'s own, carried in every packet after the brief):');
+  out.push('**Reader** (who this piece is for, from the author; this run\'s own, carried after the brief in every packet but a cold read\'s and a final read\'s):');
   out.push('');
   out.push(readerText);
 }
 out.push('');
+var tableStart=out.length;
 out.push('## Scoreboard');
 out.push('');
 out.push(lib.SCOREBOARD_LEGEND);
@@ -140,12 +145,12 @@ if(rounds.length){
   out.push('| Seat | '+rounds.join(' | ')+' | Latest |');
   out.push('|---|'+rounds.map(function(){return '---|';}).join('')+'---|');
   seats.forEach(function(s){
-    var latest=null; rounds.forEach(function(r){var c=grid[s.id][r];if(c.rating!==null&&c.rating!==undefined)latest=c.rating;});
-    out.push('| '+lib.seatRowLabel(runDir,s,rounds,log)+' | '+rounds.map(function(r){return grid[s.id][r].text;}).join(' | ')+' | '+(latest===null?'—':bar(latest)+' '+latest+'/10')+' |');
+    var latest=lib.latestRating(runDir,s,rounds,grid[s.id],log);
+    out.push('| '+lib.seatRowLabel(runDir,s,rounds,log)+' | '+rounds.map(function(r){return grid[s.id][r].text;}).join(' | ')+' | '+(latest?bar(latest.rating)+' ':'')+lib.latestRatingText(latest)+' |');
   });
   out.push('');
   // The text Next line: kept here, and printed by --next for the host's picker; --short never carries it.
-  out.push('**'+lib.nextLine(seats,path.basename(runDir)).replace(/^Next: /,'Next:** '));
+  out.push('**'+lib.nextLine(lib.nextMoment(runDir,seats,log),path.basename(runDir)).replace(/^Next: /,'Next:** '));
 }else out.push(noRoundsLine);
 // Champion: what was shipped, what came back, what the run taught, from the
 // champion.* log lines in order, only when there are any (a run with none renders as before).
@@ -155,7 +160,7 @@ if(champ.length){
   out.push('');
   out.push('## Champion');
   out.push('');
-  out.push('What was shipped, what came back, and what the run taught. The live and match marks are measured by code against the page text the host saved, never by a seat.');
+  out.push('What was shipped, what came back, and what the run taught. The match marks are measured by code against the page you pasted, never by a seat.');
   if(!champ.some(function(e){return e.event==='champion.shipped';})){ out.push(''); out.push('**Shipped:** not recorded.'); }
   champ.forEach(function(e){
     out.push('');
@@ -165,18 +170,25 @@ if(champ.length){
   });
 }
 out.push('');
+var tableEnd=out.length;
 out.push('## Answers');
+// The seats a round's packets carried from before the round they read, each with its own round (packet.js, latestAskedAnswer).
+function olderCarried(r,reads){
+  var seen=[]; log.forEach(function(e){ if(e.event==='packet.built'&&e.round===r&&e.reads_round===reads)(e.older||[]).forEach(function(c){ var w=c.seat+' '+c.round; if(seen.indexOf(w)<0)seen.push(w); }); });
+  return seen.length?'; from an earlier round, for a seat it was not put to: '+seen.sort().join(', '):'';
+}
 rounds.forEach(function(r){
   out.push('');
   out.push('### Round '+r);
-  var pb=log.filter(function(e){return e.event==='packet.built'&&e.round===r;})[0];
+  var pb=lib.roundLine(runDir,r,log);
   if(pb)out.push('');
   // The round's task in words, from the packet through lib.roundTask, never the inbox file name.
   var task=lib.roundTask(runDir,r,log);
   var newestDraft=lib.latestDraft(runDir);
-  var finalDrafts=lib.isFinalRound(r)?log.filter(function(e){return e.event==='packet.built'&&e.round===r&&/^final-/.test(String(e.mode||''))&&typeof e.draft==='string';}).map(function(e){return e.draft;}).filter(function(d,i,a){return a.indexOf(d)===i;}):[];
-  if(pb&&finalDrafts.length>1)out.push('Draft read: '+finalDrafts.join(' and ')+', two drafts in one final round: each seat\'s line in the scoreboard names the draft of each read; the newest is '+newestDraft+'. Task: '+lib.taskLine(task)+'.');
-  else if(pb)out.push('Draft read: '+pb.draft+(lib.isFinalRound(r)&&newestDraft&&pb.draft!==newestDraft?', an earlier draft (the newest is '+newestDraft+')':'')+(lib.draftChangedSince(runDir,pb)?', changed since this round read it':'')+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
+  // A round built before one round was held to one draft names every draft it read.
+  var readDrafts=log.filter(function(e){return e.event==='packet.built'&&e.round===r&&typeof e.draft==='string';}).map(function(e){return e.draft;}).filter(function(d,i,a){return a.indexOf(d)===i;});
+  if(pb&&readDrafts.length>1)out.push('Draft read: '+readDrafts.join(' and ')+(lib.isFinalRound(r)?', two drafts in one final round: each seat\'s line in the scoreboard names the draft of each read;':', more than one draft in one round: the table under What was sent names each packet\'s;')+' the newest is '+newestDraft+'. Task: '+lib.taskLine(task)+'.');
+  else if(pb)out.push('Draft read: '+pb.draft+(lib.isFinalRound(r)&&newestDraft&&pb.draft!==newestDraft?', an earlier draft (the newest is '+newestDraft+')':'')+(lib.draftChangedSince(runDir,pb)?', changed since this round read it':'')+'.'+(pb.reads_round?' Answers carried from round '+pb.reads_round+olderCarried(r,pb.reads_round)+'.':'')+(pb.mode==='navigation'?' Navigation round: no other seat\'s answer carried.':'')+(pb.mode==='focus'?' Focus-question round: no other seat\'s answer carried.':'')+(pb.contract==='critique'?' No rating this round.':pb.rerate?' Rerate: a new rating asked.':'')+' Task: '+lib.taskLine(task)+'.');
   var askedHere=lib.askedIn(runDir,r,log);
   var notAskedHere=askedHere?seats.filter(function(s){return !askedHere[s.id];}).map(function(s){return s.id;}):[];
   if(notAskedHere.length)out.push('');
@@ -187,6 +199,8 @@ rounds.forEach(function(r){
       var p=path.join(runDir,'rounds',r,f);
       out.push('');
       out.push('#### '+lib.seatLabel(lib.seatAt(runDir,r,s,f,log))+(f.indexOf('.sn.')>=0?' — S/N ratio':f.indexOf('.redflag.')>=0?' — red flags':''));
+      var startNote=fs.existsSync(p)&&lib.fileAsked(runDir,r,f,log)?lib.startNote(runDir,r,s,f,log):null;
+      if(startNote){out.push('');out.push('*'+startNote+'*');}
       out.push('');
       var readName=f.indexOf('.sn.')>=0?'sn':f.indexOf('.redflag.')>=0?'redflag':'rating';
       // A missing seat says why when the add-on logged a reason for it (lib.missingReason).
@@ -196,7 +210,7 @@ rounds.forEach(function(r){
       // model named above (lib.crewPassTitle).
       function secondPass(){
         var crew=lib.crewPassRead(runDir,r,s.id,log);
-        if(crew){out.push('');out.push('*'+lib.crewPassTitle(runDir,r,s,log)+(crew.ok?'':', a failed read: '+crew.reasons.join('; '))+(crew.truncated?', truncated at '+crew.truncated.at+' words':'')+':*');out.push('');out.push(crew.text);}
+        if(crew){out.push('');out.push('*'+lib.crewPassTitle(runDir,r,s,log)+(crew.ok?'':', a failed read: '+crew.reasons.join('; '))+(crew.truncated?', truncated at '+crew.truncated.at+' words':'')+':*');out.push('');var crewNote=lib.startNote(runDir,r,s,s.id+'.crew.answer.md',log);if(crewNote){out.push('*'+crewNote+'*');out.push('');}out.push(crew.text);}
       }
       var askedRead=lib.isFinalRound(r)?lib.finalAsked(log,r,s.id,readName):lib.wasAsked(runDir,r,s.id,log);
       if(!fs.existsSync(p)){
@@ -207,8 +221,9 @@ rounds.forEach(function(r){
       }
       // A file in a round never put to its seat: shown where it stands under the not-asked line, never as a read.
       if(!askedRead){out.push('*Not asked this round; this file has no packet behind it, so nothing in it is scored.*');out.push('');out.push(lib.readText(p).trimEnd());return;}
-      var q=path.join(runDir,'rounds',r,s.id+'.question.md');
-      if(fs.existsSync(q)&&f===s.id+'.answer.md'){out.push('*Question to this seat:* '+lib.readText(q).trim());out.push('');}
+      var seatAsked=f===s.id+'.answer.md'?lib.askedOf(runDir,r,s.id,log):{};
+      if(seatAsked.apart){out.push('*Asked of this seat, not the round\'s prompt:* '+seatAsked.apart);out.push('');}
+      if(seatAsked.question){out.push('*Question to this seat:* '+seatAsked.question);out.push('');}
       var t=lib.truncationOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));
       if(t){out.push('*'+lib.truncationLine(t)+'*');out.push('');}
       var st=lib.stoppedOf(log,s.id,r,readName,lib.sha256(fs.readFileSync(p)));
@@ -241,37 +256,47 @@ out.push('');
 out.push('Full log: log.jsonl in this folder.');
 out.push('');
 if(WRITE)fs.writeFileSync(path.join(runDir,'record.md'),out.join('\n'));
-logLine({event:'record.rendered',file:'record.md',rounds:rounds.length});
+logLine({event:'record.rendered',file:'record.md',rounds:rounds.length,short:args.short===true});
+// The lines said once a run (the legend, the ignore file, a kept brief, the vault): said already when the log holds
+// the line that says so. --print repeats the last --short, so there a line counts only when it was said before that one.
+var lastShort=-1; log.forEach(function(e,i){ if(e.event==='record.rendered'&&e.short===true)lastShort=i; });
+function said(name){ return log.some(function(e,i){ return e.event===name&&(WRITE||lastShort<0||i<lastShort); }); }
 if(args.next===true){
   // The Next line names the run and the line that leaves it (Part 85), on a run with rounds and on one without.
-  process.stdout.write((rounds.length?lib.nextLine(seats,path.basename(runDir)):noRoundsLine+lib.thisRunLine(path.basename(runDir)))+'\n');
+  process.stdout.write((rounds.length?lib.nextLine(lib.nextMoment(runDir,seats,log),path.basename(runDir)):noRoundsLine+lib.thisRunLine(path.basename(runDir)))+'\n');
 }else if(args.short===true){
-  var s=[out.filter(function(l){return l.indexOf('**Crew:**')===0;})[0],''];
+  // The scoreboard first (the outside rating of 23bf809): on a run with rounds the person reads the ratings before
+  // the crew lines; on a run with none the crew line leads.
+  var table=rounds.length?out.slice(tableStart+1,tableEnd).filter(function(l){return l.indexOf('|')===0;}):[];
+  var s=(table.length?table.concat(['']):[]).concat([crewLine,'']);
   var createdLine=log.filter(function(e){return e.event==='run.created';})[0]||null;
   var briefText=fs.existsSync(path.join(runDir,'brief.md'))?lib.readText(path.join(runDir,'brief.md')):null;
-  out.filter(function(l){return l.indexOf('**Seats:**')===0;}).forEach(function(l){ s.push(l,''); });
-  // Under the crew line and the Seats line, above the scoreboard, where it is read first (issue 189).
+  seatsLines.forEach(function(l){ s.push(l,''); });
+  // Under the crew line and the Seats line (issue 189); the scoreboard now stands above them.
   if(modelsLine)s.push('**Models:** '+modelsLine,'');
   if(damageLine)s.push('**Log:** '+damageLine,'');
+  var latestRound=rounds[rounds.length-1];
   // The ignore file, said once (issue 36): the run that wrote combat-writing/.gitignore says so in
   // its first short form and never again, like the legend.
-  if(log.some(function(e){return e.event==='gitignore.written';})&&!log.some(function(e){return e.event==='gitignore.printed';})){ s.push(lib.GITIGNORE_LINE,''); logLine({event:'gitignore.printed'}); }
+  if(log.some(function(e){return e.event==='gitignore.written';})&&!said('gitignore.printed')){ s.push(lib.GITIGNORE_LINE,''); logLine({event:'gitignore.printed'}); }
   // The project brief, said once (issue 65): the run that kept the brief as the project's says so in its first short form.
   var keptLine=lastLog(function(e){return e.event==='brief.kept';});
-  if(keptLine&&!log.some(function(e){return e.event==='brief.kept.printed';})){ s.push(keptLine.name?lib.briefNameKeptLine(keptLine.name):lib.PROJECT_BRIEF_KEPT_LINE,''); logLine({event:'brief.kept.printed'}); }
+  if(keptLine&&!said('brief.kept.printed')){ s.push(keptLine.name?lib.briefNameKeptLine(keptLine.name):lib.PROJECT_BRIEF_KEPT_LINE,''); var replacedLine=lib.briefReplacedLine(runDir,keptLine.replaced_kept); if(replacedLine)s.push(replacedLine,''); logLine({event:'brief.kept.printed'}); }
+  var notReplaced=lastLog(function(e){return e.event==='brief.not_replaced';});
+  if(notReplaced&&!said('brief.not_replaced.printed')){ s.push(lib.briefNotReplacedLine(notReplaced.name),''); logLine({event:'brief.not_replaced.printed'}); }
+  // The Insight Vault, said once: how many insights earlier runs left and how the person carries one (step 19).
+  var vaultFound=lastLog(function(e){return e.event==='vault.found';});
+  if(vaultFound&&!said('vault.printed')){ s.push(lib.vaultLine(vaultFound.insights,briefName),''); logLine({event:'vault.printed'}); }
   if(rounds.length){
     // The legend once per run: the first short form of the run prints it and logs that it did.
-    var legendShown=log.some(function(e){return e.event==='legend.printed';});
+    var legendShown=said('legend.printed');
     if(!legendShown){ s.push(lib.SCOREBOARD_LEGEND,''); logLine({event:'legend.printed'}); }
     // The first result after a round also says whose rank seated a reader named at its start and that no seat opens a link:
     // with the legend, so one time among the results that follow a round. A run that began at strategy said both there too (below).
     var firstNotes=legendShown?[]:[lib.rankLine(seats),lib.linksNote(newestText,briefText)].filter(Boolean);
     firstNotes.forEach(function(l){ s.push(l,''); });
-    var tableStart=out.indexOf('## Scoreboard');
-    var tableEnd=out.indexOf('## Answers');
-    s=s.concat(out.slice(tableStart+1,tableEnd).filter(function(l){return l.indexOf('|')===0;}));
     // Which brief the run has, on every round (issue 72): the source and the newest dated update, so the hook's message names it.
-    s.push('',lib.briefLine(createdLine,briefText,log));
+    s.push(lib.briefLine(createdLine,briefText,log));
     s.push('','Board: '+path.join(runDir,lib.BOARD_FILE));
   }else{
     s.push(noRoundsLine,'','Started at: '+lib.startedAtLine(runDir,log,rounds));

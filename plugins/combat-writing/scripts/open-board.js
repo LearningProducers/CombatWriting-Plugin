@@ -15,15 +15,17 @@
 // sandbox has no Launch Services: measured 2026-10-24, macOS `open` exits 1 there with
 // kLSNoExecutableErr, and the earlier detached spawn printed "opened" over it) is reported as
 // what it is, with the command the person can run by hand outside that shell. An opener still
-// running at the deadline is a browser holding the process: it is released and counted as opened.
+// running at the deadline is a browser holding the process: it is released, and the line and the log
+// say it was asked, never that it opened.
 //
-// Prints one line: "Board opened in your browser: <path>" when the opener exited 0 or is still
-// running at the deadline; "Board: <path> (the opener failed: <reason>; open it yourself:
+// Prints one line: "Board opened in your browser: <path>" when the opener exited 0; "Board: <path>
+// (asked the browser to open it; ...)" when it is still running at the deadline; "Board: <path> (the opener failed: <reason>; open it yourself:
 // <command>)" when it exited otherwise; "Board: <path> (no browser opener here: <reason>; open it
 // in any browser)" when it could not be started at all (ENOENT). Either way the exit code is 0,
 // so a host without a browser (a cloud session, a container) still shows the result; only a
 // missing --run or a missing board.html exits 2. Appends board.opened to the run's log when the
-// run has one: ok true or false, the reason (null on a plain success).
+// run has one: ok true or false, or null when the opener was still running (asked, the end not known),
+// and the reason (null on a plain success).
 //
 // The Windows opener: cmd reads & | < > ^ % and a double quote in a path as its own, and may split
 // an unquoted path on , ; and = (only a path with no space or tab goes unquoted), so when the opener is cmd (on Windows, or an --opener naming it) and the board's path holds one of them
@@ -36,6 +38,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 if(!args.run||args.run===true)lib.die('--run is required');
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 var board=path.join(runDir,lib.BOARD_FILE);
 if(!fs.existsSync(board))lib.die('no '+lib.BOARD_FILE+' in '+runDir+'; run render-board.js first');
 
@@ -89,6 +92,7 @@ if(child){
   setTimeout(function(){
     try{child.stderr.destroy();}catch(e){}
     child.unref();
-    opened('still running after '+EXIT_WAIT_MS+' ms; released');
+    // Still running: the browser was asked and may hold the process, so the line says asked, never opened (the outside rating of 23bf809).
+    finish(null,'still running after '+EXIT_WAIT_MS+' ms; released','Board: '+board+' (asked the browser to open it; the opener had not finished after '+EXIT_WAIT_MS+' ms)');
   },EXIT_WAIT_MS);
 }

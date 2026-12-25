@@ -25,6 +25,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 ['run','round'].forEach(function(k){ if(!args[k]||args[k]===true)lib.die('--'+k+' is required'); });
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 var round=String(args.round).trim();
 if(!/^\d\d-(sparring|debate|battle|final)$/.test(round))lib.die('--round must be <nn>-sparring|debate|battle|final; got '+round);
 var pass=args.pass&&args.pass!==true?String(args.pass):null;

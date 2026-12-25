@@ -132,12 +132,12 @@ function start(dir,options,extra){
   child.on('exit',function(){ dead=true; Object.keys(pending).forEach(function(k){ pending[k]({}); delete pending[k]; }); });
   child.stdin.on('error',function(){});
   child.stdout.setEncoding('utf8');
-  child.stdout.on('data',function(d){buf+=d;var lines=buf.split('\n');buf=lines.pop();lines.forEach(function(l){if(!l.trim())return;var m;try{m=JSON.parse(l);}catch(e){return;}if(m.id!==undefined&&pending[m.id]){pending[m.id](m);delete pending[m.id];}});});
+  child.stdout.on('data',function(d){buf+=d;var lines=buf.split('\n');buf=lines.pop();lines.forEach(function(l){if(!l.trim())return;var m;try{m=JSON.parse(l);}catch(e){return;}if(m.method==='elicitation/create'){child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result:{action:'accept',content:{choice:'Yes, this time'}}})+'\n');return;}if(m.id!==undefined&&pending[m.id]){pending[m.id](m);delete pending[m.id];}});});
   child.stderr.on('data',function(){});
   function rpc(method,params){ return new Promise(function(resolve){if(dead)return resolve({});var id=nextId++;pending[id]=resolve;child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:id,method:method,params:params||{}})+'\n');}); }
   function call(name,a){ return rpc('tools/call',{name:name,arguments:a||{}}).then(function(m){var text=m.result&&m.result.content&&m.result.content[0]&&m.result.content[0].text;var obj=null;try{obj=JSON.parse(text);}catch(e){}return {raw:JSON.stringify(m),text:String(text||''),data:obj||{}};}); }
   function stop(){ return new Promise(function(resolve){ if(dead)return resolve(); child.on('exit',function(){ resolve(); }); child.stdin.end(); }); }
-  return rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'seat_name_check',version:'1'}}).then(function(){
+  return rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{elicitation:{}},clientInfo:{name:'seat_name_check',version:'1'}}).then(function(){
     if(!dead)child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n');
     return {call:call,stop:stop};
   });

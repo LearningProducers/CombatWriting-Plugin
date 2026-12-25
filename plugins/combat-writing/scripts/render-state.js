@@ -23,6 +23,7 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 if(!args.run||args.run===true)lib.die('--run is required');
 var runDir=path.resolve(args.run);
+lib.plainRun(runDir);
 if(!fs.existsSync(path.join(runDir,'seats.json')))lib.die('not a run folder (no seats.json): '+runDir);
 var state=lib.runState(runDir);
 var text=JSON.stringify(state,null,2)+'\n';

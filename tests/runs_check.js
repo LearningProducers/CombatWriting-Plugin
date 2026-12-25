@@ -130,13 +130,13 @@ check(pkd.every(function(e){return ['sparring','battle','none'].indexOf(e.stage)
 
 // 3. The Next line names the run.
 var n2=node('render-record.js',['--run',run2,'--next']);
-check(n2.status===0&&n2.stdout.trim().split('\n').length===1&&/^Next: \/cw:battle fq:/.test(n2.stdout)&&n2.stdout.trim().slice(-lib.thisRunLine(s2.id).trim().length)===lib.thisRunLine(s2.id).trim(),'--next on a run with rounds ends with This run: '+n2.stdout);
+check(n2.status===0&&n2.stdout.trim().split('\n').length===1&&/^Next: Record what came back, silence included: \/cw:champion result:/.test(n2.stdout)&&n2.stdout.trim().slice(-lib.thisRunLine(s2.id).trim().length)===lib.thisRunLine(s2.id).trim(),'--next on a run with rounds ends with This run: '+n2.stdout);
 var n1=node('render-record.js',['--run',run1,'--next']);
 check(n1.status===0&&/^No rounds yet\./.test(n1.stdout)&&n1.stdout.indexOf('This run: '+s1.id+' (run: first-piece returns to it). A new piece: paste it with battle: or sparring:.')>0,'--next on a run with no round ends with This run: '+n1.stdout);
 var rec=read(path.join(run2,'record.md'));
-check(rec.indexOf('**Next:** /cw:battle fq:')>=0&&rec.indexOf('This run: '+s2.id+' (run: second returns to it).')>0,'record.md: the Next line names the run');
+check(rec.indexOf('**Next:** Record what came back, silence included: /cw:champion result:')>=0&&rec.indexOf('This run: '+s2.id+' (run: second returns to it).')>0,'record.md: the Next line names the run');
 var st=JSON.parse(node('render-state.js',['--run',run2]).stdout);
-check(st.run.slug==='second'&&st.next_line===lib.nextLine(st.seats,st.run.id)&&/This run: /.test(st.next_line),'state: run.slug and next_line with the run');
+check(st.run.slug==='second'&&st.next_line===lib.nextLine('result',st.run.id)&&/This run: /.test(st.next_line),'state: run.slug and next_line with the run');
 var st1=JSON.parse(node('render-state.js',['--run',run1]).stdout);
 check(st1.next_line===st1.no_rounds_line+lib.thisRunLine(st1.run.id),'state on a run with no round: next_line is the no-rounds line plus This run');
 // The short form does not carry the Next line (the picker does), so nothing moved there.
@@ -149,7 +149,7 @@ check(runs.split('\n')[0]==='---'&&/^name: runs$/m.test(runs)&&headerValue(runs,
   check(/`run: <folder or word>` names the run \(Part 85\): a folder path, or a word of a run id matched by `runs\.js --match <word>`/.test(p[1])&&/argument-hint: .*\[run: <folder or word>\]/.test(p[1]),p[0]+': run: reads a folder or a word, in the bullet and the hint');
 });
 check(/`run: <folder or word>` names the run \(Part 85: a folder path, or a word of a run id matched by `runs\.js --match <word>`/.test(champion)&&/\[run: <folder or word>\]$/.test(headerValue(champion,'argument-hint')||''),'champion: run: reads a folder or a word');
-check(/^## Returning and starting fresh$/m.test(help)&&/Any number of runs stay open at once\./.test(help)&&/a run is open until `\/cw:champion shipped` freezes its canon, and nothing else closes it/.test(help)&&/^- `\/cw:runs` — lists every run in the project/m.test(help)&&/champion, briefs, runs, voices, files/.test(help)&&/that line names the run you are on, the word that returns to it and the line that starts a new piece/.test(help),'help: the section, the command, the topic, the picker sentence');
+check(/^## Returning and starting fresh$/m.test(help)&&/Any number of runs stay open at once\./.test(help)&&/a run is open until `\/cw:champion shipped` freezes its canon, and nothing else closes it/.test(help)&&/^- `\/cw:runs` — lists every run in the project/m.test(help)&&/champion, briefs, runs, files/.test(help)&&/that line names the run you are on, the word that returns to it and the line that starts a new piece/.test(help),'help: the section, the command, the topic, the picker sentence');
 check(/`\/cw:briefs` and `\/cw:runs` \(each a skill/.test(rules)&&/scripts\/runs\.js \[--match <word>\] \[--pick \[N\]\]/.test(rules)&&/that line names the run it is on, the word that returns to it \(`run: <word>`\) and the line that leaves it \(Part 85\)/.test(rules),'the rules skill: the seventh command, the script row, the Next line');
 check(/scripts\/runs\.js --pick$/m.test(runs)&&/AskUserQuestion/.test(runs)&&/`Which run do you want back\? \/cw:help for the full guide\.`/.test(runs)&&/the four open runs touched last, any stage/.test(runs)&&/`Returning to <id>\.`/.test(runs)&&/`battle`, do exactly what `\/cw:battle run: <id>` does bare/.test(runs)&&/`sparring`, exactly what `\/cw:sparring run: <id>` does bare/.test(runs)&&/`none`, exactly what a bare `\/cw:sparring` does on a run strategy made/.test(runs)&&!/"Other"/.test(runs),'the runs skill: --pick, the picker question, the four runs touched last any stage, the pick continues in the run\'s own stage, no extra row named (issue 186)');
 check(/then a picker of the four runs you touched last, any stage: arrow, enter, and you are back in it where you left it\./.test(help),'the help: the runs bullet says arrow, enter, any stage (issue 186)');

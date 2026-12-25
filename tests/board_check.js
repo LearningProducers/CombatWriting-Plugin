@@ -49,8 +49,7 @@
 //     seat's read renders a markdown subset after escaping (lists, bold, italic, code, a heading
 //     as bold), no link, no markup from the seat, the page's one href still record.md.
 //   - The canon controls (ruled 2026-10-19): only when the run holds a canon, the draft panel
-//     carries read aloud (the browser's speech synthesis, with pause and stop), copy (the
-//     clipboard) and download (a .txt named for the run), the canon text in the page, the
+//     carries copy (the clipboard) and download (a .txt named for the run), the canon text in the page, the
 //     Shipped strip in the strip between the title row and the brief line, the heading naming the canon and the draft it froze,
 //     and the Champion heading under Run details; the page still has one href and makes no
 //     outside request; a run with no canon has none of it.
@@ -108,6 +107,14 @@ var rc=path.join(run,'rounds','04-battle');
 write(path.join(rc,'seat-1.answer.md'),sect('The close is the problem, as seat-2 said.\n'));
 write(path.join(rc,'seat-3.answer.md'),'RATING: 8/10\nRating anyway.\n');
 ['seat-1','seat-3'].forEach(function(s){ node('check-answer.js',[path.join(rc,s+'.answer.md'),'--run',run]); });
+// Why a seat is missing: seat-2's miss in 04-battle carries the add-on's crew.failed line, its reason
+// holding markup characters; the board shows it escaped, on the seat's card and in the round history.
+fs.appendFileSync(path.join(run,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'crew.failed',round:'04-battle',seat:'seat-2',read:'rating',reason:'HTTP 500: the provider said <b>no</b> & "later"'})+'\n');
+
+// The page as 04-battle leaves it: the cards of an ordinary round. Then a revision and a final round, whose reads take the cards.
+node('render-board.js',['--run',run]);
+var cards=fs.readFileSync(path.join(run,'board.html'),'utf8');
+
 node('add-draft.js',['--run',run,'--file','draft.md']);
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--run',run,'--round','05-final','--seat',s,'--final','sn']); node('packet.js',['--run',run,'--round','05-final','--seat',s,'--final','redflag']); });
 var r4=path.join(run,'rounds','05-final');
@@ -116,10 +123,6 @@ write(path.join(r4,'seat-1.redflag.answer.md'),'RED FLAGS FOUND: 1\nOne.\n');
 write(path.join(r4,'seat-2.sn.answer.md'),'S/N RATIO: 55%\nHalf.\n');
 write(path.join(r4,'seat-2.redflag.answer.md'),'NO RED FLAGS\nNone.\n');
 ['seat-1.sn','seat-1.redflag','seat-2.sn','seat-2.redflag'].forEach(function(f){ node('check-answer.js',[path.join(r4,f+'.answer.md'),'--run',run]); });
-
-// Why a seat is missing: seat-2's miss in 04-battle carries the add-on's crew.failed line, its reason
-// holding markup characters; the board shows it escaped, on the seat's card and in the round history.
-fs.appendFileSync(path.join(run,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'crew.failed',round:'04-battle',seat:'seat-2',read:'rating',reason:'HTTP 500: the provider said <b>no</b> & "later"'})+'\n');
 
 var rb=node('render-board.js',['--run',run]);
 check(rb.status===0&&rb.stdout.trim()===path.join(run,'board.html'),'render-board: exit '+rb.status+' '+rb.stderr+' '+rb.stdout);
@@ -160,29 +163,40 @@ check(!/class="verdict/.test(html)&&!/aria-label="Verdict"/.test(html)&&!/<p cla
 // One frame per seat, from the seat's latest turn (04-battle for all three).
 var frames=html.match(/<figure class="frame[^"]*" data-seat="seat-\d"/g)||[];
 check(frames.length===3&&frames[0].indexOf('seat-1')>0&&frames[1].indexOf('seat-2')>0&&frames[2].indexOf('seat-3')>0,'board: expected one frame per seat in seat order, got '+JSON.stringify(frames));
-var f1=/<figure class="frame critique co-anthropic" data-seat="seat-1">([\s\S]*?)<\/figure>/.exec(html);
+var f1=/<figure class="frame critique co-anthropic" data-seat="seat-1">([\s\S]*?)<\/figure>/.exec(cards);
 check(!!f1&&/^<span class="suit">Anthropic<\/span><span class="badge critique">/.test(f1[1]),'board: the card opens with the company as the suit, then the badge; got '+(f1?f1[1].slice(0,120):''));
 check(!!f1&&/<span class="badge critique">Critique<\/span>/.test(f1[1]),'board: seat-1\'s frame should carry the critique badge');
 check(!!f1&&/<blockquote>The close is the problem, as seat-2 said\.<\/blockquote>/.test(f1[1]),'board: seat-1\'s frame should quote its verdict sentence');
 check(!!f1&&/<figcaption>— Test Model \(Anthropic\), seat-1 <span class="seat">· round 04-battle<\/span><\/figcaption>/.test(f1[1]),'board: seat-1\'s citation is wrong');
-check(!!f1&&/<p class="final">05-final: S\/N 70% · 1 red flag<\/p>/.test(f1[1]),'board: seat-1\'s frame should carry its final numbers');
 check(!!f1&&/<div class="full"><div class="read"><p>Answer<\/p><p>The close is the problem, as seat-2 said\.<\/p><p>To the crew<\/p><p>Nothing more to the crew\.<\/p><\/div><button type="button" class="fold" aria-expanded="false">\+ The full critique \(17 words\)<\/button><\/div>/.test(f1[1]),'board: seat-1\'s full read should be on the card with the fold button under it');
-var f2=/<figure class="frame missing co-anthropic" data-seat="seat-2">([\s\S]*?)<\/figure>/.exec(html);
+var f2=/<figure class="frame missing co-anthropic" data-seat="seat-2">([\s\S]*?)<\/figure>/.exec(cards);
 check(!!f2&&/<span class="badge missing">Missing<\/span>/.test(f2[1])&&/<blockquote>No answer this round\. Nothing stands in for it\.<\/blockquote>/.test(f2[1])&&f2[1].indexOf('class="full"')<0&&f2[1].indexOf('class="ix')<0,'board: seat-2\'s frame should say missing with no read and no index');
-check(!!f2&&/<p class="final">05-final: S\/N 55% · no red flags<\/p>/.test(f2[1]),'board: seat-2\'s frame should carry its final numbers');
 // The reason line: on the card under the citation, in the scoreboard cell's title and under the round's line, escaped.
 var WHY='Why: HTTP 500: the provider said &lt;b&gt;no&lt;/b&gt; &amp; &quot;later&quot;.';
 check(!!f2&&f2[1].indexOf('</figcaption><p class="final why">'+WHY+'</p>')>=0,'board: seat-2\'s card should carry why it is missing, escaped, got '+(f2?f2[1]:'no frame'));
 check(html.indexOf('<td class="num"><span class="missing" title="'+WHY+'">missing</span></td>')>=0,'board: the missing cell should carry the reason as its title');
 check(html.indexOf('<li class="why"><b>Round 04-battle</b> · seat-2 missing. '+WHY+'</li>')>=0,'board: the round history should carry the missing seat\'s reason under its round');
 check(html.indexOf('<b>no</b>')<0,'board: a reason\'s markup must never reach the page unescaped');
-check((html.match(/class="why"/g)||[]).length===1&&(html.match(/class="final why"/g)||[]).length===1,'board: a missing seat with no logged reason carries no reason line');
-var f3=/<figure class="frame failed co-anthropic" data-seat="seat-3">([\s\S]*?)<\/figure>/.exec(html);
+check((html.match(/class="why"/g)||[]).length===1&&(cards.match(/class="final why"/g)||[]).length===1,'board: a missing seat with no logged reason carries no reason line');
+var f3=/<figure class="frame failed co-anthropic" data-seat="seat-3">([\s\S]*?)<\/figure>/.exec(cards);
 check(!!f3&&/<span class="badge failed">Failed read<\/span>/.test(f3[1])&&/<blockquote>Failed read: no Answer section: open with a line holding only &quot;Answer&quot;, then your reply to the task\.<\/blockquote>/.test(f3[1]),'board: seat-3\'s frame should say failed read with the reason');
 check(!!f3&&/<div class="full"><div class="read failed">[^]*?<\/div><button type="button" class="fold" aria-expanded="false">\+ The failed read \(4 words\)<\/button><\/div>/.test(f3[1]),'board: seat-3\'s failed read is on the card, the fold button under it');
 // The fold (Part 117): the toggle opens the card over the whole hand with the read at reading width.
 check(/\.hand\{position:relative;/.test(html)&&/\.frame\.open\{position:absolute;top:0;left:0;right:0;bottom:0;height:auto;min-height:0;overflow:auto;z-index:2\}/.test(html)&&/\.frame\.open \.read\{overflow:visible;max-width:76ch/.test(html)&&/querySelectorAll\("\.frame \.fold"\)/.test(html)&&/classList\.toggle\("open",open\)/.test(html)&&/setAttribute\("aria-expanded",open\?"true":"false"\)/.test(html),'board: the fold button must open the card over the hand (the class, the CSS and the toggle)');
-check(!!f3&&/<p class="final">05-final: S\/N missing · red flags missing<\/p>/.test(f3[1]),'board: seat-3\'s frame should say its final reads are missing');
+// The final round takes the cards (card 625, the simulated walk of an earlier commit: the cards still showed the round before, the
+// reasons lay in closed folds under a tab). Each card: the final round's numbers, the seat's own first sentence, of the
+// red-flag read when it found one, both reads in full, and no number of an earlier round.
+var g1=/<figure class="frame critique co-anthropic" data-seat="seat-1">([\s\S]*?)<\/figure>/.exec(html);
+check(!!g1&&/<span class="badge critique">S\/N 70% · 1 red flag<\/span><blockquote>One\.<\/blockquote><figcaption>— Test Model \(Anthropic\), seat-1 <span class="seat">· round 05-final<\/span><\/figcaption>/.test(g1[1]),'board (final): the card shows the final numbers and quotes the red-flag read that found one, got '+(g1?g1[1].slice(0,400):'no card'));
+check(!!g1&&/<div class="read"><p><strong>Red flags \(factual errors and contradictions\)<\/strong><\/p><p>RED FLAGS FOUND: 1<br>One\.<\/p><p><strong>S\/N \(how much of the draft does work\)<\/strong><\/p><p>S\/N RATIO: 70%<br>Signal\.<\/p><\/div><button type="button" class="fold" aria-expanded="false">\+ The full final reads \(\d+ words\)<\/button>/.test(g1[1])&&g1[1].indexOf('Scoreboard tab')<0&&g1[1].indexOf('class="ix')<0,'board (final): both reads stand on the card in full, with no pointer elsewhere and no corner rating');
+var g2=/<figure class="frame critique co-anthropic" data-seat="seat-2">([\s\S]*?)<\/figure>/.exec(html);
+check(!!g2&&/<span class="badge critique">S\/N 55% · no red flags<\/span><blockquote>Half\.<\/blockquote>/.test(g2[1]),'board (final): with no red flag the S/N read is quoted, got '+(g2?g2[1].slice(0,300):'no card'));
+var g3=/<figure class="frame missing co-anthropic" data-seat="seat-3">([\s\S]*?)<\/figure>/.exec(html);
+check(!!g3&&/<span class="badge missing">S\/N missing · red flags missing<\/span><blockquote>No answer this round\. Nothing stands in for it\.<\/blockquote>/.test(g3[1])&&g3[1].indexOf('class="full"')<0,'board (final): a seat with neither read is missing, nothing in its place');
+// The round before stands where the older rounds stand, in full; the final reads are on the page once, on the cards.
+check(/<h2>Before the final reads<\/h2><details class="fold"><summary>Test Model \(Anthropic\), seat-1 · 04-battle · critique \(17 words\)<\/summary><div class="read"><p>Answer<\/p><p>The close is the problem, as seat-2 said\.<\/p>/.test(html.replace(/>\n</g,'><')),'board (final): the read the cards showed before stands under the Scoreboard tab');
+check((html.match(/S\/N RATIO: 70%/g)||[]).length===1&&!/<summary>[^<]*05-final/.test(html),'board (final): a final read on the cards is not folded a second time under the Scoreboard tab');
+check(cards.indexOf('Before the final reads')<0,'board: no such heading before a final round');
 
 // Under the Scoreboard tab: every round.
 check(/<section class="panel" id="panel-scoreboard"[^>]*>\s*<h2>Every round: the scoreboard<\/h2>/.test(html),'board: the scoreboard must open the Scoreboard panel');
@@ -203,7 +217,6 @@ check(/<span class="missing">missing<\/span>/.test(html),'board: no missing cell
 check(/<span class="failed" title="rating is 7; 7 is forbidden[^"]*">failed read<\/span>/.test(html),'board: the 7/10 answer is not marked as a failed read');
 check(/S\/N 70%<br>1 red flag<\/td>/.test(html)&&/S\/N 55%<br>no red flags<\/td>/.test(html)&&/S\/N missing<\/span><br><span class="missing">red flags missing/.test(html),'board: final cells wrong');
 check(/<h2>Final reads<\/h2>/.test(html)&&/<td class="num">70%<\/td><td class="num">1<\/td>/.test(html),'board: final reads table wrong');
-check(/<details class="fold"><summary>Test Model \(Anthropic\), seat-1 · 05-final · S\/N read \(4 words\)<\/summary><div class="read"><p>S\/N RATIO: 70%<br>Signal\.<\/p><\/div>/.test(html),'board: the final reads should be folded in full');
 
 // Under the Run details tab.
 check(/<section class="panel" id="panel-details"[^>]*>\s*<h2>Run details<\/h2>/.test(html),'board: no run details panel');
@@ -221,7 +234,7 @@ check(/<button type="button" id="theme"/.test(html),'board: no theme toggle');
 // The draft's counts (2026-10-15, Part 21), under Run details since Part 106.
 check(/<p class="meta facts"><strong>Measured by code \(facts, not a judgment\):<\/strong> 5 words · 1 paragraph · 1 line · 1 sentence · 0 em dashes, 0 en dashes, 0 double hyphens · no link\.<\/p>/.test(html)&&html.indexOf('<p class="meta facts">')>html.indexOf('id="panel-details"')&&html.indexOf('<p class="meta facts">')<html.indexOf('<strong>Started at:</strong>'),'board: the measured-by-code line should sit under Run details');
 // The bar (Part 106): every seat's latest number in its company colour.
-check(/<footer class="bar"><span class="kicker">Every round<\/span><span class="scores"><span class="score co-anthropic">seat-1 8\/10<\/span><span class="score co-anthropic">seat-2 4\/10<\/span><span class="score co-anthropic">seat-3 —<\/span><\/span>\s*<span class="kicker">Next<\/span><span class="cmd">\/cw:battle fq: a question for every seat<\/span><span class="cmd">\/cw:sparring debate<\/span><span class="cmd">\/cw:battle final<\/span><\/footer>/.test(html),'board: the bar should carry every seat\'s latest number and the next commands; got '+(/<footer class="bar">[^]*?<\/footer>/.exec(html)||[''])[0].slice(0,300));
+check(/<footer class="bar"><span class="kicker">Every round<\/span><span class="scores"><span class="score co-anthropic">seat-1 8\/10 \(an earlier draft\)<\/span><span class="score co-anthropic">seat-2 4\/10 \(an earlier draft\)<\/span><span class="score co-anthropic">seat-3 —<\/span><\/span>\s*<span class="kicker">Next<\/span><span class="cmd">\/cw:battle draft: your changed draft<\/span><span class="cmd">\/cw:champion shipped &lt;link, or email to whom&gt;<\/span><span class="cmd">\/cw:battle fq: a question for every seat<\/span><span class="cmd">\/cw:sparring debate<\/span><\/footer>/.test(html),'board: the bar should carry every seat\'s latest number, marked when it is of an older draft, and the next commands; got '+(/<footer class="bar">[^]*?<\/footer>/.exec(html)||[''])[0].slice(0,300));
 // The round strip and the history (2026-10-15).
 check(/<p class="round"><b>Round 05-final<\/b> · final reads: S\/N ratio and red flags · 2 of 3 seats answered<\/p>/.test(html),'board: the round strip should name the latest round and its task; got '+(/<p class="round">[^]*?<\/p>/.exec(html)||[''])[0]);
 check(html.indexOf('<p class="round">')>html.indexOf('<div class="paper">')&&html.indexOf('<p class="round">')<html.indexOf('<h2 class="sr">The seats</h2>'),'board: the round line sits beside the draft, in the side column (Part 118)');
@@ -289,6 +302,38 @@ write(path.join(fo,'rounds','01-final','seat-2.sn.answer.md'),'S/N RATIO: 95%\nS
 write(path.join(fo,'rounds','01-final','seat-1.redflag.answer.md'),'RED FLAGS FOUND: 3\nStray too.\n');
 node('render-board.js',['--run',fo]);
 var foHtml=fs.readFileSync(path.join(fo,'board.html'),'utf8');
+// Final reads as the first round are a round with cards: the frame keeps its row for the hand, so the draft and its Download
+// stay in reach. The three-row frame is for a run with no round alone.
+check(/<main class="board">/.test(foHtml)&&/<section class="hand"/.test(foHtml)&&/<figure class="frame/.test(foHtml),'board (final reads first): the frame keeps the hand\'s row, got '+(/<main class="[^"]*">/.exec(foHtml)||[''])[0]);
+(function(){
+  write(path.join(proj,'finalsent.md'),'email to the librarian\n'); node('champion.js',['--run',fo,'--kind','shipped','--file','finalsent.md']); node('render-board.js',['--run',fo]);
+  var h=fs.readFileSync(path.join(fo,'board.html'),'utf8');
+  check(/<main class="board">/.test(h)&&/id="canon-download"/.test(h),'board (final reads first, shipped): the frame keeps the hand\'s row beside the Download button');
+})();
+// The foot follows the run (card 625): the text Next line's three commands in its order (lib.nextMoment, lib.NEXT_ORDER),
+// then debate, so `final` goes once both final reads stand on the newest draft as it is. Under a final round the page says what the reads were (lib.finalNote), and only there.
+(function(){
+  function foot(r){ node('render-board.js',['--run',r]); return ((/<footer class="bar">[^]*?<\/footer>/.exec(fs.readFileSync(path.join(r,'board.html'),'utf8'))||[''])[0].match(/<span class="cmd">[^<]*/g)||[]).map(function(x){ return x.slice(18); }).join(' ; '); }
+  function note(r){ return (/<p class="round note">([^<]*)<\/p>/.exec(fs.readFileSync(path.join(r,'board.html'),'utf8'))||[])[1]||null; }
+  function fin(r,rd,c,text){ node('packet.js',['--run',r,'--round',rd,'--seat','seat-1','--final',c]); if(text){ var a=path.join(r,'rounds',rd,'seat-1.'+c+'.answer.md'); write(a,text); node('check-answer.js',[a,'--run',r]); } }
+  var r=node('new-run.js',['--readers','1','--draft','draft.md','--name','foot','--model','Test Model']).stdout.trim(), seen=[foot(r)];
+  fin(r,'01-final','sn','S/N RATIO: 70%\nSignal.\n'); seen.push(foot(r));
+  fin(r,'01-final','redflag'); seen.push(foot(r));
+  fin(r,'01-final','redflag','No first line of the read.\n'); seen.push(foot(r)); // a read that failed its check does not stand
+  fin(r,'01-final','redflag','NO RED FLAGS\nNone.\n'); seen.push(foot(r)); var said=note(r);
+  var d1=path.join(r,'draft.md'), was=fs.readFileSync(d1); fs.appendFileSync(d1,'A line typed into the file.\n'); seen.push(foot(r)); fs.writeFileSync(d1,was); // the reads read another text
+  write(path.join(proj,'changed.md'),'A changed draft, with the ask first.\n'); node('add-draft.js',['--run',r,'--file','changed.md']); seen.push(foot(r));
+  write(path.join(proj,'sent.md'),'email to the board\n'); node('champion.js',['--run',r,'--kind','shipped','--file','sent.md']); seen.push(foot(r));
+  write(path.join(proj,'changed3.md'),'A third draft after the send.\n'); node('add-draft.js',['--run',r,'--file','changed3.md']); seen.push(foot(r));
+  // One rule for the page and the text Next line: its three, in its order, then debate; and the first of each is one step.
+  var Q='/cw:battle fq: a question for every seat', F='/cw:battle final', D='/cw:battle draft: your changed draft', SH='/cw:champion shipped &lt;link, or email to whom&gt;', RD='/cw:sparring rate', W='/cw:champion result: what came back';
+  [[RD,Q,F],[D,Q,F],[D,Q,F],[D,Q,F],[D,SH,Q],[D,Q,F],[RD,Q,F],[W,D,Q],[RD,Q,F]].forEach(function(w,i){ w=w.concat(['/cw:sparring debate']).join(' ; '); check(seen[i]===w,'board: the foot follows the run, step '+(i+1)+': expected "'+w+'", got "'+seen[i]+'"'); });
+  var line=node('render-record.js',['--run',r,'--next']).stdout, first=seen[seen.length-1].split(' ; ')[0];
+  check(line.indexOf(first)>0&&line.indexOf(first)===line.indexOf('/cw:'),'board: the foot and the Next line open with one step, got "'+first+'" and '+line.slice(0,200));
+  check(said==='Red flags are factual errors and contradictions only. The final reads did not see your brief.','board: under a final round the page says what a red flag is and that the brief was not read, got '+said);
+  write(path.join(proj,'foot-q.md'),'What is the ask?\n'); node('packet.js',['--run',r,'--round','02-battle','--seat','seat-1','--fq','foot-q.md']); foot(r);
+  check(fs.existsSync(path.join(r,'rounds','02-battle','seat-1.packet.md'))&&note(r)===null,'board: after a round that is not final the page carries no final note, got '+note(r));
+})();
 check(foHtml.indexOf('95%')<0&&foHtml.indexOf('RATIO: 95')<0&&!/>95</.test(foHtml)&&foHtml.indexOf('3 red flags')<0&&!/>3<\/td>/.test(foHtml)&&foHtml.indexOf('Stray')<0,'board (final round): a stray final read is never scored');
 check(/S\/N 40%/.test(foHtml)&&(foHtml.match(/not asked/g)||[]).length>=3,'board (final round): the reads not asked say so');
 
@@ -342,9 +387,9 @@ check(mdRead.indexOf('<ol><li value="1">Step one</li><li value="2">Step two with
 check(mdRead.indexOf('<p>A line<br>with a break and a [link](https://example.invalid/x) and 2 * 3 * 4 and a_snake_case_word.</p>')>=0,'board (markdown): a link stays text, lone stars and underscores are left alone; got '+mdRead.slice(-200));
 check(mdHtml.indexOf('<script>alert')<0&&!/<a /.test(mdRead)&&(mdHtml.match(/href=/g)||[]).length===1,'board (markdown): no markup from the seat, no new href');
 check(/<blockquote>Not ready: the close is soft and the ask is late\.<\/blockquote>/.test(mdHtml),'board (markdown): the framed verdict line drops the marks');
-// The canon controls (ruled 2026-10-19): only when the run holds a canon, three client-side
-// controls on the draft panel, read aloud (speech synthesis with pause and stop), copy (the
-// clipboard) and download (a .txt named for the run), the canon text in the page, the Shipped
+// The canon controls (ruled 2026-10-19; the read-aloud one gone with the board's speech): only when the run
+// holds a canon, two client-side controls on the draft panel, copy (the clipboard) and download (a .txt
+// named for the run), the canon text in the page, the Shipped
 // strip in the strip above the brief line, the heading naming the canon and the draft it froze, the Champion
 // lines under the Run details tab; the page still has one href and makes no outside request. The fresh run above has no
 // canon and none of it.
@@ -353,18 +398,25 @@ fs.mkdirSync(path.join(proj,'combat-writing','inbox'),{recursive:true});
 write(path.join(proj,'combat-writing','inbox','ship.shipped.md'),'https://www.example.invalid/posts/abc123 LinkedIn post\n');
 write(path.join(proj,'combat-writing','inbox','ship.page.md'),'Dear board, buy the company.\n');
 var sh=node('champion.js',['--run',run,'--kind','shipped','--file','combat-writing/inbox/ship.shipped.md','--page','combat-writing/inbox/ship.page.md','--at','2026-10-19T14:02:00Z']);
-check(sh.status===0&&sh.stdout.trim()==='Shipped 2026-10-19 14:02 UTC · example.invalid (LinkedIn post) · canon.md froze draft-2.md · live: 1 of 1 canon sentence in the page\'s source (visibility not checked)','champion shipped: exit '+sh.status+' '+sh.stdout+sh.stderr);
+// The shipped line the champion fixture must print, cut in two: its lead (time, host, channel, canon) and what the
+// pasted page held.
+var SHIP_LEAD='Shipped 2026-10-19 14:02 UTC · example.invalid (LinkedIn post) · canon.md froze draft-2.md';
+var SHIP_MATCH='the link not opened; the page you pasted: 1 of 1';
+var SHIP_SEEN=' (visibility not checked)';
+var SHIP_PAGE=SHIP_MATCH+" canon sentence in the page's source"+SHIP_SEEN;
+function reEsc(s){ return s.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&'); }
+check(sh.status===0&&sh.stdout.trim()===SHIP_LEAD+' · '+SHIP_PAGE,'champion shipped: exit '+sh.status+' '+sh.stdout+sh.stderr);
 node('render-board.js',['--run',run]);
 var shipHtml=fs.readFileSync(path.join(run,'board.html'),'utf8');
-check(/<p class="round shipped"><b>Shipped<\/b> · 2026-10-19 14:02 UTC · example\.invalid \(LinkedIn post\) · canon\.md froze draft-2\.md · live: 1 of 1 canon sentence in the page's source \(visibility not checked\) · www\.example\.invalid\/posts\/abc123 · 0 results · 0 insights<\/p>/.test(shipHtml),'board (canon): the Shipped strip is missing or wrong; got '+(/<p class="round shipped">[^]*?<\/p>/.exec(shipHtml)||[''])[0]);
+check(new RegExp('<p class="round shipped"><b>Shipped</b> · '+reEsc(SHIP_LEAD.replace(/^Shipped /,'')+' · '+SHIP_PAGE)+' · www\\.example\\.invalid/posts/abc123 · 0 results · 0 insights</p>').test(shipHtml),'board (canon): the Shipped strip is missing or wrong; got '+(/<p class="round shipped">[^]*?<\/p>/.exec(shipHtml)||[''])[0]);
 check(shipHtml.indexOf('<p class="round shipped">')<shipHtml.indexOf('<div class="context">')&&shipHtml.indexOf('<p class="round shipped">')<shipHtml.indexOf('<h2>The draft'),'board (canon): the Shipped strip sits in the strip, above the brief line and the draft');
 check(/<h2>The draft · draft-2\.md, a revision · shipped as canon\.md, which froze draft-2\.md<\/h2>/.test(shipHtml),'board (canon): the heading must name the canon and the draft it froze; got '+(/<h2>The draft[^<]*<\/h2>/.exec(shipHtml)||[''])[0]);
-check(/<div class="canon-controls"[^>]*><span class="meta">Canon: canon\.md froze draft-2\.md<\/span> <button type="button" id="canon-speak"[^>]*>🔊 Read aloud<\/button> <button type="button" id="canon-pause"[^>]*>Pause<\/button> <button type="button" id="canon-stop"[^>]*>Stop<\/button> <button type="button" id="canon-copy"[^>]*>Copy<\/button> <button type="button" id="canon-download"[^>]*>Download \.txt<\/button>/.test(shipHtml),'board (canon): the three controls (read aloud with pause and stop, copy, download) are missing or out of order');
+check(/<div class="canon-controls"[^>]*><span class="meta">Canon: canon\.md froze draft-2\.md<\/span> <button type="button" id="canon-copy"[^>]*>Copy<\/button> <button type="button" id="canon-download"[^>]*>Download \.txt<\/button>/.test(shipHtml),'board (canon): the two controls (copy, download) are missing or out of order');
 check(/<div id="canon-text" hidden>Dear board, buy the company\.\n<\/div>/.test(shipHtml),'board (canon): the canon text must be in the page, escaped, exactly');
-check(/speechSynthesis/.test(shipHtml)&&/SpeechSynthesisUtterance/.test(shipHtml)&&/synth\.pause\(\)/.test(shipHtml)&&/synth\.resume\(\)/.test(shipHtml)&&/synth\.cancel\(\)/.test(shipHtml),'board (canon): the reading must use the browser\'s speech synthesis with pause, resume and stop');
+check(!/speechSynthesis|canon-speak|canon-pause|canon-stop/.test(shipHtml),'board (canon): the canon carries no read-aloud control and the page no speech synthesis');
 check(/navigator\.clipboard/.test(shipHtml)&&/execCommand\("copy"\)/.test(shipHtml),'board (canon): copy must use the clipboard API with a fallback');
 check(/a\.download="\d{4}-\d\d-\d\d-\d{4}-board-canon\.txt"/.test(shipHtml)&&/data:text\/plain;charset=utf-8,/.test(shipHtml),'board (canon): download must name the file for the run and build it from the text in the page');
-check(/<h2>Champion: shipped, results, insights<\/h2>/.test(shipHtml)&&/<strong>Shipped:<\/strong> 2026-10-19 14:02 UTC · example\.invalid \(LinkedIn post\) · canon\.md froze draft-2\.md · live: 1 of 1 canon sentence in the page's source \(visibility not checked\) · www\.example\.invalid\/posts\/abc123<\/p>/.test(shipHtml),'board (canon): the Champion heading must carry the Shipped line');
+check(/<h2>Champion: shipped, results, insights<\/h2>/.test(shipHtml)&&new RegExp('<strong>Shipped:</strong> '+reEsc(SHIP_LEAD.replace(/^Shipped /,'')+' · '+SHIP_PAGE)+' · www\\.example\\.invalid/posts/abc123</p>').test(shipHtml),'board (canon): the Champion heading must carry the Shipped line');
 check(shipHtml.indexOf('Champion: shipped')>shipHtml.indexOf('id="panel-details"')&&shipHtml.indexOf('Champion: shipped')<shipHtml.indexOf('<h2>Run details</h2>'),'board (canon): the Champion heading sits under the Run details tab, before Run details');
 check(!/\b(https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(shipHtml)&&!/<link\b/i.test(shipHtml)&&!/<script[^>]+src=/i.test(shipHtml)&&!/<img\b/i.test(shipHtml)&&!/<iframe\b/i.test(shipHtml)&&!/@import/i.test(shipHtml)&&onlyDataFonts(shipHtml)&&!/\bfetch\(/.test(shipHtml)&&!/XMLHttpRequest/.test(shipHtml),'board (canon): the page must still make no outside request');
 var shipHrefs=shipHtml.match(/href="[^"]*"/g)||[];
@@ -405,69 +457,22 @@ check(log.some(function(e){return e.event==='board.rendered'&&e.file==='board.ht
 var bad=path.join(proj,'nothing'); fs.mkdirSync(bad);
 check(node('render-board.js',['--run',bad]).status===2,'render-board: a folder with no seats.json should exit 2');
 
-// Read aloud on every read frame (issue 82): seat-1's critique frame carries the controls and its answer as
-// plain text; the missing and failed frames carry none; the fresh run carries none; the script wires every
-// frame to speech synthesis with pause, resume and stop; the page still has one href and no outside request.
-check(!!f1&&/<div class="read-controls"><button type="button" class="seat-speak" aria-label="Read this seat's critique aloud">🔊 Read aloud<\/button> <button type="button" class="seat-pause"[^>]*disabled>Pause<\/button> <button type="button" class="seat-stop"[^>]*disabled>Stop<\/button> <select class="seat-voice" aria-label="Voice for this seat" hidden><option value="">Voice: automatic<\/option><\/select> <span class="meta seat-status" aria-live="polite"><\/span><\/div><div class="seat-text" hidden>The close is the problem, as seat-2 said\.\n\nTo the crew\n\nNothing more to the crew\.<\/div><div class="full">/.test(f1[1]),'board (read aloud): seat-1\'s frame should carry the controls and the plain text before its read; got '+(f1?f1[1].slice(0,400):''));
-check(!!f2&&f2[1].indexOf('seat-speak')<0&&!!f3&&f3[1].indexOf('seat-speak')<0,'board (read aloud): a missing or failed frame carries no control');
-// A voice per seat (issue 101): the page picks a voice for every seat but seat-1, from the browser's list,
-// the page's language first, local voices first, then by name; seat-1 keeps the default; the canon's reader sets none.
-var vs=/function autoVoice\(k,all\)\{if\(!\(k>=1\)\)return null;[^]*?var pool=qualityPool\(all\);[^]*?pool\[\(k-1\)%pool\.length\][^]*?\}/.exec(html);
-check(!!vs,'board (voices): autoVoice should pick every seat, seat-1 included, from the quality pool, the k-th distinct one; got '+(vs?vs[0].slice(0,120):'none'));
-// THE VOICE FLOOR (issue 114): only Premium or Enhanced voices, Premium first, then the founder's order, then name; none installed means the browser default for every seat and no menu.
-var qp=/function qualityPool\(all\)\{[^]*?tier\(v\)>0&&String\(v\.lang[^]*?\.slice\(0,2\)\.toLowerCase\(\)===lang[^]*?tier\(b\)-tier\(a\)\|\|rank\(a\)-rank\(b\)\|\|String\(a\.name\)\.localeCompare[^]*?return pool;\}/.exec(html);
-check(!!qp&&/function tier\(v\)\{var n=String\(v\.name\|\|""\)\+" "\+String\(v\.voiceURI\|\|""\);return \/\\\(Premium\\\)\|\\\.premium\\\.\/i\.test\(n\)\?2:\(\/\\\(Enhanced\\\)\|\\\.enhanced\\\.\/i\.test\(n\)\?1:0\);\}/.test(html)&&/var ORDER=\["Ava","Nathan","Allison",/.test(html),'board (voices): the quality pool is Premium then Enhanced by name or identifier (Safari names them plainly, issue 119), Ava, Nathan, Allison first, the page language first');
-check(/function chosenVoice\(f,all\)\{[^]*?var pool=qualityPool\(all\);for\(var i=0;i<pool\.length;i\+\+\)if\(voiceId\(pool\[i\]\)===id\|\|pool\[i\]\.name===id\|\|plainName\(pool\[i\]\)===plainName\(\{name:id\}\)\)return pool\[i\];if\(id\.indexOf\("\|"\)>=0\)\{store\(k,""\);/.test(html),'board (voices): a remembered browser id outside the quality pool is ignored and cleared (issue 119); a remembered voice name (a rendered voice, Part 82) is matched by name and never cleared');
-check(html.indexOf('PREFERRED')<0&&html.indexOf('NOVELTY')<0&&html.indexOf('"Daniel"')<0&&html.indexOf('"Karen"')<0,'board (voices): no stock voice list survives; nothing stock is ever picked');
-check(/function fillMenu\(f,all\)\{[^]*?if\(!pool\.length\)\{sel\.hidden=true;[^]*?return;\}sel\.hidden=false;/.test(html),'board (voices): the menu hides when no quality voice is installed and shows only the pool');
-check(/var v=chosenVoice\(f,all\);if\(v\)\{u\.voice=v;u\.lang=v\.lang\|\|u\.lang;\}/.test(html)&&html.split('u.voice=v').length===2,'board (voices): the seat utterance takes the chosen voice and its language once, the canon none');
-// Safari fills its list late (issue 111): every click waits for the list, a menu per read frame holds the person's pick, remembered in the browser, and the status line says when no other voice was found.
-check(/function voicesNow\(cb\)\{[^]*?addEventListener\("voiceschanged",fire,\{once:true\}\);setTimeout\(fire,1500\);\}/.test(html)&&/say\("Finding a voice\."\);voicesNow\(function\(all\)\{var u=new SpeechSynthesisUtterance\(t\.textContent\);/.test(html),'board (voices): Read aloud waits for the browser list before it picks');
-check(/function chosenVoice\(f,all\)\{[^]*?\(sel&&sel\.value\)\|\|stored\(k\)[^]*?return autoVoice\(k,all\);\}/.test(html)&&/localStorage\.getItem\("cw\.voice\.seat-"\+k\)/.test(html)&&/localStorage\.setItem\("cw\.voice\.seat-"\+k,id\)/.test(html),'board (voices): the menu pick wins, is remembered per seat in the browser, and automatic is the default');
-check((html.match(/class="seat-voice"/g)||[]).length===(html.match(/class="seat-speak"/g)||[]).length&&/function fillMenu\(f,all\)/.test(html)&&/Voice: automatic/.test(html),'board (voices): one voice menu per read frame, filled from the list, automatic first');
-check(/no voice named or identified as Premium or Enhanced among the "\+all\.length\+" in the list\./.test(html),'board (voices): the status line names the fallback, what was looked for, and the list size');
-// THE VOICE FLOOR (issues 101, 111, 114): only Premium or Enhanced voices, seat-1 included, the stock and novelty sets never; the list primed at open.
-check(/function plainName\(v\)\{var n=String\(v\.name\|\|""\);var p=n\.indexOf\(" \("\);/.test(html)&&html.indexOf('replace(/s*(.*)$/')<0,'board (voices): the preferred names rank first and the novelty voices are skipped');
-check(/voicesNow\(function\(all\)\{for\(var i=0;i<frames\.length;i\+\+\)fillMenu\(frames\[i\],all\);\}\);/.test(html)&&/addEventListener\("voiceschanged",function\(\)\{pick=\{\};var all=synth\.getVoices\(\)\|\|\[\];/.test(html),'board (voices): the menus fill at open and refill, picks cleared, when the list arrives');
-check(freshHtml.indexOf('class="seat-speak"')<0&&freshHtml.indexOf('class="seat-text"')<0&&freshHtml.indexOf('class="seat-voice"')<0,'board (read aloud): a run with no rounds carries no control, no voice menu and no spoken text');
-check((html.match(/class="seat-speak"/g)||[]).length===1&&/querySelectorAll\("\.frame"\)/.test(html)&&/new SpeechSynthesisUtterance\(t\.textContent\)/.test(html)&&/playing\.idle\(\)/.test(html)&&(html.match(/href="[^"]*"/g)||[]).length===1,'board (read aloud): one control on the page, the script reading the seat text, one seat at a time, still one href');
-var mdPlain=/<div class="seat-text" hidden>([^<]*)<\/div>/.exec(mdHtml);
-check(!!mdPlain&&mdPlain[1].indexOf('**')<0&&mdPlain[1].indexOf('#')<0&&/Not ready: the close is soft and the ask is late\./.test(mdPlain[1]),'board (read aloud): the spoken text drops the markdown marks; got '+(mdPlain?mdPlain[1].slice(0,200):'none'));
+// The board plays no sound (the outside rating of 23bf809): no read-aloud control on a card or on the canon, no
+// voice menu, no spoken copy of an answer, no speech synthesis and no audio in the page; the computer's own
+// read-aloud reads it (the listing README says how).
+[html,mdHtml,freshHtml].forEach(function(h,i){
+  check(!/seat-speak|seat-pause|seat-stop|seat-voice|seat-text|read-controls|speechSynthesis|SpeechSynthesisUtterance|<audio|new Audio/.test(h),'board (no sound): page '+i+' carries a read-aloud control, a voice menu, a spoken copy or speech code');
+});
 
 
-// THE MAC SPEAKS THE FILES (Part 81, issue 121): with no voices.json a frame carries no file and the
-// page keeps the browser path; the page's script carries the recording branch; with a round's
-// voices.json and a file for one seat, that seat's frame carries the file, the voice and the rendered
-// voices on disk (`data-renders`, Part 82; the installed list of Part 81 is gone), and a seat without a
-// file carries none.
-var h0=fs.readFileSync(path.join(run,'board.html'),'utf8');
-check(h0.indexOf('data-audio=')<0,'board (files): no voices.json, no frame carries a file');
-// Part 82 (issue 129): the menu on a frame with recordings lists the rendered voices, the default
-// marked, a change swaps the recording and keeps the pick in the browser by seat id as the voice
-// name, read back before the default on load; the "Tell the host" sentence is gone.
-check(/var audioSrc=f\.getAttribute\("data-audio"\),renders=audioSrc\?rendersOf\(f\):\{\},current=f\.getAttribute\("data-voice"\)\|\|"";var kept=audioSrc\?stored\(seatNo\(f\)\):"";if\(kept&&renders\[kept\]\)\{current=kept;audioSrc=renders\[kept\]\.src;\}var au=audioSrc\?new Audio\(audioSrc\):null;/.test(h0)&&/a file the Mac rendered\./.test(h0)&&/\(n===dflt\?" \(default\)":""\)/.test(h0)&&/if\(renders\[sel\.value\]\)\{setRender\(sel\.value\);store\(seatNo\(f\),sel\.value\);say\(sel\.value\+" for this seat, kept in this browser for every run\."\);return;\}/.test(h0)&&/say\("Playing "\+\(current\|\|"the file"\)\+", a file the Mac rendered\."\)/.test(h0)&&/could not be played; reading with the browser instead/.test(h0),'board (files): the page plays the kept or default recording, the menu lists the rendered voices with the default marked, a change swaps the file and keeps the pick by seat, a failure falls back to the browser');
-check(h0.indexOf('Tell the host')<0&&h0.indexOf('from the next round')<0&&h0.indexOf('data-voices')<0,'board (files): the host line and the next-round menu are gone (Part 82)');
+// The board plays no sound (the outside rating of 23bf809): a voices.json and a recording left in a round
+// folder by an earlier version are passed over, and no frame carries a file.
 var roundsDir=path.join(run,'rounds'), rnd=fs.readdirSync(roundsDir).sort().filter(function(r){return fs.existsSync(path.join(roundsDir,r,'seat-1.answer.md'));}).pop();
-fs.writeFileSync(path.join(roundsDir,rnd,'voices.json'),JSON.stringify({engine:'macOS say',installed:['Ava (Premium)','Nathan (Enhanced)','Zoe (Premium)'],assigned:{'seat-1':'Ava (Premium)','seat-2':'Nathan (Enhanced)'},files:{'seat-1':'seat-1.m4a','seat-2':'seat-2.m4a'},seconds:{'seat-1':38.2},renders:{'seat-1':{'Ava (Premium)':{file:'seat-1.m4a',seconds:38.2},'Nathan (Enhanced)':{file:'seat-1.nathan-enhanced.m4a',seconds:40.1},'Zoe (Premium)':{file:'seat-1.zoe-premium.m4a',seconds:39}},'seat-2':{'Nathan (Enhanced)':{file:'seat-2.m4a',seconds:30}}},failed:{}}));
+fs.writeFileSync(path.join(roundsDir,rnd,'voices.json'),JSON.stringify({engine:'macOS say',assigned:{'seat-1':'Ava (Premium)'},files:{'seat-1':'seat-1.m4a'}}));
 fs.writeFileSync(path.join(roundsDir,rnd,'seat-1.m4a'),'not audio, a stand-in');
-fs.writeFileSync(path.join(roundsDir,rnd,'seat-1.nathan-enhanced.m4a'),'not audio, a stand-in');
 node('render-board.js',['--run',run]);
 var h1=fs.readFileSync(path.join(run,'board.html'),'utf8');
-var seat1Frame=/<figure class="frame [^"]*" data-seat="seat-1" data-audio="([^"]*)" data-voice="([^"]*)" data-renders="([^"]*)">/.exec(h1);
-var renders1=null; try{ renders1=JSON.parse(seat1Frame[3].replace(/&quot;/g,'"').replace(/&amp;/g,'&')); }catch(e){}
-check(!!seat1Frame&&seat1Frame[1]==='rounds/'+rnd+'/seat-1.m4a'&&seat1Frame[2]==='Ava (Premium)'&&!!renders1&&JSON.stringify(renders1)===JSON.stringify({'Ava (Premium)':{src:'rounds/'+rnd+'/seat-1.m4a',seconds:38.2},'Nathan (Enhanced)':{src:'rounds/'+rnd+'/seat-1.nathan-enhanced.m4a',seconds:40.1}}),'board (files): seat-1 carries its file, its voice and the rendered voices on disk, its own first, a listed render missing on disk left out: '+(seat1Frame?seat1Frame.slice(1).join(' | '):'none'));
-check((h1.match(/data-audio=/g)||[]).length===1,'board (files): a seat whose file is listed but missing on disk carries none');
-// A recording of an answer written over since plays nothing (the sweep after the cross-read of 71841b4): the
-// voices.json hash of the answer it spoke must be the answer as it stands; a record with no hash plays as before.
-var vjPath=path.join(roundsDir,rnd,'voices.json'), vjNow=JSON.parse(fs.readFileSync(vjPath,'utf8'));
-var a1Sha=require('crypto').createHash('sha256').update(fs.readFileSync(path.join(roundsDir,rnd,'seat-1.answer.md'))).digest('hex');
-vjNow.spoken={'seat-1':{answer_sha256:a1Sha,crew_sha256:null}}; fs.writeFileSync(vjPath,JSON.stringify(vjNow));
-node('render-board.js',['--run',run]);
-check(/data-seat="seat-1" data-audio=/.test(fs.readFileSync(path.join(run,'board.html'),'utf8')),'board (files): a recording of the answer as it stands plays');
-vjNow.spoken={'seat-1':{answer_sha256:'0'.repeat(64),crew_sha256:null}}; fs.writeFileSync(vjPath,JSON.stringify(vjNow));
-node('render-board.js',['--run',run]);
-check(!/data-seat="seat-1" data-audio=/.test(fs.readFileSync(path.join(run,'board.html'),'utf8')),'board (files): a recording of an answer written over since must play nothing');
-delete vjNow.spoken; fs.writeFileSync(vjPath,JSON.stringify(vjNow)); node('render-board.js',['--run',run]);
+check(!/data-audio=|data-voice=|data-renders=|<audio|\.m4a/.test(h1),'board (no sound): a recording an earlier version left must not reach the page');
 
 // A code span is literal on the card (Astra's item 12, found by THE SMOKE of Part 171): no bold or italic inside
 // it, so "`2**10`" is "<code>2**10</code>", never a bold cut across the code; a power outside code is no bold
@@ -495,13 +500,12 @@ check((mkHtml.match(/<script\b/gi)||[]).length===(html.match(/<script\b/gi)||[])
 // THE PAGE'S OWN POLICY, AND ONE VALUE ESCAPED (issue 261). The count of a cut read comes from the
 // log and reached the final reads' cell with no escape; it is escaped now, like every other value
 // from the run. And the page carries a Content-Security-Policy that allows what it uses (its own
-// script and style, fonts and images as data) and closes every other kind of fetch but media,
-// which plays the run's own audio files; the address handed to an audio element is a plain file
-// name in the round's folder, so a voices.json naming a path or an address plays nothing.
+// script and style, fonts and images as data) and closes every other kind of fetch, media
+// included: the board plays no sound.
 var cspHead=(/<head>([\s\S]*?)<title>/.exec(html)||[])[1]||'', cspMeta=(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(cspHead)||[])[1]||'';
-var cspWant="script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; manifest-src 'none'; form-action 'none'; base-uri 'none'";
+var cspWant="script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; manifest-src 'none'; media-src 'none'; form-action 'none'; base-uri 'none'";
 check(cspMeta.replace(/&#39;/g,"'")===cspWant&&cspHead.indexOf('<meta charset="utf-8"><meta http-equiv="Content-Security-Policy"')===0,'board (the policy): the head opens with the charset and then the page\'s policy, word for word, got '+JSON.stringify(cspHead.slice(0,400)));
-check(!/default-src|media-src|https?:|\*/.test(cspMeta),'board (the policy): no default-src and no media-src (the audio files beside the page must play in every browser), no address and no wildcard: '+cspMeta);
+check(!/default-src|https?:|\*/.test(cspMeta)&&/media-src 'none'/.test(cspMeta.replace(/&#39;/g,"'")),'board (the policy): no default-src, media closed, no address and no wildcard: '+cspMeta);
 check(!/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|<img\b|<iframe\b|<object\b|<embed\b|<form\b|<base\b|new Worker|importScripts/.test(html),'board (the policy): the page uses none of what the policy closes');
 var mkRun=mk, hostile='<img src=x onerror=alert(61)>';
 // A card whose latest turn changed its number: the badge shows the earlier one, and no line judges the change.
@@ -518,16 +522,13 @@ fs.appendFileSync(path.join(mkRun,'log.jsonl'),JSON.stringify({ts:new Date().toI
 check(node('render-board.js',['--run',mkRun]).status===0,'board (one value escaped): render-board.js should exit 0 on a log whose cut count is no number');
 var cutHtml=fs.readFileSync(path.join(mkRun,'board.html'),'utf8');
 check(cutHtml.indexOf('truncated at &lt;img src=x onerror=alert(61)&gt; words')>=0&&!/<img\b/i.test(cutHtml)&&cutHtml.indexOf('onerror=alert(61)>')<0,'board (one value escaped): the count of a cut read must reach the final reads\' cell as text, never as markup');
-// The audio address: a plain file name in the round's folder, or nothing.
+// No audio address at all: a voices.json an earlier version left, naming a file or a path out of the round, reaches nothing.
 var vRound=path.join(mkRun,'rounds','02-battle');
 write(path.join(vRound,'seat-1.m4a'),'x'); write(path.join(mkRun,'outside.m4a'),'x');
-write(path.join(vRound,'voices.json'),JSON.stringify({files:{'seat-1':'seat-1.m4a'},assigned:{'seat-1':'Ava (Premium)'},renders:{'seat-1':{'Ava (Premium)':{file:'seat-1.m4a',seconds:3},'Nathan (Enhanced)':{file:'../../outside.m4a',seconds:3}}}}));
-node('render-board.js',['--run',mkRun]);
-var vHtml=fs.readFileSync(path.join(mkRun,'board.html'),'utf8');
-check(/data-audio="rounds\/02-battle\/seat-1\.m4a"/.test(vHtml)&&vHtml.indexOf('outside.m4a')<0,'board (the audio address): a render named by a path out of the round\'s folder must not reach the page, and the plain name must');
 write(path.join(vRound,'voices.json'),JSON.stringify({files:{'seat-1':'../../outside.m4a'},assigned:{'seat-1':'Ava (Premium)'}}));
 node('render-board.js',['--run',mkRun]);
-check(fs.readFileSync(path.join(mkRun,'board.html'),'utf8').indexOf('data-audio=')<0,'board (the audio address): a seat\'s own file named by a path out of the round\'s folder gives the frame no audio at all');
+var vHtml=fs.readFileSync(path.join(mkRun,'board.html'),'utf8');
+check(vHtml.indexOf('data-audio=')<0&&vHtml.indexOf('.m4a')<0,'board (no audio address): a voices.json left in a round must give the page no audio');
 // Final reads bound to their draft (the record-integrity plan, item 3): a final round read draft.md, then a
 // revision arrived; the record, the board and the state name draft.md and mark it an earlier draft, and nothing
 // says the reads are of the newest draft.
@@ -542,7 +543,29 @@ node('add-draft.js',['--run',fd,'--file','fd-rev.md']);
 node('render-board.js',['--run',fd]);
 var fdHtml=fs.readFileSync(path.join(fd,'board.html'),'utf8');
 check(fdHtml.indexOf('reads of the newest draft')<0&&fdHtml.indexOf('<p class="note">02-final read draft.md, an earlier draft; the newest is draft-2.md.</p>')>=0,'final draft: the board names the draft the final round read and marks it earlier');
-check(/<p class="final">02-final: S\/N 70% · no red flags · an earlier draft \(draft\.md\)<\/p>/.test(fdHtml),'final draft: the card\'s final line marks the earlier draft');
+check(/<span class="badge critique">S\/N 70% · no red flags · an earlier draft \(draft\.md\)<\/span>/.test(fdHtml),'final draft: the final card marks the earlier draft');
+// One read failed, the other sound: the sound one is quoted, the failed one is named with its reason in the full reads.
+// Neither sound: a failed read. One missing with a reason logged: the card says why.
+(function(){
+  function card(name,sn,rf,line){
+    var r=node('new-run.js',['--readers','1','--draft','draft.md','--name',name,'--model','Test Model']).stdout.trim();
+    [['sn',sn],['redflag',rf]].forEach(function(x){ node('packet.js',['--run',r,'--round','01-final','--seat','seat-1','--final',x[0]]); if(x[1]){ var a=path.join(r,'rounds','01-final','seat-1.'+x[0]+'.answer.md'); write(a,x[1]); node('check-answer.js',[a,'--run',r]); } });
+    if(line)fs.appendFileSync(path.join(r,'log.jsonl'),JSON.stringify(line)+'\n');
+    node('render-board.js',['--run',r]); return (/<figure class="frame[^]*?<\/figure>/.exec(fs.readFileSync(path.join(r,'board.html'),'utf8'))||[''])[0];
+  }
+  var one=card('fin-one','S/N RATIO: 70%\nThe ask leads.\n','No first line of the read.\n');
+  check(/class="frame critique /.test(one)&&/S\/N 70% · red-flag read failed</.test(one)&&/<blockquote>The ask leads\.</.test(one)&&/a failed read: first line/.test(one)&&one.indexOf('No first line of the read.')>0,'final card, one failed read: got '+one.slice(0,700));
+  var none=card('fin-none','No number.\n','No number either.\n');
+  check(/class="frame failed /.test(none)&&/<blockquote>Failed read: first line/.test(none),'final card, no sound read: got '+none.slice(0,500));
+  var gone=card('fin-gone','S/N RATIO: 70%\nThe ask leads.\n',null,{ts:new Date().toISOString(),event:'crew.failed',round:'01-final',seat:'seat-1',read:'redflag',reason:'HTTP 500 <b>'});
+  check(/red flags missing</.test(gone)&&/<p class="final why">[^<]*missing\. Why: HTTP 500 &lt;b&gt;/.test(gone)&&gone.indexOf('<b>')<0,'final card, one missing read says why, escaped: got '+gone.slice(0,900));
+})();
+// The next round takes the cards back: the final numbers stay as one line on the card, and the reads are folded under the
+// Scoreboard tab, where that line points.
+node('packet.js',['--run',fd,'--round','03-battle','--seat','seat-1','--rerate']); write(path.join(fd,'rounds','03-battle','seat-1.answer.md'),sect('RATING: 9/10\nThe revision asks first.\n'));
+node('check-answer.js',[path.join(fd,'rounds','03-battle','seat-1.answer.md'),'--run',fd]); node('render-board.js',['--run',fd]);
+var fdNext=fs.readFileSync(path.join(fd,'board.html'),'utf8');
+check(/<blockquote>The revision asks first\.<\/blockquote>/.test(fdNext)&&/<p class="final">02-final: S\/N 70% · no red flags · an earlier draft \(draft\.md\) · the reasons: Scoreboard tab<\/p>/.test(fdNext)&&/<summary>[^<]*02-final · S\/N read \(\d+ words\)<\/summary>/.test(fdNext)&&fdNext.indexOf('Before the final reads')<0,'after a final round the next round has the cards, and the final reads stand under the Scoreboard tab');
 // A long run of backticks in a checked answer does not hold the render (the cross-read of a2a59d2: the card's
 // Read aloud text went through a pattern that reread the run once for every character of it and every length
 // under it, so 4,000 backticks held render-board.js 6.3 s and 8,000 about 49 s). The real scripts, each render
@@ -559,9 +582,55 @@ check(/<p class="final">02-final: S\/N 70% · no red flags · an earlier draft \
   var t0=Date.now(), rb=cp.spawnSync(process.execPath,[path.join(scripts,'render-board.js'),'--run',bt],{cwd:proj,encoding:'utf8',timeout:30000}), ms=Date.now()-t0;
   check(rb.status===0&&ms<10000,'board, '+c[0]+': render-board.js must render at once, got status '+rb.status+(rb.error?' '+rb.error.code:'')+' in '+ms+' ms');
   var page=rb.status===0?fs.readFileSync(path.join(bt,'board.html'),'utf8'):'';
-  var spoken=(/<div class="seat-text" hidden>([\s\S]*?)<\/div>/.exec(page)||[])[1]||'';
-  check(spoken.indexOf('The board will ask for numbers and find none.')>=0&&spoken.indexOf('the sheet first.')>=0&&(spoken.indexOf('`')<0)===!c[2],'board, '+c[0]+': the card\'s Read aloud text holds the words'+(c[2]?'':' with no backtick')+', got '+JSON.stringify(spoken.slice(0,160)));
+  check(page.indexOf('The board will ask for numbers and find none.')>=0&&page.indexOf('the sheet')>=0,'board, '+c[0]+': the card\'s read holds the words');
 });
+// A RATING BELONGS TO THE DRAFT AS ITS ROUND READ IT. A stored draft changed in place keeps its file name, and its
+// rating stood on the board with no mark: the newest draft was told from an older one by the name alone. The number is
+// of an earlier draft when the newest draft is another file, or when the file its round read has changed since (the hash
+// the round's packet logged against the file as it stands). Every place that prints a seat's latest number says so in the
+// words that exist: the board's foot, its Latest column and the card's badge, and the record's Latest column.
+(function(){
+  var E1='Come to the reading club at West Library on Saturday at noon. Bring a friend.\n', E2='Come to the reading club at West Library on Saturday. Bring a friend.\n', n=0;
+  function begin(){ var d='edit-'+(++n)+'.md'; write(path.join(proj,d),E1); var r=node('new-run.js',['--draft',d,'--no-brief','--name','edit-'+n,'--stage','sparring','--model','Test Alpha','--model-2','Test Beta']); check(r.status===0,'edit run '+n+': '+r.stderr); return r.stdout.trim().split('\n').pop(); }
+  function round(runDir,name,flags,text){ ['seat-1','seat-2'].forEach(function(s){ var p=node('packet.js',['--run',runDir,'--round',name,'--seat',s,'--session-model','Test Alpha'].concat(flags)); check(p.status===0,'edit packet '+name+' '+s+': '+p.stderr); });
+    ['seat-1','seat-2'].forEach(function(s){ var f=path.join(runDir,'rounds',name,s+'.answer.md'); write(f,text); var k=node('check-answer.js',[f,'--run',runDir]); if(k.status===1)k=node('check-answer.js',[f,'--run',runDir]); check(k.status===0,'edit check '+name+' '+s+': '+k.stdout.split('\n')[0]); }); }
+  function rated(runDir,name,num,flag){ round(runDir,name,[flag||'--rate'],flag==='--rerate'?sect('RATING: '+num+'/10\nThe place is clear.\n'):'RATING: '+num+'/10\nThe time and the place are both there.\n'); }
+  function asked(runDir,name){ write(path.join(proj,'edit-fq.md'),'What is missing for someone who wants to come?\n'); round(runDir,name,['--fq','edit-fq.md'],'The hour is missing.\n'); }
+  function shown(runDir){ check(node('render-record.js',['--run',runDir]).status===0&&node('render-board.js',['--run',runDir]).status===0,'the edit run renders');
+    var h=fs.readFileSync(path.join(runDir,'board.html'),'utf8'), rec=fs.readFileSync(path.join(runDir,'record.md'),'utf8');
+    return {foot:(h.match(/<span class="score [^"]*">[^<]*<\/span>/g)||[]).map(function(x){ return x.replace(/<[^>]+>/g,''); }).join(' ; '),
+      latest:(h.match(/<td class="num">[^<]*<\/td>/g)||[]).map(function(x){ return x.replace(/<[^>]+>/g,''); }).join(' ; '),
+      badge:(h.match(/<span class="badge[^"]*">Rating [^<]*/g)||[]).map(function(x){ return x.replace(/<[^>]+>/g,''); }).join(' ; '),
+      record:rec.split('\n').filter(function(l){ return /^\| .*seat-\d/.test(l); }).join(' ; ')}; }
+  function all(v,re){ return re.test(v.foot)&&re.test(v.latest)&&re.test(v.record); }
+  // 1. Rated, then the stored draft edited in place, then an unrated question: the number is of an earlier draft everywhere.
+  var a=begin(); rated(a,'01-sparring',9); write(path.join(a,'draft.md'),E2); asked(a,'02-battle'); var va=shown(a);
+  check(/seat-1 9\/10 \(an earlier draft\) ; seat-2 9\/10 \(an earlier draft\)/.test(va.foot)&&/9\/10 \(an earlier draft\) ; 9\/10 \(an earlier draft\)/.test(va.latest)&&(va.record.match(/9\/10 \(an earlier draft\)/g)||[]).length===2,'a draft edited in place: the foot, the Latest column and the record say the number is of an earlier draft; got '+JSON.stringify(va));
+  // 1b. The same with no later round: the card's own badge says so too.
+  var b=begin(); rated(b,'01-sparring',9); write(path.join(b,'draft.md'),E2); var vb=shown(b);
+  check(/Rating 9\/10 \(an earlier draft\) ; Rating 9\/10 \(an earlier draft\)/.test(vb.badge)&&all(vb,/9\/10 \(an earlier draft\)/),'a draft edited in place, the rated round still on the cards: the badge says so; got '+JSON.stringify(vb));
+  // 2. A revised draft through add-draft.js: marked, as before.
+  var c=begin(); rated(c,'01-sparring',9); write(path.join(proj,'edit-rev.md'),E2); check(node('add-draft.js',['--run',c,'--file','edit-rev.md']).status===0,'a revised draft'); var vc=shown(c);
+  check(all(vc,/9\/10 \(an earlier draft\)/),'a revised draft: marked, as before; got '+JSON.stringify(vc));
+  // 3. Nothing changed, and 4. changed then put back byte for byte: no mark.
+  var d=begin(); rated(d,'01-sparring',9); var vd=shown(d);
+  check(/seat-1 9\/10 ; seat-2 9\/10/.test(vd.foot)&&!/earlier draft/.test(vd.foot+vd.latest+vd.badge+vd.record),'nothing changed: no mark; got '+JSON.stringify(vd));
+  write(path.join(d,'draft.md'),E2); check(all(shown(d),/9\/10 \(an earlier draft\)/),'the same run, its draft changed: marked'); write(path.join(d,'draft.md'),E1); var vd2=shown(d);
+  check(/seat-1 9\/10 ; seat-2 9\/10/.test(vd2.foot)&&!/earlier draft/.test(vd2.foot+vd2.latest+vd2.badge+vd2.record),'the draft put back byte for byte: no mark; got '+JSON.stringify(vd2));
+  // 5. Edited in place, then rated again in a new round: the new number belongs to the draft as that round read it.
+  var e=begin(); rated(e,'01-sparring',9); write(path.join(e,'draft.md'),E2); rated(e,'02-battle',8,'--rerate'); var ve=shown(e);
+  check(/seat-1 8\/10 ; seat-2 8\/10/.test(ve.foot)&&!/earlier draft/.test(ve.foot+ve.latest),'edited, then rated again: the new number carries no mark; got '+JSON.stringify(ve));
+  // 6. A second draft rated, then edited in place.
+  var f=begin(); rated(f,'01-sparring',9); check(node('add-draft.js',['--run',f,'--file','edit-rev.md']).status===0,'a second draft'); rated(f,'02-battle',8,'--rerate');
+  check(!/earlier draft/.test(shown(f).foot),'a second draft rated: no mark'); write(path.join(f,'draft-2.md'),E1); var vf=shown(f);
+  check(/seat-1 8\/10 \(an earlier draft\) ; seat-2 8\/10 \(an earlier draft\)/.test(vf.foot),'the second draft edited in place after its rating: marked; got '+JSON.stringify(vf));
+  // 7. A packet line with no hash (a run of an older version) says nothing: no mark, as before.
+  var g=begin(); rated(g,'01-sparring',9); write(path.join(g,'draft.md'),E2);
+  var gl=path.join(g,'log.jsonl'); write(gl,fs.readFileSync(gl,'utf8').trim().split('\n').map(function(l){ var o=JSON.parse(l); delete o.draft_sha256; return JSON.stringify(o); }).join('\n')+'\n'); var vg=shown(g);
+  check(!/earlier draft/.test(vg.foot+vg.latest+vg.badge+vg.record),'a packet line with no hash says nothing: no mark; got '+JSON.stringify(vg));
+  // 8. The rule reads bytes: one line end added is a change.
+  var k=begin(); rated(k,'01-sparring',9); write(path.join(k,'draft.md'),E1+'\n'); check(all(shown(k),/9\/10 \(an earlier draft\)/),'one line end added to the draft is a change: marked');
+})();
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'board_check: '+failures.length+' failure(s), ':'board_check: all passed, ')+passes+' checks');

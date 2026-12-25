@@ -16,7 +16,8 @@
 //   - It refuses (exit 2, nothing logged) a kind it does not know, a seat not in seats.json, a
 //     round name of the wrong shape, and a missing --run, --round, --kind or --to.
 //   - check-answer.js with --run leads its first line with "<seat> <short> finished round
-//     <nn-kind>: " before OK or FAIL, so one line per seat prints as it finishes; without --run
+//     <nn-kind>: ", so one line per seat prints as it finishes, then OK or, on a failed check,
+//     what happens next in plain words, the reasons in the JSON line under it; without --run
 //     the line is OK or FAIL alone, as before.
 //
 // Run from the repo root:   node tests/announce_check.js
@@ -73,9 +74,19 @@ var a9=node('announce.js',['--run',run,'--round','10-battle','--kind','SN','--to
 var a10=node('announce.js',['--run',run,'--round','10-battle','--kind','crew','--to','seat-1,seat-2,seat-3']);
 var a11=node('announce.js',['--run',run,'--round','11-battle','--kind','sn','--to','seat-1,seat-2,seat-3']);
 check(a9.status===0&&a10.status===0&&/^Round 10, second pass: to the crew/.test(a10.stdout)&&a11.status===0&&a11.stdout.indexOf('Round 11 forming: SN2 to 3 seats (')===0,'a crew pass does not hide the SN before it: got '+JSON.stringify(a11.stdout));
+// One final read alone: the line and the log name it; --read is refused on any other kind or value.
+[['sn','the S/N read'],['redflag','the red-flag read']].forEach(function(c){
+  var o=node('announce.js',['--run',run,'--round','06-final','--kind','final','--to','seat-1','--read',c[0]]);
+  var e=logOf(run).filter(function(x){ return x.event==='round.announced'; }).pop();
+  check(o.status===0&&o.stdout==='Round 06 forming: '+c[1]+' to 1 seat (seat-1 Test Model)\n'&&e.read===c[0],'--read '+c[0]+': the one read is named, got '+JSON.stringify(o.stdout+o.stderr));
+});
+[['06-final','final','both'],['07-battle','N','sn'],['06-final','final',true]].forEach(function(c){
+  var o=node('announce.js',['--run',run,'--round',c[0],'--kind',c[1],'--to','seat-1','--read'].concat(c[2]===true?[]:[c[2]]));
+  check(o.status===2&&/--read is sn or redflag/.test(o.stderr)&&!o.stdout,'--read '+c[2]+' on '+c[1]+' must be refused, got '+JSON.stringify(o.stdout+o.stderr));
+});
 var a5=node('announce.js',['--run',run,'--round','06-final','--kind','final','--to','seat-1,seat-2,seat-3','--rerate']);
 check(a5.status===0&&a5.stdout==='Round 06 forming: the final reads to 3 seats (seat-1 Test Model, seat-2 gpt-oss, seat-3 qwen)\n','final reads never say rerate, got '+JSON.stringify(a5.stdout));
-check(logOf(run).filter(function(e){return e.event==='round.announced';}).length===17,'every accepted announce logs one line');
+check(logOf(run).filter(function(e){return e.event==='round.announced';}).length===19,'every accepted announce logs one line');
 
 // Refusals: exit 2, nothing logged.
 var count=logOf(run).length;
@@ -124,7 +135,7 @@ var c1=node('check-answer.js',[ans,'--run',run]);
 check(c1.status===0&&c1.stdout.split('\n')[0]==='seat-1 Test Model finished round 01-sparring: OK rating 8/10, 12 words','per-seat line with --run: got '+JSON.stringify(c1.stdout.split('\n')[0]));
 fs.writeFileSync(ans,'RATING: 7/10\nHedging.\n');
 var c2=node('check-answer.js',[ans,'--run',run]);
-check(c2.status===1&&/^seat-1 Test Model finished round 01-sparring: FAIL /.test(c2.stdout),'per-seat line on FAIL: got '+JSON.stringify(c2.stdout.split('\n')[0]));
+check(c2.status===1&&c2.stdout.split('\n')[0]==='seat-1 Test Model finished round 01-sparring: the answer does not keep to the form the round asks for, so this reader is being asked again'&&/^\{.*"reasons":\["rating is 7; 7 is forbidden/m.test(c2.stdout),'per-seat line on FAIL: got '+JSON.stringify(c2.stdout.split('\n')[0]));
 var c3=node('check-answer.js',[ans]);
 check(c3.status===1&&/^FAIL /.test(c3.stdout),'without --run the line is FAIL alone, got '+JSON.stringify(c3.stdout.split('\n')[0]));
 

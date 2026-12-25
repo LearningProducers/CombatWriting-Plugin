@@ -1,5 +1,6 @@
 ---
 type: file_exists
+arm: with-only
 path: '**/rounds/*/seat-1.*packet.md'
 ---
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->

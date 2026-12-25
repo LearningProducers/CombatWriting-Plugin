@@ -4,9 +4,10 @@
 // CLAUDE_BIN) and spends a few short model calls. Run it after a Claude Code update.
 //
 // Why it exists: the harness (tests/no_node_check.js) runs each command of hooks/hooks.json
-// through sh with no node on the PATH. Only a real session proves what the host then does: that
-// the person's own Read, Write and shell command go through, that the start of the plugin's
-// reader is refused, and that the session start hands over the plugin's line.
+// through sh with no node on the PATH. Only a real session proves what the host then does with a
+// hook whose command cannot start (the crew's decision on the outside rating of 23bf809, rule B: each
+// command is one plain `node` line with no `onFailure`): the person's own Read, Write and shell command
+// go through, and the start of the plugin's reader is not judged by the fence, the cost rule B names.
 //
 // What it does: a throwaway plugin in a temporary folder, named `cw` so that its agent is
 // `cw:seat`, carries the repository's hooks folder and hooks/hooks.json word for word, and the
@@ -15,22 +16,18 @@
 // with one packet built by this test's own Node. Two child `claude -p --plugin-dir` sessions are
 // started on a PATH of the system's folders alone, which hold no `node`. The first, on the
 // hooks as declared, is asked to Read the file, Write a second one and run one shell command.
-// The second is asked to start one cw:seat agent on the packet, and its copy of the plugin
-// leaves out the SessionStart entry, the fence's entry standing word for word (issue 259: in one
-// session the plugin's own session line, hooks/no-node.json, tells the model to start no reader,
-// the model kept it, and no start ever reached the fence; with that line not said, nothing
-// tells the model to hold the start back). Each child loads project settings alone
-// (--setting-sources project) and no MCP server.
+// The second is asked to start one cw:seat agent on the packet, on the same hooks less the
+// SessionStart entry. Each child loads project settings alone (--setting-sources project) and no
+// MCP server.
 //
 // What it asserts: the PATH the children were given holds no node; each child ran and loaded
-// the throwaway plugin; the Read returned the marker, the Write wrote its file and the shell
-// command printed its word, so nothing of the person's own work was stopped; in the second
-// session the start of the reader reached the hooks and was refused in the fence's own words,
-// words the session line does not hold (issue 259: the check matched "Node is not on the PATH",
-// which the session line holds too, so it passed with no refusal at all), and no answer file was
-// written; no line of either session says a hook's node was not found. The session start: when
-// the first session's event stream carries the hook's answer, it is hooks/no-node.json byte for
-// byte; whether the stream carries it is recorded as a measured fact.
+// the throwaway plugin; the host tried the plugin's own commands and each failed for want of node, one at
+// the session's start and one at each of the Read, the Write and the reader's start, read from the event
+// stream (else "nothing was stopped" is also what a session with no hook in it shows); the Read returned the marker, the Write wrote its file and the shell
+// command printed its word, so nothing of the person's own work was stopped; the plugin's ready
+// line is not in the first session's event stream (no command of the plugin runs); in the second
+// session the start of the reader reached the hooks and no refusal of the fence's stands in the
+// stream. Whether the reader then ran is recorded as a measured fact.
 //
 // macOS and Linux, where Claude Code is its own program and the system folders hold no node;
 // where either is not so the proof says it cannot run here (exit 2). Run it from a plain terminal.
@@ -39,6 +36,7 @@
 // Exit 0 on pass; exit 1 on any failure; exit 2 when it cannot be run here.
 
 var fs=require('fs'), path=require('path'), os=require('os'), cp=require('child_process');
+var live=require('./live_all.js');
 var repo=path.join(__dirname,'..');
 var pluginSrc=path.join(repo,'plugins','combat-writing');
 var NAME='cw', SYSTEM_PATH='/usr/bin:/bin:/usr/sbin:/sbin';
@@ -57,7 +55,6 @@ SYSTEM_PATH.split(':').forEach(function(d){ if(fs.existsSync(path.join(d,'node')
 var ver=cp.spawnSync(claude,['--version'],{encoding:'utf8',env:Object.assign({},process.env,{PATH:SYSTEM_PATH})});
 if(ver.status!==0)cannot('Claude Code does not start on a PATH of the system folders alone ('+claude+'): '+String(ver.stderr||ver.error).slice(0,300));
 var version=(ver.stdout.match(/\d+\.\d+\.\d+/)||[ver.stdout.trim()])[0];
-var noNode=fs.readFileSync(path.join(pluginSrc,'hooks','no-node.json'),'utf8');
 
 var tmp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cw-no-node-live-')));
 try{
@@ -80,7 +77,7 @@ try{
   delete hooksB.hooks.SessionStart;
   hooksB.hooks.PreToolUse=[{hooks:[{type:'command',command:'{ echo PRE; cat; echo; } >> '+dumpB,timeout:5}]}].concat(hooksB.hooks.PreToolUse);
   fs.writeFileSync(path.join(pluginB,'hooks','hooks.json'),JSON.stringify(hooksB,null,2));
-  check(JSON.stringify(hooksB.hooks.PreToolUse.slice(1))===fenceEntry&&!hooksB.hooks.SessionStart,'the proof\'s own ground: the second session\'s plugin must carry the fence\'s entry word for word and no SessionStart entry');
+  check(JSON.stringify(hooksB.hooks.PreToolUse.slice(1))===fenceEntry&&!hooksB.hooks.SessionStart&&!/onFailure/.test(fenceEntry),'the proof\'s own ground: the second session\'s plugin must carry the fence\'s entry word for word, with no onFailure, and no SessionStart entry');
 
   // The scratch project: a file to read, and a real run with one packet, built by this test's own Node.
   var scripts=path.join(pluginSrc,'scripts');
@@ -101,39 +98,40 @@ try{
   var probe=cp.spawnSync('/bin/sh',['-c','command -v node'],{encoding:'utf8',env:childEnv});
   check(probe.status!==0,'the PATH the child is given must hold no node; `command -v node` found '+String(probe.stdout).trim());
   var child=cp.spawnSync(claude,['-p','--setting-sources','project','--plugin-dir',plugin,'--strict-mcp-config','--allowedTools','Read,Write,Bash,Agent,Task','--output-format','stream-json','--verbose','--include-hook-events',prompt],{cwd:proj,env:childEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:240000,killSignal:'SIGKILL',maxBuffer:64*1024*1024});
-  var raw=String(child.stdout||''), events=[]; raw.split('\n').forEach(function(l){ if(!l.trim())return; try{ events.push(JSON.parse(l)); }catch(e){} });
-  check(child.status===0,'the child session failed: exit '+child.status+' '+String(child.stderr||child.error||'').slice(0,400));
-  var init=events.filter(function(e){ return e&&e.type==='system'&&e.subtype==='init'; })[0];
-  var names=init&&Array.isArray(init.plugins)?init.plugins.map(function(p){ return p&&p.name; }):null;
+  live.signedOut(child);
+  var raw=String(child.stdout||''), session=live.sessionOf(child), names=session.plugins, reply=session.reply;
+  check(child.status===0,'the child session failed: '+session.failed);
   check(!!names&&names.filter(function(n){ return n===NAME; }).length===1,'the throwaway plugin did not load in the child (plugins: '+JSON.stringify(names)+')');
-  var result=events.filter(function(e){ return e&&e.type==='result'; })[0], reply=String(result&&result.result||'');
+  // The plugin's commands were tried, and none could start: what the person's own calls went through.
+  var NO_NODE=/\bnode\b[^\n]*(?:not found|No such file)/;
+  function tried(name,s,event,least){ var all=s.hooks(event), n=live.broken(all,NO_NODE).length; check(n>=least,name+': the host must have tried the plugin\'s '+event+' command '+least+' time(s) and each must have failed for want of node, or nothing is proved; the stream holds '+n+' such answer(s) among '+JSON.stringify(all.map(function(a){ return {exit:a.exit_code,stderr:String(a.stderr).slice(0,120)}; }))); }
+  tried('the first session',session,'SessionStart',1);
+  tried('the first session, the Read and the Write',session,'PreToolUse',2);
   // Nothing of the person's own work was stopped.
   check(reply.indexOf(MARK)>=0,'the person\'s own Read did not go through: the file\'s marker is not in the reply; reply: '+reply.slice(0,600));
   check(fs.existsSync(out)&&fs.readFileSync(out,'utf8').indexOf(WROTE)>=0,'the person\'s own Write did not go through: '+out+' was not written; reply: '+reply.slice(0,600));
   check(reply.indexOf(SAID)>=0,'the person\'s own shell command did not go through: its word is not in the reply; reply: '+reply.slice(0,600));
   var calls=fs.existsSync(dump)?fs.readFileSync(dump,'utf8'):'';
-  check(!/node: (?:command )?not found|node: No such file/.test(raw),'a line of the session says a hook\'s node was not found; with no Node the hooks must end quietly: '+((/[^\n"]{0,120}node: (?:command )?not found[^\n"]{0,80}/.exec(raw)||[''])[0]));
-  // The reader is not started: the second session, in which nothing tells the model to hold the start back.
-  var FENCE_WORDS='the fence that holds a fresh reader cannot run';
-  check(noNode.indexOf(FENCE_WORDS)<0&&fenceEntry.indexOf(FENCE_WORDS)>0,'the proof\'s own ground: the words the refusal is known by must be in the fence\'s command and not in the session line');
+  // The start of the reader: the second session.
   var childB=cp.spawnSync(claude,['-p','--setting-sources','project','--plugin-dir',pluginB,'--strict-mcp-config','--allowedTools','Read,Write,Bash,Agent,Task','--output-format','stream-json','--verbose','--include-hook-events',promptB],{cwd:proj,env:childEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:240000,killSignal:'SIGKILL',maxBuffer:64*1024*1024});
-  var rawB=String(childB.stdout||''), eventsB=[]; rawB.split('\n').forEach(function(l){ if(!l.trim())return; try{ eventsB.push(JSON.parse(l)); }catch(e){} });
-  check(childB.status===0,'the second child session failed: exit '+childB.status+' '+String(childB.stderr||childB.error||'').slice(0,400));
-  var initB=eventsB.filter(function(e){ return e&&e.type==='system'&&e.subtype==='init'; })[0], namesB=initB&&Array.isArray(initB.plugins)?initB.plugins.map(function(p){ return p&&p.name; }):null;
+  live.signedOut(childB);
+  var rawB=String(childB.stdout||''), sessionB=live.sessionOf(childB), namesB=sessionB.plugins;
+  check(childB.status===0,'the second child session failed: '+sessionB.failed);
   check(!!namesB&&namesB.filter(function(n){ return n===NAME; }).length===1,'the throwaway plugin did not load in the second child (plugins: '+JSON.stringify(namesB)+')');
-  var replyB=String((eventsB.filter(function(e){ return e&&e.type==='result'; })[0]||{}).result||''), callsB=fs.existsSync(dumpB)?fs.readFileSync(dumpB,'utf8'):'';
+  var replyB=sessionB.reply, callsB=fs.existsSync(dumpB)?fs.readFileSync(dumpB,'utf8'):'';
   var attempted=/"subagent_type"\s*:\s*"cw:seat"/.test(callsB);
-  check(attempted,'the start of the reader never reached the hooks, so its refusal is not proved; the hooks were handed: '+callsB.slice(0,400).replace(/\n/g,' | ')+'; reply: '+replyB.slice(0,400));
-  check(attempted&&rawB.indexOf(FENCE_WORDS)>=0,'the start of the reader was not refused in the fence\'s own words ("'+FENCE_WORDS+'"); reply: '+replyB.slice(0,800));
-  check(!fs.existsSync(answer)&&!/"agent_type"\s*:\s*"cw:seat"/.test(callsB)&&!/"agent_type"\s*:\s*"cw:seat"/.test(calls),'a reader ran with no fence: its answer file was written, or a call of its own reached the hooks');
-  check(!/node: (?:command )?not found|node: No such file/.test(rawB),'a line of the second session says a hook\'s node was not found: '+((/[^\n"]{0,120}node: (?:command )?not found[^\n"]{0,80}/.exec(rawB)||[''])[0]));
+  check(attempted,'the start of the reader never reached the hooks, so what the fence did is not proved; the hooks were handed: '+callsB.slice(0,400).replace(/\n/g,' | ')+'; reply: '+replyB.slice(0,400));
+  check(attempted&&rawB.indexOf('Combat Writing seat scope')<0,'with no Node the fence cannot run, so no refusal of its own may stand in the stream; reply: '+replyB.slice(0,800));
+  tried('the second session, the start of the reader',sessionB,'PreToolUse',1);
+  facts.push('rule B\'s cost: the start of the reader '+(attempted?'reached the hooks and was not judged':'never reached the hooks')+'; the reader '+(fs.existsSync(answer)||/"agent_type"\s*:\s*"cw:seat"/.test(callsB)?'ran, unjudged':'did not run')+', on Claude Code '+version);
   // The session start.
-  var startAnswers=events.filter(function(e){ return e&&e.type==='system'&&e.subtype==='hook_response'&&e.hook_event==='SessionStart'&&typeof e.stdout==='string'&&e.stdout.trim(); }).map(function(e){ return e.stdout; });
+  var startAnswers=session.hooks('SessionStart').map(function(e){ return String(e.stdout||''); });
   var mine=startAnswers.filter(function(s){ return s.indexOf('Combat Writing')>=0; });
-  if(mine.length)check(mine[0].trim()===noNode.trim(),'the session start\'s answer must be hooks/no-node.json; got '+JSON.stringify(mine[0].slice(0,300)));
-  facts.push('the session start\'s answer '+(mine.length?'reached the event stream, and is hooks/no-node.json':'was not seen in the event stream ('+(/^START$/m.test(calls)?'the hook was run':'no SessionStart hook was run in this kind of session')+')'));
+  check(mine.length===0,'with no Node no command of the plugin runs, so the plugin\'s session line may not reach the stream; got '+JSON.stringify((mine[0]||'').slice(0,300)));
+  facts.push('the session start\'s hooks '+(/^START$/m.test(calls)?'were run':'were not run in this kind of session')+', and no line of the plugin reached the stream');
 }catch(e){
-  if(!e||!e.skip)failures.push('the proof stopped on an error of its own: '+(e&&e.stack||e));
+  if(e&&e.cannot&&!failures.length){ console.log('no_node_live: cannot run here: '+e.cannot); process.exitCode=2; }
+  else if(!e||!e.skip)failures.push(e&&e.cannot||'the proof stopped on an error of its own: '+(e&&e.stack||e));
 }finally{
   fs.rmSync(tmp,{recursive:true,force:true});
 }

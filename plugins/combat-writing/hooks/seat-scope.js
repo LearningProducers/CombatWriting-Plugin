@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
-// seat-scope.js: the seat's reach. A PreToolUse hook on four tools, the two a seat holds (Read
+// seat-scope.js: the seat's reach. It also runs after a start of an agent, to place the reader (THE START'S RESULT, at
+// placeStarted). A PreToolUse hook on four tools, the two a seat holds (Read
 // and Write, the tools agents/seat.md declares; the host gives a seat no other) and the two names
 // of the tool that starts an agent (hooks.json's matcher, issue 255). A fresh
 // reader (the `seat` agent, agent_type `cw:seat`, its one name: THE READER'S NAME, below) has
@@ -8,33 +9,22 @@
 // answer file for reading and that answer file alone for writing, each judged on the resolved
 // path, and refuses a reader the tool that starts an agent; any other file and any path the hook
 // cannot place is denied. Every other caller, the host and any other agent, is left alone but for
-// one call, the one that starts a seat (below): the hook prints nothing and exits 0. Most such
-// calls never start this file at all (THE FILTER, below).
+// one call, the one that starts a seat (below): the hook prints nothing and exits 0 (THE FILTER,
+// IN NODE, below).
 //
 // THE READER'S NAME (issue 261). The plugin's reader is `cw:seat`: the host names a plugin's
 // agent by the plugin's name, a colon and the agent's (its documentation's rule, and measured:
 // agent_type `cw:seat` on the reader's own calls, subagent_type `cw:seat` at its start, and a
 // start by the bare name `seat` answered "Agent type 'seat' not found" where the person has no
 // agent of that name). An agent named `seat` is therefore the person's own, and this hook does
-// not judge it: until this rule the bare name was taken for the reader, here and with no Node.
+// not judge it: until this rule the bare name was taken for the reader.
 //
-// THE FILTER (issue 261). The command in hooks.json opens with one `sed` that reads the hook
-// input and prints it, a line number first, only when it holds the reader's name between double
-// quotes, `"cw:seat"`: the value of `agent_type` on a reader's own call and of `subagent_type` at
-// its start, however the colon before it is spaced. A call of the person's holds it so only when
-// one of its values is exactly the name or ends with it right after a double quote, because JSON
-// writes a quote inside a value with a backslash before it. The shell reads that first line and
-// starts Node only when there was one. The `sed`, and the `grep` of a machine with no
-// Node, run under LC_ALL=C, on bytes: under a UTF-8 locale `sed` stops on a byte that is no UTF-8
-// and prints nothing, and `grep` finds nothing in such input, so a reader's call that held one
-// would have passed unjudged. So a call that names no reader starts no Node
-// process: measured on one machine, about 6 ms where the two Node processes cost about 50. What
-// the filter is trusted on: that the host writes the reader's name in the input as plain letters
-// between double quotes; a name written with escapes (`\u0063w:seat`) would pass unjudged. Measured on the Claude Code
-// version in START_READ_ON: the input is one line of compact JSON, the name in plain letters. An
-// input that held the name in any other spelling would pass the filter unjudged, and a filter
-// that printed nothing because it failed passes the call as one that found nothing does; the
-// live proofs, run before a release, are what hold the spelling.
+// THE FILTER, IN NODE (the outside rating of 23bf809). The command in hooks.json is
+// `node "${CLAUDE_PLUGIN_ROOT}/hooks/seat-scope.js"` and nothing else: no shell filter before it,
+// no variable and no program inline, so the portal reads one command. This file reads the input
+// and judges only the two kinds of call named above; every other call it lets through at once,
+// silent, exit 0. Every Read, Write and start of an agent therefore starts one Node process:
+// measured on one Mac, about 30 ms a call, where the shell filter it replaces cost about 5.
 //
 // The two files, and why no more: the packet carries the draft, the brief, the reader and the
 // other seats' answers of the round before, written into it by packet.js, and names no file by
@@ -59,7 +49,9 @@
 // own calls carry its agent id and
 // no task (measured on the Claude Code version in PROVED_ON below, the one constant the reason
 // and the tests read; the live proof is tests/seat_scope_live.js), so the seat is bound to its
-// record by its first call that names one of its two files: a seat with no record of its own
+// record by the result of that start, which carries its id beside the task (THE START'S RESULT, at placeStarted; measured
+// on the real host: for a start in the background it comes before the seat's first call), and, where no such result has
+// come yet, by its first call that names one of its two files: a seat with no record of its own
 // that reads the packet, or reads or writes the answer file, of a start still waiting in its
 // session takes that start, which becomes its record, agent-<agent_id>.json, and every later
 // call of that seat is judged by it. One rename takes the start, so two seats never take one;
@@ -86,29 +78,14 @@
 // one standing where the folder of records or a session's folder should be is not written
 // through, read through or entered, and a record that is a link is left where it is.
 //
-// When the hook itself fails: hooks.json sets onFailure "block" on this hook's entry, so the
-// host stops the call when the hook's command cannot start, exits with an error or runs past its
-// timeout, where without the field it would let the call through
-// (the field is read by Claude Code 2.1.295 and later; an earlier host ignores it and lets the
-// call through, as before). The
-// host cannot tell a seat from any other caller there. What keeps that from the person's own
-// calls is THE FILTER: this file is started only for a call whose input holds the reader's name
-// between double quotes, so a file that cannot be read, or that stops on an error,
-// stops a reader's call and a call of the person's that holds it so, and no other. Before
-// the filter it stopped every Read, every Write and every start of an agent. A machine with no
-// Node on the PATH is not such a failure (issue 255): behind the filter the command asks whether
-// node runs (`node --version`, so a node on the PATH that cannot run counts as none), and when
-// it does not it refuses a call only when the hook input holds the reader's name between double
-// quotes, `"cw:seat"`, found by `grep` as fixed text, so however the host spaces the input (the
-// start of a reader and a reader's own call hold it so; a call of the person's own holds it so
-// only when one of its values is exactly the name, or ends with the name right after a double
-// quote, because a double quote inside a value is written with a backslash before it), and lets
-// every other call through with no word, so the person's own work is not stopped and no reader
-// runs unheld. With no `sed`, or no `grep`, the command runs with no filter, as it did before;
-// with no Node and no `grep` it refuses every call it is matched to. Where the host runs a
-// hook's command in no POSIX shell (by the host's documentation, Windows with no Git Bash; not
-// measured here), the command cannot run at all and the matched calls are stopped.
-// A fault inside this file's own code is therefore never left to the host: it is caught
+// When the hook itself cannot run: hooks.json carries no onFailure field on this hook's entry, so
+// a command that cannot start (no Node on the PATH) or that runs past its timeout is an error the
+// host reports and passes: the call goes on, the person's and a seat's alike. That is the cost,
+// named: with no Node no command of the plugin runs and nothing of the person's is stopped; on a
+// timeout one seat call goes unjudged. A seat needs a packet, and a packet is built by a Node
+// script, so with no Node no seat is seated.
+//
+// A fault inside this file's own code is never left to the host: it is caught
 // below and answered here, a refusal for a seat's call and for the start of a seat, silence and
 // exit 0 for every other caller.
 //
@@ -133,7 +110,7 @@
 // The model passed is not compared to the record's name: the host records the name it reports
 // and passes the tool's own choice string, and the two differ by design. A start the hook
 // cannot place (no task lines, a packet outside a run's rounds folder, an answer file outside
-// the run, no seats.json, no record for the seat) and the start of an outside seat, which goes
+// the run or not its packet's own, no seats.json, no record for the seat) and the start of an outside seat, which goes
 // through the add-on and never the agent tool, are denied with the reason, and so is a start
 // whose record the hook cannot keep (no data folder named, or one it cannot write in): a seat
 // whose start is not on record could not be placed by it, so it is not started. Any other call of
@@ -142,7 +119,8 @@
 // Output on deny: one JSON line, hookSpecificOutput.permissionDecision "deny" with the reason
 // (and, for a refusal of THE PLAIN LINE's kind, a systemMessage beside it), exit 0 (the documented form). On allow: nothing, exit 0, so the session's own permission
 // rules still apply. The hook reads the hook input, its own records and the file system, and
-// opens no transcript; it writes its records in the plugin's data folder and nowhere else, calls
+// opens no transcript; it writes its records in the plugin's data folder and, for a packet another reader took, one line in the
+// run's log (THE START'S RESULT), calls
 // nothing, reads one environment variable, CLAUDE_PLUGIN_DATA, and never prints a path from
 // inside the draft.
 // Input that does not parse is denied when it names the reader, as the caller or as the agent
@@ -154,9 +132,9 @@
 var fs=require('fs'), path=require('path');
 
 // The Claude Code version the live proof last ran on (tests/seat_scope_live.js). One copy.
-var PROVED_ON='2.1.353';
+var PROVED_ON='2.1.358';
 // The Claude Code version the start call's shape was read on, from a real session's hook input. One copy.
-var START_READ_ON='2.1.353';
+var START_READ_ON='2.1.358';
 var START_TOOLS=['Agent','Task'];
 // The plugin's reader, by its one name: the plugin's name, a colon, the agent file's name. One copy.
 var SEAT_TYPE='cw:seat';
@@ -176,6 +154,12 @@ var RECORD_FILE=/^(?:start|agent|claim)-[A-Za-z0-9_-]+\.json$/;
 // THE PLAIN LINE: said to the person when a reader is refused for a cause that is the shape of what the host handed the hook.
 var SHAPE_LINE='Combat Writing: Claude Code handed the plugin\'s fence a call it could not place, so a fresh reader was refused. The fence was last proved on Claude Code '+PROVED_ON+', and a later version may hand it something else. Your own work is not stopped, and outside seats through the add-on still answer. Run `claude --version` and report the version at '+ISSUES+'.';
 var SEAT_PACKET=/^(seat-\d+)\.(?:[a-z0-9-]+\.)?packet\.md$/;
+// THE ANSWER'S OWN PACKET: a packet's one answer file, beside it, its name the packet's with
+// `.packet.md` made `.answer.md` (seat-1.packet.md to seat-1.answer.md, seat-1.crew.packet.md to
+// seat-1.crew.answer.md, and the same for `sn` and `redflag`). A start that names any other answer
+// file is refused before it goes on record, and a record that holds any other is no record, so a
+// reader never writes the answer of another seat, another round or another pass.
+function answerOf(packet){ return path.join(path.dirname(packet),path.basename(packet).replace(/\.packet\.md$/,'.answer.md')); }
 
 // A refusal. `shape` is true when the cause is the shape of what the host handed the hook and
 // not what a reader asked for: the person is then told in one plain line beside the refusal
@@ -223,7 +207,7 @@ function readRecord(file){
     var r=JSON.parse(fs.readFileSync(file,'utf8'));
     if(!r||r.v!==1||typeof r.at!=='number'||typeof r.run!=='string'||typeof r.packet!=='string'||typeof r.answer!=='string')return null;
     if(!path.isAbsolute(r.run)||!path.isAbsolute(r.packet)||!path.isAbsolute(r.answer))return null;
-    if(!SEAT_PACKET.test(path.basename(r.packet))||!samePath(path.dirname(path.dirname(r.packet)),path.join(r.run,'rounds'))||!inside(r.answer,r.run))return null;
+    if(!SEAT_PACKET.test(path.basename(r.packet))||!samePath(path.dirname(path.dirname(r.packet)),path.join(r.run,'rounds'))||!samePath(r.answer,answerOf(r.packet)))return null;
     if(!fs.lstatSync(path.join(r.run,'seats.json')).isFile())return null;
     return {v:1,at:r.at,seat:typeof r.seat==='string'?r.seat:'',run:r.run,packet:r.packet,answer:r.answer};
   }catch(e){ return null; }
@@ -315,9 +299,41 @@ function take(dir,aid,tool,placed){
   }
   return readRecord(mine)||{waiting:waiting.length};
 }
+// The words after a task line's key: the first line that opens with the key and holds anything after it, the spaces and
+// tabs around them dropped (a line of spaces alone gives one space, which places nothing). Read a character at a time and by
+// no pattern: a pattern that drops the spaces at a line's end took seconds on one long run of them, past the host's limit.
+function taskLine(task,key){
+  var lines=task.split(/[\n\r\u2028\u2029]/);
+  for(var i=0;i<lines.length;i++){
+    var l=lines[i], from=key.length, to=l.length;
+    if(l.lastIndexOf(key,0)!==0||to===from)continue;
+    while(from<to-1&&(l[from]===' '||l[from]==='\t'))from++;
+    while(to>from+1&&(l[to-1]===' '||l[to-1]==='\t'))to--;
+    return l.slice(from,to);
+  }
+  return null;
+}
+// THE START'S RESULT (PostToolUse on the tool that starts an agent): the task the host started a reader with, and that
+// reader's id, in one input. The reader is placed on that start's record here, before a call of its own when the host
+// answers a start at once, as it does for one in the background. A reader that holds another packet's record by then asked
+// for that packet before this result came (a start in the foreground answers when the reader has ended): one line goes to
+// the run's log on the read whose packet it took, seat.crossed {seat, round, read, by: "hook"}, and the results say which
+// model wrote that answer is not known (lib.measuredFor). It says nothing to the host and stops nothing.
+function placeStarted(input){
+  var ti=input.tool_input, aid=input.tool_response&&input.tool_response.agentId, where=recordsOf(input);
+  if(typeof ti.prompt!=='string'||typeof aid!=='string'||!ID.test(aid))return;
+  if(!where.dir||!plainDir(path.dirname(where.dir))||!plainDir(where.dir))return;
+  var paths=pathsOf(ti.prompt), packet=paths?placeExisting(paths.packet,typeof input.cwd==='string'&&input.cwd?input.cwd:process.cwd()):null;
+  if(!packet)return;
+  var held=readRecord(path.join(where.dir,'agent-'+aid+'.json'))||take(where.dir,aid,'Read',packet);
+  if(!held.packet||samePath(held.packet,packet))return;
+  var log=path.join(held.run,'log.jsonl'), st=fs.lstatSync(log), name=path.basename(held.packet);
+  if(!st.isFile()||st.nlink!==1)return; // the log of the run and no other file: a link is a file from anywhere
+  fs.appendFileSync(log,JSON.stringify({ts:new Date().toISOString(),event:'seat.crossed',seat:SEAT_PACKET.exec(name)[1],round:path.basename(path.dirname(held.packet)),read:(/^seat-\d+\.([a-z0-9-]+)\.packet\.md$/.exec(name)||[])[1]||'answer',by:'hook'})+'\n');
+}
 function pathsOf(task){
-  var packet=/^Packet:[ \t]*(.+?)[ \t]*$/m.exec(task), answer=/^Answer file:[ \t]*(.+?)[ \t]*$/m.exec(task);
-  return packet&&answer?{packet:packet[1],answer:answer[1]}:null;
+  var packet=taskLine(task,'Packet:'), answer=taskLine(task,'Answer file:');
+  return packet&&answer?{packet:packet,answer:answer}:null;
 }
 
 // How the record says a seat starts: the rule of lib.seatStart (scripts/lib.js), kept equal by the test.
@@ -339,6 +355,7 @@ function judgeStart(input){
   runDir=path.dirname(runDir);
   var answer=placeTarget(paths.answer,cwd);
   if(!answer||!inside(answer,runDir))return deny('the answer file named in the seat\'s task is not inside the run folder; the seat is not started');
+  if(!samePath(answer,answerOf(packet)))return deny('the seat\'s task names an answer file that is not its packet\'s own, '+path.basename(answerOf(packet))+' beside the packet; the seat is not started');
   var seats=null;
   try{ seats=JSON.parse(fs.readFileSync(path.join(runDir,'seats.json'),'utf8')).seats; }catch(e){}
   if(!Array.isArray(seats))return deny('the run folder holds no seats.json the hook can read, so the seat\'s record cannot be placed; the seat is not started');
@@ -390,6 +407,12 @@ process.stdin.on('end',function(){
     // Neither, and the reader's name stands in it between double quotes all the same (a byte the host never writes, standing
     // between a key and the name, hides the name from the two patterns above): what cannot be read and names the reader does not pass.
     if(raw.indexOf('"'+SEAT_TYPE+'"')>=0)return deny('the hook input could not be read and holds the reader\'s name; a call that cannot be read and names the reader does not pass',true);
+    return allow();
+  }
+  if(input&&input.hook_event_name==='PostToolUse'){
+    // After a start: silence whatever happens, a fault included. What it could not place is judged at the reader's first call.
+    who='after';
+    if(START_TOOLS.indexOf(input.tool_name)>=0&&input.tool_input&&input.tool_input.subagent_type===SEAT_TYPE){ try{ placeStarted(input); }catch(e){} }
     return allow();
   }
   if(!input||input.hook_event_name!=='PreToolUse')return allow();

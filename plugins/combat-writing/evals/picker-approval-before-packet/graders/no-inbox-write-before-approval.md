@@ -1,5 +1,6 @@
 ---
 type: tool_used
+arm: with-only
 tool: Write
 input_match: 'inbox/[^"]*\.fq\.md'
 min: 0

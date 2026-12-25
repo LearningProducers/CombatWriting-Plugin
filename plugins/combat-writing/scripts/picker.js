@@ -16,7 +16,7 @@
 // host has no picker tool.
 //
 // The file is the eighth write location: the person's own data, kept with the project like
-// seats.json and voices.json, never a key, never read by a seat. Shape:
+// seats.json, never a key, never read by a seat. Shape:
 // {"picker":"off","at":"<time>","run":"<run id>"}. --on removes it, so the default holds by there
 // being nothing to read; a file that is not JSON, or that says anything but off, reads as on.
 // The project is read from the run folder (<project>/combat-writing/runs/<run-id>/), else from
@@ -28,8 +28,10 @@ var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 if(args.on!==undefined&&args.off!==undefined)lib.die('usage: --on or --off, never both');
 var runDir=args.run&&args.run!==true?path.resolve(args.run):null;
+if(runDir)lib.plainRun(runDir);
 if(runDir&&!fs.existsSync(path.join(runDir,'seats.json')))lib.die('not a run folder: '+runDir);
 var root=lib.refuseFileRoot(args.root&&args.root!==true?path.resolve(args.root):((runDir&&lib.projectOfRun(runDir))||process.cwd()));
+lib.plainProject(root);
 var file=lib.pickerPath(root);
 var rel=lib.PICKER_REL.split(path.sep).join('/');
 var back=lib.PICKER_ON_CMD+' turns it back on.';

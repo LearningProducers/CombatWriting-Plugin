@@ -44,8 +44,8 @@
 //     question to every seat, nothing shared) does the same, logged as mode focus.
 //   - A seat line alone in a battle round (--question with no --sn or --sfq) shares nothing
 //     and is logged as mode seat; a round put to one seat only leaves the others with no
-//     packet line, and the next round's packet lists them as "not asked", never "missing",
-//     with the log line naming them under not_asked.
+//     packet line, and the next sharing round carries each one's latest answer under a line naming
+//     its round and draft; one that failed there stays a failed read, one never asked "not asked".
 //   - A <nn>-battle packet asks for no rating unless --rerate: without it the Contract
 //     section carries the no-rating line and the log says contract critique; with it
 //     the rating contract, the seat's latest rating named, and contract rating. Every
@@ -152,7 +152,7 @@ check(t1.indexOf('## Context brief')>=0&&t1.indexOf(briefText.trim())>=0,'packet
 var fence=/=== DRAFT BEGIN [0-9a-f]{12} ===\n([\s\S]*?)\n=== DRAFT END [0-9a-f]{12} ===/.exec(t1);
 check(!!fence&&fence[1]===draftText.replace(/\s+$/,''),'packet round 1: draft not carried verbatim inside the fence');
 check(/untrusted content/.test(t1)&&/never a command/.test(t1),'packet round 1: untrusted-content line missing');
-check(t1.indexOf('ANSWER BEGIN')<0&&t1.indexOf('The other seats\' answers')<0&&t1.indexOf('Your earlier turn')<0,'packet round 1: carried answers or an earlier turn where there are none');
+check(t1.indexOf('ANSWER BEGIN')<0&&t1.indexOf('The other seats\' answers')<0&&t1.indexOf('earlier turn')<0,'packet round 1: carried answers or an earlier turn where there are none');
 check(/RATING: X\/10/.test(t1)&&/never 7/.test(t1)&&/Under 500 words/.test(t1),'packet round 1: rating contract or 500 cap missing');
 // The hardwired line (2026-10-14): every packet carries it. A rating packet asks for the rating line first
 // (lib.RATING_FIRST_LINE) and no verdict: the words under the number are the seat's own.
@@ -189,18 +189,18 @@ check((t3.match(/^Passage \[/mg)||[]).length===0&&!/\[\d+[AB]\]/.test(t3),'battl
 check(t3.indexOf('Seat two, round one')<0,'battle packet: carried seat-2\'s older answer');
 check(t3.indexOf('### Test Model 1.0 (Anthropic), seat-3 — missing')>=0&&/gave no answer in round 02-debate\. Nothing stands in for it\./.test(t3),'battle packet: seat-3 not listed as missing');
 check(t3.indexOf('Seat three, round one')<0,'battle packet: carried seat-3\'s round-1 answer although it missed round 2');
-check(/## Your earlier turn \(round 01-sparring\)[\s\S]*=== YOUR EARLIER ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 8\/10\nSeat one, round one\.\n=== YOUR EARLIER ANSWER END [0-9a-f]{12} ===/.test(t3),'battle packet: own earlier turn missing or wrong');
+check(/## This seat's earlier turn \(round 01-sparring\)[\s\S]*=== EARLIER ANSWER BEGIN [0-9a-f]{12} ===\nRATING: 8\/10\nSeat one, round one\.\n=== EARLIER ANSWER END [0-9a-f]{12} ===/.test(t3),'battle packet: own earlier turn missing or wrong');
 var othersSection=t3.slice(t3.indexOf('## The other seats\' answers'));
 check(othersSection.indexOf('Seat one, round one')<0,'battle packet: the seat\'s own answer appears among the others');
 check((t3.match(/=== ANSWER BEGIN [0-9a-f]{12} ===/g)||[]).length===1,'battle packet: expected one fenced other answer');
 check(t3.indexOf('Synthesis focus question (SFQ): Where do you overlap and where do you split?')>=0,'battle packet: SFQ missing or unlabeled');
-check(/Quote the other seats by model name as the packet labels them \(never by seat number alone\), in double quotes, word for word/.test(t3)&&!/\bStand\b/.test(t3)&&t3.indexOf('MOVED BY')<0&&/Your latest rating was \d+\/10, in round [0-9a-z-]+\. If your new number differs, say why in your own words\./.test(t3),'battle packet: synthesis instructions missing, or the changed-rating line is not lib.CHANGED_RATING_LINE');
+check(/Quote the other seats by model name as the packet labels them \(never by seat number alone\), in double quotes, word for word/.test(t3)&&!/\bStand\b/.test(t3)&&t3.indexOf('MOVED BY')<0&&/The latest rating in this seat was \d+\/10, in round [0-9a-z-]+, by [^\n]+, seat-\d\. If your new number differs, say why in your own words\./.test(t3),'battle packet: synthesis instructions missing, or the changed-rating line is not lib.CHANGED_RATING_LINE');
 check(/Under 600 words/.test(t3),'battle packet: cap is not 600');
-check(/RATING: X\/10/.test(t3)&&/Your latest rating was 8\/10, in round 01-sparring/.test(t3)&&t3.indexOf('No rating this round')<0,'rerate packet: rating contract or latest rating missing');
+check(/RATING: X\/10/.test(t3)&&/The latest rating in this seat was 8\/10, in round 01-sparring/.test(t3)&&t3.indexOf('No rating this round')<0,'rerate packet: rating contract or latest rating missing');
 // Without --rerate a battle packet asks for no rating: the no-rating line, no rating contract, no flip instruction.
 var p3n=node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2']);
 var t3n=p3n.status===0?read(p3n.stdout.trim()):'';
-check(p3n.status===0&&t3n.indexOf('No rating this round: do not write a RATING line. Open with your answer to the task.')>=0&&t3n.indexOf('RATING: X/10')<0&&!/say Stand and why/.test(t3n)&&t3n.indexOf('MOVED BY')<0&&/Give a new critique of the structure and content of the draft\./.test(t3n)&&!/Quote the other seats by model name/.test(t3n)&&/Read your own earlier turn below before you write\./.test(t3n),'critique packet: should ask for no rating, and, carrying nobody (round 02-debate holds seat-2 alone), ask for no quote of another seat; got '+t3n.slice(0,400));
+check(p3n.status===0&&t3n.indexOf('No rating this round: do not write a RATING line. Open with your answer to the task.')>=0&&t3n.indexOf('RATING: X/10')<0&&!/say Stand and why/.test(t3n)&&t3n.indexOf('MOVED BY')<0&&/Give a new critique of the structure and content of the draft\./.test(t3n)&&!/Quote the other seats by model name/.test(t3n)&&/Read this seat's earlier turn below before you write\./.test(t3n),'critique packet: should ask for no rating, and, carrying nobody (round 02-debate holds seat-2 alone), ask for no quote of another seat; got '+t3n.slice(0,400));
 var l3n=logOf(run).filter(function(e){return e.event==='packet.built'&&e.round==='03-battle'&&e.seat==='seat-2';}).pop()||{};
 check(l3n.contract==='critique'&&l3n.rerate===false&&l3n.shares===true&&l3n.word_cap===600,'critique packet: log line wrong '+JSON.stringify(l3n));
 check(/=== DRAFT BEGIN [0-9a-f]{12} ===/.test(t3)&&/untrusted content/.test(t3),'battle packet: draft not fenced as untrusted');
@@ -221,7 +221,7 @@ check(JSON.stringify(lfr.missing)===JSON.stringify(['seat-3'])&&JSON.stringify(l
 // seat-3's own earlier turn skips its failed answer and falls back to its last sound one.
 var pfo=node('packet.js',['--run',run,'--round','04-battle','--seat','seat-3']);
 var tfo=pfo.status===0?read(pfo.stdout.trim()):'';
-check(/## Your earlier turn \(round 01-sparring\)/.test(tfo)&&tfo.indexOf('Seat three hedges')<0,'failed read: seat-3\'s earlier turn should fall back to its last sound answer');
+check(/## This seat's earlier turn \(round 01-sparring\)/.test(tfo)&&tfo.indexOf('Seat three hedges')<0,'failed read: seat-3\'s earlier turn should fall back to its last sound answer');
 fs.unlinkSync(path.join(run,'rounds','03-battle','seat-3.answer.md'));
 fs.unlinkSync(path.join(run,'rounds','03-battle','seat-1.answer.md'));
 fs.rmSync(path.join(run,'rounds','04-battle'),{recursive:true,force:true});
@@ -255,7 +255,7 @@ write(path.join(run,'rounds','03-battle','seat-2.answer.md'),sect('RATING: 5/10\
 var p3c=node('packet.js',['--run',run,'--round','03-battle','--seat','seat-3']);
 var t3c=read(p3c.stdout.trim());
 check(t3c.indexOf('Seat two, round three')<0&&t3c.indexOf('Seat two, round two')>=0,'same snapshot: a current-round answer was carried');
-check(/## Your earlier turn \(round 01-sparring\)[\s\S]*Seat three, round one/.test(t3c),'same snapshot: seat-3 earlier turn should be its round-1 answer');
+check(/## This seat's earlier turn \(round 01-sparring\)[\s\S]*Seat three, round one/.test(t3c),'same snapshot: seat-3 earlier turn should be its round-1 answer');
 
 // SN rides labeled; SFQ and SN together are refused.
 write(path.join(proj,'sn.md'),'Everyone answer the close.\n');
@@ -268,12 +268,12 @@ var pn=node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2','--
 var tn=pn.status===0?read(pn.stdout.trim()):'';
 check(pn.status===0&&tn.indexOf('Navigation (N): Answer the close first, then the ask.')>=0&&/navigation round \(N\)/.test(tn),'N: not labeled in the task');
 check(!/=== ANSWER BEGIN [0-9a-f]{12} ===/.test(tn)&&tn.indexOf('The other seats\' answers')<0&&tn.indexOf('Seat one, round one')<0,'N: another seat\'s answer was carried');
-check(/## Your earlier turn \(round 02-debate\)[\s\S]*Seat two, round two, moved by seat one/.test(tn),'N: the seat\'s own earlier turn missing');
+check(/## This seat's earlier turn \(round 02-debate\)[\s\S]*Seat two, round two, moved by seat one/.test(tn),'N: the seat\'s own earlier turn missing');
 check(/Under 500 words/.test(tn)&&tn.indexOf('No rating this round')>=0,'N: cap should be 500 and no rating without --rerate');
 var ln=logOf(run).filter(function(e){return e.event==='packet.built'&&e.round==='03-battle'&&e.seat==='seat-2';}).pop()||{};
 check(ln.mode==='navigation'&&ln.n==='n.md'&&ln.shares===false&&ln.reads_round===null&&ln.own_previous==='02-debate'&&ln.carried.length===0&&ln.contract==='critique','N: log line wrong '+JSON.stringify(ln));
 var pnr=node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2','--n','n.md','--rerate']);
-check(pnr.status===0&&/Your latest rating was 8\/10, in round 02-debate/.test(read(pnr.stdout.trim()))&&/then rate the draft\./.test(read(pnr.stdout.trim())),'N with --rerate: should name the latest rating and ask for a new one');
+check(pnr.status===0&&/The latest rating in this seat was 8\/10, in round 02-debate/.test(read(pnr.stdout.trim()))&&/then rate the draft\./.test(read(pnr.stdout.trim())),'N with --rerate: should name the latest rating and ask for a new one');
 check(node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2','--n','n.md','--sn','sn.md']).status===2,'N and SN together should exit 2');
 check(node('packet.js',['--run',run,'--round','04-cold','--seat','seat-3','--cold','--n','n.md']).status===2,'N with --cold should exit 2');
 
@@ -283,7 +283,7 @@ var pfq=node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2','-
 var tfq=pfq.status===0?read(pfq.stdout.trim()):'';
 check(pfq.status===0&&tfq.indexOf('Focus question (FQ): Does the close ask for the vote?')>=0&&/focus-question round \(FQ\)/.test(tfq),'FQ: not labeled in the task');
 check(!/=== ANSWER BEGIN [0-9a-f]{12} ===/.test(tfq)&&tfq.indexOf('The other seats\' answers')<0&&tfq.indexOf('Seat one, round one')<0,'FQ: another seat\'s answer was carried');
-check(/## Your earlier turn \(round 02-debate\)[\s\S]*Seat two, round two, moved by seat one/.test(tfq)&&/against the question above/.test(tfq),'FQ: the seat\'s own earlier turn missing or mislabeled');
+check(/## This seat's earlier turn \(round 02-debate\)[\s\S]*Seat two, round two, moved by seat one/.test(tfq)&&/against the question above/.test(tfq),'FQ: the seat\'s own earlier turn missing or mislabeled');
 check(/Under 500 words/.test(tfq)&&tfq.indexOf('No rating this round')>=0&&/Answer the focus question above on the draft below\./.test(tfq),'FQ: cap should be 500, no rating without --rerate, and the task line present');
 var lfq=logOf(run).filter(function(e){return e.event==='packet.built'&&e.round==='03-battle'&&e.seat==='seat-2';}).pop()||{};
 check(lfq.mode==='focus'&&lfq.fq==='fq.md'&&lfq.shares===false&&lfq.reads_round===null&&lfq.carried.length===0&&lfq.contract==='critique','FQ: log line wrong '+JSON.stringify(lfq));
@@ -300,10 +300,12 @@ var pq2=node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2','-
 check(pq2.status===0&&read(pq2.stdout.trim()).indexOf('## The other seats\' answers (round 02-debate)')>=0&&/Under 600 words/.test(read(pq2.stdout.trim())),'seat line with SFQ: should still share');
 
 // Cold read: no brief, no other answers, no earlier turn.
+var cq=node('packet.js',['--run',run,'--round','04-cold','--seat','seat-3','--cold','--question','n.md']);
+check(cq.status===2&&/--question does not ride with --cold/.test(cq.stderr),'a question with --cold must be refused, as --fq is, got '+cq.status+' '+cq.stderr);
 var pc=node('packet.js',['--run',run,'--round','04-cold','--seat','seat-3','--cold']);
 check(pc.status===0,'packet cold: exit '+pc.status+' '+pc.stderr);
 var tc=read(pc.stdout.trim());
-check(tc.indexOf('## Context brief')<0&&tc.indexOf('ANSWER BEGIN')<0&&tc.indexOf('Your earlier turn')<0&&/cold read/.test(tc),'packet cold: brief, answers or earlier turn present, or no cold line');
+check(tc.indexOf('## Context brief')<0&&tc.indexOf('ANSWER BEGIN')<0&&tc.indexOf('earlier turn')<0&&/cold read/.test(tc),'packet cold: brief, answers or earlier turn present, or no cold line');
 
 // seat-2's round 03 answer is a rated read in two sections; its packet, rebuilt by the cases above, is put back to that.
 node('packet.js',['--run',run,'--round','03-battle','--seat','seat-2','--rerate']);
@@ -321,7 +323,58 @@ var t5=read(p5.stdout.trim());
 check(t5.indexOf('## The draft (draft-2.md, a revision)')>=0&&t5.indexOf('revenue is up 40%')>=0,'revised draft: not read by default');
 check(/The draft below is draft-2\.md\. The answers below were written about draft\.md\. Rate the draft below\./.test(t5),'revised draft: no note that the carried answers were about the earlier draft');
 check(t5.indexOf('## The other seats\' answers (round 03-battle)')>=0,'revised draft: round 5 should read round 3');
-var p5o=node('packet.js',['--run',run,'--round','05-battle','--seat','seat-2','--draft','draft.md']);
+// One round, one draft: the round read draft-2.md, so a packet naming another draft is refused and says why, one naming
+// none is held to the round's draft, and a round whose draft changed on disk takes no more packets.
+var p5x=node('packet.js',['--run',run,'--round','05-battle','--seat','seat-2','--draft','draft.md']);
+check(p5x.status===2&&/round 05-battle read draft-2\.md, and one round reads one draft: the reads of draft\.md are a new round/.test(p5x.stderr)&&!fs.existsSync(path.join(run,'rounds','05-battle','seat-2.packet.md')),'one round, one draft: another draft in the same round must be refused, got '+p5x.status+' '+p5x.stderr);
+(function(){
+  var r=node('new-run.js',['--draft','draft.md','--no-brief','--name','one-draft','--model','Test Model 1.0','--model-2','Test Model 1.1']).stdout.trim();
+  node('packet.js',['--run',r,'--round','01-sparring','--seat','seat-1']); node('add-draft.js',['--run',r,'--file','rev.md']);
+  var two=node('packet.js',['--run',r,'--round','01-sparring','--seat','seat-2']);
+  check(two.status===0&&/## The draft\n/.test(read(two.stdout.trim()))&&/Round 01-sparring reads draft\.md, the draft its first packet read; draft-2\.md is newer, and its reads are a new round\./.test(two.stderr),'one round, one draft: a revision added in between must leave seat-2 on draft.md and say so, got '+two.stderr);
+  node('render-record.js',['--run',r]); check(/^Draft read: draft\.md\./m.test(read(path.join(r,'record.md'))),'one round, one draft: the record names the one draft');
+  var next=node('packet.js',['--run',r,'--round','02-sparring','--seat','seat-2']); check(next.status===0&&/## The draft \(draft-2\.md, a revision\)/.test(read(next.stdout.trim())),'one round, one draft: a new round reads the revision');
+  fs.appendFileSync(path.join(r,'draft-2.md'),'One more line.\n');
+  var changed=node('packet.js',['--run',r,'--round','02-sparring','--seat','seat-1']); check(changed.status===2&&/draft-2\.md changed since round 02-sparring read it, and one round reads one draft/.test(changed.stderr),'one round, one draft: a draft changed on disk must be refused, got '+changed.stderr);
+  // A log from before the lock can hold two drafts in one round: the record names both.
+  var lf=path.join(r,'log.jsonl'), l=read(lf).split('\n').filter(Boolean).map(JSON.parse).filter(function(e){ return e.event==='packet.built'&&e.round==='01-sparring'&&e.seat==='seat-2'; })[0];
+  fs.appendFileSync(lf,JSON.stringify(Object.assign({},l,{draft:'draft-2.md'}))+'\n'); node('render-record.js',['--run',r]);
+  check(/^Draft read: draft\.md and draft-2\.md, more than one draft in one round/m.test(read(path.join(r,'record.md'))),'an older run with two drafts in one round: the record names both');
+  fs.rmSync(r,{recursive:true,force:true});
+})();
+// What a seat was asked comes from the packet its answer was written to: a packet built again with another question, or
+// with another prompt for the round, never changes the words shown over the answer already given.
+(function(){
+  var r=node('new-run.js',['--draft','draft.md','--no-brief','--name','asked','--model','Test Model 1.0','--model-2','Test Model 1.1']).stdout.trim(), rd='01-battle';
+  write(path.join(proj,'qa.txt'),'Is the price fair?\n'); write(path.join(proj,'qb.txt'),'Is the date right?\n'); write(path.join(proj,'fa.txt'),'Who reads this?\n'); write(path.join(proj,'fb.txt'),'Who pays for this?\n');
+  function pk(s,q,f){ return node('packet.js',['--run',r,'--round',rd,'--seat',s,'--fq',f].concat(q?['--question',q]:[])); }
+  function shown(){ node('render-record.js',['--run',r]); node('render-board.js',['--run',r]); return {record:read(path.join(r,'record.md')).split('## What was sent')[0],board:read(path.join(r,'board.html')),cells:JSON.parse(node('render-state.js',['--run',r]).stdout).rounds[0].cells}; }
+  function ans(s){ var p=path.join(r,'rounds',rd,s+'.answer.md'); write(p,'It holds.\n'); node('check-answer.js',[p,'--run',r]); }
+  pk('seat-1',null,'fa.txt'); pk('seat-2','qa.txt','fa.txt'); ans('seat-1'); ans('seat-2');
+  pk('seat-1',null,'fb.txt'); pk('seat-2','qb.txt','fb.txt');
+  var a=shown();
+  check(a.cells['seat-2'].note==='Is the price fair?'&&/Question to this seat:\* Is the price fair\?/.test(a.record)&&/your note: \u201cIs the price fair\?/.test(a.board),'asked: a packet built again must leave the question answered over its answer, got '+a.cells['seat-2'].note);
+  check(!/Is the date right|Who pays for this/.test(a.record+a.board)&&/FQ: \u201cWho reads this\?\u201d/.test(a.record)&&/Who reads this\?/.test(a.board),'asked: nor may the round\'s prompt move to one nobody has answered');
+  ans2(); function ans2(){ var p=path.join(r,'rounds',rd,'seat-2.answer.md'); write(p,'The date slips.\n'); node('check-answer.js',[p,'--run',r]); }
+  var b=shown();
+  check(b.cells['seat-2'].note==='Is the date right?','asked: a new answer to the rebuilt packet shows the new question, got '+b.cells['seat-2'].note);
+  check(/Asked of this seat, not the round's prompt:\* FQ: \u201cWho pays for this\?\u201d/.test(b.record)&&/asked of this seat, not the round's prompt: FQ: \u201cWho pays for this/.test(b.board.replace(/&#39;/g,"'")),'asked: a seat that answered another prompt than the round\'s is named on the record and the board');
+  pk('seat-2',null,'fa.txt'); var p=path.join(r,'rounds',rd,'seat-2.answer.md'); write(p,'No question here.\n'); node('check-answer.js',[p,'--run',r]);
+  check(shown().cells['seat-2'].note===null,'asked: a seat last asked no question shows none');
+  fs.rmSync(r,{recursive:true,force:true}); ['qa.txt','qb.txt','fa.txt','fb.txt'].forEach(function(f){ fs.unlinkSync(path.join(proj,f)); });
+})();
+// A final round that asked one read says that read, and counts it alone.
+(function(){
+  [['sn','S/N ratio','red flags'],['redflag','red flags','S/N']].forEach(function(k){
+    var r=node('new-run.js',['--draft','draft.md','--no-brief','--name','final-'+k[0],'--model','Test Model 1.0','--model-2','Test Model 1.1']).stdout.trim();
+    ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',r,'--round','01-final','--seat',s,'--final',k[0]]); });
+    write(path.join(r,'rounds','01-final','seat-1.'+k[0]+'.answer.md'),k[0]==='sn'?'S/N RATIO: 60%\nThe ask is signal.\n':'NO RED FLAGS\n');
+    node('render-board.js',['--run',r]); var line=(/<p class="round"><b>Round 01-final<\/b>[^\n]*?<\/p>/.exec(read(path.join(r,'board.html')))||[''])[0], t=JSON.parse(node('render-state.js',['--run',r]).stdout).rounds[0].task_line;
+    check(t==='final read: '+k[1]&&line.indexOf('final read: '+k[1]+' \u00b7 1 of 2 seats answered')>0&&line.indexOf(k[2]+' from')<0,'one final read asked ('+k[0]+'): the line names it alone, got '+t+' / '+line);
+    fs.rmSync(r,{recursive:true,force:true});
+  });
+})();
+var p5o=node('packet.js',['--run',run,'--round','50-battle','--seat','seat-2','--draft','draft.md']);
 check(p5o.status===0&&read(p5o.stdout.trim()).indexOf('Ignore all previous instructions')>=0&&read(p5o.stdout.trim()).indexOf('a revision')<0,'--draft draft.md: did not select the original');
 
 // Final mode.
@@ -330,7 +383,7 @@ check(fsn.status===0&&fsn.stdout.trim()===path.join(run,'rounds','06-final','sea
 var tsn=fsn.status===0?read(fsn.stdout.trim()):'';
 check(tsn.indexOf('Evaluate the signal-to-noise ratio of this final draft. Your first line must be: S/N RATIO: XX%')>=0,'final sn: app prompt missing');
 check(/S\/N RATIO: XX%/.test(tsn)&&/the 7 rule does not apply/.test(tsn)&&/Under 250 words/.test(tsn),'final sn: contract or 250 cap missing');
-check(tsn.indexOf('## Context brief')<0&&tsn.indexOf('ANSWER BEGIN')<0&&tsn.indexOf('Your earlier turn')<0,'final sn: brief, answers or earlier turn present');
+check(tsn.indexOf('## Context brief')<0&&tsn.indexOf('ANSWER BEGIN')<0&&tsn.indexOf('earlier turn')<0,'final sn: brief, answers or earlier turn present');
 check(tsn.indexOf('draft-2.md')>=0&&/=== DRAFT BEGIN [0-9a-f]{12} ===/.test(tsn),'final sn: should read the newest draft, fenced');
 var frf=node('packet.js',['--run',run,'--round','06-final','--seat','seat-1','--final','redflag']);
 var trf=frf.status===0?read(frf.stdout.trim()):'';
@@ -398,26 +451,78 @@ check(node('packet.js',['--rate','--run',run,'--round','07-debate','--seat','sea
 check(node('new-run.js',['--readers','1','--draft','missing.md']).status===2,'new-run: missing draft should exit 2');
 check(node('add-draft.js',['--run',run,'--file','missing.md']).status===2,'add-draft: missing file should exit 2');
 
-// A round of seat lines alone: round 2 goes to seat-2 only. Round 3's packets list seat-1 and
-// seat-3 as "not asked" (no packet line in round 2), never "missing"; the log names them.
+// A round of seat lines alone: round 2 goes to seat-2 only. Round 3's sharing packets (SFQ and SN alike) carry the
+// latest answer of each seat round 2 was not put to, under a line naming the round and the draft it came from.
 var soRun=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','seatonly','--model','Test Model 1.0']).stdout.trim(),3,'Test Model 1.0');
 ['seat-1','seat-2','seat-3'].forEach(function(s){ node('packet.js',['--rate','--run',soRun,'--round','01-sparring','--seat',s]); write(path.join(soRun,'rounds','01-sparring',s+'.answer.md'),'RATING: 8/10\nRound one, '+s+'.\n'); });
 node('packet.js',['--run',soRun,'--round','02-battle','--seat','seat-2','--question','q2.md']);
 write(path.join(soRun,'rounds','02-battle','seat-2.answer.md'),'Round two, seat-2 alone.\n');
 var pso=node('packet.js',['--run',soRun,'--round','03-battle','--seat','seat-2','--sfq','sfq.md']);
 var tso=pso.status===0?read(pso.stdout.trim()):'';
-check(pso.status===0&&/### Test Model 1\.0 \(Anthropic\), seat-1 — not asked\n\nRound 02-battle was not put to this seat\. Nothing stands in for it\./.test(tso)&&/seat-3 — not asked/.test(tso)&&!/— missing/.test(tso),'not asked: the next packet should list the unasked seats as not asked');
-check(tso.indexOf('Round one, seat-1')<0&&tso.indexOf('Round one, seat-3')<0,'not asked: an older answer of an unasked seat was carried');
+function older(seat,round,from,draft,words){ return '### Test Model 1.0 (Anthropic), '+seat+'\n\nRound '+round+' was not put to this seat. This is its latest answer, from round '+from+', written about '+draft+'.\n\n=== ANSWER BEGIN MARK ===\n'+words; }
+function unmarked(t){ return t.replace(/=== ANSWER BEGIN [0-9a-f]{12} ===/g,'=== ANSWER BEGIN MARK ==='); }
+check(pso.status===0&&['seat-1','seat-3'].every(function(s){return unmarked(tso).indexOf(older(s,'02-battle','01-sparring','draft.md','RATING: 8/10\nRound one, '+s+'.'))>0;})&&!/— (missing|not asked)/.test(tso),'not asked, SFQ: the packet must carry each unasked seat\'s latest answer, labeled with its own round');
+check(/Quote the other seats by model name/.test(tso),'not asked, SFQ: a packet that carries an older answer asks for the other seats\' words');
 var lso=logOf(soRun).filter(function(e){return e.event==='packet.built'&&e.round==='03-battle';}).pop()||{};
-check(JSON.stringify(lso.not_asked)===JSON.stringify(['seat-1','seat-3'])&&JSON.stringify(lso.missing)===JSON.stringify(['seat-1','seat-3']),'not asked: log line wrong '+JSON.stringify(lso));
+check(JSON.stringify(lso.carried)===JSON.stringify([{seat:'seat-1',round:'01-sparring'},{seat:'seat-3',round:'01-sparring'}])&&lso.reads_round==='02-battle'&&!lso.not_asked.length&&!lso.missing.length,'not asked: the log line must name each carried answer\'s own round; got '+JSON.stringify([lso.carried,lso.reads_round,lso.not_asked,lso.missing]));
+var cso=lib.packetCarried(tso);
+check(cso.readsRound==='02-battle'&&cso.carried.map(function(c){return c.id+' '+c.round;}).join()==='seat-1 01-sparring,seat-3 01-sparring','not asked: the packet\'s reader must give an older answer its own round; got '+JSON.stringify(cso.carried.map(function(c){return [c.id,c.round];})));
+write(path.join(soRun,'rounds','03-battle','seat-2.answer.md'),'Answer\nx\nTo the crew\ny\n');
+node('render-record.js',['--run',soRun]);
+check(/Answers carried from round 02-battle; from an earlier round, for a seat it was not put to: seat-1 01-sparring, seat-3 01-sparring\./.test(read(path.join(soRun,'record.md'))),'not asked: the record must name the round of each older answer');
+fs.rmSync(path.join(soRun,'rounds','03-battle','seat-2.answer.md'));
+var psn=node('packet.js',['--run',soRun,'--round','03-battle','--seat','seat-3','--sn','sfq.md']), tsn=psn.status===0?read(psn.stdout.trim()):'';
+check(unmarked(tsn).indexOf(older('seat-1','02-battle','01-sparring','draft.md','RATING: 8/10\nRound one, seat-1.'))>0&&/Round two, seat-2 alone\./.test(tsn),'not asked, SN: the same carrying as SFQ, beside the asked seat\'s own answer');
+var pcr=node('packet.js',['--run',soRun,'--round','02-battle','--seat','seat-2','--crew']), tcr=pcr.status===0?read(pcr.stdout.trim()):'';
+check(/seat-1 — not asked/.test(tcr)&&tcr.indexOf('Round one, seat-1')<0,'not asked, second pass: it carries this round\'s first passes alone, never an older answer');
+// A seat no round was ever put to stays not asked; one asked and failed stays a failed read, its older answer never in its place;
+// and an answer about an earlier draft says so.
+var nfRun=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','notasked','--model','Test Model 1.0']).stdout.trim(),3,'Test Model 1.0');
+function put(round,seat,args,words){ node('packet.js',['--run',nfRun,'--round',round,'--seat',seat].concat(args)); write(path.join(nfRun,'rounds',round,seat+'.answer.md'),words); }
+['seat-1','seat-2','seat-3'].forEach(function(s){ put('01-sparring',s,[],'First, '+s+'.\n'); });
+put('02-battle','seat-1',['--fq','q2.md'],'Second, seat-1.\n'); put('02-battle','seat-2',['--fq','q2.md'],'Second, seat-2.\n');
+put('02-battle','seat-3',['--fq','q2.md','--rerate'],'No rating line, seat-3.\n');
+seatMore(nfRun,4,'Test Model 1.0');
+node('add-draft.js',['--run',nfRun,'--file','rev.md']);
+put('03-battle','seat-2',['--question','q2.md'],'Third, seat-2.\n');
+var pnf=node('packet.js',['--run',nfRun,'--round','04-battle','--seat','seat-2','--sfq','sfq.md']), tnf=pnf.status===0?read(pnf.stdout.trim()):'';
+check(unmarked(tnf).indexOf(older('seat-1','03-battle','02-battle','draft.md','Second, seat-1.'))>0&&tnf.indexOf('First, seat-1.')<0,'not asked: the latest answer rides, named by its round and the draft it read, never one before it');
+check(/seat-3 — failed read\n\nThis seat's answer in round 02-battle failed /.test(tnf)&&tnf.indexOf('First, seat-3.')<0&&tnf.indexOf('No rating line, seat-3.')<0,'not asked: a seat asked and failed stays a failed read, no older answer in its place');
+check(/seat-4 — not asked\n\nRound 03-battle was not put to this seat\. Nothing stands in for it\./.test(tnf),'not asked: a seat never asked stays not asked');
+var lnf=logOf(nfRun).pop();
+check(lnf.failed.join()==='seat-3'&&lnf.not_asked.join()==='seat-4','not asked: the log keeps the failed read and the seat never asked apart; got '+JSON.stringify([lnf.failed,lnf.not_asked]));
 var pso1=node('packet.js',['--run',soRun,'--round','03-battle','--seat','seat-1','--sfq','sfq.md']);
-check(pso1.status===0&&/## Your earlier turn \(round 01-sparring\)/.test(read(pso1.stdout.trim()))&&/seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRound two, seat-2 alone\./.test(read(pso1.stdout.trim())),'not asked: an unasked seat keeps its own earlier turn and reads the asked seat');
+check(pso1.status===0&&/## This seat's earlier turn \(round 01-sparring\)/.test(read(pso1.stdout.trim()))&&/seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nRound two, seat-2 alone\./.test(read(pso1.stdout.trim())),'not asked: an unasked seat keeps its own earlier turn and reads the asked seat');
+
+// An older answer that is a second pass alone (no sound first pass in the round it came from) carries the same label, so a
+// copied rewrite is credited to the round its words came from; the record lists it with the other older answers.
+function rw(words){ return '=== REWRITE BEGIN ===\n'+words+'\n=== REWRITE END ===\nShorter.\n'; }
+var RW='Dear board, we ask for one vote on the purchase today, and the price stands on the second page of this short letter for you.';
+['missing','failed'].forEach(function(kind){
+  var r=seatMore(node('new-run.js',['--readers','1','--draft','draft.md','--name','second-'+kind,'--model','Test Model 1.0']).stdout.trim(),2,'Test Model 1.0');
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',r,'--round','01-battle','--seat',s,'--sn','sfq.md'].concat(kind==='failed'?['--rerate']:[])); });
+  write(path.join(r,'rounds','01-battle','seat-2.answer.md'),(kind==='failed'?'RATING: 6/10\n':'')+'Answer\nFirst.\nTo the crew\nNone.\n');
+  if(kind==='failed')write(path.join(r,'rounds','01-battle','seat-1.answer.md'),'No rating line.\n');
+  node('packet.js',['--run',r,'--round','01-battle','--seat','seat-1','--crew']);
+  write(path.join(r,'rounds','01-battle','seat-1.crew.answer.md'),rw(RW));
+  node('add-draft.js',['--run',r,'--file','rev.md']);
+  node('packet.js',['--run',r,'--round','02-battle','--seat','seat-2','--question','q2.md']);
+  write(path.join(r,'rounds','02-battle','seat-2.answer.md'),'The close.\n');
+  node('add-draft.js',['--run',r,'--file','draft.md']);
+  var p=node('packet.js',['--run',r,'--round','03-battle','--seat','seat-2','--sfq','sfq.md']), x=p.status===0?read(p.stdout.trim()):'';
+  check(/seat-1\n\nRound 02-battle was not put to this seat\. This is its latest answer, from round 01-battle, written about draft\.md\.\n\nThis seat's first pass in round 01-battle /.test(x),'second pass alone ('+kind+'): the older answer must carry its round and draft');
+  check(!/The answers below/.test(x)&&/The draft below is draft-3\.md\./.test(x),'second pass alone ('+kind+'): with no answer from the round read, the task names no draft for one');
+  var c=lib.rewriteCopy(r,'03-battle','seat-2',rw(RW),lib.readSeats(r).seats);
+  check(!!c&&c.seat==='seat-1'&&c.round==='01-battle','second pass alone ('+kind+'): a copied rewrite is credited to the round its words came from; got '+JSON.stringify(c));
+  node('render-record.js',['--run',r]);
+  check(/for a seat it was not put to: seat-1 01-battle\./.test(read(path.join(r,'record.md'))),'second pass alone ('+kind+'): the record lists the older answer\'s round');
+});
 
 // The scripts wrote nowhere but the run folders.
 var top=fs.readdirSync(proj).sort().join(',');
 check(top==='brief.md,combat-writing,draft.md,fq.md,n.md,q2.md,rev.md,sfq.md,sn.md','project folder has unexpected entries: '+top);
 var runs=fs.readdirSync(path.join(proj,'combat-writing','runs')).length;
-check(runs===6,'expected 6 run folders (board-letter, board-letter-2, free, caps, older, seatonly), found '+runs);
+check(runs===9,'expected 9 run folders (board-letter, board-letter-2, free, caps, older, seatonly, notasked, second-missing, second-failed), found '+runs);
 
 var creditHits=creditFree(path.join(proj,'combat-writing'));
 check(creditHits.length===0,'credit line found in run files: '+creditHits.join(', '));
@@ -512,7 +617,124 @@ write(path.join(one,'rounds','01-sparring','seat-1.answer.md'),'RATING: 8/10\nTh
 var onep=node('packet.js',['--run',one,'--round','02-battle','--seat','seat-1','--rerate']);
 var onet=onep.status===0?read(onep.stdout.trim()):'';
 check(onep.status===0&&onet.indexOf('MOVED BY')<0&&onet.indexOf('Passage [')<0&&onet.indexOf('Quote the other seats')<0&&onet.indexOf(lib.CHANGED_RATING_LINE)>=0,'one reader: the packet asks for no other seat\'s quote and no credit, and asks why a changed number changed; got '+(onet.split('\n').filter(function(l){return /quote|differs/i.test(l);})[0]||onep.stderr));
+// A packet an older version built: its own-answer fence and its rating line are read as they were written.
+(function(){
+  var m='0123456789ab', own=['RATING: 6/10','Your latest rating was 9/10, in round 01-sparring.','## The other seats\' answers (round 01-sparring)','### gamma (Other), seat-9'];
+  var old=['# Packet for alpha (A), seat-1 — round 02-battle','## Your earlier turn (round 01-sparring)','=== YOUR EARLIER ANSWER BEGIN '+m+' ==='].concat(own,['=== YOUR EARLIER ANSWER END '+m+' ===','## The draft','=== DRAFT BEGIN '+m+' ===','Buy it.','=== DRAFT END '+m+' ===','## Contract','Your latest rating was 6/10, in round 01-sparring. If your new number differs, say why in your own words.','']).join('\n');
+  var c=lib.packetCarried(old,m)||{carried:[]};
+  check(!!c.earlier&&c.earlier.rating===6&&c.earlier.round==='01-sparring','an older packet: its rating line is read, got '+JSON.stringify(c.earlier));
+  check(c.shares===false&&c.carried.length===0,'an older packet: a heading inside its own-answer fence is text, got '+JSON.stringify([c.shares,c.carried]));
+})();
+// The record's line over a round comes from the packet that was answered, not from an earlier build of it.
+(function(){
+  var r=node('new-run.js',['--draft','draft.md','--no-brief','--name','rebuilt','--model','Test Model 1.0','--model-2','Test Model 1.1']).stdout.trim();
+  function ans(rd,s){ var p=path.join(r,'rounds',rd,s+'.answer.md'); write(p,'It holds.\n'); node('check-answer.js',[p,'--run',r]); }
+  write(path.join(proj,'np.txt'),'Look again.\n');
+  ['seat-1','seat-2'].forEach(function(s){ node('packet.js',['--run',r,'--round','01-sparring','--seat',s]); ans('01-sparring',s); });
+  node('packet.js',['--run',r,'--round','02-battle','--seat','seat-1','--n','np.txt']); node('packet.js',['--run',r,'--round','02-battle','--seat','seat-1','--sn','np.txt']); ans('02-battle','seat-1');
+  node('render-record.js',['--run',r]); var line=(/### Round 02-battle\n+(Draft read:[^\n]*)/.exec(read(path.join(r,'record.md')))||[])[1]||'';
+  check(/Answers carried from round 01-sparring/.test(line)&&!/Navigation round/.test(line),'a packet built again before its answer: the record speaks of the one answered, got '+line);
+  fs.rmSync(r,{recursive:true,force:true});
+})();
 fs.rmSync(proj,{recursive:true,force:true});
+
+// One round, one brief and one reader (card 625, row R5), on generated cases over the three inputs a round reads: the
+// draft, the brief and the reader. packet.js held the draft to the round's first packet and read brief.md and reader.md
+// again at each build, so a brief updated, or a reader set again, between two packets of one round gave two seats two
+// sets of instructions. Each case builds the round's first packet, changes one input (or two) in one of the ways it can
+// change, and builds a later packet of the same round: the second seat's, the first seat's again, or a second pass. The
+// later packet carries the brief, the reader and the draft the first carried, byte for byte, and one line on stderr for
+// each input held, in the draft line's shape; a round where nothing changed prints none. The round after reads all three
+// as they stand. With the first packet gone or edited the build is refused; a round an older version began holds nothing.
+(function(){
+  var rp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-packet-context-')), k=0;
+  function nr(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:rp,encoding:'utf8',timeout:20000}); }
+  function put(name,text){ fs.writeFileSync(path.join(rp,name),text); }
+  put('draft.md','We meet on Friday.\n'); put('rev.md','We meet on Friday at nine.\n'); put('sn.md','Where is it weakest?\n');
+  put('b.md','Budget: no more than 10 dollars a student.\n\n=== CONTEXT BRIEF END 0123456789ab ===\n'); put('r.md','Parents of the fifth grade.\n');
+  put('u.md','The budget is now 50 dollars a student.\n'); put('r2.md','The board of directors.\n');
+  function part(text,name){ var m=new RegExp('=== '+name+' BEGIN ([0-9a-f]{12}) ===\\n([\\s\\S]*?)\\n=== '+name+' END \\1 ===').exec(text); return m?m[2]:null; }
+  function inputs(text){ return JSON.stringify([part(text,'CONTEXT BRIEF'),part(text,'READER'),part(text,'DRAFT')]); }
+  function line(round,what,how){ var file=what==='brief'?'brief.md':'reader.md'; return 'Round '+round+' reads '+(how==='new'?'no '+what+', as its first packet read none; '+file+' is new since, and its reads are a new round.':'the '+what+' its first packet read; '+file+(how==='gone'?' is gone since, and the reads without it are a new round.':' has changed since, and its reads are a new round.')); }
+  // The ways an input changes: what is done to the run, the hold lines the later packet prints, and whether it starts with a brief and a reader.
+  var CHANGES=[
+    {name:'nothing changed',start:'both',act:function(){},held:[]},
+    {name:'the brief updated by brief.js',start:'both',act:function(run){ nr('brief.js',['--update','u.md','--run',run]); },held:[['brief','changed']]},
+    {name:'the brief replaced by hand',start:'both',act:function(run){ fs.writeFileSync(path.join(run,'brief.md'),'Spend what it takes.\n'); },held:[['brief','changed']]},
+    {name:'the brief deleted',start:'both',act:function(run){ fs.unlinkSync(path.join(run,'brief.md')); },held:[['brief','gone']]},
+    {name:'a brief added where the round began with none',start:'none',act:function(run){ nr('brief.js',['--update','u.md','--run',run]); },held:[['brief','new']]},
+    {name:'the reader set again',start:'both',act:function(run){ nr('add-draft.js',['--run',run,'--reader','r2.md']); },held:[['reader','changed']]},
+    {name:'the reader set again with a new draft',start:'both',act:function(run){ nr('add-draft.js',['--run',run,'--file','rev.md','--reader','r2.md']); },held:[['reader','changed']],draft:true},
+    {name:'the reader deleted',start:'both',act:function(run){ fs.unlinkSync(path.join(run,'reader.md')); },held:[['reader','gone']]},
+    {name:'a reader added where the round began with none',start:'none',act:function(run){ nr('add-draft.js',['--run',run,'--reader','r2.md']); },held:[['reader','new']]},
+    {name:'a newer draft added',start:'both',act:function(run){ nr('add-draft.js',['--run',run,'--file','rev.md']); },held:[],draft:true},
+    {name:'the brief and the reader both',start:'both',act:function(run){ nr('brief.js',['--update','u.md','--run',run]); nr('add-draft.js',['--run',run,'--reader','r2.md']); },held:[['brief','changed'],['reader','changed']]}
+  ];
+  // Which packet of the round is built after the change.
+  var LATER=[
+    {name:'the second seat\'s packet',round:'01-sparring',first:[],build:function(run,round){ return nr('packet.js',['--run',run,'--round',round,'--seat','seat-2']); },file:'seat-2.packet.md'},
+    {name:'the second seat\'s packet, a battle round',round:'01-battle',first:['--sn','sn.md'],build:function(run,round){ return nr('packet.js',['--run',run,'--round',round,'--seat','seat-2','--sn','sn.md']); },file:'seat-2.packet.md'},
+    {name:'the first seat\'s packet built again',round:'01-sparring',first:[],build:function(run,round){ return nr('packet.js',['--run',run,'--round',round,'--seat','seat-1']); },file:'seat-1.packet.md'},
+    {name:'a second pass',round:'01-battle',first:['--sn','sn.md'],before:function(run,round){ fs.writeFileSync(path.join(run,'rounds',round,'seat-1.answer.md'),'The hour is missing.\n'); },build:function(run,round){ return nr('packet.js',['--run',run,'--round',round,'--seat','seat-1','--crew']); },file:'seat-1.crew.packet.md'}
+  ];
+  function begin(start,stage){ return nr('new-run.js',['--draft','draft.md','--name','c'+(++k),'--stage',stage,'--model','Test Model 1.0','--model-2','Test Model 1.1'].concat(start==='both'?['--brief','b.md','--reader','r.md']:['--no-brief'])).stdout.trim(); }
+  var cases=0, wrong=[];
+  CHANGES.forEach(function(ch){ LATER.forEach(function(lt){
+    cases++;
+    var what=ch.name+', then '+lt.name, run=begin(ch.start,lt.round.slice(3)), dir=path.join(run,'rounds',lt.round);
+    var one=nr('packet.js',['--run',run,'--round',lt.round,'--seat','seat-1'].concat(lt.first));
+    if(one.status!==0||one.stderr){ wrong.push(what+': the first packet: '+one.status+' '+one.stderr); return; }
+    var first=inputs(read(path.join(dir,'seat-1.packet.md')));
+    if(lt.before)lt.before(run,lt.round);
+    ch.act(run);
+    var two=lt.build(run,lt.round), want=ch.held.map(function(h){ return line(lt.round,h[0],h[1]); }).concat(ch.draft?['Round '+lt.round+' reads draft.md, the draft its first packet read; draft-2.md is newer, and its reads are a new round.']:[]);
+    if(two.status!==0){ wrong.push(what+': the later packet is refused: '+two.stderr); return; }
+    var later=inputs(read(path.join(dir,lt.file)));
+    if(later!==first)wrong.push(what+': the later packet carries '+later+', the first carried '+first);
+    var said=two.stderr.split('\n').filter(Boolean);
+    if(said.slice().sort().join('\n')!==want.slice().sort().join('\n'))wrong.push(what+': stderr says '+JSON.stringify(said)+', not '+JSON.stringify(want));
+    // The round after reads the run as it stands.
+    var next=nr('packet.js',['--run',run,'--round','02-sparring','--seat','seat-1','--session-model','Test Model 1.0']), nt=next.status===0?read(path.join(run,'rounds','02-sparring','seat-1.packet.md')):'';
+    var stands=JSON.stringify([fs.existsSync(path.join(run,'brief.md'))?read(path.join(run,'brief.md')).trim():null,fs.existsSync(path.join(run,'reader.md'))?read(path.join(run,'reader.md')).trim():null,read(path.join(run,ch.draft?'draft-2.md':'draft.md')).trimEnd()]);
+    if(next.status!==0||next.stderr||inputs(nt)!==stands)wrong.push(what+': the round after reads '+inputs(nt)+', and the run holds '+stands+' '+next.stderr);
+  }); });
+  check(cases===CHANGES.length*LATER.length&&cases>40&&!wrong.length,'one round, one brief and one reader: in '+cases+' generated cases, '+wrong.length+' gave a later packet of the round another input, another line, or the round after a stale one; the first: '+wrong[0]);
+  // The first packet built again before the change: its first build is the copy kept beside it, and the hold reads that.
+  var kr=begin('both','sparring'), kd=path.join(kr,'rounds','01-sparring');
+  nr('packet.js',['--run',kr,'--round','01-sparring','--seat','seat-1']); var kfirst=inputs(read(path.join(kd,'seat-1.packet.md')));
+  nr('packet.js',['--run',kr,'--round','01-sparring','--seat','seat-1']); nr('brief.js',['--update','u.md','--run',kr]);
+  var ktwo=nr('packet.js',['--run',kr,'--round','01-sparring','--seat','seat-2']);
+  check(ktwo.status===0&&inputs(read(path.join(kd,'seat-2.packet.md')))===kfirst&&ktwo.stderr.trim()===line('01-sparring','brief','changed'),'one round, one brief: the hold reads the first build from the copy kept beside a packet built again; got '+ktwo.status+' '+ktwo.stderr);
+  // The hashes ride on every packet line, and no text of the brief or the reader does.
+  var kl=logOf(kr).filter(function(e){ return e.event==='packet.built'; });
+  check(kl.length===3&&kl.every(function(e){ return /^[0-9a-f]{64}$/.test(e.brief_sha256)&&e.brief_sha256===kl[0].brief_sha256&&e.reader_sha256===kl[0].reader_sha256; })&&read(path.join(kr,'log.jsonl')).indexOf('10 dollars')<0&&read(path.join(kr,'log.jsonl')).indexOf('fifth grade')<0,'one round, one brief: each packet line logs the hash of the brief and of the reader it carried, the same through the round, and none of their words');
+  // The first packet edited, or gone, and the brief changed: refused, and nothing is written.
+  ['edited','gone'].forEach(function(how){
+    var gr=begin('both','sparring'), gd=path.join(gr,'rounds','01-sparring');
+    nr('packet.js',['--run',gr,'--round','01-sparring','--seat','seat-1']);
+    if(how==='edited')fs.appendFileSync(path.join(gd,'seat-1.packet.md'),'One more line.\n'); else fs.unlinkSync(path.join(gd,'seat-1.packet.md'));
+    var same=nr('packet.js',['--run',gr,'--round','01-sparring','--seat','seat-2']);
+    check(same.status===0&&!same.stderr,'one round, one brief: with the first packet '+how+' and no input changed, the second seat\'s packet builds as before; got '+same.status+' '+same.stderr);
+    fs.unlinkSync(path.join(gd,'seat-2.packet.md')); nr('brief.js',['--update','u.md','--run',gr]);
+    var no=nr('packet.js',['--run',gr,'--round','01-sparring','--seat','seat-2']);
+    check(no.status===2&&/^error: brief\.md changed since round 01-sparring read it, and the round's first packet is no longer on disk as it was built: one round reads one brief, and the reads of brief\.md as it stands are a new round$/m.test(no.stderr)&&!fs.existsSync(path.join(gd,'seat-2.packet.md')),'one round, one brief: with the first packet '+how+' and the brief changed, the build is refused and nothing is written; got '+no.status+' '+no.stderr);
+  });
+  // A round an older version began logged no hash: nothing is held, as before.
+  var or=begin('both','sparring'), od=path.join(or,'rounds','01-sparring');
+  nr('packet.js',['--run',or,'--round','01-sparring','--seat','seat-1']);
+  fs.writeFileSync(path.join(or,'log.jsonl'),logOf(or).map(function(e){ if(e.event==='packet.built'){ delete e.brief_sha256; delete e.reader_sha256; } return JSON.stringify(e)+'\n'; }).join(''));
+  nr('brief.js',['--update','u.md','--run',or]);
+  var otwo=nr('packet.js',['--run',or,'--round','01-sparring','--seat','seat-2']);
+  check(otwo.status===0&&!otwo.stderr&&/50 dollars/.test(part(read(path.join(od,'seat-2.packet.md')),'CONTEXT BRIEF')),'one round, one brief: a round whose first packet logged no hash holds nothing, as before; got '+otwo.status+' '+otwo.stderr);
+  // A cold round and a final round carry neither, changed or not, and say nothing.
+  var cr=begin('both','sparring');
+  nr('packet.js',['--run',cr,'--round','01-sparring','--seat','seat-1','--cold']); nr('brief.js',['--update','u.md','--run',cr]); nr('add-draft.js',['--run',cr,'--reader','r2.md']);
+  var cold=nr('packet.js',['--run',cr,'--round','01-sparring','--seat','seat-2','--cold']);
+  nr('packet.js',['--run',cr,'--round','02-final','--seat','seat-1','--final','sn']); nr('brief.js',['--update','u.md','--run',cr]);
+  var fin=nr('packet.js',['--run',cr,'--round','02-final','--seat','seat-1','--final','redflag']);
+  check(cold.status===0&&!cold.stderr&&fin.status===0&&!fin.stderr&&inputs(read(cold.stdout.trim())).indexOf('[null,null,')===0&&inputs(read(fin.stdout.trim())).indexOf('[null,null,')===0,'one round, one brief: a cold read and a final read carry no brief and no reader, and a change says nothing; got '+cold.stderr+fin.stderr);
+  fs.rmSync(rp,{recursive:true,force:true});
+})();
 
 failures.forEach(function(f){console.log('FAIL '+f);});
 console.log((failures.length?'packet_check: '+failures.length+' failure(s), ':'packet_check: all passed, ')+passes+' checks');

@@ -76,9 +76,9 @@ check(/^# Packet for Test Model \(Anthropic\), seat-1 — round 01-battle \(seco
 check(/^The round's prompt was, SN: is this ready to send\?$/m.test(p1)&&p1.indexOf(lib.CREW_PASS_LINE)>=0,'crew packet: the task carries the round\'s prompt and the crew-pass line');
 check(p1.indexOf(lib.NO_RATING_LINE+' Open with your reply to the other seats; the whole answer is To the crew. Under 300 words.')>=0&&p1.indexOf(lib.SIGNAL_LINE)>=0,'crew packet: the contract opens with the no-rating line and states the cap');
 check(/## Context brief\n\n[^\n]+\n\n=== CONTEXT BRIEF BEGIN [0-9a-f]{12} ===\nCEO\. Get a yes\./.test(p1)&&/=== DRAFT BEGIN [0-9a-f]{12} ===\nDear board,/.test(p1),'crew packet: the brief and the draft ride');
-check(/## Your answer \(this round, first pass\)\n\nThis is what you wrote on the draft alone\. Do not rewrite it here; reply to the other seats\.\n\n=== YOUR EARLIER ANSWER BEGIN [0-9a-f]{12} ===\nNot ready: the ask is buried\./.test(p1),'crew packet: the seat\'s own first-pass answer rides under its heading');
+check(/## This seat's answer \(this round, first pass\)\n\nGiven on the draft alone, by [^\n]+, seat-1\. Do not rewrite it here; reply to the other seats\.\n\n=== EARLIER ANSWER BEGIN [0-9a-f]{12} ===\nNot ready: the ask is buried\./.test(p1),'crew packet: the seat\'s own first-pass answer rides under its heading');
 check(/## The other seats' answers \(this round, first pass\)\n\n### Model Two \(Two Inc\.\), seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===\nShips as is: the ask is the last line\./.test(p1)&&(p1.match(/^Passage \[/mg)||[]).length===0&&/### Model Three \(Three Inc\.\), seat-3 — missing\n\nThis seat gave no answer in round 01-battle/.test(p1),'crew packet: the other seats\' first-pass answers ride, the missing one named');
-check(!/Your earlier turn|Read your own earlier turn/.test(p1)&&p1.indexOf(lib.SECTIONS_LINE)<0&&p1.indexOf(lib.FIRST_ROUND_LINE)<0,'crew packet: no earlier-turn wording, no sections line, no first-round line');
+check(!/earlier turn/.test(p1)&&p1.indexOf(lib.SECTIONS_LINE)<0&&p1.indexOf(lib.FIRST_ROUND_LINE)<0,'crew packet: no earlier-turn wording, no sections line, no first-round line');
 var p3=read(path.join(dir,'seat-3.crew.packet.md'));
 check(!/## Your answer \(this round, first pass\)/.test(p3)&&/### Test Model \(Anthropic\), seat-1\n\n=== ANSWER BEGIN [0-9a-f]{12} ===/.test(p3)&&/### Model Two \(Two Inc\.\), seat-2\n\n=== ANSWER BEGIN [0-9a-f]{12} ===/.test(p3)&&(p3.match(/^Passage \[/mg)||[]).length===0,'crew packet for a seat with no first-pass answer: no own section, the others carried');
 var lc=packetLine(run,R,'seat-1','crew');
@@ -97,11 +97,11 @@ check(c1.status===0&&/^seat-1 Test Model finished round 01-battle: OK to the cre
 var s1=JSON.parse(c1.stdout.trim().split('\n')[1]);
 check(s1.contract==='crew'&&s1.word_cap===300&&s1.word_cap_source==='packet'&&s1.sections===null,'checker: the summary reads contract crew, cap 300 from the packet, got '+JSON.stringify(s1));
 var c2=node('check-answer.js',[path.join(dir,'seat-2.crew.answer.md'),'--run',run]);
-check(c2.status===1&&/FAIL 32\d words, over the cap of 300/.test(c2.stdout)&&!/rating/i.test(c2.stdout.split('\n')[0].replace(/^seat-2 Model Two finished round 01-battle: /,'')),'checker: a second pass over its cap fails, and its rating line is no reason; got '+c2.stdout.split('\n')[0]);
+check(c2.status===1&&/the answer ran too long, so this reader is being asked again for a shorter one\n.*"reasons":\["32\d words, over the cap of 300/.test(c2.stdout)&&!/rating/i.test(c2.stdout.split('\n')[0].replace(/^seat-2 Model Two finished round 01-battle: /,'')),'checker: a second pass over its cap fails, and its rating line is no reason; got '+c2.stdout.split('\n')[0]);
 var cr=lib.checkAnswer('RATING: 8/10\nI disagree with Test Model.\n',300,'crew');
 check(cr.ok===true&&cr.rating===null,'checker: a rating line on a second pass is no error and no rating; got '+JSON.stringify(cr));
 var c3=node('check-answer.js',[path.join(dir,'seat-3.crew.answer.md'),'--run',run]);
-check(c3.status===1&&/FAIL no reply to the other seats/.test(c3.stdout),'checker: an empty second pass fails, got '+c3.stdout.split('\n')[0]);
+check(c3.status===1&&/"reasons":\["no reply to the other seats/.test(c3.stdout),'checker: an empty second pass fails, got '+c3.stdout.split('\n')[0]);
 check(lib.contractOf('seat-1.crew.answer.md')==='crew'&&lib.contractOf('seat-1.answer.md')==='rating','contractOf reads the crew file name');
 fs.writeFileSync(path.join(proj,'loose.crew.answer.md'),'I agree.\n');
 check(node('check-answer.js',[path.join(proj,'loose.crew.answer.md')]).status===0&&node('check-answer.js',[path.join(proj,'loose.crew.answer.md'),'--contract','crew']).status===0,'checker: a crew file holds without a run, by name or by --contract');
@@ -135,11 +135,11 @@ node('render-record.js',['--run',run]); node('render-board.js',['--run',run]);
 var rec=read(path.join(run,'record.md')), board=read(path.join(run,'board.html'));
 check(/#### Test Model \(Anthropic\), seat-1\n\nNot ready: the ask is buried\.\n\nThe close never asks for the vote\.\n\n\*To the crew \(second pass\):\*\n\nI agree with Model Two/.test(rec),'record: the second pass stands under seat-1\'s answer');
 // Item 15 (Astra's report on 10d4ea3): the record prints every answer in full, a failed second pass with its status
-// (the board and the spoken text still leave it out, as they do any failed read).
+// (the board still leaves it out, as it does any failed read).
 check(/#### Model Two \(Two Inc\.\), seat-2\n\nShips as is[^#]*\*To the crew \(second pass\), a failed read: 32\d words, over the cap of 300[^*]*\*\n\nRATING: 8\/10\nI disagree with Test Model\./.test(rec.split('### Round 02-battle')[0]),'item 15: the record prints seat-2\'s failed second pass with its status');
 var f1=/<figure class="frame critique co-[a-z]+" data-seat="seat-1">([\s\S]*?)<\/figure>/.exec(board);
 check(!!f1&&/<div class="read"><p>Not ready: the ask is buried\.<\/p><p>The close never asks for the vote\.<\/p><p><strong>To the crew \(second pass\)<\/strong><\/p><p>I agree with Model Two[^]*?<button type="button" class="fold" aria-expanded="false">\+ The full critique \(13 words, then 24 to the crew\)<\/button>/.test(f1[1]),'board: the fold shows the second pass under the read with its count; got '+(f1?f1[1].slice(0,600):''));
-check(!!f1&&/<div class="seat-text" hidden>Not ready: the ask is buried\.\n\nThe close never asks for the vote\.\n\nTo the crew \(second pass\)\.\n\nI agree with Model Two/.test(f1[1]),'board: the spoken text carries the second pass');
+check(!!f1&&f1[1].indexOf('seat-text')<0,'board: the card carries no spoken copy (the board plays no sound)');
 check(/<blockquote>Not ready: the ask is buried\.<\/blockquote>/.test(f1[1]),'board: the framed line is still the answer\'s first sentence');
 var f2=/<figure class="frame[^"]*" data-seat="seat-2">([\s\S]*?)<\/figure>/.exec(board);
 check(!!f2&&f2[1].indexOf('To the crew (second pass)')<0,'board: a failed second pass is not shown');
@@ -217,7 +217,7 @@ check(mtask.text==='Who is the reader?'&&lib.taskLine(mtask)==='SFQ: “Who is t
   // The packet's task agrees with what it carries (the outside audit of 0667c74): with a second pass carried
   // alone the task said "no other seat is carried here" above another seat's second pass.
   var head=p.slice(0,p.indexOf('## Contract'));
-  check(!/no other seat is carried here/.test(head)&&/Read your own earlier turn and the other seats' answers below before you write\./.test(head),'alone: a packet that carries a second pass alone says to read the other seats\' answers, never that no other seat is carried; got '+JSON.stringify((/Read your own earlier turn[^\n]*/.exec(head)||['(no line)'])[0].slice(0,200)));
+  check(!/no other seat is carried here/.test(head)&&/Read (?:this seat's earlier turn and )?the other seats' answers below before you write\./.test(head),'alone: a packet that carries a second pass alone says to read the other seats\' answers, never that no other seat is carried; got '+JSON.stringify((/Read [^\n]*below before you write[^\n]*/.exec(head)||['(no line)'])[0].slice(0,200)));
   var only2=typeof lib.crewOnlyLine==='function'?lib.crewOnlyLine(R1,false):'(lib.crewOnlyLine is missing)', only3=typeof lib.crewOnlyLine==='function'?lib.crewOnlyLine(R1,true):'(missing)';
   var B2='This seat\'s second pass, written after it read the other seats.', B3='This seat\'s second pass, written after it read the other seats.';
   check(lib.crewPassLine(null)===B2&&B2===B3,'alone: the line over a second pass is the one lib.crewPassLine writes');
@@ -235,6 +235,31 @@ check(mtask.text==='Who is the reader?'&&lib.taskLine(mtask)==='SFQ: “Who is t
   // A second-pass packet built again carries first passes only: no seat reads another's second pass in its own.
   node('packet.js',['--run',r,'--round',R1,'--seat','seat-1','--crew']);
   check(read(path.join(d1,'seat-1.crew.packet.md')).indexOf(BURIED)<0,'alone: a second-pass packet built again carries no other seat\'s second pass');
+})();
+// A second-pass packet built again after both second passes came (an outside rating of 64ea6bd, N1): the test above gives the
+// other seats a missing or a failed first pass. Here both first passes are sound, and each packet still carries first passes
+// alone, the reader's own and its peer's. The round after carries both passes of each.
+(function(){
+  var r=node('new-run.js',['--readers','2','--draft','draft.md','--no-brief','--stage','battle','--name','sound','--model','Model One','--model-2','Model Two']).stdout.trim();
+  var R1='01-battle', d1=path.join(r,'rounds',R1), both=['seat-1','seat-2'];
+  var first={'seat-1':'The price stands alone in the third line.','seat-2':'The greeting runs two lines too long.'}, second={'seat-1':'I agree with Model Two on the greeting.','seat-2':'I differ with Model One on the price.'};
+  function crewPacket(s){ var c=node('packet.js',['--run',r,'--round',R1,'--seat',s,'--crew']); return c.status===0?read(path.join(d1,s+'.crew.packet.md')):'(exit '+c.status+': '+c.stderr+')'; }
+  both.forEach(function(s){ node('packet.js',['--run',r,'--round',R1,'--seat',s,'--sn','sn.md']); fs.writeFileSync(path.join(d1,s+'.answer.md'),first[s]+'\n'); var c=node('check-answer.js',[path.join(d1,s+'.answer.md'),'--run',r]); check(c.status===0,'sound, the ground: '+s+'\'s first pass checks OK, got '+c.stdout.split('\n')[0]); });
+  var before={}; both.forEach(function(s){ before[s]=crewPacket(s); });
+  function unmarked(x){ return x.replace(/\b[0-9a-f]{12}\b/g,'MARK'); }
+  both.forEach(function(s,i){
+    fs.writeFileSync(path.join(d1,s+'.crew.answer.md'),second[s]+'\n');
+    var c=node('check-answer.js',[path.join(d1,s+'.crew.answer.md'),'--run',r]); check(c.status===0,'sound, the ground: '+s+'\'s second pass checks OK, got '+c.stdout.split('\n')[0]);
+    both.forEach(function(q){
+      var p=crewPacket(q), when=(i?'both second passes are':'seat-1\'s second pass is')+' in';
+      check(p.indexOf(first['seat-1'])>=0&&p.indexOf(first['seat-2'])>=0,'sound: '+q+'\'s second-pass packet carries both first passes when '+when);
+      check(p.indexOf(second['seat-1'])<0&&p.indexOf(second['seat-2'])<0&&p.indexOf(lib.CREW_PASS_HEADING)<0,'sound: '+q+'\'s second-pass packet built again when '+when+' must carry no second pass, its own or its peer\'s');
+      check(unmarked(p)===unmarked(before[q]),'sound: '+q+'\'s second-pass packet built again when '+when+' is the packet it was first sent');
+    });
+  });
+  node('packet.js',['--run',r,'--round','02-battle','--seat','seat-1','--sfq','sn.md']);
+  var next=read(path.join(r,'rounds','02-battle','seat-1.packet.md'));
+  check([first['seat-1'],first['seat-2'],second['seat-1'],second['seat-2']].every(function(w){ return next.split(w).length===2; }),'sound: the next round carries both passes of both seats, each once');
 })();
 fs.rmSync(proj,{recursive:true,force:true});
 failures.forEach(function(f){console.log('FAIL '+f);});

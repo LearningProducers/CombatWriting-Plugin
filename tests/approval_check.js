@@ -127,7 +127,13 @@ check(!/yes or no for rerate/i.test(readme)&&/every picker is on \[the map page\
 check(!/yes or no for rerate/i.test(map)&&/then one line for your text, shown back for you to send or change/.test(map),'the plugin map: the Next picker row ends with the text shown back, and no yes or no for rerate');
 
 // 6. What stands.
-check(/`rerate` counts wherever it sits in the line/.test(battle),'battle: the word `rerate` in the command still counts');
+// `rerate` is read among the option words that open the arguments (lib.rerateAsked); no skill may say it counts anywhere.
+check(/`rerate` among the option words that open the arguments/.test(battle),'battle: `rerate` counts among the option words that open the arguments');
+check(/^\| `rerate` \| among the option words that open the line, before any keyword \| battle \|/m.test(map),'docs/plugin-map.md: the `rerate` row says it counts among the opening option words alone');
+['battle','combat-writing','help'].forEach(function(n){
+  var t=read('plugins/combat-writing/skills/'+n+'/SKILL.md');
+  check(!/`rerate` counts (?:wherever|anywhere)/.test(t)&&/`rerate` counts (?:among the option words that open the arguments|only at the start), before any keyword/.test(t),n+': says where `rerate` counts, the opening option words alone, as lib.rerateAsked reads it');
+});
 check(/Pass `--rerate` only when the person asked for `rerate`/.test(battle),'battle: packet.js --rerate is still passed when the person asked');
 files.forEach(function(f){ check(/\*\*Debate: seats re-read and rerate\*\*/.test(f[1]),f[0]+': Debate stays on screen one of the Next picker'); });
 // The Fable read of 34597fd (finding 5): the Debate option is labeled re-read and rerate in all three skills, so each runs `debate rate`.

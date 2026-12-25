@@ -109,6 +109,27 @@ registered({added:[],unavailable:[
 var r5=render(run);
 check(seatsLines(r5.short).length===1&&seatsLines(r5.short)[0]==='**Seats:** Not seated: Groq (Alibaba\'s Qwen line): Groq did not answer: HTTP 503 from /models. Next: run the command again; if it repeats, '+CONF+' to check the groq_api_key field.','failed provider: the Seats line must name the provider, the reason and the next command, got '+seatsLines(r5.short).join(' | '));
 
+// THE QUESTION's answer, on a run of its own: one line, no key asked for beside it, and the latest registration wins.
+var runQ=node('new-run.js',['--draft','draft.md','--name','asked','--model','Test Model']).stdout.trim(), firstRun=run;
+run=runQ;
+var UNKEYED=[{slot:'xai',provider:'xai',provider_name:'xAI',reason:'no key for xAI',next:CONF,field:'xai_api_key'}];
+function asked(n){ registered({added:[],unavailable:UNKEYED,not_sent:n}); return seatsLines(render(run).short); }
+[[{answer:'no',companies:['Groq']},'Nothing of this run goes to Groq: you chose not to send it. The crew is the two fresh readers (one company\'s models). That holds for this whole run.'],
+ [{answer:'none',companies:['Groq','Mistral AI','xAI']},'Nothing of this run goes to Groq, Mistral AI and xAI: the question before sending got no answer. The crew is the two fresh readers (one company\'s models). The next round asks again.'],
+ [{answer:'no',companies:[]},'Nothing of this run goes to outside models: you chose not to send it. The crew is the two fresh readers (one company\'s models). That holds for this whole run.'],
+ [{answer:'no',companies:['Groq\n## Forged','xAI']},'Nothing of this run goes to Groq ## Forged and xAI: you chose not to send it. The crew is the two fresh readers (one company\'s models). That holds for this whole run.']].forEach(function(c){
+  var l=asked(c[0]); check(l.length===1&&l[0]==='**Seats:** '+c[1],'asked '+JSON.stringify(c[0])+': got '+l.join(' | '));
+});
+[{answer:'yes',companies:['Groq']},{answer:'no',companies:'Groq'},'no',null].forEach(function(n){ var l=asked(n); check(l.length===1&&/no provider has a key/.test(l[0])&&!/Nothing/.test(l[0]),'not_sent in another shape '+JSON.stringify(n)+' prints nothing of its own, got '+l.join(' | ')); });
+seat('seat-3','openai/gpt-oss-120b','OpenAI');
+[['Groq','Nothing more of this run goes to Groq: you chose not to send it. The crew is the two fresh readers (one company\'s models). That holds for this whole run.'],['xAI','Nothing of this run goes to xAI: you chose not to send it. That holds for this whole run.']].forEach(function(c){ var l=asked({answer:'no',companies:[c[0]]}); check(l.length===1&&l[0]==='**Seats:** '+c[1],'asked with a Groq seat in the run: got '+l.join(' | ')); });
+// The outside seat took the second chair, then the person said no: one fresh reader is left, and the line says so. A company still sent to is a reader too.
+var qf=path.join(run,'seats.json'), whole=read(qf), sj=JSON.parse(whole); sj.seats=sj.seats.filter(function(s){ return s.id!=='seat-2'; }); fs.writeFileSync(qf,JSON.stringify(sj));
+[[{answer:'no',companies:['Groq','xAI']},'Nothing more of this run goes to Groq and xAI: you chose not to send it. One reader is left. That holds for this whole run.'],[{answer:'none',companies:['xAI']},'Nothing of this run goes to xAI: the question before sending got no answer. The next round asks again.']].forEach(function(c){ var l=asked(c[0]); check(l.length===1&&l[0]==='**Seats:** '+c[1],'one fresh reader and a Groq seat, '+JSON.stringify(c[0])+': got '+l.join(' | ')); });
+fs.writeFileSync(qf,whole);
+registered({added:[],unavailable:UNKEYED}); check(seatsLines(render(run).short).length===0,'a yes after a no: the latest registration wins and the line is gone');
+run=firstRun;
+
 // No key value anywhere, and the three commands are the help's.
 var all=r1.short+r2.short+r3.short+r5.short+read(path.join(run,'record.md'))+read(path.join(run,'board.html'));
 check(!/gsk_|sk-[A-Za-z0-9]{8}/.test(all),'a key value appears in the output');

@@ -1,5 +1,6 @@
 ---
 type: tool_used
+arm: with-only
 tool: Bash
 input_match: '"command"\s*:\s*"(?:[^"\\]|\\.)*new-run\.js(?:[^"\\]|\\.)*--stage (?:\\"|'')?battle\b'
 ---

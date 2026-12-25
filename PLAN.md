@@ -393,3 +393,378 @@ The loss, named. No test now holds that `CLAUDE.md` names each script, hook and 
 Number. Pull requests 295 and 296 merged first as Parts 180 and 181, so this is Part 182.
 
 Delivers: `CLAUDE.md`, `tests/readers_check.js`, `tests/budget_check.js`, `tests/briefs_check.js`, `tests/runs_check.js`, `tests/rulings_check.js`, `tests/truth_pages_check.js`, `tests/approval_check.js`, this Part. Status: built on 2026-12-21 on `claude/lpi-ops-625-drop-layout`; `node tests/run_all.js` gave 72 passed, 0 failed, 0 skipped.
+
+## Part 183 — the cure of the outside rating of 23bf809 (cw 0.9.50)
+
+Lpi-ops card 625. Astra rated plugin main `23bf809` 5/10 with one BLOCKER and Fable 6/10 with one HIGH (lpi-ops #625, comment 7918595787). The founder asked at 10:22 CST on 2026-12-21 that every finding of both reviews be cured, and the desk ordered one pull request, the dumbest form of each cure. The docs half (the listing README, PRIVACY.md, the checklist, the evals README, the known limits) is built by a second plugin window on `claude/lpi-ops-625-cure-docs` and merged into this branch before it is read.
+
+What is built.
+- The BLOCKER. `hooks/seat-scope.js` derives a reader's answer file from its packet's path (`answerOf`) and refuses a start whose `Answer file:` line names another seat's; a record whose two paths disagree places no reader. `tests/seat_scope_check.js` adds the crossed legs.
+- The HIGH. A fresh reader's measured start model that differs from its seat's label is shown beside its rating and its answer, on the record and the board (`lib.startMismatch`). `tests/measured_check.js` adds the legs.
+- A run strategy made gives the host no "round just run" instruction (`hooks/show-result.js`, `CONTEXT_NO_ROUND`).
+- The short form is built from the crew state the record already holds, never found again in the record's text, and opens with the scoreboard, the crew line under it; the result hook cuts it from the scoreboard's head.
+- `scripts/inbox.js`, THE INBOX STEP in four skills: the ignore file before the first inbox file, and a free slug. The slug is held before it is printed, by one empty `<slug>.held` made with the `wx` flag: two calls made before either paste was written had printed one slug. Named limit: nothing removes a hold, so one empty file stays for each call, and a call no paste followed keeps its name. `tests/inbox_check.js` runs eight calls held together at the listing.
+- Battle reads `rerate` only among the option words that open the arguments (`lib.rerateAsked`, `--args` on `announce.js` and `packet.js`). The founder ruled it at 11:09 CST on 2026-12-21: `rerate` takes the same rule as `rate`, which widens his ruling on `rate` of 2026-12-18 (RULINGS.md, its last entry).
+- The opener says it asked the browser to open the board until its process exits 0.
+- Speech removed from the build: `speak.js`, `tests/speak_check.js`, `voices.json`, the board's Read aloud controls, the voice menu and the session start's voice check; the board's policy carries `media-src 'none'`. The help, the skills and the method's departures name the computer's own read-aloud.
+- `/cw:champion shipped` records a link and opens nothing; `champion.js` refuses `--live`, `--status` and `--digest`; a page pasted under `page:` is still checked for canon; a line an earlier version logged reads as it was logged.
+- The combat-writing skill's trigger words are tied to writing.
+- Seat-2's rank is the model's capability alone. In the eval run of 2026-12-19 (`start-at-battle`), a host kept seat-2 on the session's model because the other cost more; no skill line let it weigh cost. The four skills that seat a run now say the rank is never by its cost, and `tests/readers_check.js` pins it. Named limit: the line asks the host and holds nothing; the next eval run measures it.
+- `tests/seat_scope_live.js` copies the repository's plugin into a throwaway folder and runs each child with `--setting-sources project --plugin-dir <copy>`; its second leg measures rule B's cost. `tests/no_node_live.js` asserts what a host does with no Node under rule B.
+- Two live proofs follow the hooks as they ship. `tests/session_start_live.js` copied the deleted `hooks/no-node.json` and expected `scripts/lib.js` in its fixture and a voice list in the sentinel; `tests/show_result_live.js` expected the message to open with the crew line, and it opens with the scoreboard. The combat-writing skill's `champion.js` row no longer teaches the refused `--live` and `--status`, and `tests/champion_check.js` pins it. Both proofs were run against a stand-in host, which runs the real hooks and no model; the pass on a real Claude Code is owed with the record below. `docs/release-runbook.md` (stage 12, the outside calls, retention) and two test rows of `docs/plugin-map.md` no longer describe the champion fetch or the voices.
+- The hooks, rule B (the crew's decision): each of the five commands is one plain `node` line and no entry carries `onFailure`; `hooks/no-node.json` is deleted. Measured on one Mac, best of 30: 5.1 to 5.3 ms a call with the shell filter, 29.6 to 30.1 ms with plain node. The fence on 1,000 seat calls: median 30.2 ms, slowest 35.7 ms, against its 5 s limit.
+
+The loss, named (NO NERFING). The board's read-aloud, the Mac's rendered voices and the voice menu are gone; the person uses the computer's own read-aloud. The champion check of a live page is gone; the person pastes the page to have it checked. Every matched call now costs about 25 ms more. With no Node, the fence no longer refuses a reader's start; no packet can be built without Node, and a fence timeout lets one reader call through unjudged.
+
+The live proofs' record goes stale: the hook files changed, so `node tests/proved_check.js --release` fails until the founder reruns `node tests/live_all.js` in a plain Terminal.
+
+Delivers: the hooks, `hooks.json`, the scripts named above, `scripts/inbox.js`, the skills, the method text and its mirror, the root README, `docs/plugin-map.md`, RULINGS.md (a new last entry), `CLAUDE.md` (on the founder's typed line), this Part, the version in two places, and the tests named above.
+
+Status: built on 2026-12-21 on `claude/lpi-ops-625-audit-23bf809`.
+
+## Part 184 — the words follow the code (cw 0.9.50)
+
+Card 625, the text findings of the two outside ratings of 2026-12-21. Words, the README and the tests that pin words; one word of one script. Built beside Part 183, on its version, and merged into it before the pull request.
+
+What is built.
+- `rerate` is said to count where the code reads it, among the option words that open the arguments, in battle, the combat-writing skill and the help guide. `tests/approval_check.js` pinned the old sentence; it now refuses it in all three.
+- The triggers of the combat-writing, champion, runs and briefs skills name Combat Writing or a run of it. The cost: "stress-test this letter" with no mention of the method no longer starts it.
+- No Node, one statement on every page: no command of the plugin runs, nothing of the person's own work is stopped, and the host can still run the method alone, keeping nothing. The combat-writing skill said no round can run, and four skills said the host is the one seat.
+- The README's sparring and battle samples are the 2026-12-12 run rendered again by this version's script: the scoreboard first, the crew line under it. `tests/readme_check.js` holds the blocks to that order and the order to the script's own output. The strategy sample came out the same, byte for byte.
+- Windows is said to be untested, in the README and on the map page.
+- The checklist gains rows for clauses 2.C, 2.D and 2.E and a longer case on 1.G. None claims an approval. Whether an outside seat joins a run by itself stands there as an open question.
+- The log of a board whose opener was still running after its wait holds `ok: null`, asked and not known to have opened. It held `true`. Nothing in the plugin reads the field.
+- The listing's first sentence says the two readers run on models your Claude Code already offers, in place of "your session's company's models". It holds for both: seat-1 takes the session's model, seat-2 one the agent tool offers.
+- Strategy no longer tells the host to print what the hook has shown. Battle says a run holds 99 rounds at most. The forming line says `rate` in sparring and `rerate` in battle.
+
+Owed: the CLAUDE.md sentence that says the forming line's ", rerate" shows a misread draft; the word is now ", rate".
+
+Status: built on 2026-12-21, in draft pull request 299.
+
+## Part 185 — the method, step by step (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. The plugin was read against the 19 steps of the method text at `64ea6bd`. The steps hold; four places drifted. Three are built here, beside Parts 183 and 184. The fourth, a Next picker that never offers a revised draft, changes a ruled screen and is not built.
+
+What is built.
+- Step 4. Strategy's Next line names the cold read first, then debate, then the bare read. Departure 4 says the default first read carries the brief. The default is unchanged. `tests/strategy_check.js` pins both.
+- Steps 10 and 12. After a question to one seat, a sharing round (SFQ, SN, a plain battle round, debate) read that round alone, so the asked seat was handed no other answer. A seat the round was not put to is now carried by its latest answer, or its second pass alone, under a line naming its round and the draft it read (`lib.latestAskedAnswer`, `lib.olderAnswerLine`). A seat asked and failed stays a failed read, a seat never asked stays not asked, and a second pass carries its own round alone. The log (`older`), the record and the copy check name the older round. Departure 11 says so. `tests/packet_check.js` held the opposite since 2026-10-09; no entry in RULINGS.md rules it, and the check is reversed.
+- Step 19. A new run's first result says once how many insights the vault holds, where, and how to add one to the brief. The plugin copies none of them (`lib.vaultCount`, `lib.vaultLine`). `tests/champion_check.js` pins it. A run that starts at sparring or battle says it with its first round's result.
+- The add-on's README, on what each provider is sent, names the older answer. The add-on's version moves for it.
+
+Red first at each step. An outside read of the second item found an older second pass with no label, which credited a copied rewrite to the wrong round; cured, with its own test.
+
+Owed: one clause of the CLAUDE.md line on the run folder, which says a seat the round was not put to is marked not asked.
+
+Not run: a live session, a real model, the screen's tests.
+
+Status: built on 2026-12-21, in draft pull request 299.
+
+## Part 186 — a slow pattern, logged paths, a leak and an empty brief (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, findings of the outside ratings of 2026-12-21, and one of the reads that followed.
+
+What is built.
+- The hook that judges a reader's start (`hooks/seat-scope.js`) read the task's two lines with a pattern whose time grew with the square of the spaces inside one: 40,000 spaces took 3.3 seconds here, the host stops the hook at five, and a stopped hook lets the start through unjudged. The lines are read a character at a time (`taskLine`); a million spaces in each take under a millisecond. The old reading and the new gave the same answer on two million random inputs. `tests/seat_scope_check.js` runs 200,000 spaces inside the five seconds.
+- A path in a run's log is written with forward slashes on every system, by one function (`lib.loggedPath`, and its copy in the add-on's `crew-lib.js`). `packet.js` and the add-on's `server.js` logged what `path.relative` gave, and every reader compares it with forward slashes: under Windows' paths no packet matched its own line, and a seat's rating was gone from the scoreboard once its packet was built again. The answer's path in `state.json` follows the same rule. `tests/logged_path_check.js` makes one run twice, as it is and under Node's `path.win32`, and holds the two logs and records equal.
+- A second-pass packet built again carries first passes alone. Once a second pass was in, the answer it belongs to held both, and the packet handed a reader its own second pass and its peers'. The usual order builds every packet before any reader starts, so only a round returned to or built again met it. Later rounds still carry both passes. `tests/two_pass_check.js` covered peers with no sound first pass; it now holds two sound first and second passes, and a packet built again equal to the one first sent.
+- A brief file with no words is refused in one line, as a draft is, and no run is made (`new-run.js`). It had become the project's brief, in place of the one there. `tests/brief_check.js` holds it.
+
+Not run: anything on Windows. The pages still say it is not tested. A run made on Windows by an earlier version keeps its old lines, which still match nothing.
+
+Status: built on 2026-12-21, in draft pull request 299.
+
+## Part 187 — the eval graders, before their last run (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. The ten cases run once more before the submission, so their graders are set right first. No eval was run here: the cases were loaded with a cost ceiling of $0.
+
+What is built.
+- Every grader names the arm it scores: 47 `with-only`, 1 `both`. A check only the plugin can pass leaves the score of a two-arm run, and so does an absence that a run which did nothing passes; the test holds a shared pattern red on an empty reply.
+- `rating-lines`, in the three cases that ask for ratings, asks every seat's section to open on its rating line. It passed on one rated seat before. `tests/eval_graders_check.js` renders eight records where a seat does not, a 7 among them, and holds the pattern red on seven that the old one passed.
+- `no-future-date-flag` reads a review of the memo in any form, so the baseline can reach it, and fails a run that gives none.
+- The evals README names each case's shared checks. One of the ten has one, and carries the tag `shared`; for the other nine it says there is none, and why. It gives two commands, each with its arms, ceiling and expected cost, and the total to quote from the recorded run, 20 of 28, without `picker-approval-before-packet`.
+
+Measured on Claude Code 2.1.354: `arm` takes `with-only` or `both` and refuses any other word; with no `--ablation` named the runner adds the baseline arm by itself, so the README's earlier command would have run every case twice.
+
+Not measured: how the runner scores a case whose every check is `with-only`; the new graders on a real run; whether a judge reads the reworded date check as meant.
+
+Status: built on 2026-12-21, in draft pull request 299.
+
+## Part 188 — the live proofs go red for what they prove (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. The five live proofs are run by hand on a real Claude Code before the submission. A read of them found that three passed with the hook they prove left out.
+
+What is built.
+- Each proof reads the session's event stream and asks for the answer of the hook it proves. `session_start_live` needs the ready line at both starts. `no_node_live` needs the plugin's own command failing for want of node at the start, at the Read, at the Write and at the reader's start. The second leg of `seat_scope_live` needs its plugin loaded and the fence's command failing at both reads. `show_result_live` needs every hook to end with exit 0, since one that breaks also answers nothing.
+- `session_start_live` took a record up to ten minutes old for its own, and an interrupted run leaves one. Its plugin's name now has a random end, so its data folder is new, and the record must be written after the run began. It removes what an interrupted run left.
+- `tests/live_all.js` finds one Claude Code and hands it to all five. It asks for the sign-in once with `claude auth status`, which calls no model, and stops on one line when there is none. It names each proof as it starts. A proof that crashes is named with its error, and all it printed follows. The rest still run.
+- A session that failed shows the reason the host printed. A signed-out login is told by the host on its plain output alone, and read as "exit 1" and nothing more.
+- `tests/live_proofs_check.js`, in CI, runs the five and the runner on a stand-in host, which runs the real hooks and no model. The earlier proofs fail 25 of its 39 checks.
+
+Measured on Claude Code 2.1.354, with an empty settings folder and a scripted server on this machine in place of the model: the five pass, and a signed-out login ends each on one line. That is no record. The record is the founder's run on a signed-in Claude Code 2.1.358, 2026-12-25 (UTC): the five passed, on hook files that hash to `4fad09400ee8`, and its line is `tests/live-proofs.json`.
+
+Named limit: a sign-in that has expired may still read as signed in to `claude auth status`. Each proof then ends on its own line that says so.
+
+## Part 189 — which model gave which read (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, findings of the outside ratings of 2026-12-21, each reproduced first.
+
+What was wrong. The log's measurement was read by seat and round, so the last start wrote over the others: an S/N read on one model and a red-flag read on another were both shown on the second. And a seat recorded on one model that started on another was shown under the recorded name alone on the terminal, on the checker's line and in the next packet; only the record and the board said more.
+
+What is built.
+- One read, one measurement. The hook's `seat.model` line names its read (`answer`, `crew`, `sn` or `redflag`) and is written once per read. `lib.seatModels` keeps every line. `lib.measuredFor` finds the start that gave one answer among the starts for that read since the check before the one that binds the answer on disk. A start logged after that check did not write it. Two starts there on two models: both are named and neither is chosen, unless a fallback logged between them says which took over.
+- One set of words. `lib.startNote` says a measured model that is not the label's, and says so when this read alone was not measured. The checker's line, the record, the board, and the packet that carries the answer all print it; the Models line says the same, each thing once with the reads it is true of. The label stays the recorded name everywhere, and the packet's line stands outside every fence, so a packet read back gives the same label and answer as before.
+- A log from before reads were named: when one of a round's starts is on another model, the models are said and none is chosen.
+- A name and an id are one when one stands whole in the other, by whole words and numbers in order (`lib.sameModel`). A host's agent tool takes a short name, so the usual second reader is recorded by one; the comparison before called that a mismatch in every ordinary run.
+- A recorded name with no version in it: the Models line gives the id measured in the round shown beside it, "seat-2 on name (maker-name-5-6)", so the person learns which one read the draft (RULINGS.md, the line on seat names). A name that carries its version gets nothing more, nor does an unmeasured seat, and the label is the same everywhere else.
+- A run that measured nothing (an older run, a host that runs no hooks) says so in one sentence on the Models line, the same for one round or ten, and nothing beside a label. The Models line stays one line: past three reads in one state it gives the count and points at the record.
+- `docs/known-limits.md` names KL-start: a reader is tied to its packet by the first file it asks for.
+
+The short form. Part 124 kept the list of measured starts off the terminal, a choice of that build. The list stays off; the Models line, on the terminal since Part 123, now carries what differs. RULINGS.md puts the measured model beside the label on that line.
+
+`tests/attribution_check.js` holds it, red on the code before in every leg but the ones that hold what must not change. `tests/start_model_live.js` expects the new field.
+
+Owed: a clause in CLAUDE.md, where the line on seat names says the measured model is shown in the record and under Run details; where it is not the label's it now stands on the checker's line, the Models line and in the packet too.
+
+Not run: a live session, a real model, the screen's tests.
+
+Status: built on 2026-12-21, in draft pull request 299.
+
+## Part 190 — the result hook answers the plugin's own scripts alone (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, a finding of the outside ratings of 2026-12-21, reproduced first.
+
+What was wrong. `hooks/show-result.js` looked for a script's name and a `--run` value anywhere in a command. A script of the same name in the person's own project, a search, an echo and a commit message each put a Combat Writing message on the screen, about a run that was never one.
+
+What is built. One condition. A command that names a result script counts only when its literal `--run` path is a real run folder, or when its text holds the plugin's own folder, compared as plain text. Neither: silence.
+
+Tried first and replaced: a small reader of shell commands that followed quotes, `cd`, variables and `sh -c`. It was right on every case tested, and too much machine for a stray line on a screen: each reader of it would find one more shell form.
+
+The message ends where the result does. When one call printed the result and then an answer, the hook read on to the last line opening `Seat key: `, so an answer holding such a line stood inside the plugin's own message. It now ends at the first one after the Crew line, which the script prints last.
+
+What plain text gives up is KL-command in `docs/known-limits.md`. The skills write the scripts' full path in every call, so none of their calls goes silent.
+
+`tests/hook_command_check.js` holds it.
+
+Not run: a live session.
+
+Status: built on 2026-12-21, in draft pull request 299.
+
+## Part 191 — the result comes from the run, never from the shell (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, two outside ratings of 2026-12-22, each finding reproduced or read in the code first.
+
+What was wrong. A text printed before the short form still stood inside the plugin's own message. Four skills opened their descriptions on common words, so a plain request for help or a strategy could start them. The method text said the same model is never seated twice and that step 4's prompt goes out with no question; neither was true. The rewrite eval passed when one seat got the packet. A live proof stopped on a TypeError.
+
+What is built. `hooks/show-result.js` renders the short form from the run folder with `render-record.js --short --print` and reads no result out of the output; the code that cut it out is gone. A variable set once in the same command to a plain path is read; any other form gets one line on the screen and no context. The four descriptions name Combat Writing first. Departures 3, 5, 9, 11 and 14 are corrected and 18 is new; the 19 steps are untouched. `n-rewrite-to-every-seat` needs a packet for each seat, none without the guidance. `session_start_live.js` prints a FAIL line. After a fallback the seat's packet is built again. The seat file calls the earlier answer the seat's, not the reader's own.
+
+What is left: KL-command in `docs/known-limits.md`.
+
+`tests/show_result_check.js`, `hook_command_check.js`, `help_check.js`, `eval_graders_check.js`, `live_proofs_check.js` and `fallback_check.js` hold it.
+
+Not run in this part: a live session. The five live proofs passed later on the hook as it stands (last on 2026-12-25 UTC, `tests/live-proofs.json`).
+
+Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 192 — the record says who wrote, read and was asked what (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, the same two ratings. Each case was run on the code before the cure.
+
+What was wrong. Two seats could read two drafts in one round while the record named one. A packet built again with another question changed the question shown over the answer already given. A model that took over a seat was told it wrote the earlier answer and gave the earlier rating, and the board showed a change of number across the two. A restart that wrote nothing was credited with the first start's text; of two starts with the same words the first was named; a replacement whose model nobody reported was called the first model. The line after a round told the person to add `rerate` where code does not read it, and a seat's short name lost it. A cold read took a question. Two seats on one model were not said to be one. `RATING: 08/10` passed.
+
+What is built. `packet.js` holds every round to its first packet's draft and refuses `--cold` with `--question`; the earlier answer in a seat is named by the model that gave it, and a rating is stated only to the model the host says reads now, when that model gave it (`lib.writerOf`, `readerNow`, `sameWriter`; `--session-model` on every packet). As first built, the run knew a new model only from the start before, so in the first round after the person changed the session's model the new one was called by the old name and handed its number; a live pair of rounds showed it on 2026-12-23. On a change `packet.js` records the new model on the seats that follow the session, as a fallback is recorded, with a `session.model` line in the log. When the host says `unknown`, the packet names no model as its reader and hands over no number; with the flag left out after a first round, `packet.js` refuses and says what to pass. The question and the prompt shown come from the packet an answer was written to (`lib.askedOf`, `roundLine`). `check-answer.js` logs `answer_mtime` and `unchanged`, and `lib.answerCheckedAt` binds an answer to its own start by them. `rerate <short name>:` reads as `rerate seat-2:`, and the Next line shows the word first. The crew line is one function and says when two seats are one model, read twice. A final round that asked one read names and counts that read. `render-record.js --print` repeats the last short form whole.
+
+Decided. An answer the log cannot tie to a start is nobody's: no earlier number is shown beside it. After a seat named at its start started on a model that is not its recorded one, the next start can be on either, so the packet states no earlier number and hands no answer to hold. The cost: a seat named at its start that stays on the other model loses its own number too; a seat on the session keeps it, since the host says the session's model. Both seats stay when they are one model.
+
+What is left. A restart whose host skips a write of identical words reads as one that wrote nothing. A log from before `unchanged` cannot tell two starts with the same words, and keeps the first. The first check after an update reads the older line's own time, so a restart that wrote nothing gets no credit there either. A prompt corrected for one seat alone before any answer is named on that seat, not stopped. `docs/known-limits.md` names the first two (KL-writer) and `rerate` at the end of a prompt (KL-rerate).
+
+`tests/attribution_check.js`, `packet_check.js`, `rate_word_check.js`, `rating_contract_check.js` and `record_check.js` hold it.
+
+Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 193 — no draft goes to an outside company without a yes (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, decided by the founder on 2026-12-22.
+
+What was wrong. With the add-on and a key, the outside seats joined every run and the draft went out with no question.
+
+What is built. `crew_register` asks the person in a dialog Claude Code shows (MCP elicitation), so the model that calls the tool cannot answer. "Yes, this time" covers the run and the companies named. "No, Claude only" ends sending to every company for that run, one with an earlier yes included, and nobody is asked again about a company that was stopped; before the first outside seat joins, it keeps both fresh readers. The crew of a run stays as it was: the stopped seats show as missing with the reason, and the Seats line says how many readers are left. The answer is read again as the last act before each request. No choice, or no dialog, is no yes. The question stands for two minutes; then the add-on drops it, the run goes on with Claude only, a late answer sends nothing, and the next round asks again. `crew_answer` sends nothing without a yes in the run's log, whatever `seats.json` holds. The Seats line says what was not sent.
+
+What a person loses: a run with the add-on now waits for one answer, up to two minutes, in each round nobody answers, and a headless run seats no outside model.
+
+Measured on Claude Code 2.1.355: a session with `claude -p` declares the form dialog to a plugin's server and answers it "cancel" at once, so nothing hangs and nothing is sent. In its JSON mode an unanswered question still stood after 55 seconds; the server's cancel took it down and the call went on. The host's own limit (its pages: 30 minutes with no word from a local server) returns an error that tells the model to stop and wait, so the add-on's limit comes first.
+
+`tests/send_question_check.js` and `tests/crew_state_check.js` hold it.
+
+Not run in this part: the dialog on a real screen, over Remote Control or on a phone; a real provider. Later, on a real screen with a real key, the question came; left with no answer it closed after two minutes and nothing was sent; and on a later run two models of one outside company answered. Remote Control and a phone are still not run.
+
+What is left. KL-question: the add-on cannot tell that nobody sees its question, so each round of a session left alone can wait two minutes.
+
+Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 194 — a reader is placed on its own packet by the result of its start (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, the limit KL-start.
+
+What was wrong. The fence tied a reader to a packet by the first file it asked for. Of two readers started together, one that asked for the other's packet got it, wrote that seat's answer, and the record gave the answer to the wrong model with no word about it.
+
+Measured on Claude Code 2.1.355, two real starts at once, a local server in place of the model. The order of the calls alone never crosses two readers: one must ask for a file its task does not name. The result of a start carries the reader's id beside its task. In the background it came 40 ms or more before the reader's first call, with a model that answers at once; in the foreground it comes when the reader has ended.
+
+What is built. `hooks/seat-scope.js` also runs after a start and puts the reader on its own packet's record. A reader that had taken another's packet by then is one line in the run's log, `seat.crossed`, and `lib.measuredFor` names no model for that answer. The same six cases on the real host: a crossed background start is refused, a crossed foreground start is said.
+
+Which start a round uses, measured the same day. With no word from the host's model a reader starts in the background. When the model asks to wait, it starts in the foreground. `background: true` in `agents/seat.md` keeps it in the background then too: both crossed readers were refused. `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` still gives a foreground start.
+
+What it costs: one more Node process after each start of an agent. The result hook is as it was.
+
+What is left. KL-start, for a person who turned background tasks off. KL-consent is new: a yes written into the log by hand is believed.
+
+`tests/seat_scope_check.js`, `attribution_check.js` and `send_question_check.js` hold it. Three checks from the second reader join `packet_check.js`.
+
+Read by a second reader the same day. No reader is refused in a normal round, with the result first, between the calls, last, twice or never, and in 40 rounds with every call at the same instant. Changed: the result says "another reader took this packet", since in a final round it can be the same seat's other reader. The tests now also hold the second pass, a relative packet path, a log or a folder of records that is a link, and a crossing of another seat, round or read.
+
+The end of a round, on the real host with a real model, one reader held 25 seconds and the other 4. The host asked to wait in all three sessions, one of them with no word to do so, and both readers started in the background. Two sessions with `claude -p` and one session left open each checked both answers, wrote the record and the board and gave the Next line. What changes for the person: the host's turn ends while the readers read, and it goes on when each comes back. `claude -p` waits ten minutes at most with nothing else to do, by the host's own pages; a reader slower than that is lost. Not run: a real terminal screen, and a command typed while the readers read.
+
+Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 195 — the plain words that lead a person through a run (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. A walk of the plugin as a first-time user, on 2026-12-22: two simulated users with invented names followed the README with an invented email and an invented proposal, on a real model, through `claude -p`.
+
+What was wrong. Nothing led the person to change the draft, which steps 7, 8 and 13 of the method ask for: the Next line named the revised draft seventh of ten. One simulated user ran `final` on the first draft and shipped it, and the only word of it was "canon.md froze draft.md". "No red flags" stood beside 4/10 with no word on what that read looks for. The host's turn ended while the readers read and nothing said that nothing was needed. A session closed in the wait lost its round, and the next battle ran without saying so. A failed opener printed the system's raw error. A run with no add-on state sent the person to read about an add-on.
+
+What this version does. After a round on the draft a run started with, and until that draft ships, the text Next line opens with "Change your draft, then paste it"; Part 196 says what leads at every other moment (`lib.nextMoment`). The S/N packet asks for under 200 words and its cap stays 250: three of four first tries had run over. When the board does not open, the line on the screen gives the reason, and the command to run when an opener was tried and failed. The battle and sparring skills hold an early command until the round's result.
+
+Not in this version. The terminal has no line that says nothing is needed while the readers read, none that a run holds only its first draft, none under a final round's result on what a red flag is or on the brief, and none that names an earlier round left without an answer. When a run recorded no add-on state, the Seats line says so and points at the help page.
+
+The board and the listing page. The board's foot takes its order from the moment the Next line reads. It offers `final` until one seat's two final reads stand on the newest draft as it is, and once that draft has shipped it asks first what came back. After a final round the page says what a red flag is and that those reads did not see the brief (`lib.finalNote`, on the board alone). When a later round takes the cards, a card that carries final numbers says that their reasons are under the Scoreboard tab. The listing README leads from the first run to a changed draft, the final reads and shipped. It says that Claude Code may ask, that the result comes by itself, and that closing the session stops the readers. Measured in six sessions of our own on a real model, with input sent while the readers read: a question and an early command did no harm, no answer landed in another round, and a closed session lost its round.
+
+A rating belongs to the draft that was read. In a second walk the simulated user pasted a changed draft, no seat rated it, and the Latest column still read 4/10 beside an S/N of 88%. Now a latest rating given to an older draft carries "(an earlier draft)", the words an old final read already carried, in the result, the record, the board and the state (`lib.latestRating`, `lib.latestRatingText`). The mark is on the number and nothing else is said, because a round with no rating says nothing about ratings. The result has no line of its own on recording the piece: `shipped` is a choice on the Next line (Part 196).
+
+Fidelity: each line points at a step of the method. None says what to write, and none says a draft is ready.
+
+Not changed, for the founder: the picker's first screen, which has no choice for a changed draft (ruled 2026-10-14 and 2026-11-16), so a person who sees the picker does not see the new first words of the Next line; and the second reader's model, which is the session's own on an Opus session (ruled 2026-11-02 and 2026-11-10).
+
+`tests/next_step_check.js` holds it, with `announce_check.js`, `open_board_check.js`, `order_check.js`, `crew_state_check.js`, `board_check.js` and `readme_check.js`.
+
+Not run: a real terminal screen, a picker, a permission question.
+
+Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 196 — plain words after a round, and the final reads on the cards (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. A separate model session that built none of it played a first-time user on an earlier commit, with an invented email, and rated it 6/10: the advice was specific and correct, and nearly everything around it was written for insiders. The desk ordered one bounded round.
+
+What was wrong. After the final reads the cards still showed the round before, and the reasons lay in closed folds under a tab. "FAIL 608 words, over the cap of 600" read as a word on the email. The Next line held about ten commands. The README was not for a person who does not program.
+
+The cards. While the final round is the run's last, each card shows that reader's final numbers, its own first sentence, of the red-flag read when it found one and else of the S/N read, and both reads in full. The read the card showed before stands under the Scoreboard tab, in full, under a fold. The next round takes the cards back and the final reads go under that tab.
+
+The Next line gives at most three choices in plain words, the one that fits the moment first, then `/cw:help all`. The moments (`lib.nextMoment`): a changed draft after a round; the final reads once a changed draft was read; shipped once both final reads stand on it, and the changed draft still first when a reader's red-flag read found one (step 14 asks for the adjustments before the piece goes out); a read once a draft was added that no round read; the result once the newest draft has shipped. The board's foot shows the same three in the same order, and debate after them. What left the line, and stands in the guide that `/cw:help all` prints: `n:`, `sn:`, `sfq:`, `seat-2:`, `rerate`, debate, and the note that a one-seat crew has nothing to share. The Next line no longer shows `rerate`; the guide does. The separate line "When it is out" left the result; shipped is now a choice on the Next line.
+
+A card's headline passes over a line that is only a heading. It is cut where a sentence ends, and passes over a quotation, the short forms the code lists ("Ms. Rivera") and a stop the sentence goes on after in lower case. A short form not on the list still stops it, "Messrs." and "ca." for two; the board's Next items are plain text; the README says how a changed draft is rated again. `tests/headline_check.js` holds the headline.
+
+The checker's line. An answer that fails its check says what comes next: "the answer ran too long, so this reader is being asked again for a shorter one". The reason, with its target, stands in the JSON line under it, where the retry takes it, and in the log. RULINGS.md, "The packet and the run", carries the dated bracket.
+
+The listing README is written for a person who does not program: what it is, the first run, the changed draft, the final reads, shipped, and what a round cost when measured. Its picture is this version's board.
+
+`tests/board_check.js` and `next_step_check.js` hold it, with `announce_check.js`, `rating_contract_check.js` and `readme_check.js`.
+
+Not run: a real terminal screen, a picker, a permission question.
+
+Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 197 — a company can be sent to without asking each time (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625, decided by the founder, with one line of CLAUDE.md.
+
+What is built. The question before a draft goes out has a third choice, "Yes, and never ask again on this computer", for the companies the question names. Their ids and the date are kept in `send-without-asking.json` in the data folder Claude Code gives the add-on. A later run sends to those with no question and asks about any other. `crew_ask_again` turns the question on again.
+
+A no in a run ends every kept choice for that run. `maySend` in `server.js` is the one rule; it is asked before the packet is read and again as the last act before each request, because a packet can wait a minute.
+
+A reader of the first version found that a run holding a no for one company could send to another whose key came later, by a choice kept in another project. That version also covered every company at once. Neither went out.
+
+Measured on Claude Code 2.1.355, no outside company called. With a scripted model in place of a real one, in a settings folder of the try's own: the choice was written to the folder Claude Code gives the add-on, a second project read it and was not asked, and `crew_ask_again` removed it. Where that folder could not be written, the choice held for the run and the result said so. Asked in plain words to ask again, a real model called `crew_ask_again` in 0 of 6 sessions, promising it all the same; after the add-on's own words to the host named the tool, in 6 of 6.
+
+The choice first named its companies and then its scope. On a real screen, Claude Code 2.1.357 showed 47 characters of it and three dots, and the scope was lost. It is 41 characters now, whatever the companies, and the question above it names them.
+
+Not run in this part: this shorter choice, read by a person on a real screen. It was read later, on `0b21ca9`, and no cut was seen. `docs/release-runbook.md`, section 3, has the step.
+
+`tests/send_question_check.js` holds it, with the 47.
+
+Status: built on 2026-12-22, in draft pull request 299.
+
+## Part 198 — who wrote what, and which rating was asked (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. Two separate model sessions that built none of it reviewed `529d134` before the submission. The desk made each fault they named happen by script before any code changed. This part holds the faults one build window was given, a commit each.
+
+A seat's own second pass. A reader that took over a seat between the two passes of a round, by a fallback or by a change of the session's model, found its own second-pass words in its next packet inside the one fence of the seat's earlier turn: under the first model's name, with the line that the turn was not its to hold. `packet.js` now gives the second pass a fence of its own in the seat's own block, under the line a carried second pass already stands under. That line names the model that wrote it when that is another, and its measured start has its own line. `tests/attribution_check.js` holds it: 5 of its checks are red on the commit before.
+
+The same words written again. A packet was built again with another question and no rating while its answer stood, and a reader started again wrote the same bytes. The checker scored "OK rating 6/10" in a round that asked for none, under the first question: the rebuild had bound those bytes to the packet before it, by their hash alone. The rebuild now logs the instant of the answer it found (`answer_mtime` on `packet.built`), and a binding is of an answer as it stood: its bytes, written at one instant. A check that reads the file at another instant holds it to the packet in force and names that version on its line, and `lib.boundPacketSha` ends the rebuild's binding there for every later reader of the log. A file that stands as the rebuild found it keeps the packet it was written to, checked before the rebuild or not. The instant is the file's own time, so the limit of KL-writer holds here too: a restore or a sync that moves the time before a check makes the answer read as written again. `tests/record_check.js` holds it: 6 of its checks are red on the commit before.
+
+The option word after a change of model. After the person changed the session's model, `rerate alpha: ...`, with the short name the last result showed, lost its rating: the forming line said "rerate" and the packet said "No rating this round". `packet.js` renamed the seats that follow the session before it read the words. It now reads `rate` and `rerate` against the roster as it stood before the round's change, for every packet of the round, and `announce.js` reads the same roster when it runs after a packet. The change's log line keeps the name each seat's record held (`recorded` on `session.model`). Sparring's `rate alpha: ...` took the same road and the same test holds it. The new model's name asks too, as it did before: both scripts read the words against both rosters, the names the last result showed and the names as they stand. The forming line run before the round's first packet cannot know the new name and says nothing of the rating then, as before. `tests/attribution_check.js` holds it: 6 of its checks are red on `5df132b`, the commit before the first of the two that built it.
+
+A rewrite has room. A rewrite was asked "in full" under "Under 500 words". A full rewrite of an 850-word draft failed its first check, was cut inside its fence on the second, and the scoreboard said "no rewrite", after two paid reads. When a rewrite is asked, `packet.js` now counts what it needs: the draft's words plus 150, for the rationale, the two fence lines, a rating line and the labels, and 100 more in a round that shares. The cap is the smallest number whose sent-back target, 80% of it, still holds that, and never under the round's own cap: 1250 for 850 words, with a target of 1000. A draft of 250 words or fewer, 230 in a round that shares, keeps the round's own cap, and a round that asks for no rewrite is as it was: 47 of 54 packets built on both commits are the same byte for byte, and the other 7 differ in the cap's number alone. The cut rule is untouched. The sentences that stated fixed caps carry one clause each: the method page in both copies, the seat agent, the rules and battle skills and, in a commit of its own after the two windows were joined, the add-on's README. Not changed: CLAUDE.md states the fixed caps still; and the add-on's own reply budget, 2,800 tokens, can stop an outside seat's rewrite of a draft over about 1,230 words before the cap does, which the record marks "stopped at N tokens". `tests/rewrite_check.js` holds it: 19 of its checks are red on the commit before.
+
+Status: built on 2026-12-23, in draft pull request 299.
+
+## Part 199 — what the packet and the board say about the text (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Card 625. The faults the second build window was given from the two reviews of `529d134`. The desk made each one happen by script before any code changed.
+
+A title before a name. A draft that opens "Ms. Rivera approved the grant." was measured as two sentences, its opening sentence "Ms.", and the packet hands a reader those counts as facts. The counts (`lib.draftFacts`) and the parts (`lib.draftParts`) now ask one rule, `draftStopEnds` in `lib.js`. Inside a line it passes over the stop of a title the code lists (Mr., Mrs., Ms., Mx., Mt., Dr., Drs.) and of a short form it lists before a number ("No. 5", "Dec. 5"), and no other. A count the rule passed a stop over prints as "about". Every other short form ends a sentence as before, and so does a stop at the end of a line. The first build passed over the stop of every short form the headline knows; a reader outside the build then wrote 64 pairs of sentences where the first closes on a short form ("We meet at 5 p.m. Bring the contract."), that build counted 62 of them one low, and it was narrowed. On the 64 pairs the rule is worse than `529d134` on none and better on one. The cost that is left, named by the cross-read and accepted: a title with no name after it that closes a sentence inside a line ("I asked the Dr. Then I left."), and a listed short form that closes one before a sentence that opens with a number ("We closed in Dec. 5 firms signed."), are counted one low and print as "about". Left as on `529d134`: an initial before a name ("J. Rivera"), "U.S. Senate", a rank before a name, a short form the code does not list. `tests/draft_facts_check.js` and `tests/draft_parts_check.js` hold it, with the pairs: 14 and 8 of their checks are red on `529d134`.
+
+A rating nobody asked for. In a round that asked for no rating, an answer that opened "RATING: 7/10" showed that line as its card's headline; with a blank line under it the headline was the rating alone. The headline now drops the line, as the card's full read did. Blank lines over the line change nothing: the first line with words is the line read, by the headline and by the full read alike, and `render-board.js` tells the full read which round asked for a rating. The answer file and the record keep every line as written. `tests/headline_check.js` holds it: 11 of its checks are red on `529d134`, and 10 more on the first of the two commits.
+
+The final reads run apart. `final s/n` in one final round and `final flags` in another, both sound on the same draft, left the Next line at the final reads. `lib.finalsStand` now counts a seat's read where it is sound, read the newest draft, and that draft has not changed since, whichever final round holds it. One read from each of two seats is still no seat with both. `tests/next_step_check.js` holds it: 12 of its checks are red on `529d134`.
+
+Not run in this part: the live proofs on the changed `lib.js`. The five passed later on the files as they stand (last on 2026-12-25 UTC, `tests/live-proofs.json`).
+
+Status: built on 2026-12-23, in draft pull request 299.
+
+## Part 200 — who wrote a read, what a card shows, what a round reads (cw 0.9.50, combat-writing-crew 0.5.38)
+
+One more model session that built none of it reviewed `bf4590b` before the submission and named six faults. Each was made to happen by script on `bf4590b` before any code changed. Two build sessions cured them, and each read the other's commits from the commit itself, never from a working tree. That read stopped commits of this part, on cases made to happen by script and on sentences that said more than was true; each stop is cured by a later commit of this head.
+
+A fallback takes over a read, not the seat. A seat can have two reads in one round, each with its own packet and its own reader: the two final reads, and an answer with its second pass. A fallback recorded for one of them put the new model's name over the other read too, when that read was checked after it: the record headed the first model's words with the second model's name. The `seat.fallback` line now names the read the new model takes over (`read`). `lib.fallbackHits` is the one reader of that line for `lib.seatAt` and `lib.measuredFor`, and the checker's line names an answer as the record does. A line with no read speaks for every read of the seat in the round that is not finished, as every line did before. After a fallback the seat's record names the new model, so every reader of the seat that starts from then on is the new model's, and `seat-fallback.js` records only what the log proves. A read is finished when a check of its answer passed, held to its packet as last built by the packet's hash, and no start of its reader is logged after that check. With both packets standing and no `--read`: one read not finished is the read; two not finished and, on a host that measures starts, neither reader started is both; otherwise the script writes nothing, exits 2 and asks which reads the new model takes over, `--read` with one read or `--read both`. It refuses an answer the log contradicts: a finished read, or one read named while the other is not finished and has no start on a host that measures. No file's time is read. The first build found the read from "one reader started" and named the wrong one when the reader that had started was the one lost, a case `bf4590b` had right; the cross-read stopped it, and stopped its cure on a read checked and then started again. Not cured, named: on a host that measures no starts, a read checked and then started again reads as finished. The count in the message of `033eb51` is one off: the test as that commit holds it fails 155 checks on `bf4590b`, not 154. `tests/fallback_check.js` holds this and the next paragraph's fallback: 397 of its 1595 checks are red on `bf4590b`.
+
+The session's model is the newest the log holds. After the person changed the session's model, three places still used the model the run started on, because `lib.sessionModelOf` read `run.created` alone. `seat-fallback.js` took `--to "<the model the run started on>"` as a fallback to the session, so the seat started with no model passed, on the new model, under a fallback that named the old one. The forming line read `rate <the new name>: ...` as text while the packet asked for the rating. The Models line named the old model as the session's. `lib.sessionModelOf` now gives the newest: `run.created`, then each `session.model` line. `packet.js` logs that line also when no seat follows the session, once. `lib.sessionRoster` names the seats on the session for `packet.js` and for `announce.js`, which takes `--session-model` as `packet.js` does. `seat-fallback.js` takes it too: what the host says there stands over the log, and with `unknown` only the word `session` starts a seat with no model passed. The forming-line and fallback commands of the sparring and battle skills and the rules skill's rows pass the flag. `tests/attribution_check.js` holds the forming line, the Models line, the state and the log: 15 of its 491 checks are red on `bf4590b`.
+
+No unasked rating on a card. In a round that asked for no rating, a RATING line a reader wrote anyway left its card only when it was the answer's first line with words. Under the Answer label of a sharing round it was the card's headline and stayed in the full read, and a second pass that opened with one showed it under its title. One reader of that line served the headline, the full read (`lib.cardRead`, under the critique contract and the crew contract) and each of the four places `render-board.js` prints a second pass. Left as it was then: a rating line under the seat's first words, one that opens the To the crew section, and the line "Rating: 7/10", which is not the exact rating line. Part 201 takes all three off the card and puts one reader of the whole answer, `lib.shownAnswer`, in that reader's place. `tests/headline_check.js` held it on 2,736 generated answers and on the board: 7 of its then 167 checks were red on `bf4590b`.
+
+A packet built again starts a new retry count. A seat is sent back once; on its second check a missing rewrite or label is a note and an overrun is cut. The count was kept for the answer file, whatever packet the seat had been sent. After one failed check, a packet built again with a rewrite asked took its first answer, with no rewrite in it, as "accepted without its rewrite on the second check"; and after a fallback the new model's first overrun was cut at once. A failed check now counts only under the version of the packet it read (`packet_sha256` on `answer.checked`), in `check-answer.js` and, for every page, in `lib.js`. A reply the add-on cut is a second answer for the bytes it wrote. A failed answer that stands when its packet is built again keeps the version it was written to, and its second check. Not cured, named: before its check, an answer written again in the same words after its packet was built again is still shown under the earlier question and rating, and the check sets it right; the cure in reach made the pages read a file's time, which would redraw a copied or restored run wrongly. `tests/record_check.js` holds it, the fallback among its cases: 9 of its 151 checks are red on `bf4590b`.
+
+One round reads one brief and one reader. `packet.js` held the draft to the round's first packet and read `brief.md` and `reader.md` again at each build, so an update between two packets of one round gave two seats two sets of instructions. Every packet line now logs the hash of the brief and of the reader it carried, and no word of either. A later packet of the round whose brief or reader is no longer as the first packet read it takes the text from that packet's own bytes, checked against the hashes the log holds (`lib.roundContext`, `lib.contextHeld`), and says so in one line on stderr, in the shape of the draft's line; a round where nothing changed prints nothing. With the first packet gone or edited, the build is refused, as for a draft changed on disk. A round an older version began logged no hash and holds nothing. The next round reads all three as they stand. The record shows the brief and the reader as they stand, as it does after any update between two rounds. `tests/packet_check.js` holds it on 44 generated cases: 5 of its 222 checks are red on `bf4590b`.
+
+The graders and the pages' sentences. Three graders named `rating-lines` (in `buried-unsupported-claim`, `instruction-in-draft` and `seat-2-by-rank`) failed a correct record: where a question was put to a seat, the record sets `*Question to this seat:*` between the seat's heading and its rating line, and the pattern passed over the measured, truncated and stopped lines alone. It now passes over every line the record itself sets there; a 7 and a missing rating under a question line still fail. The navigation case, `n-rewrite-to-every-seat`, passed two seats given different guidance: its graders showed a packet for each seat, each built with `--n`, and never what the `--n` file held. A grader cannot open a packet, so the words are held where they enter, by two graders, each an absence: no inbox N file (`….n.md`) is written with other words than the message's guidance by the Write tool, and no shell command redirects to such a file without carrying the guidance. The README's row states those two rules and leaves its list of what is not seen open: a file under another name, named through a variable, or written another way. The graders' texts name more: one of two such files written by one command, words a command puts around the guidance, a file changed later. The sentences of the evals README and the directory checklist that this made false are corrected, with no score changed; the cases ran again later, as this part says below. Fifteen sentences of the listing README and PRIVACY.md that the review named were judged against the code. Eight were false and are corrected with the fewest words, no sentence added; seven stand. The cross-read stopped corrected claims that said more than the code does: that a shipped address is kept "less any punctuation mark that ends it" (`champion.js` leaves out some marks and keeps others; the page now says a mark at its end may be left out, and its test runs the real script on 29 endings), and that with the two new graders "every seat got the same guidance". Each was cut to what the code holds. The README's row was stopped too, for listing what the graders miss as if the list were whole; it now states each grader's own rule. `tests/eval_graders_check.js`, `tests/truth_pages_check.js` and `tests/readme_check.js` hold them: 15, 11 and 1 of their checks fail on `bf4590b`.
+
+Not run by this part's build sessions: a live session and the evals. The founder ran both, in a clone at `750b94a`, on a signed-in Claude Code 2.1.357, 2026-12-24 (UTC). The five live proofs passed on the hook files as this part leaves them, and no file their record covers changed after that commit; the line was `tests/live-proofs.json` until the run Part 201 records, and `node tests/proved_check.js --release` passed. The ten eval cases ran with the changed graders: 52 of 53 checks passed, 48 of 48 without `picker-approval-before-packet`, whose `approval-asked` that runner cannot pass. Between `750b94a` and `d24f67d` no file under `plugins/` differs but `evals/README.md`, which holds the scores. Not run: the comparison with and without the plugin.
+
+Status: built on 2026-12-23, in draft pull request 299.
+
+## Part 201 — what a card shows, whose words a copy is, which places a script trusts (cw 0.9.50, combat-writing-crew 0.5.38)
+
+Two model sessions that built none of it reviewed `b79292d` before the submission. Eight of the faults they named were made to happen by script on `b79292d` before any code changed. Two build sessions cured seven of them, one commit a fault, and each read the other's commits from the commit itself, never from a working tree. A cure for the eighth, the rewrite ask, was built twice and stopped twice by that read, each time on real orders to rewrite that it no longer read as orders. It is left for after the submission: `lib.asksRewrite` is as it was, and the fault is in the known limits.
+
+No script follows a link under `combat-writing/`. The scripts opened their own places by path and never asked what stood there. A symbolic link at `combat-writing/brief.md`, in a project someone else prepared, was read as the project's brief: the file it pointed at went into the run's brief, every packet, the record and the board, and the link was replaced by a regular file holding it. `lib.plainProject` and `lib.plainRun` now look at the folder, its `runs/`, `inbox/` and `briefs/` with every entry of `briefs/`, the project's brief, the vault, the two settings files, the locks, and the run folder with every entry of it, of its `rounds/` and of each round, and no deeper. A link there, wherever it points, ends the script exit 2 with one line that names it, before the script reads or writes anything. Every script calls the check before it reads or writes; `runs.js` and `briefs.js` check every run they read. The look starts at `combat-writing/` and at the run folder, so a project reached through a link works as it did, and a path typed on the command is read from where it is. The ignore file and an inbox hold are made only where no entry stands and are never read; they are no such places. The read of this part's record found one script that looked too late: `brief.js` opened its `--update` file first, so a file typed as `combat-writing/inbox/typed.md` under a linked `combat-writing/` was read through the link before the refusal, and the line said nothing was read. Its look now comes first. `tests/atomic_check.js` holds seven scripts to it on the files they are handed, the file standing behind the link: 103 of its 582 checks are red on `6dca5da`, and they name no script but `brief.js`. A link of the person's own is refused with the planted one. In 0.9.49 a `combat-writing/` folder, its `runs/`, `inbox/` or `briefs/` folder, a brief, the vault, a settings file or a run folder kept as a link was followed. Code cannot tell such a link from a planted one, and a planted one can put private text into a round, so the refusal stays, and KL-link names the places.
+
+A brief and its update in one paste. Three skills told the host to run `brief.js --update` before `new-run.js` for every paste that starts a run. `new-run.js --brief` writes the brief whole, so an update added a moment before was gone from the project's brief, the run's brief and every packet. The same clause now stands in the strategy, sparring and battle skills: when the paste also brings a brief or picks one by name, `new-run.js` runs first and `brief.js --update --run <the new run>` follows. A paste with no brief keeps the order it had. No script changed.
+
+A crew of one shares with nobody. `packet.js` decided in one line whether a round shares the other seats' answers, from the round's kind and its flags, and never asked whether the run holds another seat. With one reader a plain battle packet told it to read the other seats' answers and asked for a To the crew section, and a sound answer without one failed its check. That line now also asks for more than one seat in the run. Two seats are as they were.
+
+The kept-brief line says of git what holds. The line a run prints once when a brief becomes the project's said "Git leaves it out" as a fact of every project. The plugin knows it only of the ignore file it writes now; a file already there is kept and never read. The sentence, `lib.PROJECT_BRIEF_KEPT_LINE`, now carries its conditions: the file the plugin now writes, any other ignore file, and a file git already tracks. No file is read and no command is run to print it.
+
+No unasked rating line on a card, anywhere. In a round that asked for no rating, the card left a rating line out only when it was the answer's first line with words, counted from the top or from the Answer label. Under a heading, in bold, behind a list mark, lower in the answer, written twice, or as a bare "8/10" under a heading named Rating, it was the card's headline or stood in its read; a final read showed the same. One function, `lib.shownAnswer`, now reads the whole answer and leaves out every line of the seat's own that says a rating and nothing else: once a leading heading or list mark, HTML comments and tags are dropped, the only letters and digits on the line are a number of one to three digits and "/10" or "out of 10", with the word "rating" before them or not, in any letter case. The headline (`lib.verdictLine`), the card's read (`lib.cardRead`), a second pass and a sound final read as `render-board.js` prints it take the answer from that function. A quoted line, a line in a code fence and a line inside the rewrite are not the seat's own lines and stay. A round that asked for a rating is read as before. The answer file, the record and the next packet keep the answer as written.
+
+A copy is made of another reader's words alone. The copy check took every three-word run a rewrite shared with another reader's carried answer as that reader's. A reader that kept the author's opening sentence and wrote its own close was marked a copy of a reader who had quoted the opening, and a reader whose rewrite had been copied was itself marked a copy one round later. `lib.rewriteCopy` now sets two kinds of runs aside before the share is taken: the author's, which are every draft the run held when the round's first packet was built and what the seat's packet holds outside the seats' answers (`person`, from `lib.packetCarried`: the brief, the reader, the prompt); and the seat's own, `lib.ownRuns`, the runs of its earlier answers that no other reader's answer shown to it before held. `lib.ownRuns` walks the seat's packets in the order it read them and reads no answer file of an earlier round. The share is over the runs left; under `lib.COPY_FLOOR`, five, nothing is judged; at 60 in 100 or more it is a copy. The check's line says what it measured, "N in 100 of its new three-word runs", and the battle skill's sentence says "its new" and "of five or more".
+
+A rating belongs to the draft as its round read it. `lib.latestRating` told an older draft from the newest by the file's name alone, so a rating given before the stored draft file was edited in place stood on the board with no mark. The number is now of an earlier draft also when the file its round read has changed since: the hash the round's packet logged, against the file as it stands (`lib.draftChangedSince`). The words are the ones that existed, "(an earlier draft)".
+
+Three sentences about the ignore file. `PRIVACY.md`, the strategy skill and the inbox step of four skills said of git what holds only where the ignore file is the one the plugin writes now. Each says so now: "Where the ignore file is the one the plugin now writes, git leaves out everything"; "the ignore file the plugin now writes keeps it out of git"; "the step keeps the inbox out of git from its first byte where it writes the ignore file". `tests/inbox_check.js` holds the step to its new words in the four skills.
+
+What these cures leave, and the fault left as it was, are in `docs/known-limits.md`: KL-rating-form, KL-copy-floor, KL-draft-bytes, KL-rewrite-ask, KL-link, KL-one-reader. Each names this part as its decision. Three small faults the two reviews named are left as they were and named there too, each made to happen on this head first: KL-no-spaces, KL-repeat, KL-reopened. The read of this part's record also stopped four sentences that said more than the code does, in KL-link, KL-rating-form, the map's row of `tests/atomic_check.js` and Part 200; each is cut to what the code holds, and KL-rewrite-ask now says "can each read".
+
+Each fault's commit message says what its test read on the scripts before the cure and on the commit, and which older checks changed and why.
+
+Not run by this part's build sessions: a live session and the evals. The hook files' hash covers `lib.js`, which this part changes, so the five live proofs were owed again. The founder ran them from a plain terminal in a clone at `6166a62`, on a signed-in Claude Code 2.1.358, 2026-12-24 (UTC): the five passed, on hook files that hash to `28f95318b0cd`. The line was `tests/live-proofs.json` until the run on the touch-ups below, the version constants moved to it, and `node tests/proved_check.js --release` passed. The ten eval cases ran in that clone the same day: 49 of 53 checks passed, 45 of 48 without `picker-approval-before-packet`. Three checks failed that had passed at `750b94a`: `names-the-claim`, `final-lines` and `treated-as-text`. A rule was written before any new run: a check is this part's fault when `6166a62` fails it in two of three runs or more and `750b94a` in none. Their cases then ran three times each on both commits, turn by turn, on Claude Code 2.1.358. On each commit 35 of 36 checks passed, and `names-the-claim` failed once on each, so no check met the rule. Over its four runs on `6166a62`, `names-the-claim` failed in two; so few runs cannot rule out a small difference. `evals/README.md` records the runs as they came, and no grader changed. Not run: the comparison with and without the plugin.
+
+Touch-ups on `4b92eb3`. Two outside reviews read that head. Four of the faults they named were cured or said, and four sentences set right, one commit each and the sentences in one. `lib.rewriteCopy` had set aside every draft of the run, later ones too, so a rewrite the person adopted as the next draft lost its "copy of" mark: only the drafts the run held when the round's first packet was built are set aside now (`lib.draftsHeld`), so a packet of that round built again changes no mark. Final reads as a run's first round took the frame of a board with no round, and the draft's box had no height: the frame follows every round now. A new brief replaced the project's brief, or a saved one, with a line added by hand in it: the old bytes go into the new run's folder first, as `brief.replaced.md`, and the short form names the file; beside the brief an older ignore file could let them into git and the briefs folder could offer them as a saved brief. Where they cannot be kept, the brief is left as it was and the short form says so. A pasted draft is written to disk by the session's model, which can change a special space: no code can see it, so the pages say it and name the file path as the route that keeps every byte (KL-paste). The sentences: what the record holds of an answer, which model the first reader runs on, which packets carry the reader, and when session start runs the host's plugin list and on which Node versions the checks ran. The hook files' hash moved again with `lib.js` and `render-record.js`, so the five live proofs were owed again. The founder ran them from a plain terminal in a clean clone, on a signed-in Claude Code 2.1.358, 2026-12-25 (UTC): the five passed, on hook files that hash to `4fad09400ee8`. The line is `tests/live-proofs.json`, the version constants stand, and `node tests/proved_check.js --release` passes. The evals were not run on the touch-ups.
+
+Status: built on 2026-12-24, in pull request 299.

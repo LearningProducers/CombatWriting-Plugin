@@ -121,7 +121,7 @@ check(s1[0]==='8/10','seat-1 round 1 cell: '+s1[0]);
 check(s1[1]==='6/10 · was 8/10','seat-1 round 2 cell: '+s1[1]);
 check(s1[2]==='critique','seat-1 round 3 (no rating) cell: '+s1[2]);
 check(s1[3]==='S/N 70% · 1 red flag','seat-1 final cell: '+s1[3]);
-check(/^██████░░░░ 6\/10$/.test(s1[4]||''),'seat-1 latest bar should keep the latest rating across the critique round: '+s1[4]);
+check(/^██████░░░░ 6\/10 \(an earlier draft\)$/.test(s1[4]||''),'seat-1 latest bar should keep the latest rating across the critique round, marked: it read draft.md and draft-2.md came after: '+s1[4]);
 check(s2[1]==='4/10 · held','seat-2 round 2 cell: '+s2[1]);
 check(s2[2]==='critique','seat-2 round 3 cell: a RATING line in a no-rating round is a critique, no number read, got '+s2[2]);
 check(s2[3]==='S/N 55% · no red flags','seat-2 final cell: '+s2[3]);
@@ -172,7 +172,7 @@ check(sentRows.some(function(l){return /\| 04-final \| seat-1 \| rounds\/04-fina
 
 // --short.
 var sh=node('render-record.js',['--run',run,'--short']);
-check(sh.status===0&&sh.stdout.indexOf('**Crew:**')===0&&sh.stdout.indexOf(CREDIT)<0,'--short: should open with the crew line and carry no credit line');
+check(sh.status===0&&sh.stdout.indexOf('| Seat |')===0&&sh.stdout.indexOf('\n**Crew:**')>sh.stdout.indexOf('| Seat |')&&sh.stdout.indexOf(CREDIT)<0,'--short: should open with the scoreboard, the crew line under it, and carry no credit line');
 check(sh.stdout.indexOf('| Seat |')>=0&&sh.stdout.indexOf('## Answers')<0&&sh.stdout.indexOf(S2LINE)<0,'--short: should hold the scoreboard and not the answers');
 check(!/Record: /.test(sh.stdout)&&sh.stdout.indexOf('Board: '+path.join(run,'board.html'))>=0,'--short: should carry the Board line and no Record line');
 // The legend once per run (2026-10-14): this is the run's first short form, so it carries the
@@ -183,6 +183,25 @@ var sh2=node('render-record.js',['--run',run,'--short']);
 check(sh2.status===0&&sh2.stdout.indexOf(LEGEND_START)<0&&sh2.stdout.indexOf('| Seat |')>=0,'--short (second of the run): should carry the scoreboard and not the legend');
 check(fs.readFileSync(path.join(run,'log.jsonl'),'utf8').split('\n').filter(function(l){return /"event":"legend.printed"/.test(l);}).length===1,'log: legend.printed should appear exactly once');
 check(fs.readFileSync(path.join(run,'record.md'),'utf8').indexOf(LEGEND_START)>=0,'record.md: should keep the legend');
+// --print repeats the last --short, its lines said once a run among them (the legend, the ignore file, the kept brief, the
+// vault), also after a --next; after the second result it carries none of them again. It writes nothing.
+(function(){
+  var p=fs.mkdtempSync(path.join(os.tmpdir(),'cw-print-')); fs.mkdirSync(path.join(p,'.git')); fs.mkdirSync(path.join(p,'combat-writing'));
+  write(path.join(p,'draft.md'),'Dear board,\n\nBuy the company. See https://example.com/terms first.\n'); write(path.join(p,'brief.md'),'CEO. Get a yes.\n');
+  write(path.join(p,'combat-writing','insight-vault.md'),'# Insight Vault\n\n- 2026-11-01 (run one): Say the price.\n');
+  function nd(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:p,encoding:'utf8'}).stdout; }
+  var r=nd('new-run.js',['--draft','draft.md','--brief','brief.md','--name','print','--model','Test Model','--model-2','Test Other']).trim(), log=path.join(r,'log.jsonl');
+  nd('packet.js',['--run',r,'--round','01-sparring','--seat','seat-1']); write(path.join(r,'rounds','01-sparring','seat-1.answer.md'),'The ask lands.\n');
+  function short(){ return nd('render-record.js',['--run',r,'--short']); }
+  function print(){ var was=fs.readFileSync(log,'utf8'), t=nd('render-record.js',['--run',r,'--short','--print']); check(fs.readFileSync(log,'utf8')===was,'--short --print: must write no log line'); return t; }
+  var ONCE=[LEGEND_START,'Wrote combat-writing/.gitignore',"This brief is now the project's",'Your Insight Vault holds','No seat can open a link','no measure'];
+  var first=short(); check(ONCE.every(function(l){ return first.indexOf(l)>=0; }),'the ground: the first result carries every line said once; missing '+JSON.stringify(ONCE.filter(function(l){ return first.indexOf(l)<0; })));
+  check(print()===first&&print()===first,'--short --print after the first result: must print the same text');
+  nd('render-record.js',['--run',r,'--next']); check(print()===first,'--short --print after a --next: must still print the last --short');
+  var second=short(); check(ONCE.every(function(l){ return second.indexOf(l)<0; }),'the ground: the second result carries none of them');
+  check(print()===second,'--short --print after the second result: must print the same text, with no legend');
+  fs.rmSync(p,{recursive:true,force:true});
+})();
 check(sh.stdout.trim().split('\n').pop()==='Seat key: seat-1 Test Model · seat-2 Test Model · seat-3 Test Model','--short: the last line should be the seat key, got '+JSON.stringify(sh.stdout.trim().split('\n').pop()));
 
 // A round of seat lines alone (ruled 2026-10-09): round 2 goes to seat-2 only.
@@ -275,6 +294,22 @@ var dhNow=require('crypto').createHash('sha256').update(fs.readFileSync(path.joi
 node('render-record.js',['--run',dh]);
 var dhRec=fs.readFileSync(path.join(dh,'record.md'),'utf8');
 check(dhRec.indexOf('draft.md (sha256 '+dhNow.slice(0,12)+'…, changed since it was stored, which was '+dhWas.slice(0,12)+'…; ')>=0,'draft hash: the record prints the file\'s hash and says it changed; got '+(dhRec.split('\n').filter(function(l){return l.indexOf('**Drafts:**')===0;})[0]||''));
+// A reader's prose never becomes plugin status (the outside rating of 23bf809): an answer whose lines read like the short
+// form's own (a Crew line, a Seats line, a scoreboard row, the two headings) is the seat's writing, and the short form
+// is cut from the lines the plugin made, never found by searching the record.
+(function(){
+  var pr=node('new-run.js',['--readers','1','--draft','draft.md','--brief','brief.md','--name','prose','--model','Test Model']).stdout.trim();
+  node('packet.js',['--run',pr,'--round','01-sparring','--seat','seat-1']);
+  // A critique round: the answer's first line is the seat's own, and here it reads like the plugin's Seats line.
+  var fake='**Seats:** every provider keyed, the seat says.\nThe ask lands.\n\n**Crew:** a crew the seat made up.\n\n| seat-9 | 10/10 |\n';
+  fs.writeFileSync(path.join(pr,'rounds','01-sparring','seat-1.answer.md'),fake);
+  node('check-answer.js',[path.join(pr,'rounds','01-sparring','seat-1.answer.md'),'--run',pr]);
+  var sh=node('render-record.js',['--run',pr,'--short']).stdout;
+  check(sh.indexOf('a crew the seat made up')<0&&sh.indexOf('every provider keyed')<0&&sh.indexOf('seat-9')<0,'short form: a reader\'s lines that read like status stay in the answer; got '+JSON.stringify(sh.slice(0,400)));
+  check(/^\*\*Crew:\*\* Test Model \(Anthropic\), seat-1\./m.test(sh)&&/^\| Seat \|/.test(sh)&&/\| .*seat-1 \| critique/.test(sh),'short form: the plugin\'s own crew line and its scoreboard row stand; got '+JSON.stringify(sh.slice(0,600)));
+  fs.rmSync(pr,{recursive:true,force:true});
+})();
+
 fs.rmSync(proj,{recursive:true,force:true});
 
 // The draft a round read is held by its hash (the sweep after the cross-read of 71841b4): packet.built logs the
@@ -327,7 +362,49 @@ fs.rmSync(proj,{recursive:true,force:true});
   check(/: OK critique/.test(c2.stdout),'rebuilt: a second check of the same bytes is held to the packet they answered; got '+c2.stdout.trim());
   fs.writeFileSync(ra,'The ask is still weak.\n');
   var c3=nr('check-answer.js',[ra,'--run',rrun]);
-  check(/FAIL/.test(c3.stdout)&&/rating line/.test(c3.stdout),'rebuilt: an answer written after the rerate is held to the rating it asks for; got '+c3.stdout.trim());
+  check(/is being asked again/.test(c3.stdout)&&/rating line/.test(c3.stdout),'rebuilt: an answer written after the rerate is held to the rating it asks for; got '+c3.stdout.trim());
+  fs.rmSync(rp,{recursive:true,force:true});
+})();
+
+// The same words written again after the rebuild are a new answer (card 625, row W1-2). A round asked for a rating with
+// one question, and the answer was checked. The packet was built again with another question and no rating, and a reader
+// wrote the same bytes again: the checker scored "OK rating 6/10" in a round that asked for none, under the first question.
+// A file that stands as the rebuild found it keeps the packet it was written to, checked before the rebuild or not; a
+// file written since, in the same words, is held to the packet in force, on that check and on every surface after it.
+(function(){
+  var rp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-record-rewritten-')), RATED='RATING: 6/10\nNo.\n', n=0;
+  function nr(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:rp,encoding:'utf8'}); }
+  function logOf(run){ return fs.readFileSync(path.join(run,'log.jsonl'),'utf8').split('\n').filter(Boolean).map(function(l){ return JSON.parse(l); }); }
+  function again(p,text){ fs.writeFileSync(p,text); var t=new Date(Date.now()+2000*(++n)); fs.utimesSync(p,t,t); }   // a write at a later instant
+  function head(r){ return r.stdout.split('\n')[0]; }
+  function rowOf(run){ return nr('render-record.js',['--run',run,'--short']).stdout.split('\n').filter(function(l){ return /seat-1 \|/.test(l); })[0]||''; }
+  fs.writeFileSync(path.join(rp,'draft.md'),'We meet on Friday.\n'); fs.writeFileSync(path.join(rp,'q1.md'),'Can this be funded?\n'); fs.writeFileSync(path.join(rp,'q2.md'),'Is the date clear?\n');
+  function begin(name){
+    var run=nr('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name',name,'--model','Test Model']).stdout.trim(), a=path.join(run,'rounds','01-battle','seat-1.answer.md');
+    nr('packet.js',['--run',run,'--round','01-battle','--seat','seat-1','--rerate','--fq','q1.md']); fs.writeFileSync(a,RATED);
+    check(/: OK rating 6\/10/.test(head(nr('check-answer.js',[a,'--run',run]))),'written again, the ground ('+name+'): the rated answer passes its first check');
+    nr('packet.js',['--run',run,'--round','01-battle','--seat','seat-1','--fq','q2.md']);
+    return {run:run,a:a,check:function(){ return head(nr('check-answer.js',[a,'--run',run])); }};
+  }
+  var x=begin('rewritten'), kept=x.check();
+  check(/: OK rating 6\/10/.test(kept)&&/\| 6\/10 \|/.test(rowOf(x.run)),'written again: a file that stands as the rebuild found it keeps the rating it was asked for; got '+kept);
+  again(x.a,RATED); var fresh=x.check(), line=logOf(x.run).filter(function(e){ return e.event==='answer.checked'; }).pop();
+  check(/: OK critique, no rating this round/.test(fresh),'written again: the same bytes written after the rebuild are held to the packet in force, which asks for no rating; got '+fresh);
+  check(line.contract==='critique'&&line.rating===null&&line.packet_sha256===require('crypto').createHash('sha256').update(fs.readFileSync(path.join(x.run,'rounds','01-battle','seat-1.packet.md'))).digest('hex'),'written again: the log line names the packet in force; got '+JSON.stringify({contract:line.contract,rating:line.rating}));
+  var row=rowOf(x.run); nr('render-record.js',['--run',x.run]); var rec=fs.readFileSync(path.join(x.run,'record.md'),'utf8').split('## What was sent')[0];
+  check(/\| critique \|/.test(row)&&!/6\/10/.test(row)&&/Is the date clear\?/.test(rec)&&!/Can this be funded\?/.test(rec),'written again: the scoreboard shows no rating and the record the question in force; got '+row);
+  check(/: OK critique/.test(x.check()),'written again: a later check of the file as it stands follows the same packet');
+  nr('packet.js',['--run',x.run,'--round','01-battle','--seat','seat-1','--rerate','--fq','q1.md']);
+  check(/: OK critique/.test(x.check())&&/\| critique \|/.test(rowOf(x.run)),'written again: a rebuild after it binds the answer that stands to the packet it replaced');
+  // An answer on disk and not yet checked when its packet is built again is held to the packet it was written to.
+  var u=nr('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name','unchecked','--model','Test Model']).stdout.trim(), ua=path.join(u,'rounds','01-battle','seat-1.answer.md');
+  nr('packet.js',['--run',u,'--round','01-battle','--seat','seat-1']); fs.writeFileSync(ua,'The ask is weak.\n'); nr('packet.js',['--run',u,'--round','01-battle','--seat','seat-1','--rerate']);
+  var uc=head(nr('check-answer.js',[ua,'--run',u]));
+  check(/: OK critique/.test(uc)&&/\| critique \|/.test(rowOf(u)),'written again, the case the binding protects: an answer not yet checked when its packet is built again is held to the packet it was written to; got '+uc);
+  // A rebuild an older version logged carries no instant: a file last written by the time of its line stood then.
+  var o=begin('older'); fs.writeFileSync(path.join(o.run,'log.jsonl'),logOf(o.run).map(function(e){ if(e.event==='packet.built')delete e.answer_mtime; return JSON.stringify(e)+'\n'; }).join(''));
+  var ok=o.check(); again(o.a,RATED); var of=o.check();
+  check(/: OK rating 6\/10/.test(ok)&&/: OK critique, no rating this round/.test(of),'written again, a rebuild an older version logged: the file as it stood keeps its packet, and one written after the rebuild\'s line is a new answer; got '+ok+' / '+of);
   fs.rmSync(rp,{recursive:true,force:true});
 })();
 
@@ -370,6 +447,103 @@ fs.rmSync(proj,{recursive:true,force:true});
   check(/Draft read: draft\.md and draft-2\.md, two drafts in one final round/.test(rec),'mixed final: the record names both drafts; got '+(/Draft read: [^\n]*/.exec(rec)||[''])[0]);
   check(/two drafts: S\/N read draft\.md, red flags read draft-2\.md/.test(rec),'mixed final: the scoreboard cell names each read\'s draft; got '+(/\| [^\n]*S\/N 95%[^\n]*/.exec(rec)||[''])[0]);
   fs.rmSync(fp,{recursive:true,force:true});
+})();
+
+// A packet built again is a new ask: its first answer gets a first check (card 625, row R4). A seat is sent back once, and
+// on its second check a missing rewrite or label is a note and an overrun is cut. The count was kept for the answer file,
+// whatever packet the seat was sent: after one failed check, a packet built again with a rewrite asked took its first
+// answer, with no rewrite in it, as "accepted without its rewrite on the second check". A failed check counts only under
+// the version of the packet it read (answer.checked's packet_sha256), in the checker and on every page (lib.liveCheck).
+(function(){
+  var rp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-record-newask-')), n=0, crypto=require('crypto');
+  function nr(script,args){ return cp.spawnSync(process.execPath,[path.join(scripts,script)].concat(args),{cwd:rp,encoding:'utf8'}); }
+  function logOf(run){ return fs.readFileSync(path.join(run,'log.jsonl'),'utf8').split('\n').filter(Boolean).map(function(l){ return JSON.parse(l); }); }
+  function again(p,text){ fs.writeFileSync(p,text); var t=new Date(Date.now()+2000*(++n)); fs.utimesSync(p,t,t); }   // a write at a later instant
+  function rowOf(run){ return nr('render-record.js',['--run',run,'--short']).stdout.split('\n').filter(function(l){ return /seat-1 \|/.test(l); })[0]||''; }
+  function words(k){ return 'The ask comes late in it. '.repeat(k/6).trim()+'\n'; }
+  fs.writeFileSync(path.join(rp,'draft.md'),'We meet on Friday.\n'); fs.writeFileSync(path.join(rp,'q1.md'),'Can this be funded?\n'); fs.writeFileSync(path.join(rp,'q2.md'),'Is the date clear?\n'); fs.writeFileSync(path.join(rp,'rw.md'),'Rewrite the draft with the hour in it.\n');
+  var SENT_BACK=/is being asked again/, STAYS=/still does not keep to the form/, NO_RW=/accepted without its rewrite on the second check/;
+  // One seat, one round; the first packet as asked, then a first answer that fails its check (a 7, or the text given).
+  function begin(name,first,failing){
+    var run=nr('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name',name,'--model','Test Model']).stdout.trim(), a=path.join(run,'rounds','01-battle','seat-1.answer.md');
+    var x={run:run,a:a,
+      build:function(args){ var r=nr('packet.js',['--run',run,'--round','01-battle','--seat','seat-1'].concat(args)); check(r.status===0,'a new ask ('+name+'): the packet builds: '+r.stderr); },
+      write:function(text){ again(a,text); var r=nr('check-answer.js',[a,'--run',run]); return {code:r.status,first:r.stdout.split('\n')[0],sum:JSON.parse(r.stdout.split('\n')[1])}; },
+      check:function(){ var r=nr('check-answer.js',[a,'--run',run]); return {code:r.status,first:r.stdout.split('\n')[0],sum:JSON.parse(r.stdout.split('\n')[1])}; }};
+    x.build(first);
+    var f=x.write(failing||'RATING: 7/10\nNo.\n'); check(f.code===1&&SENT_BACK.test(f.first),'a new ask, the ground ('+name+'): the first answer fails its check and the seat is sent back; got '+f.first);
+    return x;
+  }
+  // A1, the row: a rewrite asked by the packet built again. Its first answer holds none: sent back. Its second: a note.
+  var a1=begin('rewrite',['--rerate','--fq','q1.md']); check(a1.write('RATING: 6/10\nNo.\n').code===0,'a new ask: the second answer to the first packet passes');
+  a1.build(['--fq','rw.md']);
+  var f1=a1.write('It needs the hour first.\n');
+  check(f1.code===1&&SENT_BACK.test(f1.first)&&!NO_RW.test(f1.first)&&f1.sum.reasons.some(function(r){ return /^no rewrite/.test(r); })&&f1.sum.section_notes.length===0,'a new ask: the first answer to a packet built again with a rewrite asked, holding none, is sent back, not accepted on a second check; got '+f1.first);
+  // The pages after that check say what the checker said: a failed read (lib.liveCheck, the same count).
+  var row1=rowOf(a1.run), cell1=JSON.parse(nr('render-state.js',['--run',a1.run]).stdout).rounds[0].cells['seat-1'];
+  check(/failed read/.test(row1)&&cell1.kind==='failed','a new ask: the scoreboard and the state show the read the checker sent back as a failed read; got '+row1+' / '+cell1.kind);
+  var s1=a1.write('It still needs the hour first.\n');
+  check(s1.code===0&&NO_RW.test(s1.first)&&/critique · no rewrite/.test(rowOf(a1.run)),'a new ask: the second answer to that packet, still with no rewrite, is accepted with the note; got '+s1.first);
+  // A7: a packet built a third time is a new ask again.
+  a1.build(['--fq','rw.md']);
+  var t1=a1.write('The hour is missing.\n');
+  check(t1.code===1&&SENT_BACK.test(t1.first),'a new ask: each build counts its own failures, so the first answer to a third build is sent back; got '+t1.first);
+  // A2: an overrun. The first answer to the packet built again is sent back with the target and the file is not touched;
+  // the second overrun under that packet is cut.
+  var a2=begin('overrun',['--rerate','--fq','q1.md']); a2.build(['--fq','q2.md']);
+  var long1=words(522), o1=a2.write(long1);
+  check(o1.code===1&&/ran too long, so this reader is being asked again for a shorter one/.test(o1.first)&&o1.sum.truncated===null&&fs.readFileSync(a2.a,'utf8')===long1,'a new ask: a first overrun under a packet built again is sent back and the file is as the seat wrote it; got '+o1.first);
+  var o2=a2.write(words(516));
+  check(o2.code===0&&/truncated at 500 words on the second overrun/.test(o2.first),'a new ask: the second overrun under that packet is cut; got '+o2.first);
+  // A6: a fallback (seat-fallback.js). The first model's answer fails its check, the seat falls back to another model and its
+  // packet is built again: the new model's first answer, an overrun, is sent back with the target, and the file is not cut.
+  var a6=begin('fallback',['--rerate','--fq','q1.md']), fb6=nr('seat-fallback.js',['--run',a6.run,'--round','01-battle','--seat','seat-1','--to','Test Model Two','--reason','the model is not offered']);
+  check(fb6.status===0&&/Fallback recorded: seat-1 fell back from Test Model to Test Model Two/.test(fb6.stdout),'a new ask, the ground (fallback): the fallback is recorded; got exit '+fb6.status+' '+fb6.stderr+fb6.stdout);
+  a6.build(['--rerate','--fq','q1.md']);
+  var long6='RATING: 6/10\n'+words(522), o6=a6.write(long6);
+  check(o6.code===1&&/^seat-1 Test Model Two finished round 01-battle: the answer ran too long, so this reader is being asked again for a shorter one$/.test(o6.first)&&o6.sum.truncated===null&&fs.readFileSync(a6.a,'utf8')===long6,'a new ask: after a fallback the new model\'s first overrun is sent back, named by the new model, and the file is as it wrote it; got '+o6.first);
+  var s6=a6.write('RATING: 6/10\n'+words(516));
+  check(s6.code===0&&/truncated at 500 words on the second overrun/.test(s6.first),'a new ask: the new model\'s second overrun is cut; got '+s6.first);
+  // A3: the two labels, in a sharing round built again.
+  var a3run=nr('new-run.js',['--draft','draft.md','--no-brief','--name','labels','--model','Test Model']).stdout.trim(), a3first=path.join(a3run,'rounds','01-sparring','seat-1.answer.md'), a3a=path.join(a3run,'rounds','02-battle','seat-1.answer.md');
+  nr('packet.js',['--run',a3run,'--round','01-sparring','--seat','seat-1']); fs.writeFileSync(a3first,'The date is clear.\n'); nr('check-answer.js',[a3first,'--run',a3run]);
+  function a3build(args){ nr('packet.js',['--run',a3run,'--round','02-battle','--seat','seat-1','--session-model','Test Model'].concat(args)); }
+  function a3write(text){ again(a3a,text); var r=nr('check-answer.js',[a3a,'--run',a3run]); return {code:r.status,first:r.stdout.split('\n')[0]}; }
+  a3build(['--rerate']); check(a3write('RATING: 7/10\n\nAnswer\n\nNo.\n\nTo the crew\n\nNothing.\n').code===1,'a new ask, the ground (labels): the 7 fails');
+  a3build([]);
+  var l1=a3write('The date is clear and the hour is not.\n');
+  check(l1.code===1&&SENT_BACK.test(l1.first),'a new ask: a first answer without its two labels, to a sharing packet built again, is sent back; got '+l1.first);
+  var l2=a3write('The date is clear. The hour is not.\n');
+  check(l2.code===0&&/accepted without its two sections on the second check/.test(l2.first),'a new ask: its second answer without them is accepted with the note; got '+l2.first);
+  // A4, as it was: one packet, never built again. The second answer with no rewrite is a note.
+  var a4=begin('same',['--fq','rw.md'],'It needs the hour first.\n'), k4=a4.write('It still needs the hour first.\n');
+  check(k4.code===0&&NO_RW.test(k4.first),'one packet, as it was: the second answer with no rewrite is accepted with the note; got '+k4.first);
+  // A5, as it was: the packet is built again while the failed answer stands and nobody writes. The file is still the answer
+  // to the version it was written to, and its next check is that version's second: an overrun is cut where it stands.
+  var long5='RATING: 6/10\n'+words(522), a5=begin('stands',['--rerate','--fq','q1.md'],long5); a5.build(['--fq','q2.md']);
+  var k5=a5.check();
+  check(k5.code===0&&/OK rating 6\/10/.test(k5.first)&&k5.sum.truncated&&k5.sum.truncated.after==='unchanged'&&/with no second answer written/.test(k5.first),'a failed answer that stands when its packet is built again is still held to its own packet, and its second check cuts it as before; got '+k5.first);
+  var a5b=begin('stands-7',['--rerate','--fq','q1.md']); a5b.build(['--fq','q2.md']);
+  var k5b=a5b.check();
+  check(k5b.code===1&&STAYS.test(k5b.first),'a failed 7 that stands when its packet is built again stays a failed read on its second check, as before; got '+k5b.first);
+  // A8, as it was: a log from before the packet's version was logged with a check counts a failure by the file's name.
+  var a8=begin('older',['--rerate','--fq','q1.md']);
+  fs.writeFileSync(path.join(a8.run,'log.jsonl'),logOf(a8.run).map(function(e){ if(e.event==='answer.checked')delete e.packet_sha256; return JSON.stringify(e)+'\n'; }).join(''));
+  a8.build(['--fq','rw.md']);
+  var k8=a8.write('It needs the hour first.\n');
+  check(k8.code===0&&NO_RW.test(k8.first),'a failed check an older version logged, with no packet version, counts by the file\'s name, as it did; got '+k8.first);
+  // A9: a reply the add-on cut (crew.answered with truncated) is a second answer, that reply alone. A later reply to a
+  // packet built again gets a first check.
+  var a9run=nr('new-run.js',['--readers','1','--draft','draft.md','--no-brief','--name','addon','--model','Test Model']).stdout.trim(), a9a=path.join(a9run,'rounds','01-battle','seat-1.answer.md'), CUT='The date is clear.\n';
+  function a9check(){ var r=nr('check-answer.js',[a9a,'--run',a9run]); return {code:r.status,first:r.stdout.split('\n')[0]}; }
+  nr('packet.js',['--run',a9run,'--round','01-battle','--seat','seat-1','--fq','rw.md']); again(a9a,CUT);
+  fs.appendFileSync(path.join(a9run,'log.jsonl'),JSON.stringify({ts:new Date().toISOString(),event:'crew.answered',round:'01-battle',seat:'seat-1',file:'rounds/01-battle/seat-1.answer.md',answer_sha256:crypto.createHash('sha256').update(CUT).digest('hex'),read:'rating',truncated:{at:500,words_returned:520,words_kept:4,cut_at:'sentence'}})+'\n');
+  var k9=a9check();
+  check(k9.code===0&&NO_RW.test(k9.first),'the reply the add-on cut is a second answer, as it was: a missing rewrite is a note; got '+k9.first);
+  nr('packet.js',['--run',a9run,'--round','01-battle','--seat','seat-1','--fq','rw.md']); again(a9a,'The hour is missing.\n');
+  var k9b=a9check();
+  check(k9b.code===1&&SENT_BACK.test(k9b.first),'a later reply, to a packet built again, is not the reply the add-on cut: its first check sends it back; got '+k9b.first);
+  fs.rmSync(rp,{recursive:true,force:true});
 })();
 
 failures.forEach(function(f){console.log('FAIL '+f);});

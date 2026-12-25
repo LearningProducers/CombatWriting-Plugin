@@ -17,10 +17,11 @@ var fs=require('fs'), path=require('path');
 var lib=require('./lib.js');
 var args=lib.parseArgs(process.argv.slice(2));
 var root=lib.refuseFileRoot(path.resolve(args.root&&args.root!==true?args.root:process.cwd()));
+lib.plainProject(root);
 var briefs=lib.listBriefs(root);
 if(args.names===true){ process.stdout.write(briefs.map(function(b){return b.name+'\n';}).join('')); process.exit(0); }
 var runsDir=path.join(root,lib.RUNS_DIR);
-var runs=fs.existsSync(runsDir)?fs.readdirSync(runsDir).filter(function(d){return fs.existsSync(path.join(runsDir,d,'seats.json'));}).sort().reverse():[];
+var runs=fs.existsSync(runsDir)?fs.readdirSync(runsDir).filter(function(d){ lib.plainRun(path.join(runsDir,d)); return fs.existsSync(path.join(runsDir,d,'seats.json'));}).sort().reverse():[];
 var byBrief={default:[]};
 briefs.forEach(function(b){byBrief[b.name]=[];});
 runs.forEach(function(r){
