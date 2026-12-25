@@ -34,7 +34,7 @@
 //   - What must be installed: the Install section of both plugin READMEs and the root README's
 //     "Run the checks" section name Node, each with the major version CI's workflow sets up
 //     (`node-version` in .github/workflows/checks.yml, the place that runs it on every pull
-//     request) and no other. The plugin README's first paragraph says "built for Claude Code".
+//     request) and no other but the one the suite has also passed on outside it. The plugin README's first paragraph says "built for Claude Code".
 //   - The root README's "Run the checks" section names the command, `node tests/run_all.js`,
 //     the `claude` CLI for the validate step, uv for the screen's tests, and the documentation
 //     page that names the Claude Code version the one-step install line needs (a version has a
@@ -138,11 +138,14 @@ function sectionOf(text,heading){ var m=new RegExp('\\n## '+heading+'\\n([\\s\\S
 var crewReadme=read('plugins/combat-writing-crew/README.md'), rootReadme=files['README.md'];
 var ciNode=(/node-version: *['"]?(\d+)/.exec(read('.github/workflows/checks.yml'))||[])[1];
 check(!!ciNode,'.github/workflows/checks.yml: no node-version to hold the READMEs to');
+// The suite has also passed whole on this major outside the workflow (run_all on a Mac, 2026-12-24), so the two pages that said "Node 22 alone" were false.
+var ALSO_RUN=['24'];
+['plugins/combat-writing/README.md','README.md'].forEach(function(f){ check(!/Node 22[^.\n]*\balone\b/.test(files[f])&&/Node 24/.test(files[f]),f+': must not say the checks ran on Node 22 alone; they have run on Node 24 too'); });
 [['plugins/combat-writing/README.md',sectionOf(p,'What it needs'),'What it needs'],['plugins/combat-writing-crew/README.md',sectionOf(crewReadme,'Install'),'Install'],['README.md',sectionOf(rootReadme,'Run the checks'),'Run the checks']].forEach(function(r){
   var majors=(r[1].match(/\bNode(?:\.js)? (\d+)\b/g)||[]).map(function(x){return /(\d+)$/.exec(x)[1];});
   check(r[1].length>0,r[0]+': no "'+r[2]+'" section');
   check(/\bNode(\.js)?\b/.test(r[1]),r[0]+': the "'+r[2]+'" section does not name Node');
-  check(majors.length>0&&majors.every(function(v){return v===ciNode;}),r[0]+': the "'+r[2]+'" section must name Node '+ciNode+', the version the workflow runs, and no other (it names '+(majors.join(', ')||'none')+')');
+  check(majors.indexOf(ciNode)>=0&&majors.every(function(v){return v===ciNode||ALSO_RUN.indexOf(v)>=0;}),r[0]+': the "'+r[2]+'" section must name Node '+ciNode+', the version the workflow runs, and no other but '+ALSO_RUN.join(', ')+', which the suite has also passed on (it names '+(majors.join(', ')||'none')+')');
 });
 var firstPara=p.split('\n').filter(function(l){ return l.trim()&&!/^(<!--|#|\*\*)/.test(l); })[0]||'';
 check(/built for Claude Code/.test(firstPara),'plugins/combat-writing/README.md: the first paragraph does not say "built for Claude Code"');
@@ -326,6 +329,7 @@ Object.keys(files).forEach(function(rel){
   check(/when a fresh reader ends its turn/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say a hook runs when a fresh reader ends its turn');
   check(/at session start/.test(sec)&&/before every Read, Write and start of an agent/.test(sec)&&/after every shell command and start of an agent/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say when each hook runs: at session start, before every Read, Write and start of an agent, after every shell command and start of an agent');
   check(/`claude plugin list`/.test(sec)&&!/`say`/.test(sec)&&/file opener/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must name the programs it starts besides Node, `claude plugin list` and the system\'s file opener, and no `say`');
+  check(/runs `claude plugin list` until one check succeeds/.test(sec),'plugins/combat-writing/README.md: session start runs `claude plugin list` only until one check has come back; the list must say so');
   // Each hook is one `node` line (the outside rating of 23bf809): no `sed` filter, named on the page the directory reads.
   check(/Each is one `node` command/.test(sec)&&!/`sed`/.test(sec),'plugins/combat-writing/README.md: the list of what the plugin runs must say each hook is one `node` command, and name no `sed`');
 })();

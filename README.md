@@ -63,7 +63,7 @@ Privacy: https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/PRI
 
 `node tests/run_all.js`, from the repository root, runs the set CI runs; a pass is its exit 0. On your PATH it needs:
 
-- **Node.** Run on Node 22, the workflow's version, alone.
+- **Node.** Run on Node 22, the workflow's version, and on Node 24.
 - **uv**, for the screen's tests (`--no-screen` skips).
 - **The `claude` CLI**, for the validate step; `--no-validate` skips it. The two plugin folders are validated with `--profile directory`, as in the workflow; `--no-profile` leaves it out.
 

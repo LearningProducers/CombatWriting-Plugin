@@ -131,7 +131,7 @@ if(fs.existsSync(path.join(runDir,'brief.md'))){
 var readerText=lib.readReader(runDir);
 if(readerText!==null){
   out.push('');
-  out.push('**Reader** (who this piece is for, from the author; this run\'s own, carried in every packet after the brief):');
+  out.push('**Reader** (who this piece is for, from the author; this run\'s own, carried after the brief in every packet but a cold read\'s and a final read\'s):');
   out.push('');
   out.push(readerText);
 }

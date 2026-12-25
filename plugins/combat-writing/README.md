@@ -108,7 +108,7 @@ Board: <project>/combat-writing/runs/2026-12-12-2319-dear-ms-rivera/board.html
 Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 ```
 
-To keep what you learned:
+Keep what you learned:
 
 ```
 /cw:champion insight: a cold ask to a library says what it costs before anything else
@@ -154,7 +154,7 @@ The pieces of a paste go in any order; with no keyword, a one-keypress picker as
 
 ## What it needs
 
-The manifest's `engines` holds the Claude Code floor, read from 2.1.323; 2.1.75 and earlier refuse it. Node must be on your PATH; on Windows, Git for Windows too, for its Bash. The checks ran on Node 22 alone, never on Windows. When Node is not on your PATH, no command of the plugin runs and nothing of your own work is stopped. A hook that times out leaves one call unjudged.
+The manifest's `engines` holds the Claude Code floor, read from 2.1.323; 2.1.75 and earlier refuse it. Node must be on your PATH; on Windows, Git for Windows too, for its Bash. The checks ran on Node 22 and Node 24, never on Windows. When Node is not on your PATH, no command of the plugin runs and nothing of your own work is stopped. A hook that times out leaves one call unjudged.
 
 **What one install brings.** Installed from the Learning Producers marketplace, `cw` brings the crew add-on, `combat-writing-crew`; from the directory, alone. The add-on asks for keys; with none found and no local Ollama model named, the crew is its two fresh readers; an outside model takes the second chair; key sources: the add-on's README, under "Keys and where the prompt appears". Update both together.
 
@@ -167,7 +167,7 @@ Every run leaves `combat-writing/runs/<run-id>/`, with `record.md` and `board.ht
 ## What it runs, sends and fetches
 
 - **Runs** eight skills (seven commands and `combat-writing`), one agent, Node scripts and four hooks; an agent of your own named `seat` is yours.
-- **The hooks** ([the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md)) run at session start (it runs `claude plugin list` and prints nothing to the person), before every Read, Write and start of an agent (the fence), when a fresh reader ends its turn, and after every shell command and start of an agent (the result hook; after a start, the fence too). Each is one `node` command and tells the plugin's calls by name.
+- **The hooks** ([the map page](https://github.com/LearningProducers/CombatWriting-Plugin/blob/main/docs/plugin-map.md)) run at session start (it runs `claude plugin list` until one check succeeds, and prints nothing to the person), before every Read, Write and start of an agent (the fence), when a fresh reader ends its turn, and after every shell command and start of an agent (the result hook; after a start, the fence too). Each is one `node` command and tells the plugin's calls by name.
 - **Starts** Node and the system's file opener, for the board.
 - **Sends** nothing outside your session, and holds no keys.
 - **Fetches** nothing. A link you give `/cw:champion shipped` is recorded and never opened.
@@ -180,7 +180,7 @@ The add-on is a local MCP server that sends packets to other companies' models o
 The board plays no sound. Your computer can:
 
 - **macOS:** System Settings > Accessibility > Read & Speak, turn on "Speak selection"; select text, press Option-Esc.
-- **Windows:** in Microsoft Edge, select text, right-click, choose "Read aloud selection".
+- **Windows:** in Edge, select text, right-click, choose "Read aloud selection".
 
 ## Privacy and support
 

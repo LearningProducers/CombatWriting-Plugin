@@ -177,6 +177,10 @@ check(!/Nothing is sent anywhere to speak\./.test(listing),'the listing README: 
  [/as the script printed it/,'the result hook shows a line of the shell\'s output in the opener\'s form; it cannot tell which command printed it'],
  [/all send nothing\./,'a question closed with no choice leaves an earlier yes standing: nothing goes to the companies that question named']
 ].forEach(function(w){ check(!w[0].test(privacy),'PRIVACY.md: '+w[1]); });
+// What the record holds of an answer: a retry writes over the first answer and a second one over the cap is cut, so no page says "every answer in full".
+check(!/every answer/.test(privacy)&&!/every answer/.test(support)&&/a seat sent back writes over its first answer, and a second answer over the word cap is cut at the cap/.test(privacy),'PRIVACY.md and SUPPORT.md: must not say the record or the run holds every answer in full; PRIVACY.md must say what is written over and what is cut');
+check(!/every answer in full/.test(read('plugins/combat-writing/scripts/render-board.js')+read('plugins/combat-writing/skills/help/SKILL.md')),'the board and the help must not say the record holds every answer in full');
+check(!/the first reader on the session's own model, the second, by default/.test(privacy)&&/a model you pick for a reader takes the place of either/.test(privacy),'PRIVACY.md: a picked model overrides the first reader\'s default too');
 // KL-paste (docs/known-limits.md): a pasted draft reaches the disk through the host's model, which can change a character. The pages say so and name
 // the route that keeps every byte, a file path; and that route does, on a run's first draft and on a revision.
 (function(){

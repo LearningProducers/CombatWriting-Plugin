@@ -426,14 +426,14 @@ html.push('<p class="meta"><strong>Seat key:</strong> '+esc(lib.seatKey(seats))+
 html.push('<p class="meta"><strong>Drafts:</strong> '+(drafts.length?esc(drafts.map(function(d){return d+' ('+lib.draftFactsLine(lib.draftFacts(lib.readText(path.join(runDir,d))))+')';}).join(', '))+'.':'none yet; the draft joins the run when sparring or battle brings it.')+(hasBrief?' <strong>Brief'+(briefName?' ('+esc(briefName)+', combat-writing/briefs/'+esc(briefName)+'.md)':'')+':</strong> '+esc(lib.readText(path.join(runDir,'brief.md')).trim()):'')+'</p>');
 // The counts every packet carries: the person sees what the seats were told.
 if(newestDraft)html.push('<p class="meta facts"><strong>'+esc(lib.FACTS_HEADING)+':</strong> '+esc(lib.draftFactsFull(lib.draftFacts(lib.readText(path.join(runDir,newestDraft)))))+'.</p>');
-// The reader (Part 84): under the brief, this run's own, as every packet carries it.
-if(readerText!==null)html.push('<p class="meta reader"><strong>Reader:</strong> '+esc(readerText)+' <span class="note">(who this piece is for, from the author; this run\'s own, carried in every packet after the brief)</span></p>');
+// The reader (Part 84): under the brief, this run's own, as every packet but a cold read's and a final read's carries it.
+if(readerText!==null)html.push('<p class="meta reader"><strong>Reader:</strong> '+esc(readerText)+' <span class="note">(who this piece is for, from the author; this run\'s own, carried after the brief in every packet but a cold read\'s and a final read\'s)</span></p>');
 html.push('<p class="meta"><strong>Started at:</strong> '+esc(lib.startedAtLine(runDir,log,rounds))+'</p>');
 // The price of every round (issue 95), here and not on the terminal: accessible, not presented.
 var budgetLines=lib.budgetLines(runDir,log);
 if(budgetLines.length)html.push('<p class="meta"><strong>Packets:</strong> '+esc('Tokens are estimated at four characters each, the add-on\'s rule. '+budgetLines.join(' '))+'</p>');
 if(!rounds.length)html.push('<p class="note">'+esc(noRoundsLine)+'</p>');
-html.push('<p class="note">The full record, every answer in full and the log of what was sent, is <a href="record.md">record.md</a> in this folder.</p>');
+html.push('<p class="note">The full record, with each answer as its file holds it and the log of what was sent, is <a href="record.md">record.md</a> in this folder.</p>');
 html.push('</section>');
 html.push('</div>');
 // The side column: the latest round's task in one line (Part 118), beside the draft.
