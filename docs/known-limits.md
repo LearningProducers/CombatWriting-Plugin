@@ -204,6 +204,14 @@ Code counts words by the spaces between them and ends a sentence at ".", "!" or 
 
 Held by: a decision, recorded in PLAN.md Part 201
 
+### A pasted draft can change on its way to disk
+
+Id: KL-paste
+
+The host writes a paste to disk, and the run's draft is cut from what it wrote. No code sees the paste before that, so nothing measures whether every character arrived. A review of `4b92eb3` ran it in live sessions: the special spaces of a pasted draft (no-break, narrow and thin) became plain spaces in eight of eight, and on one model a "!" after a space gained a backslash in four of four. The readers get the stored draft, `shipped` freezes it, and the board's Copy and Download are made from it. A brief, a description of the reader and a prompt that are pasted take the same road. A draft given as a file path, on a command typed on one line, `/cw:strategy letter.md` for one, keeps every byte: the script copies the file itself.
+
+Held by: `tests/truth_pages_check.js`
+
 ### A sentence the canon holds twice is counted twice
 
 Id: KL-repeat

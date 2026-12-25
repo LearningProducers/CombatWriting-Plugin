@@ -30,9 +30,11 @@ Claude Code hands a plugin's hooks more than the plugin's own work. One hook of 
 In your project, in the folder `combat-writing`:
 
 - a folder for each run, under `combat-writing/runs`. Among its files: your draft and its revisions, the draft as shipped, the brief, the text of a brief this run's replaced (`brief.replaced.md`, kept whole, named in the run's first result and read by no other run), your description of the reader when you gave one, the list of seats, every packet sent to a seat, every answer, a question you put to one seat, a timestamped log, a record and a board page;
-- under `combat-writing/inbox`, the text you paste into a command, saved whole before the plugin reads it, the pieces cut from it, the page saved for a shipped link, and for each paste one empty file, ending in `.held`, that keeps its name from another paste;
+- under `combat-writing/inbox`, the text you paste into a command, the pieces cut from it, the page saved for a shipped link, and for each paste one empty file, ending in `.held`, that keeps its name from another paste;
 - your briefs, the insight vault, your choice of a model for a seat, and the switch for the picker that ends a round;
 - a `.gitignore` that keeps the whole `combat-writing/` folder out of git, with a commented line for each thing you may share, written inside a git repository when no such file is there, before the first paste is saved to the inbox and when a run starts. It is never written over a file already there.
+
+What you paste is written to disk by the model that runs your session, before any code of the plugin reads it. That model can change a character on the way: special spaces, such as a no-break or a thin space, can become plain ones, and nothing in the plugin notices. The stored draft is the one the readers get, `shipped` freezes, and Copy and Download are made from. A draft given as a file path, on a command typed on one line (`/cw:strategy letter.md`), is copied by the plugin's own script, which keeps every byte.
 
 Neither plugin deletes a run or an inbox file. Whether any of these files is committed or shared is your decision. Where the ignore file is the one the plugin now writes, git leaves out everything under `combat-writing/` until you take the `#` off a line to share one thing. A line of the vault and the picker's switch each carry a run folder's name, so sharing either shares that name. An ignore file does not take a file out of git that is already committed.
 

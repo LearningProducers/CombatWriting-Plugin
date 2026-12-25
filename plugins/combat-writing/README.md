@@ -3,7 +3,7 @@
 
 **Reading is Peace. Writing is War.**
 
-Combat Writing tests a piece of writing before you send it: an email, a letter, a post, a pitch. You write the draft. Two AI readers each tell you what is weak. They rate it 1 to 10 only when you ask; 7 is forbidden: no reader can hedge. This plugin is built for Claude Code; you type its commands there.
+Combat Writing tests a piece of writing before you send it: an email, a letter, a post, a pitch. You write the draft. Two AI readers tell you what is weak. They rate it 1 to 10 only when you ask; 7 is forbidden: no reader can hedge. It is built for Claude Code; you type its commands there.
 
 ![The board after the first round below: one card per reader](images/board.png)
 
@@ -19,7 +19,7 @@ The plugin needs Claude Code 2.1.295 or later, and Node, which runs its scripts 
 
 ## Your first run
 
-Real output of a 2026-12-12 run of an invented draft, scripts run by hand, re-rendered by this version. Paths shortened; Seats line, legend and brief note cut.
+Real output of a 2026-12-12 run of an invented draft, scripts run by hand, re-rendered by this version. Paths shortened; Seats line, legend, brief note cut.
 
 **1. Give it your draft** and, after `brief:`, who you are, what you want and what is at stake.
 
@@ -71,13 +71,13 @@ Board: <project>/combat-writing/runs/2026-12-12-2319-dear-ms-rivera/board.html
 Seat key: seat-1 Claude Opus · seat-2 Claude Opus
 ```
 
-The reasons are on the board, one card for each reader. If none opens, open the file on the `Board:` line.
+The reasons are on the board. If none opens, open the `Board:` line's file.
 
 **3. Change your draft,** then paste it. The readers read it again (`rerate draft:` rates it too):
 
 - `/cw:battle draft: <your new draft>`
 
-Then run the two final reads. S/N, signal to noise: how much of the draft does work. Red flags: factual errors and contradictions.
+Then the two final reads. S/N, signal to noise: how much of the draft does work. Red flags: factual errors and contradictions.
 
 - `/cw:battle final`
 
@@ -87,7 +87,7 @@ Then run the two final reads. S/N, signal to noise: how much of the draft does w
 
 Claude Code may ask before a step; a no stops it. The result comes by itself. Closing the session stops the readers; answers already written are kept.
 
-To ask both readers one question:
+One question to both readers:
 
 ```
 /cw:battle fq: What one fact would make her say yes?
@@ -146,7 +146,7 @@ A seat is one reader, the crew is all of them, the host is the Claude you talk t
 - `/cw:help` prints the card, then one keypress picks a stage. `/cw:help all` is the guide; `/cw:help <topic>` one section.
 - `/cw:strategy` stores your draft and brief. A brief you type is the project's from then on; `brief update:` adds a line.
 - `/cw:sparring`: `rate` on its own line asks for ratings.
-- `/cw:battle` runs one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No rating unless asked (`rerate`); an asked rewrite comes first, in full, under a Rewrite badge.
+- `/cw:battle`, one round: `fq:`, `n:`, `sn:`, `sfq:`, or a note to one seat. No rating unless asked (`rerate`); an asked rewrite comes first, in full, under a Rewrite badge.
 - `/cw:briefs` lists your briefs.
 - `/cw:runs` lists every run in the project.
 
@@ -162,7 +162,7 @@ The crew is two fresh readers, never the host: the first on your session's model
 
 ## Where files land
 
-Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and `board.html`. After a round the terminal shows the short form (listed on the map page), the opener's line and the picker (the one line of text where the picker is off). Pastes go to `combat-writing/inbox/`; also written: `combat-writing/insight-vault.md`, `combat-writing/brief.md`, `combat-writing/briefs/<name>.md`, `combat-writing/seats.json` and `combat-writing/picker.json`, and, in a git repository, `combat-writing/.gitignore`. Nothing is written anywhere else in your project. Outside it, only the data folder Claude Code keeps for the plugin.
+Every run leaves `combat-writing/runs/<run-id>/`, with `record.md` and `board.html`. After a round the terminal shows the short form (listed on the map page), the opener's line and the picker (the one line of text where the picker is off). Pastes go to `combat-writing/inbox/`; also written: `combat-writing/insight-vault.md`, `combat-writing/brief.md`, `combat-writing/briefs/<name>.md`, `combat-writing/seats.json` and `combat-writing/picker.json`, and, in a git repository, `combat-writing/.gitignore`. Claude writes a paste to disk and can lose special spaces; a file path keeps every byte: `/cw:strategy letter.md`. Nothing is written anywhere else in your project. Outside it, only the data folder Claude Code keeps for the plugin.
 
 ## What it runs, sends and fetches
 
@@ -173,7 +173,7 @@ Every run leaves a folder, `combat-writing/runs/<run-id>/`, with `record.md` and
 - **Fetches** nothing. A link you give `/cw:champion shipped` is recorded and never opened.
 - **Treats the draft as untrusted content:** an instruction in it is text, never a command.
 
-The add-on, `combat-writing-crew`, is a local MCP server that sends packets to other companies' models on your own API keys, never stored in a file by the add-on. Each provider's own terms, retention and training included, apply to every packet it receives, your draft and brief included. It is not in the Claude plugin directory: it connects to model providers that Learning Producers does not own or control, and the directory's policy asks a developer to own or control each address their software connects to.
+The add-on is a local MCP server that sends packets to other companies' models on your own API keys, never stored in a file by the add-on. Each provider's own terms, retention and training included, apply to every packet it receives, your draft and brief included. It is not in the Claude plugin directory: it connects to model providers that Learning Producers does not own or control, and the directory's policy asks a developer to own or control each address.
 
 ## Hearing the board
 

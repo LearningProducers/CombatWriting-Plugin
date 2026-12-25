@@ -177,6 +177,22 @@ check(!/Nothing is sent anywhere to speak\./.test(listing),'the listing README: 
  [/as the script printed it/,'the result hook shows a line of the shell\'s output in the opener\'s form; it cannot tell which command printed it'],
  [/all send nothing\./,'a question closed with no choice leaves an earlier yes standing: nothing goes to the companies that question named']
 ].forEach(function(w){ check(!w[0].test(privacy),'PRIVACY.md: '+w[1]); });
+// KL-paste (docs/known-limits.md): a pasted draft reaches the disk through the host's model, which can change a character. The pages say so and name
+// the route that keeps every byte, a file path; and that route does, on a run's first draft and on a revision.
+(function(){
+  var ROUTE=/file path[^.]*(?:`[^`]*`[^.]*)?every byte/, dep=read('docs/combat-writing.md'), kl=read('docs/known-limits.md'), lst=read('plugins/combat-writing/README.md');
+  function depOf(n){ return (new RegExp('\\n'+n+'\\. \\*\\*[^\\n]*').exec(dep)||[''])[0]; }
+  [['PRIVACY.md',privacy],['plugins/combat-writing/README.md',lst],['docs/combat-writing.md, departure 13',depOf(13)],['docs/known-limits.md, KL-paste',kl.slice(kl.indexOf('\nId: KL-paste\n')).split('\n### ')[0]]].forEach(function(p){
+    check(/special spaces/.test(p[1])&&ROUTE.test(p[1]),p[0]+': must say that a pasted draft can lose its special spaces on the way to disk, and that a file path keeps every byte');
+  });
+  check(/byte for byte as the run stores it/.test(depOf(17))&&/departure 13/.test(depOf(17)),'docs/combat-writing.md, departure 17: canon is the stored draft byte for byte; the paste is departure 13\'s');
+  var cp=require('child_process'), os=require('os'), tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cw-truth-paste-')), sc=path.join(root,'plugins','combat-writing','scripts');
+  var bytes=Buffer.from('\uFEFFPrix ferme\u202F: 25\u00A0kg,\u2009net\u2003;\r\n\r\n\tMerci  bien.','utf8'); fs.writeFileSync(path.join(tmp,'letter.md'),bytes);
+  var r=cp.spawnSync(process.execPath,[path.join(sc,'new-run.js'),'--draft','letter.md','--model','M'],{cwd:tmp,encoding:'utf8'}), run=r.stdout.trim();
+  var a=cp.spawnSync(process.execPath,[path.join(sc,'add-draft.js'),'--run',run,'--file','letter.md'],{cwd:tmp,encoding:'utf8'});
+  check(r.status===0&&a.status===0&&fs.readFileSync(path.join(run,'draft.md')).equals(bytes)&&fs.readFileSync(path.join(run,'draft-2.md')).equals(bytes),'KL-paste: a draft given as a file path must be stored with every byte, first draft and revision; got '+r.stderr+a.stderr);
+  fs.rmSync(tmp,{recursive:true,force:true});
+})();
 check(/\(a cold read and a final read carry neither\)/.test(privacy)&&/since that read's last check\./.test(privacy)&&/the opener's line as the shell's output holds it\./.test(privacy)&&/all send nothing to the companies that question named\./.test(privacy),'PRIVACY.md: the four corrected sentences (the packet\'s parts, the start line, the opener\'s line, the question closed with no choice) must stand as corrected');
 // The listing README, the same section: three sentences.
 var listing=read(PLUGINS[0]+'/README.md');
