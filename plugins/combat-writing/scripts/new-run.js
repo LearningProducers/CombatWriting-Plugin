@@ -7,7 +7,9 @@
 // The brief (issue 65; issue 72): --brief <file> is the run's brief and
 // the project's: unless that file is the project's brief itself, <root>/combat-writing/brief.md
 // is written from it (the brief typed overrides the previous one), logged
-// brief.kept with the sha256 when the project's brief changed, and the short form says so once.
+// brief.kept with the sha256 when the project's brief changed, and the short form says so once. The
+// brief it replaces, or a saved one it replaces, is kept whole in the run folder first, as brief.replaced.md, and the
+// short form names the file; where it cannot be kept, nothing is replaced (brief.not_replaced) and the short form says so.
 // With no --brief, the project's brief serves when it exists; --no-brief means none for this
 // run and leaves the project's alone. --keep, the word of issue 65, is refused by name: every
 // brief given is kept. run.created logs the brief's source, read from the path
@@ -192,7 +194,7 @@ if(hasDraft){
   if(!published)lib.die('draft.md is already in '+runDir+'; nothing was written over it');
 }
 // The brief: the file given, else the project's when it exists and --no-brief was not said.
-var briefHash=null, briefSource=null, kept=null;
+var briefHash=null, briefSource=null, kept=null, notReplaced=null;
 if(briefFile){
   var brief=briefBuf;
   fs.writeFileSync(path.join(runDir,'brief.md'),brief);
@@ -200,21 +202,35 @@ if(briefFile){
   briefSource=lib.briefSourceOf(briefFile,root);
   if(briefSource.source==='named')briefName=briefSource.from;
   // A kept brief is replaced whole (lib.stageWhole, then a rename): a run started meanwhile inherits the old
-  // brief or the new one, never an empty one.
+  // brief or the new one, never an empty one. The bytes it held go into this run's folder first (lib.REPLACED_BRIEF):
+  // words typed into the file by hand stand in no run. Read, kept and replaced under one lock. In the run's folder and
+  // not beside the brief: every ignore file the plugin has written keeps runs/ out of git, and no listing reads it there.
+  // Returns the log's fields, or null when the bytes could not be kept and the brief was left as it was.
+  var replaceBrief=function(file){
+    var was={replaced:null,replaced_kept:null};
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    lib.withLock(file,function(){
+      var old=fs.existsSync(file)?fs.readFileSync(file):null;
+      if(old)was.replaced=lib.sha256(old);
+      if(old&&old.length&&was.replaced!==briefHash){
+        try{ if(lib.publishNew(runDir,lib.REPLACED_BRIEF,old))was.replaced_kept=lib.REPLACED_BRIEF; }catch(e){}
+        if(!was.replaced_kept){ was=null; return; }
+      }
+      lib.replaceStaged(lib.stageWhole(path.dirname(file),path.basename(file),brief));
+    });
+    return was;
+  };
   // A brief given with a name is saved by that name (Part 86), the unnamed default untouched;
   // a brief given with none is the project's (issue 72): written unless it is that file, logged when it changed.
   if(briefName&&briefSource.source!=='named'){
-    var nb=lib.briefNamePath(root,briefName);
-    var beforeN=fs.existsSync(nb)?lib.sha256(fs.readFileSync(nb)):null;
-    fs.mkdirSync(path.dirname(nb),{recursive:true});
-    lib.withLock(nb,function(){ lib.replaceStaged(lib.stageWhole(path.dirname(nb),path.basename(nb),brief)); });
-    if(beforeN!==briefHash)kept={file:lib.BRIEFS_DIR_REL.split(path.sep).join('/')+'/'+briefName+'.md',name:briefName,sha256:briefHash,replaced:beforeN};
+    var nb=lib.BRIEFS_DIR_REL.split(path.sep).join('/')+'/'+briefName+'.md', wasN=replaceBrief(lib.briefNamePath(root,briefName));
+    // Left as it was: the run's brief is not the saved one, so the run carries no name for it.
+    if(!wasN){ notReplaced={file:nb,name:briefName}; briefName=null; }
+    else if(wasN.replaced!==briefHash)kept={file:nb,name:briefName,sha256:briefHash,replaced:wasN.replaced,replaced_kept:wasN.replaced_kept};
   }else if(!briefName&&briefSource.source!=='project'){
-    var pb=lib.projectBriefPath(root);
-    var before=fs.existsSync(pb)?lib.sha256(fs.readFileSync(pb)):null;
-    fs.mkdirSync(path.dirname(pb),{recursive:true});
-    lib.withLock(pb,function(){ lib.replaceStaged(lib.stageWhole(path.dirname(pb),path.basename(pb),brief)); });
-    if(before!==briefHash)kept={file:lib.PROJECT_BRIEF_REL.split(path.sep).join('/'),sha256:briefHash,replaced:before};
+    var pb=lib.PROJECT_BRIEF_REL.split(path.sep).join('/'), was=replaceBrief(lib.projectBriefPath(root));
+    if(!was)notReplaced={file:pb,name:null};
+    else if(was.replaced!==briefHash)kept={file:pb,sha256:briefHash,replaced:was.replaced,replaced_kept:was.replaced_kept};
   }
 }
 
@@ -239,7 +255,8 @@ lib.appendLog(runDir,{event:'run.created',run:path.basename(runDir),stage:stage,
   readers:readers,
   crew_note:(readers===2?'two fresh readers, seat-1 on the session\'s own model unless a pick names another and seat-2 on the second most capable model the host\'s agent tool offers, ranked by the host and never by the order of the list':'one fresh reader, seat-1: the host\'s agent tool offers one model')+', every seat is '+company+'\'s models until the crew add-on registers outside seats, which take the second chair; the plugin never fakes a seat and never pads the crew'});
 if(ignore.state==='written')lib.appendLog(runDir,{event:'gitignore.written',file:path.join('combat-writing',lib.GITIGNORE_FILE).split(path.sep).join('/'),lines:lib.GITIGNORE_LINES});
-if(kept)lib.appendLog(runDir,{event:'brief.kept',file:kept.file,name:kept.name||null,sha256:kept.sha256,replaced:kept.replaced});
+if(kept)lib.appendLog(runDir,{event:'brief.kept',file:kept.file,name:kept.name||null,sha256:kept.sha256,replaced:kept.replaced,replaced_kept:kept.replaced_kept});
+if(notReplaced)lib.appendLog(runDir,{event:'brief.not_replaced',file:notReplaced.file,name:notReplaced.name});
 // The vault's count as the run starts: the first short form says it once.
 var insights=lib.vaultCount(runDir);
 if(insights)lib.appendLog(runDir,{event:'vault.found',insights:insights});

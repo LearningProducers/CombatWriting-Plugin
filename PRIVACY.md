@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
 # Privacy: the Combat Writing plugin and its add-on
 
-Last updated: 2026-12-21
+Last updated: 2026-12-24
 
 Learning Producers Inc. makes two plugins for Claude Code: the Combat Writing plugin, named `cw`, and an add-on to it, named `combat-writing-crew`. This page says what each one sends off your machine and to whom, what each one stores and where, where an API key is kept, and what Learning Producers receives. It covers the two plugins and nothing else. Their source is in this repository, where each statement here about the plugins' own code can be checked. Where a statement rests on what another program does (Claude Code, your browser, your operating system, a provider), the page says so and speaks for the plugins' own code alone.
 
@@ -29,7 +29,7 @@ Claude Code hands a plugin's hooks more than the plugin's own work. One hook of 
 
 In your project, in the folder `combat-writing`:
 
-- a folder for each run, under `combat-writing/runs`. Among its files: your draft and its revisions, the draft as shipped, the brief, your description of the reader when you gave one, the list of seats, every packet sent to a seat, every answer, a question you put to one seat, a timestamped log, a record and a board page;
+- a folder for each run, under `combat-writing/runs`. Among its files: your draft and its revisions, the draft as shipped, the brief, the text of a brief this run's replaced (`brief.replaced.md`, kept whole, named in the run's first result and read by no other run), your description of the reader when you gave one, the list of seats, every packet sent to a seat, every answer, a question you put to one seat, a timestamped log, a record and a board page;
 - under `combat-writing/inbox`, the text you paste into a command, saved whole before the plugin reads it, the pieces cut from it, the page saved for a shipped link, and for each paste one empty file, ending in `.held`, that keeps its name from another paste;
 - your briefs, the insight vault, your choice of a model for a seat, and the switch for the picker that ends a round;
 - a `.gitignore` that keeps the whole `combat-writing/` folder out of git, with a commented line for each thing you may share, written inside a git repository when no such file is there, before the first paste is saved to the inbox and when a run starts. It is never written over a file already there.

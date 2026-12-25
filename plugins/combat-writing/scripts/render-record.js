@@ -281,7 +281,9 @@ if(args.next===true){
   if(log.some(function(e){return e.event==='gitignore.written';})&&!said('gitignore.printed')){ s.push(lib.GITIGNORE_LINE,''); logLine({event:'gitignore.printed'}); }
   // The project brief, said once (issue 65): the run that kept the brief as the project's says so in its first short form.
   var keptLine=lastLog(function(e){return e.event==='brief.kept';});
-  if(keptLine&&!said('brief.kept.printed')){ s.push(keptLine.name?lib.briefNameKeptLine(keptLine.name):lib.PROJECT_BRIEF_KEPT_LINE,''); logLine({event:'brief.kept.printed'}); }
+  if(keptLine&&!said('brief.kept.printed')){ s.push(keptLine.name?lib.briefNameKeptLine(keptLine.name):lib.PROJECT_BRIEF_KEPT_LINE,''); var replacedLine=lib.briefReplacedLine(runDir,keptLine.replaced_kept); if(replacedLine)s.push(replacedLine,''); logLine({event:'brief.kept.printed'}); }
+  var notReplaced=lastLog(function(e){return e.event==='brief.not_replaced';});
+  if(notReplaced&&!said('brief.not_replaced.printed')){ s.push(lib.briefNotReplacedLine(notReplaced.name),''); logLine({event:'brief.not_replaced.printed'}); }
   // The Insight Vault, said once: how many insights earlier runs left and how the person carries one (step 19).
   var vaultFound=lastLog(function(e){return e.event==='vault.found';});
   if(vaultFound&&!said('vault.printed')){ s.push(lib.vaultLine(vaultFound.insights,briefName),''); logLine({event:'vault.printed'}); }

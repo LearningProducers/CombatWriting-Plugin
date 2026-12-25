@@ -77,7 +77,7 @@ Everything a run produces lands in your project, under `combat-writing/`, never 
 
 | Place | What | Written by |
 |---|---|---|
-| `combat-writing/runs/<date-time-slug>/` | one run: `draft.md` and any `draft-2.md`, `canon.md` once shipped, `brief.md`, `reader.md`, `seats.json`, `log.jsonl` (the source of truth), `record.md`, `board.html`, `state.json`, and `rounds/<nn>-<kind>/` with each seat's question, packet and answer | the scripts in section 6, and the add-on's two writing tools |
+| `combat-writing/runs/<date-time-slug>/` | one run: `draft.md` and any `draft-2.md`, `canon.md` once shipped, `brief.md`, `brief.replaced.md` (the brief that this run's replaced, whole), `reader.md`, `seats.json`, `log.jsonl` (the source of truth), `record.md`, `board.html`, `state.json`, and `rounds/<nn>-<kind>/` with each seat's question, packet and answer | the scripts in section 6, and the add-on's two writing tools |
 | `combat-writing/inbox/` | every paste, whole, then cut into the draft, the brief, the reader, the questions and the champion entries; and one empty `<slug>.held` for each paste, which keeps its name from another paste and stays until you delete it | the host; the `.held` file, `inbox.js` before it |
 | `combat-writing/insight-vault.md` | every `insight:` across all runs, one file | `champion.js` |
 | `combat-writing/.gitignore` | the ignore file, by the rule under this table | `new-run.js`, once, inside a git repository |
@@ -224,7 +224,7 @@ The files in `plugins/combat-writing/scripts/`, plain Node, no dependencies. The
 | `lib.js` | by every other script | nothing; the shared rules (the contract lines, the paste keywords, the draft's counts, the word caps, the bands) |
 | `markdown.js` | by `lib.js` | nothing; the Markdown reader: each line of an answer as the seat's own, a quote, code or a rewrite, and the emphasis and code-span rules the board and the spoken read use |
 | `inbox.js` | before the first file of a paste is written (THE INBOX STEP) | `combat-writing/.gitignore` inside a git repository, the `combat-writing/inbox/` folder and in it one empty `<slug>.held`; prints the free slug it holds |
-| `new-run.js` | a run starts | the run folder, `draft.md`, `brief.md`, `reader.md`, `seats.json`; the project's brief; the gitignore on the first run; nothing at all for a draft or a brief file with no words, which it refuses |
+| `new-run.js` | a run starts | the run folder, `draft.md`, `brief.md`, `reader.md`, `seats.json`; the project's brief or a saved one, the text it held kept first in the run folder as `brief.replaced.md`; the gitignore on the first run; nothing at all for a draft or a brief file with no words, which it refuses |
 | `add-draft.js` | `draft:` or `reader:` on an existing run | `draft-N.md`, `reader.md`; nothing for a draft with no words, which it refuses |
 | `brief.js` | `brief update:` | one dated line on the project's or the named brief, and on the run's |
 | `briefs.js` | `/cw:briefs` | nothing; prints the list |
@@ -255,7 +255,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/approval_check.js` | THE APPROVAL STEP, the same words in three skills: a text taken through a picker is shown back before it is sent, and no rerate question follows it |
 | `tests/atomic_check.js` | two runs never share a folder and two drafts never share a file, twelve real processes at once; a folder where a file belongs is refused before anything is written; a symbolic link planted at a place a script reads or writes through, under `combat-writing/` or inside a run folder, is followed by no script: each script that meets it ends exit 2 with one line that names it, before it reads or writes anything, its typed file included when that file's path runs through the link |
 | `tests/board_check.js` | the board: one screen, the tabs, the cards in their company identity, the embedded faces, no verdict box, no read-aloud control and no sound, no outside request; a rating given before its draft file changed is marked as of an earlier draft; final reads as the first round leave the draft its place |
-| `tests/brief_check.js` | the brief travels: typed once, carried by later runs, grown by update; a brief and its update in one paste: the run first, then the update on it, the same clause in three skills |
+| `tests/brief_check.js` | the brief travels: typed once, carried by later runs, grown by update; a replaced brief kept whole in the new run's folder first; a brief and its update in one paste: the run first, then the update on it, the same clause in three skills |
 | `tests/briefs_check.js` | briefs by name |
 | `tests/budget_check.js` | the price of a round, measured before the seats run |
 | `tests/champion_check.js` | shipped, result, insight: the script, the record, the board, the skill |
