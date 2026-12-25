@@ -24,8 +24,8 @@
 //   - A rewrite has room (card 625, row W1-4): when a rewrite is asked the packet's cap is the draft's words plus the room
 //     the rest of the answer takes, never under the round's own cap; a full rewrite of a long draft passes its first check
 //     and stands on the record whole; with no rewrite asked, and for a short draft, the cap is what it was.
-//   - Whose words a copy is made of (8d): before the share is taken, the author's runs (every draft of the run; the
-//     brief, the reader and the prompt as the packet carried them) and the seat's own (the first writer: the runs of its
+//   - Whose words a copy is made of (8d): before the share is taken, the author's runs (every draft the run held
+//     when the round's first packet was built; the brief, the reader and the prompt as the packet carried them) and the seat's own (the first writer: the runs of its
 //     earlier answers that no other reader's answer shown to it before held) are set aside; the share is over the runs
 //     left, and under five left nothing is judged. On rounds of runs the test makes: the author's sentence kept, a held rewrite,
 //     a copy handed back once, twice and three times, quoted in To the crew, passed through a round that carried
@@ -236,7 +236,7 @@ var ctl=lib.rewriteCopy(run,'05-battle','seat-2',own5,seats5,otherLog);
 check(!!ctl&&ctl.seat==='seat-1'&&ctl.round==='03-battle'&&ctl.share===1,'own turn, the control: the same text against the same carried answer is a copy for another seat; got '+JSON.stringify(ctl));
 
 // 8d. Whose words a copy is made of. A rewrite is measured against each other reader's answer its packet carried, and
-// first two kinds of three-word runs are set aside: the author's (every draft of the run; the brief, the reader and the
+// first two kinds of three-word runs are set aside: the author's (every draft the run held when the round's first packet was built; the brief, the reader and the
 // prompt as the packet carried them) and the seat's own, the runs of its earlier answers that no other reader's answer
 // shown to it before held (the first writer). The share is over the runs left; with fewer than five left nothing is judged.
 // The histories below are rounds of runs the test makes with the real scripts: `n` puts a prompt to both seats with
@@ -363,6 +363,66 @@ var cO=cRun(null,C_CUT+'\n'); cRound(cO,'01-battle','--n','Say what works.',{'se
 write(path.join(proj,'copy-draft-2.md'),C_DRAFT); check(node('add-draft.js',['--run',cO,'--file','copy-draft-2.md']).status===0,'a second draft, the middle sentence cut');
 var rO=cRound(cO,'02-battle','--sfq','Rewrite it as you would send it.',{'seat-1':{rw:C_OPEN+' Come and meet the readers of your street.'},'seat-2':{rw:C_CUT}});
 check(rO['seat-2']===null,'a sentence of the author\'s earlier draft put back is the author\'s: no copy of the reader who quoted it; got '+JSON.stringify(rO['seat-2']));
+// A draft added after a packet was built was not the author's text when the seat read it: the drafts set aside are the
+// ones the run held when that packet was built. So a rewrite the person adopts as the next draft keeps its mark in the
+// round that copied it, and is the author's from the next packet on. The adoption stands at each of its places: before the
+// sharing round's packets, between a packet and its answer, and after the round; then in the round after it.
+var C_ASKED='Can we close this month?\n', C_TAKEN='Sign the supply contract before the new prices start on Monday morning.';
+['before the packets','before the answer','after the round','after the round, no line in the log'].forEach(function(when,w){
+  var r=cRun(null,C_ASKED), d='copy-adopted-'+w+'.md'; write(path.join(proj,d),C_TAKEN+' We will send the invoice.\n');
+  function adopt(){ if(w===3)write(path.join(r,'draft-2.md'),read(path.join(proj,d))); else check(node('add-draft.js',['--run',r,'--file',d]).status===0,'adopted ('+when+'): add-draft'); }
+  cRound(r,'01-battle','--n','Rewrite it.',{'seat-1':{rw:'Could the warehouse ship a smaller first order in spring?'},'seat-2':{rw:C_TAKEN}});
+  if(w===0)adopt();
+  var got;
+  if(w===1){
+    write(path.join(proj,'copy-again.md'),'Rewrite it again.\n');
+    check(node('packet.js',['--run',r,'--round','02-battle','--seat','seat-1','--sfq','copy-again.md']).status===0,'adopted ('+when+'): packet');
+    adopt();
+    var f=path.join(r,'rounds','02-battle','seat-1.answer.md'); write(f,'Answer\n'+cFence(C_TAKEN)+'\nIt is clear.\n\nTo the crew\nI take it.\n'); node('check-answer.js',[f,'--run',r]);
+    got=logOf(r).filter(function(e){ return e.event==='answer.checked'&&e.round==='02-battle'; }).pop().copy;
+  }else got=cRound(r,'02-battle','--sfq','Rewrite it again.',{'seat-1':{rw:C_TAKEN},'seat-2':{rw:'Our buyers need the old price held until Friday to decide.'}})['seat-1'];
+  check(w===0?got===null:isCopyOf(got,'seat-2')&&got.share===1,'adopted ('+when+'): the check\'s copy; got '+JSON.stringify(got));
+  if(w>1)adopt();
+  function cell(){ return lib.runState(r).rounds.filter(function(x){ return x.round==='02-battle'; })[0].cells['seat-1']; }
+  check(w===0?cell().copy===null:isCopyOf(cell().copy,'seat-2')&&/copy of Test Beta/.test(cell().mark),'adopted ('+when+'): the state keeps the mark the check made; got '+JSON.stringify([cell().copy,cell().mark]));
+  node('render-record.js',['--run',r]); node('render-board.js',['--run',r]);
+  check(/critique · copy of Test Beta \|/.test(read(path.join(r,'record.md')))===(w!==0)&&/Rewrite · a copy of Test Beta's/.test(read(path.join(r,'board.html')))===(w!==0),'adopted ('+when+'): the record and the board keep the mark');
+  if(w===2){
+    var next=cRound(r,'03-battle','--sfq','Rewrite it once more.',{'seat-1':{rw:C_TAKEN},'seat-2':{rw:C_TAKEN}});
+    check(next['seat-1']===null&&next['seat-2']===null,'adopted: from the next packet on the text is the author\'s, and handing it back is no copy; got '+JSON.stringify([next['seat-1'],next['seat-2']]));
+    check(isCopyOf(cell().copy,'seat-2'),'adopted: a later round leaves the mark of the round that copied');
+  }
+});
+// The cut is the round's first packet, whatever comes after it: a packet of the round built again once the adopted draft
+// stands (another reader's, or this seat's own) moves nothing, and check-answer.js names the copy itself. No file's time
+// is read: the run copied elsewhere, every file given one time, then the draft the oldest, gives the same marks.
+['before the answer','after the answer'].forEach(function(when,w){
+  var r=cRun(null,C_ASKED), d='copy-rebuilt-'+w+'.md', f=path.join(r,'rounds','02-battle','seat-1.answer.md'); write(path.join(proj,d),C_TAKEN+' We will send the invoice.\n');
+  cRound(r,'01-battle','--n','Rewrite it.',{'seat-1':{rw:'Could the warehouse ship a smaller first order in spring?'},'seat-2':{rw:C_TAKEN}});
+  write(path.join(proj,'copy-rebuilt.md'),'Rewrite it again.\n');
+  function build(s){ var b=node('packet.js',['--run',r,'--round','02-battle','--seat',s,'--sfq','copy-rebuilt.md']); check(b.status===0,'rebuilt ('+when+'): packet '+s+' '+b.stderr); }
+  function answer(){ write(f,'Answer\n'+cFence(C_TAKEN)+'\nIt is clear.\n\nTo the crew\nI take it.\n'); return node('check-answer.js',[f,'--run',r]).stdout; }
+  build('seat-1'); build('seat-2'); if(w)answer();
+  check(node('add-draft.js',['--run',r,'--file',d]).status===0,'rebuilt ('+when+'): add-draft');
+  build('seat-1'); build('seat-2'); if(w)fs.unlinkSync(f);
+  var said=answer(), got=logOf(r).filter(function(e){ return e.event==='answer.checked'&&e.round==='02-battle'; }).pop().copy;
+  check(packetLine(r,'02-battle','seat-1').draft==='draft.md'&&isCopyOf(got,'seat-2')&&got.share===1&&/copy/i.test(said),'rebuilt ('+when+'): the packet built again after the draft was adopted still reads draft.md, and check-answer.js names the copy; got '+JSON.stringify([got,said]));
+  function marks(run){ return JSON.stringify(lib.runState(run).rounds.map(function(x){ return ['seat-1','seat-2'].map(function(s){ return [x.cells[s].copy,x.cells[s].mark]; }); })); }
+  var want=marks(r), moved=path.join(proj,'moved-'+w), t=new Date('2026-01-01T00:00:00Z'); fs.cpSync(r,moved,{recursive:true});
+  (function same(p){ if(fs.statSync(p).isDirectory())fs.readdirSync(p).forEach(function(n){ same(path.join(p,n)); }); fs.utimesSync(p,t,t); })(moved);
+  var one=marks(moved); fs.utimesSync(path.join(moved,'draft-2.md'),new Date(0),new Date(0)); var two=marks(moved);
+  check(/copy of Test Beta/.test(want)&&one===want&&two===want,'rebuilt ('+when+'): a copied run whose files hold other times gives the same marks; got '+[want,one,two].join(' | '));
+});
+// A packet built on an older draft by name: every draft the run held then is the author's, the newer one too.
+(function(){
+  var r=cRun(null,C_ASKED); write(path.join(proj,'copy-newer.md'),C_TAKEN+'\n'); check(node('add-draft.js',['--run',r,'--file','copy-newer.md']).status===0,'older draft named: add-draft');
+  cRound(r,'01-battle','--n','Say what works.',{'seat-1':{prose:'The ask.'},'seat-2':{prose:'Keep this: "'+C_TAKEN+'"'}});
+  write(path.join(proj,'copy-older.md'),'Rewrite it.\n');
+  check(node('packet.js',['--run',r,'--round','02-battle','--seat','seat-1','--sfq','copy-older.md','--draft','draft.md']).status===0,'older draft named: packet');
+  var l=packetLine(r,'02-battle','seat-1'), f=path.join(r,'rounds','02-battle','seat-1.answer.md'); write(f,'Answer\n'+cFence(C_TAKEN)+'\nIt is clear.\n\nTo the crew\nNone.\n'); node('check-answer.js',[f,'--run',r]);
+  var c=logOf(r).filter(function(e){ return e.event==='answer.checked'&&e.round==='02-battle'; }).pop().copy;
+  check(l.draft==='draft.md'&&c===null,'a packet built on draft.md while the run held draft-2.md: the text of draft-2.md is the author\'s; got '+JSON.stringify([l.draft,c]));
+})();
 // The brief's words and the prompt's words are the author's too.
 write(path.join(proj,'copy-brief.md'),'Every letter of ours closes with this line: Members bring one guest free of charge every single month.\n');
 var cP=cRun(['--brief','copy-brief.md']); cRound(cP,'01-battle','--n','Say what works.',{'seat-1':{prose:'Keep "'+C_OPEN+'" and close as the brief asks: "Members bring one guest free of charge every single month."'},'seat-2':{prose:'The close is flat.'}});

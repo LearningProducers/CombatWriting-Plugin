@@ -1937,8 +1937,8 @@ function sectionsSent(runDir,round,answerFile,log,answerSha){
 // own earlier turn is never a source: a seat may hold its own rewrite.
 // WHOSE WORDS. A run counts toward a copy only when the seat could have taken it from nowhere but another reader's
 // carried answer, so two kinds of runs are set aside before the share is taken (rewriteCopy): the author's, which are the
-// runs of every draft of the run and of what the seat's packet holds outside the seats' answers (the brief, the reader,
-// the prompt); and the seat's own (ownRuns, the first writer). What is left are the rewrite's new runs. With fewer than
+// runs of every draft the run held when the round's first packet was built (draftsHeld) and of what the packet holds outside the seats'
+// answers (the brief, the reader, the prompt); and the seat's own (ownRuns, the first writer). What is left are the rewrite's new runs. With fewer than
 // COPY_FLOOR of them nothing is judged: three or four shared words prove no copy, and a light rewrite handed back whole,
 // two small changes to the author's sentences, still leaves five. So a reader that keeps the author's
 // sentences, or holds a rewrite it wrote first, is no copy of a reader who quoted or copied them; and a reader that keeps
@@ -1986,6 +1986,21 @@ function ownRuns(runDir,round,seatId,log,now){
   if(now)ownOf(now);
   return own;
 }
+// The drafts the run held when a round began: the draft the round's first packet read (one round reads one draft) and
+// each one numbered under it, and each one the log had before that packet's line. A draft added later was not the
+// author's text yet: a rewrite the person adopts keeps its mark in the round that copied it, also when a packet of that
+// round is built again. Read from the log's order, never from a file's time.
+function draftsHeld(runDir,round,log){
+  var at=-1, had=Object.create(null);
+  for(var i=0;i<log.length&&at<0;i++){
+    var e=log[i]; if(!e)continue;
+    if(e.event==='packet.built'&&e.round===round)at=i;
+    else if(e.event==='run.created'&&e.draft)had['draft.md']=true;
+    else if(e.event==='draft.added'&&typeof e.file==='string')had[e.file]=true;
+  }
+  var upTo=at>=0&&typeof log[at].draft==='string'?draftNumber(log[at].draft):0;
+  return listDrafts(runDir).filter(function(d){ return at<0||draftNumber(d)<=upTo||had[d]; });
+}
 function rewriteCopy(runDir,round,seatId,text,seats,log){
   log=log||readLog(runDir);
   var rw=rewriteOf(text); if(!rw||!rw.text)return null;
@@ -2006,7 +2021,7 @@ function rewriteCopy(runDir,round,seatId,text,seats,log){
   var pv=packetFor(runDir,round,seatId,log);
   var ev=pv&&!pv.unverified?packetCarried(pv.text,packetMarkOf(log,pv.text)):null;
   aside=ownRuns(runDir,round,seatId,log,ev);
-  listDrafts(runDir).forEach(function(d){ setAside(readText(path.join(runDir,d))); });
+  draftsHeld(runDir,round,log).forEach(function(d){ setAside(readText(path.join(runDir,d))); });
   if(ev){
     setAside(ev.person.join('\n'));
     ev.carried.forEach(function(c){

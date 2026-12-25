@@ -308,7 +308,7 @@ One command runs everything CI runs: `node tests/run_all.js` from the repository
 | `tests/readme_check.js` | the two READMEs say what the directory requires |
 | `tests/record_check.js` | `record.md` from the files and the log |
 | `tests/release_notes_check.js` | the Release notes cut from a merged pull request |
-| `tests/rewrite_check.js` | the Contract follows the prompt; a rewrite fenced and framed; an asked rewrite's cap, which holds the draft's words also after a reader is sent back; a copy is measured over the rewrite's new three-word runs, the author's and the seat's own first-written ones set aside, none judged under five |
+| `tests/rewrite_check.js` | the Contract follows the prompt; a rewrite fenced and framed; an asked rewrite's cap, which holds the draft's words also after a reader is sent back; a copy is measured over the rewrite's new three-word runs, the author's and the seat's own first-written ones set aside, none judged under five; a draft added after the round began takes no mark off |
 | `tests/run_all.js` | not a check: the runner of the whole suite |
 | `tests/rulings_check.js` | CLAUDE.md's short wall and its record: the first 28 entries of RULINGS.md equal to their hashes, every bullet of "What is ruled about the method" closed by the tests that hold it or by its words, CLAUDE.md under one ceiling in characters |
 | `tests/runs_check.js` | open runs and the way back |
